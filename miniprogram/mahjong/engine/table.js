@@ -151,6 +151,7 @@ function score(g, seat, tile, source, extra = [], lastDraw = !g.wall.length) {
     context: {
       winMethod: self ? 'tsumo' : 'ron',
       riichiDiscarder: !self && g.players[source].riichi,
+      kanDiscard: !self && g.phase === 'response' && g.rinshan,
       redDie: g.dice[0],
       whiteDie: g.dice[1],
       riichi: p.riichi,

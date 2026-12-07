@@ -663,6 +663,8 @@ var require_scoring = __commonJS({
         bonuses.push(bonus("riichi", "\u7ACB\u76F4", 2));
       if (context.riichiDiscarder && context.winMethod === "ron")
         bonuses.push(bonus("riichi-discarder", "\u7ACB\u76F4\u653E\u70AE", 2));
+      if (context.kanDiscard && context.winMethod === "ron")
+        bonuses.push(bonus("kan-discard", "\u6760\u70AE", 2));
       if (context.firstRon && context.winMethod === "ron")
         bonuses.push(bonus("first-ron", "\u521D\u70AE", 2));
       if (context.firstTsumo && context.winMethod === "tsumo") {
@@ -1740,6 +1742,7 @@ var require_table = __commonJS({
         context: {
           winMethod: self ? "tsumo" : "ron",
           riichiDiscarder: !self && g.players[source].riichi,
+          kanDiscard: !self && g.phase === "response" && g.rinshan,
           redDie: g.dice[0],
           whiteDie: g.dice[1],
           riichi: p.riichi,

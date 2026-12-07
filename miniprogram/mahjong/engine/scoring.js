@@ -226,6 +226,8 @@ function contextBonuses(context, closed) {
         bonuses.push(bonus("riichi", "立直", 2));
     if (context.riichiDiscarder && context.winMethod === "ron")
         bonuses.push(bonus("riichi-discarder", "立直放炮", 2));
+    if (context.kanDiscard && context.winMethod === "ron")
+        bonuses.push(bonus("kan-discard", "杠炮", 2));
     if (context.firstRon && context.winMethod === "ron")
         bonuses.push(bonus("first-ron", "初炮", 2));
     if (context.firstTsumo && context.winMethod === "tsumo") {

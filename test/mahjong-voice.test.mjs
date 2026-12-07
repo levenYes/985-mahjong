@@ -16,8 +16,8 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
       for (const cue of [...TILE_IDS,'pon','kong','win','discard-win','self-draw','draw','riichi','count-3','count-2','count-1']) {
         let clip
         page.play.call({...page,g:{viewSeat:viewer},playClip:value=>{clip=value}},cue,seat)
-        assert.equal(clip,speaker+'/'+cue)
-        assert.ok(existsSync(new URL('../miniprogram/mahjong/assets/voice/'+clip+'.mp3',import.meta.url)))
+        assert.ok(clip.endsWith('/'+speaker+'/'+cue+'.mp3'))
+        assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)))
       }
     }
   }
@@ -74,11 +74,11 @@ test('真人只能设置自己的房间报牌声，重进保留，离桌后机�
   const ctx = {...page, version: 0, setData(){}, clearExchangeFeedback(){}, render(){}, playClip(src){this.clip = src}}
   ctx.accept(view)
   ctx.play('3m', 3)
-  assert.equal(ctx.clip, 'serena/3m')
+  assert.equal(ctx.clip, '/mahjong/assets/voice/serena/3m.mp3')
   ctx.play('pon', 0)
-  assert.equal(ctx.clip, 'serena/pon')
+  assert.equal(ctx.clip, '/mahjong/assets/voice/serena/pon.mp3')
   ctx.play('3m', 2)
-  assert.equal(ctx.clip, 'dylan/3m')
+  assert.equal(ctx.clip, '/mahjong/assets/voice/dylan/3m.mp3')
   await guest.page.call('mjleave', {id})
   const next = (await host.page.call('mjstate', {id})).room
   assert.equal(next.seats[1].speaker, 'dylan')
@@ -201,7 +201,7 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   const music=tracks[0]
   assert.ok(music?.played && music.loop)
   assert.equal(music.volume,.3)
-  p.playClip('serena/1m')
+  p.play('1m',0)
   p.playDice(0)
   p.playCountVoice(2,0)
   change('effectsVolume',25,'changing')

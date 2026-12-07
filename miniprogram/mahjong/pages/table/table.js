@@ -933,12 +933,14 @@ Page({
     this.play(summary.callCue, seat)
   },
   play(voice, seat = 0) {
-    this.playClip(this.speakerAt(seat) + '/' + voice)
+    const win = voice==='win' || voice==='discard-win' || voice==='self-draw'
+    const folder = win ? '/assets/win-voice/' : '/mahjong/assets/voice/'
+    this.playClip(folder + this.speakerAt(seat) + '/' + voice + '.mp3')
   },
   playClip(clip) {
     if (this.audio) {
       // Keep the end of the current call audible. After a burst, report the latest play.
-      if (clip.endsWith('/riichi')) {
+      if (clip.endsWith('/riichi.mp3')) {
         if (!this.riichiVoices) this.riichiVoices = []
         this.riichiVoices.push(clip)
       } else this.nextVoice = clip
@@ -959,7 +961,7 @@ Page({
     audio.onEnded(finished)
     audio.onError(finished)
     audio.onStop(() => { if (this.audio === audio) this.stopVoice() })
-    audio.src = '/mahjong/assets/voice/' + clip + '.mp3'
+    audio.src = clip
     audio.play()
   },
   stopVoice() {

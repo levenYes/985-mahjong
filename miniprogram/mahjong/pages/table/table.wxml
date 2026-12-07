@@ -200,6 +200,9 @@
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
           <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net {{player.gain?'net-plus':player.loss?'net-minus':''}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
+          <view wx:if="{{player.warning}}" class="risk-badge" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.name}}的包牌预警，{{player.warning.label}}，查看详情">
+            <text class="risk-symbol" aria-hidden="true">⚠</text><text>{{player.warning.label}}</text>
+          </view>
         </view>
         <view wx:if="{{player.seat!==0 && player.showReveal}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} revealed-rack {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}" data-sheet="result" bindtap="showSheet">
           <view class="face rack-face {{item.winning?'winning-piece':''}}" wx:for="{{player.reveal}}" wx:key="key"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/><text wx:if="{{player.dora[item.tile]}}" class="dora-badge">宝</text></view>
@@ -330,6 +333,14 @@
           <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
         </button>
       </view>
+    </view>
+  </view>
+  <view wx:elif="{{sheet==='meldRisk' && players[riskSeat].warning}}" class="shade" bindtap="closeSheet">
+    <view class="sheet risk-sheet" catchtap="noop" aria-role="dialog">
+      <view class="sheet-head"><text>{{players[riskSeat].name}} · 包牌预警</text><view bindtap="closeSheet" aria-role="button">关闭</view></view>
+      <scroll-view scroll-y="true" class="scroll">
+        <view class="rule" wx:for="{{players[riskSeat].warning.details}}" wx:key="label"><text>{{item.label}}</text>{{item.text}}</view>
+      </scroll-view>
     </view>
   </view>
   <view wx:elif="{{sheet==='watch' && !watchMode}}" class="shade" bindtap="closeSheet"><view class="sheet watch-sheet" catchtap="noop">

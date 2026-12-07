@@ -73,3 +73,25 @@ test('真实牌桌接收快照后依次显示告警，静音保留文字', t => 
     assert.ok(existsSync(new URL('../miniprogram/assets/meld-warnings/'+kind+'.mp3',import.meta.url)))
   }
 })
+
+test('重进即可看到当前包牌风险，第三种字牌和第四副落地时分别撤签', () => {
+  const {activeMeldWarning} = require('../miniprogram/mahjong/pages/table/meld-warnings')
+  function badge(melds, options={}) {
+    const g = {...game(melds),wallCount:24,...options}
+    return activeMeldWarning(g,2)
+  }
+  const winds = [pon('east'),kan('south','addedKan')]
+  assert.match(badge(winds).details[0].text,/西风或北风/)
+  assert.equal(badge([...winds,pon('5m')]).label,'四喜 · 9张落地')
+  assert.equal(badge([...winds,pon('west')]).label,'9张落地')
+  assert.equal(badge([...winds,pon('west'),pon('north')]),null)
+  const dragons = [pon('red'),kan('green')]
+  assert.match(badge(dragons).details[0].text,/你打白让对方碰或明杠/)
+  assert.equal(badge([...dragons,kan('white','concealedKan')]).label,'9张落地')
+  assert.equal(badge([pon('east'),kan('south','concealedKan')]),null)
+  assert.match(badge(dragons,{wallCount:3}).details[0].text,/让对方明杠/)
+  assert.equal(badge(winds,{wallCount:2}),null)
+  assert.equal(badge(winds,{phase:'ended'}),null)
+  const g = game(winds,0)
+  assert.equal(activeMeldWarning(g,0),null)
+})

@@ -272,9 +272,9 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
       players:room.game.players.map((p,i)=>({...p,revealedHand:p.hand||['1m','east'],river:i===source?['east','east']:[]})),results:seats.map(seat=>({seat,source,tile:'east',concealed,result,extra:[]}))}
     const table=mounted('table',{},{});table.page.onLoad({id})
     const calls=[]
-    table.page.play=(cue,seat)=>calls.push([cue,seat])
+    table.page.playWin=summary=>calls.push(summary.callCue)
     table.page.accept({...room,game:g})
-    assert.deepEqual(calls,seats.length?[[source===null?'self-draw':'discard-win',seats[0]]]:[])
+    assert.equal(calls.length,0)
     assert.equal(table.page.data.sheet,seats.length?'winReveal':'')
     const announcement=table.find(table.draw(),'class','win-announcement')
     assert.equal(!!announcement,!!seats.length)
@@ -287,10 +287,6 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
       assert.ok(shown.includes(source===null?'自摸':'点炮'))
       assert.ok(shown.includes('七对'))
       assert.ok(shown.includes('混一色'))
-      assert.deepEqual(Array.from(table.page.queuedAnnouncements),seats.flatMap(seat=>{
-        const prefix='/assets/win-voice/'+table.page.speakerAt(seat)+'/'
-        return [prefix+'seven-pairs.mp3',prefix+'half-flush.mp3']
-      }))
       assert.ok(shown.includes('东'))
     }
     assert.ok(table.page.data.players.every(p=>p.showReveal && p.reveal.length))
@@ -316,18 +312,18 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
     await table.use('closeSheet')
     assert.ok(table.find(table.draw(),'class','win-receipt'))
     table.page.accept({...room,game:g})
-    assert.equal(calls.length,1)
+    assert.equal(calls.length,0)
     assert.equal(table.page.data.sheet,'')
     table.page.replayRound=1
     table.page.frames=[room.game,g]
     table.page.showReplayFrame(1)
-    assert.equal(calls.length,1)
+    assert.equal(calls.length,0)
     table.page.setData({playing:true,sound:false})
     table.page.showReplayFrame(1)
     assert.equal(calls.length,1)
     table.page.setData({sound:true})
     table.page.showReplayFrame(1)
-    assert.deepEqual(calls[1],calls[0])
+    assert.deepEqual(calls,[source===null?'self-draw':'discard-win',source===null?'self-draw':'discard-win'])
   }
 })
 

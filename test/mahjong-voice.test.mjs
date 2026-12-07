@@ -47,30 +47,64 @@ test('语音排队时保留出声者，切成静音后忽略迟到的回调',t=>
   assert.equal(p.nextVoice,null)
 })
 
-test('自摸后按结算顺序用胡家的音色读出每个牌型，静音会取消剩余播报',t=>{
+test('先落胡牌，再随每段音频的实际播放显示对应牌型，结算刷新或迟到回调不会抢播',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
   const {scoreWinningHand}=require('../miniprogram/mahjong/engine/scoring')
-  const concealedTiles=['1m','1m','2m','2m','4m','4m','5m','5m','7m','7m','east','east','red','red']
-  const result=scoreWinningHand({concealedTiles,winTile:'red',context:{winMethod:'tsumo'}})
-  assert.deepEqual(result.qualifications.map(q=>q.code),['seven-pairs','half-flush'])
-  const tracks=[]
-  globalThis.wx={createInnerAudioContext(){
-    const audio={onEnded(fn){this.end=fn},onError(){},onStop(){},play(){},destroy(){}}
-    tracks.push(audio)
-    return audio
-  }}
+  const result=scoreWinningHand({concealedTiles:['1m','1m','2m','2m','4m','4m','5m','5m','7m','7m','east','east','red','red'],winTile:'red'})
+  const tracks=[],selectors=[]
+  const rect=(left,top)=>({left,top,width:20,height:30})
+  globalThis.wx={createSelectorQuery(){return {in(){return this},select(s){selectors.push(s);return this},boundingClientRect(){return this},
+    exec(done){done([rect(360,100),rect(600,40),rect(480,230)])}}},
+    createInnerAudioContext(){
+      const audio={onPlay(fn){this.begin=fn},onEnded(fn){this.end=fn},onError(fn){this.fail=fn},play(){},destroy(){}}
+      tracks.push(audio);return audio
+    }}
   t.after(()=>{delete globalThis.wx})
-  const p={...page,active:true,g:{viewSeat:1,results:[{seat:0,result}]},data:{sound:true,effectsVolume:70}}
-  p.playWin({callCue:'self-draw'},0)
-  tracks[0].end()
-  assert.equal(tracks[1]?.src,'/assets/win-voice/dylan/seven-pairs.mp3')
+  const p={...page,active:true,g:{round:1,eventNumber:3,event:{fromDiscard:true},names:['我','下家','对家','上家'],viewSeat:1,results:[{seat:0,source:2,tile:'red',result}]},
+    data:{sheet:'winReveal',sound:true,effectsVolume:70},setData(v,done){Object.assign(this.data,v);done?.()}}
+  p.playWin({callCue:'discard-win'},0)
+  assert.ok(selectors.includes('.river-2 .losing-piece'))
+  assert.ok(selectors.includes('.hand .winning-piece'))
+  assert.match(p.data.winFlights[0].style,/--dx:-120px/)
+  assert.match(tracks[0].src,/dylan\/discard-win.mp3$/)
+  tracks[0].begin();tracks[0].end()
+  assert.equal(tracks.length,1)
+  p.winTileLanded({currentTarget:{dataset:{seat:0}}})
+  assert.equal(tracks.length,2)
+  assert.match(tracks[1].src,/dylan\/seven-pairs.mp3$/)
+  assert.ok(!p.data.winPattern)
+  tracks[1].begin()
+  assert.equal(p.data.winPattern.label,'七对')
   tracks[1].end()
-  assert.equal(tracks[2]?.src,'/assets/win-voice/dylan/half-flush.mp3')
+  tracks[2].begin()
+  assert.equal(p.data.winPattern.label,'混一色')
+  assert.match(tracks[2].src,/dylan\/half-flush.mp3$/)
+  p.cancelWinShow()
   tracks[2].end()
+  assert.equal(p.data.winPattern,null)
   assert.equal(tracks.length,3)
-  p.playWin({callCue:'self-draw'},0)
-  p.stopVoice()
-  tracks[3].end()
-  assert.equal(tracks.length,4)
+})
+
+test('静音多响等到所有胡牌落定，再用中央文字逐家报型',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {WinPresentation}=require('../miniprogram/mahjong/pages/table/win-presentation')
+  const rect={left:50,top:60,width:20,height:30}
+  const wx={createSelectorQuery(){return {in(){return this},select(){return this},boundingClientRect(){return this},
+    exec(done){done([rect,rect,rect,rect])}}}}
+  const p={...page,g:{event:{fromDiscard:true},names:['我','下家','对家','上家'],
+    results:[0,2].map(seat=>({seat,source:3,tile:'red',result:{qualifications:[{code:'half-flush',label:'混一色'}]}}))},
+    data:{winStage:'claim',sheet:'winReveal',sound:false},setData(v,done){Object.assign(this.data,v);done?.()}}
+  p.winShow=new WinPresentation(p,wx)
+  p.winShow.start('discard-win')
+  t.mock.timers.tick(1)
+  p.winShow.landed(2)
+  assert.equal(p.data.winStage,'claim')
+  p.winShow.landed(0)
+  assert.equal(p.data.winPattern.name,'我')
+  t.mock.timers.tick(1200)
+  assert.equal(p.data.winPattern.name,'对家')
+  t.mock.timers.tick(1200)
+  assert.equal(p.winShow,null)
 })
 
 test('真人只能设置自己的房间报牌声，重进保留，离桌后机器人恢复座位音色', async t => {

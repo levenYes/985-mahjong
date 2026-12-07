@@ -1,3 +1,4 @@
+const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel } = require('./round-bills')
 const { waitHint } = require('../../engine/wait-hint')
@@ -296,6 +297,7 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    this.cancelWinShow()
     this.winPrompt = null
     this.clearMeldWarnings()
     clearTimeout(this.emoteTimer)
@@ -514,6 +516,7 @@ Page({
       })
       if (nextWait) {
         if (!this.data.nextSeatWait) {
+          this.cancelWinShow()
           this.stopVoice()
           clearTimeout(this.maRevealTimer)
           this.clearExchangeFeedback()
@@ -531,6 +534,7 @@ Page({
     }
     const previous = this.g, g = room.game
     if (!previous || g.round!==previous.round) {
+      this.cancelWinShow()
       this.stopVoice()
       clearTimeout(this.maRevealTimer)
       this.picks=[]
@@ -997,12 +1001,15 @@ Page({
     if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = firstWin ? 'winReveal' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent
-    this.setData(output, () => { if (newEvent) this.animateDiscard(g) })
-    if (output.sheet === 'winReveal') this.scheduleMaReveal()
-    if (newEvent && g.event.voice && this.data.sound) {
-      if (summary && g.event.voice === 'win') this.playWin(summary, firstWin.seat)
-      else this.play(g.event.voice, g.event.seat)
-    }
+    const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
+    if (perform) output.winStage='claim'
+    this.setData(output, () => {
+      if (newEvent) this.animateDiscard(g)
+      if (perform && this.active && this.data.sheet==='winReveal' && this.g.round===g.round) this.playWin(summary)
+    })
+    if (!perform && output.sheet==='winReveal') this.scheduleMaReveal()
+    if (newEvent && g.event.voice && g.event.voice!=='win' && this.data.sound)
+      this.play(g.event.voice, g.event.seat)
     this.lastEvent = g.eventNumber
   },
   animateDiscard(g) {
@@ -1031,15 +1038,25 @@ Page({
     const roomSeat = (viewer + seat) % 4
     return (this.seatSpeakers && this.seatSpeakers[roomSeat]) || (roomSeat % 2 ? 'dylan' : 'serena')
   },
-  playWin(summary, seat) {
+  playWin(summary) {
+    this.winShow?.stop()
     this.stopVoice()
-    for (const winner of this.g.results) {
-      const speaker = this.speakerAt(winner.seat)
-      for (const pattern of winner.result.qualifications) {
-        this.queuedAnnouncements.push('/assets/win-voice/' + speaker + '/' + pattern.code + '.mp3')
-      }
-    }
-    this.play(summary.callCue, seat)
+    this.clearQuickPhrases()
+    this.stopSocialAudio()
+    clearTimeout(this.maRevealTimer)
+    const show = new WinPresentation(this, wx)
+    this.winShow = show
+    this.setData({winStage:'claim',winFlights:[],winPattern:null,winFallback:false},()=>{
+      if (this.winShow===show) show.start(summary.callCue)
+    })
+  },
+  winTileLanded(e) {
+    this.winShow?.landed(Number(e.currentTarget.dataset.seat))
+  },
+  cancelWinShow() {
+    this.winShow?.stop()
+    this.winShow=null
+    if (this.data.winStage) this.setData({winStage:'',winFlights:[],winPattern:null,winFallback:false})
   },
   play(voice, seat = 0) {
     const win = voice==='win' || voice==='discard-win' || voice==='self-draw'
@@ -1109,7 +1126,7 @@ Page({
     if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
     this.setData({[channel]:value})
     if (channel==='musicVolume') this.syncMusic()
-    else for (const audio of [this.audio,this.countAudio,this.diceAudio,...(this.socialAudio || [])]) {
+    else for (const audio of [this.audio,this.winShow?.audio,this.countAudio,this.diceAudio,...(this.socialAudio || [])]) {
       if (audio) audio.volume=value/100
     }
     if (e.type==='change') {
@@ -1205,6 +1222,7 @@ Page({
     clearTimeout(this.maRevealTimer)
     const i = Math.max(0,Math.min(this.frames.length-1,index))
     const g = this.frames[i], previous = this.frames[i-1], e = g.event
+    this.cancelWinShow()
     if (this.g?.phase==='ended' && i!==this.data.replayIndex) this.stopVoice()
     const exchanged = previous && previous.phase==='exchange' && g.phase!=='exchange'
     let caption = g.names[e.seat] + e.text
@@ -1219,7 +1237,7 @@ Page({
       canJumpForward: marks.some(mark => mark.index > i),
       discardFlight:[],sheet:g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
     this.render()
-    if (this.data.playing && this.data.sound && this.data.winReveal && previous?.phase!=='ended') {
+    if (this.data.playing && this.data.winReveal && previous?.phase!=='ended') {
       this.playWin(this.data.winReveal, g.results[0].seat)
     }
     this.scheduleMaReveal()
@@ -1275,12 +1293,13 @@ Page({
     this.setData({sheet:'meldRisk', riskSeat:seat})
   },
   showSheet(e) {
+    this.cancelWinShow()
     if (this.replayRound) this.pauseReplay()
     this.setData({ sheet: e.currentTarget.dataset.sheet })
   },
   scheduleMaReveal() {
     clearTimeout(this.maRevealTimer)
-    if (!this.active) return
+    if (!this.active || this.winShow || this.data.winStage) return
     if (this.data.sheet === 'maReveal') {
       this.maRevealTimer = setTimeout(() => this.openMaResult(), 1800)
     } else if (this.data.sheet === 'winReveal') {
@@ -1325,6 +1344,7 @@ Page({
     }
   },
   closeSheet() {
+    this.cancelWinShow()
     this.setData({ sheet: '', winnerAnchor: '' })
     this.schedule()
   },

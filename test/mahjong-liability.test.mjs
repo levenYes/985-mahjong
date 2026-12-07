@@ -104,3 +104,78 @@ for(const chain of ['direct','concealedKan','addedKan'])test('明杠补牌追溯
   assert.equal(g.kongPayments.length,chain==='direct'?1:2)
   assert.equal(g.players.reduce((s,p)=>s+p.score,0),0)
 })
+
+function honorCall(first, second, third, hand, kind='pon', firstKind='pon') {
+  const g=board(), p=g.players[0]
+  p.melds=[{kind:firstKind,tile:first},{kind:'pon',tile:second}]
+  p.hand=[third,third,...(kind==='openKan'?[third]:[]),...hand]
+  g.players[1].hand=['1p',third]
+  g.drawn=third
+  game.takeTurn(g,{kind:'discard',tile:third})
+  answer(g,0,kind)
+  assert.equal(p.melds.at(-1).tile,third)
+  return g
+}
+
+function finishHonorWin(g,hand,winTile,self=true) {
+  g.phase='turn'
+  g.turn=self?0:2
+  g.players[0].hand=hand
+  g.players[0].missedFan=0
+  g.drawn=winTile
+  if(self) game.takeTurn(g,{kind:'win'})
+  else {
+    g.players[2].hand=['2p',winTile]
+    game.takeTurn(g,{kind:'discard',tile:winTile})
+    answer(g,0,'win')
+  }
+  return g.results[0]
+}
+
+for (const [reason,first,second,third,rest,draw] of [
+  ['fourWinds','east','south','west',['north','north','1m','2m','3m'],'3m'],
+  ['fourWinds','east','south','west',['north','north','north','3m','3m'],'3m'],
+  ['threeDragons','red','green','white',['1m','2m','3m','4p','4p'],'4p'],
+]) test('第三种碰牌后的自摸优先包三份 '+reason+' '+rest.join(','),()=>{
+  const g=honorCall(first,second,third,rest)
+  const saved=JSON.parse(JSON.stringify(g))
+  saved.players[0].fourthSetPayer=2
+  saved.rinshan=true
+  saved.openKanPayer=3
+  const win=finishHonorWin(saved,rest,draw)
+  assert.deepEqual(win.liability,{reason,payer:1})
+  assert.deepEqual(win.payers,[1])
+  assert.equal(win.result.totalIncome,3*win.result.pointsPerPayer)
+  assert.match(bills.winPaymentLabel(win,['甲','乙','丙','丁']),/乙包付三份/)
+})
+
+test('第三种风牌之后普通自摸未成四喜，以及四喜普通点炮',()=>{
+  let g=honorCall('east','south','west',['1m','2m','3m','4p','4p'])
+  const normal=finishHonorWin(g,['1m','2m','3m','4p','4p'],'4p')
+  assert.equal(normal.liability,undefined)
+  g=honorCall('east','south','west',['north','north','1m','2m','3m'])
+  const ron=finishHonorWin(g,['north','north','1m','2m'],'3m',false)
+  assert.equal(ron.liability,undefined)
+  assert.deepEqual(ron.payers,[2])
+})
+
+test('暗杠风刻不算已碰的风牌，碰后加杠仍算原来的碰',()=>{
+  for (const firstKind of ['concealedKan','addedKan']) {
+    const rest=['north','north','1m','2m','3m']
+    const g=honorCall('east','south','west',rest,'pon',firstKind)
+    assert.equal(finishHonorWin(g,rest,'3m').liability?.payer,firstKind==='addedKan'?1:undefined)
+  }
+})
+
+test('第三种直接明杠也记供牌人，第四种风的供牌人不能覆盖第三种',()=>{
+  const g=honorCall('east','south','west',['north','north','5m','2m'],'openKan')
+  g.rinshan=false
+  g.phase='turn';g.turn=2
+  g.players[0].hand=['north','north','5m','2m']
+  g.players[2].hand=['1p','north'];g.drawn='north'
+  game.takeTurn(g,{kind:'discard',tile:'north'})
+  answer(g,0,'pon')
+  game.takeTurn(g,{kind:'discard',tile:'2m'});answer(g,-1,'pass')
+  assert.equal(g.players[0].fourthSetPayer,2)
+  assert.deepEqual(laterWin(g).liability,{payer:1,reason:'fourWinds'})
+})

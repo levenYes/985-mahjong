@@ -1,5 +1,5 @@
 const { forEachMaTransfer } = require('../../engine/ma-payments')
-const liabilityNames = {rob:'抢杠', rinshan:'杠爆', fourthSet:'第四副满六番'}
+const liabilityNames = {rob:'抢杠', rinshan:'杠爆', fourthSet:'第四副满六番', fourWinds:'四喜包牌', threeDragons:'三元包牌'}
 
 function nominalWinPayers(win) {
   return win.source === null ? [0,1,2,3].filter(seat => seat !== win.seat) : [win.source]

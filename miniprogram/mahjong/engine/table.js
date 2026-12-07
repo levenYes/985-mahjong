@@ -341,8 +341,23 @@ function recordFourthSetLiability(g, player, payer) {
   if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer
 }
 
-function winLiability(g, player, source) {
+const windTiles = ['east', 'south', 'west', 'north']
+const dragonTiles = ['red', 'green', 'white']
+
+function recordHonorCall(player, tile, payer) {
+  const family = windTiles.includes(tile) ? windTiles : dragonTiles.includes(tile) ? dragonTiles : null
+  if (!family) return
+  const called = player.melds.filter(m => m.kind !== 'concealedKan' && family.includes(m.tile))
+  if (called.length === 3) player.honorLiability = {payer, reason:family === windTiles ? 'fourWinds' : 'threeDragons'}
+}
+
+function winLiability(g, player, source, result) {
   if (source !== null) return g.phase === 'rob' ? {payer:source, reason:'rob'} : null
+  const honor = player.honorLiability
+  if (honor) {
+    const codes = honor.reason === 'fourWinds' ? ['big-four-winds', 'small-four-winds'] : ['big-three-dragons']
+    if (result.qualifications.some(q => codes.includes(q.code))) return honor
+  }
   if (g.rinshan && Number.isInteger(g.openKanPayer)) return {payer:g.openKanPayer, reason:'rinshan'}
   if (Number.isInteger(player.fourthSetPayer)) return {payer:player.fourthSetPayer, reason:'fourthSet'}
   return null
@@ -360,7 +375,7 @@ function settle(g, winners, source, tile) {
     const extra = g.wall.splice(g.wall.length - available, available).reverse()
     const result = score(g, seat, tile, source, extra, lastDraw)
     if (!result.legal) throw Error('胡牌资格无效')
-    const liability = winLiability(g, p, source)
+    const liability = winLiability(g, p, source, result)
     const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer)
     if (liability) bill.liability = liability
     bill.payers = bill.payers.filter(from => {
@@ -502,6 +517,7 @@ function resolve(g) {
       const fourthSet = p.hand.length === 4 && p.melds.length === 3
       p.hand = without(p.hand, tile, pon ? 2 : 3)
       p.melds.push({ tile, kind: claim.choice })
+      recordHonorCall(p, tile, source)
       p.passedDiscards = []
       g.players[source].river.pop()
       g.turn = claim.seat

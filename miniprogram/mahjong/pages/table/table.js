@@ -4,7 +4,7 @@ const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
-const {expressions, interactions} = require('../../emotes')
+const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
   tileFromIndex,
@@ -168,6 +168,8 @@ Page({
     effectsVolume: 100,
     riichiNotice: '',
     emoteEffects: [],
+    quickPhrases,
+    quickBubble: null,
   },
   updateWatchInfo(info) {
     if (!info) return
@@ -294,6 +296,8 @@ Page({
   onHide() {
     this.winPrompt = null
     clearTimeout(this.emoteTimer)
+    this.clearQuickPhrases()
+    this.stopSocialAudio()
     this.setData({emoteEffects:[], ...(this.data.sheet==='emotes' ? {sheet:''} : {})})
     if (this.watchMode) {
       this.watchGeneration++
@@ -345,8 +349,11 @@ Page({
     if (this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
     const target = Number(e.currentTarget.dataset.seat)
     if (!this.g?.names[target]) return
-    this.setData({sheet:'emotes', emoteTarget:target, emoteName:this.g.names[target],
+    this.setData({sheet:'emotes', emoteTab:'expressions', emoteTarget:target, emoteName:this.g.names[target],
       emoteOptions:target===0 ? expressions : interactions})
+  },
+  selectEmoteTab(e) {
+    if (this.data.sheet==='emotes' && this.data.emoteTarget===0) this.setData({emoteTab:e.currentTarget.dataset.tab})
   },
   async sendEmote(e) {
     if (this.data.sheet!=='emotes' || this.emoteSending || this.watchMode || this.replayRound) return
@@ -366,11 +373,21 @@ Page({
     const fresh = events.filter(e=>e.id>this.emoteAfter && e.round===this.g?.round)
     this.emoteAfter = Math.max(this.emoteAfter,...events.map(e=>e.id))
     if (!fresh.length || this.g.phase==='ended' || this.data.nextSeatWait) return
+    const animated = []
+    for (const event of fresh) {
+      const phrase = event.from===event.to && quickPhrases.find(item=>item.kind===event.kind)
+      if (phrase) {
+        if (!this.phraseQueue) this.phraseQueue=[]
+        this.phraseQueue.push({...phrase,seat:event.from,round:event.round,received:Date.now()})
+      } else animated.push(event)
+    }
+    if (this.phraseQueue?.length && !this.phraseTimer) this.nextQuickPhrase()
+    if (!animated.length) return
     wx.createSelectorQuery().in(this).selectAll('.avatar').boundingClientRect(rects=>{
       if (!this.active || this.g?.round!==fresh[0].round || this.g.phase==='ended' || rects?.length!==4) return
       const effects = []
       const now = Date.now()
-      for (const event of fresh) {
+      for (const event of animated) {
         const option = (event.from===event.to ? expressions : interactions).find(o=>o.kind===event.kind)
         const from = rects[event.from], to = rects[event.to]
         if (!option || !from || !to) continue
@@ -378,10 +395,52 @@ Page({
           particles:emoteMotion.particles[event.kind],style:emoteMotion.effectStyle(from,to)})
       }
       if (!effects.length) return
-      this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]})
+      this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
+        if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
+        for (const effect of effects) this.playSocialAudio('/assets/emotes/'+effect.kind+'.mp3')
+      })
       clearTimeout(this.emoteTimer)
       this.emoteTimer = setTimeout(()=>this.setData({emoteEffects:[]}),emoteMotion.duration)
     }).exec()
+  },
+  nextQuickPhrase() {
+    this.phraseTimer=null
+    const now=Date.now()
+    this.phraseQueue=this.phraseQueue.filter(p=>p.round===this.g?.round && now-p.received<8000)
+    const phrase=this.phraseQueue.shift()
+    if (!this.active || this.g?.phase==='ended' || !phrase) {
+      this.clearQuickPhrases()
+      return
+    }
+    this.setData({quickBubble:phrase},()=>{
+      if (this.data.quickBubble?.kind===phrase.kind && this.data.quickBubble?.seat===phrase.seat)
+        this.playSocialAudio('/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3')
+    })
+    this.phraseTimer=setTimeout(()=>this.nextQuickPhrase(),2200)
+  },
+  clearQuickPhrases() {
+    clearTimeout(this.phraseTimer)
+    this.phraseTimer=null
+    this.phraseQueue=[]
+    if (this.data.quickBubble) this.setData({quickBubble:null})
+  },
+  playSocialAudio(src) {
+    if (!this.active || !this.data.sound || !this.data.effectsVolume) return
+    if (!this.socialAudio) this.socialAudio=new Set()
+    const audio=wx.createInnerAudioContext()
+    this.socialAudio.add(audio)
+    const finish=()=>{if (this.socialAudio.delete(audio)) audio.destroy()}
+    audio.onEnded(finish)
+    audio.onError(finish)
+    audio.volume=this.data.effectsVolume/100
+    audio.src=src
+    audio.play()
+  },
+  stopSocialAudio() {
+    for (const audio of this.socialAudio || []) {
+      this.socialAudio.delete(audio)
+      audio.destroy()
+    }
   },
   problem(error) {
     if (!this.active || this.leftRoom) return
@@ -426,6 +485,10 @@ Page({
     this.updateWatchInfo(room.watchInfo)
     this.seatSpeakers=room.seats.map((s,i)=>s.speaker || (i%2 ? 'dylan' : 'serena'))
     this.setData({mySpeaker:this.seatSpeakers[self]})
+    if (this.g && (room.game?.round!==this.g.round || (room.game.phase==='ended' && this.g.phase!=='ended'))) {
+      this.clearQuickPhrases()
+      this.stopSocialAudio()
+    }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
     if (!room.game || nextWait) {
       const waitSeats=room.seats.map((_,position)=>{
@@ -1000,7 +1063,7 @@ Page({
     if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
     this.setData({[channel]:value})
     if (channel==='musicVolume') this.syncMusic()
-    else for (const audio of [this.audio,this.countAudio,this.diceAudio]) {
+    else for (const audio of [this.audio,this.countAudio,this.diceAudio,...(this.socialAudio || [])]) {
       if (audio) audio.volume=value/100
     }
     if (e.type==='change') {
@@ -1016,7 +1079,7 @@ Page({
     } catch (_) {}
     this.syncMusic()
     if (sound) this.play('draw')
-    else { this.stopDice(); this.stopCountVoice(); this.stopVoice() }
+    else { this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
   },
   confirmPassWin(submit) {
     if (!this.g.options.some(option => option.kind === 'win')) return submit()

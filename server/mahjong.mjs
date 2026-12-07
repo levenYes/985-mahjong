@@ -257,7 +257,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     if (action==='mjemote') {
       if (!g || g.round!==body.round || g.phase==='ended') fail('这一局已结束',409)
       const {target,kind} = body
-      const menu = target===0 ? emoteMenu.expressions : emoteMenu.interactions
+      const menu = target===0 ? [...emoteMenu.expressions,...emoteMenu.quickPhrases] : emoteMenu.interactions
       if (!seats.includes(target) || !menu.some(item=>item.kind===kind)) fail('请选择有效的表情')
       const recent = (r.emotes || []).filter(event=>now-event.at<4000)
       if (recent.some(event=>event.from===self && now-event.at<1500)) fail('表情发得太快了',429)

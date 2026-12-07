@@ -186,6 +186,7 @@
               <image src="/mahjong/assets/portraits/{{player.seat}}.jpg"/>
               <text wx:if="{{sheet==='winReveal' && player.resultRole}}" class="seat-call {{player.winner?'seat-call-win':'seat-call-source'}}">{{player.resultRole}}</text>
               <text class="wind">{{player.wind}}</text>
+              <text wx:if="{{quickBubble && quickBubble.seat===player.seat}}" class="quick-bubble quick-seat-{{player.seat}}" aria-live="polite">{{quickBubble.label}}</text>
             </view>
             <view wx:if="{{player.riichi}}" class="riichi-marker" aria-label="{{player.name}}已立直">
               <view class="riichi-stick" aria-hidden="true"></view>
@@ -307,8 +308,17 @@
   </view>
   <view wx:if="{{sheet==='emotes'}}" class="shade emote-shade" bindtap="closeSheet">
     <view class="sheet emote-sheet" catchtap="noop">
-      <view class="sheet-head"><text>{{emoteTarget===0?'我的表情':'给'+emoteName+'发互动'}}</text><view bindtap="closeSheet">关闭</view></view>
-      <view class="emote-options">
+      <view class="sheet-head">
+        <view wx:if="{{emoteTarget===0}}" class="social-tabs">
+          <button data-tab="expressions" bindtap="selectEmoteTab" class="{{emoteTab==='expressions'?'social-selected':''}}">我的表情</button>
+          <button data-tab="phrases" bindtap="selectEmoteTab" class="{{emoteTab==='phrases'?'social-selected':''}}">快捷语音</button>
+        </view>
+        <text wx:else>给{{emoteName}}发互动</text><view bindtap="closeSheet">关闭</view>
+      </view>
+      <view wx:if="{{emoteTab==='phrases' && emoteTarget===0}}" class="phrase-options">
+        <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote">{{item.label}}</button>
+      </view>
+      <view wx:else class="emote-options">
         <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote" aria-label="{{item.label}}">
           <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
         </button>

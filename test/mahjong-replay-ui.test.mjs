@@ -898,7 +898,10 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   const rects=[{left:10,top:200},{left:450,top:100},{left:300,top:10},{left:10,top:100}]
     .map(point=>({...point,width:40,height:40}))
   const screens=devices.map(d=>{
-    const wx={getStorageSync:()=>'', createSelectorQuery:()=>({
+    const played=[]
+    const wx={createInnerAudioContext:()=>({
+      onEnded(){},onError(){},destroy(){},play(){played.push(this.src)},
+    }), getStorageSync:()=>'', createSelectorQuery:()=>({
       in(){return this},select(){return this},selectAll(){return this},
       boundingClientRect(cb){this.cb=cb;return this},exec(cb){this.cb?.(rects);cb?.([null,null])},
     })}
@@ -907,7 +910,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     screen.page.active=true
     screen.page.schedule=()=>{}
     t.after(()=>screen.page.onHide())
-    return screen
+    return {...screen,played}
   })
   const [a,b]=screens
   await Promise.all(screens.map(s=>s.page.refresh()))
@@ -918,6 +921,9 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(b.page.data.emoteEffects[0].travel,false)
   assert.match(b.page.data.emoteEffects[0].style,/left:30px;top:120px/)
   assert.ok(b.find(b.draw(),'class','emote-glyph glyph-clap'))
+  assert.deepEqual(b.played,['/assets/emotes/clap.mp3'])
+  await b.page.refresh()
+  assert.equal(b.played.length,1)
   await b.use('openEmotes',{match:{'data-seat':3}})
   assert.equal(b.page.data.emoteName,b.page.g.names[3])
   assert.equal(b.page.data.emoteOptions.length,4)
@@ -932,5 +938,15 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await b.use('sendEmote',{match:{'data-kind':'bomb'}})
   await a.page.refresh()
   assert.ok(a.find(a.draw(),'class','bomb-flash'))
+  assert.equal(a.played.at(-1),'/assets/emotes/bomb.mp3')
   assert.ok(a.find(a.draw(),'class','bomb-smoke smoke-left'))
+  h.advance(1600)
+  await b.use('openEmotes',{match:{'data-seat':0}})
+  await b.use('selectEmoteTab',{match:{'data-tab':'phrases'}})
+  await b.use('sendEmote',{match:{'data-kind':'nice-hand'}})
+  await a.page.refresh()
+  assert.equal(a.page.data.quickBubble.seat,1)
+  assert.equal(a.page.data.quickBubble.label,'牌有这么好吗？')
+  assert.ok(a.find(a.draw(),'class','quick-bubble quick-seat-1'))
+  assert.equal(a.played.at(-1),'/assets/quick-voice/dylan/nice-hand.mp3')
 })

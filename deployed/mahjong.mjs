@@ -38,7 +38,15 @@ var require_emotes = __commonJS({
       { kind: "egg", label: "\u6254\u9E21\u86CB", icon: "\u{1F95A}" },
       { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" }
     ];
-    module.exports = { expressions, interactions };
+    var quickPhrases = [
+      { kind: "hurry", label: "\u5FEB\u70B9\u554A\uFF01" },
+      { kind: "nice-hand", label: "\u724C\u6709\u8FD9\u4E48\u597D\u5417\uFF1F" },
+      { kind: "lucky-draw", label: "\u8BA9\u6211\u6478\u5F20\u597D\u724C\u561B\uFF01" },
+      { kind: "thinking", label: "\u522B\u6025\uFF0C\u6211\u518D\u60F3\u60F3\u3002" },
+      { kind: "thank-you", label: "\u8FD9\u5F20\u6211\u5C31\u7B11\u7EB3\u5566\uFF01" },
+      { kind: "one-away", label: "\u54CE\u5440\uFF0C\u5C31\u5DEE\u4E00\u5F20\uFF01" }
+    ];
+    module.exports = { expressions, interactions, quickPhrases };
   }
 });
 
@@ -2580,7 +2588,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     if (action === "mjemote") {
       if (!g || g.round !== body.round || g.phase === "ended") fail("\u8FD9\u4E00\u5C40\u5DF2\u7ED3\u675F", 409);
       const { target, kind } = body;
-      const menu = target === 0 ? import_emotes.default.expressions : import_emotes.default.interactions;
+      const menu = target === 0 ? [...import_emotes.default.expressions, ...import_emotes.default.quickPhrases] : import_emotes.default.interactions;
       if (!seats.includes(target) || !menu.some((item) => item.kind === kind)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u8868\u60C5");
       const recent = (r.emotes || []).filter((event) => now - event.at < 4e3);
       if (recent.some((event) => event.from === self && now - event.at < 1500)) fail("\u8868\u60C5\u53D1\u5F97\u592A\u5FEB\u4E86", 429);

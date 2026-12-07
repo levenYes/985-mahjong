@@ -2416,6 +2416,7 @@ function board(room, self, recording = false) {
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
+        ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
         score: p.score,
         river: p.river,
         riichi: p.riichi,
@@ -2605,6 +2606,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       run("DELETE FROM mahjong_members WHERE person=?", me.id);
       if (g && g.phase !== "ended") run("DELETE FROM mahjong_frames WHERE room=? AND round=? AND person=?", id, g.round, me.id);
       if (matchFinished(r) && !r.finalNames) r.finalNames = seats.map((i) => seatName(r, i));
+      for (const player of g?.players || []) {
+        const liability = player.honorLiability;
+        if (liability?.payer === self) liability.payerName = seatName(r, self);
+      }
       r.people[self] = null;
       if (!r.people.some(Boolean)) {
         run("DELETE FROM mahjong_rooms WHERE id=?", id);

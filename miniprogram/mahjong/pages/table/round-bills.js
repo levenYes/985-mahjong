@@ -7,7 +7,7 @@ function nominalWinPayers(win) {
 
 function winPaymentLabel(win, names) {
   if (win.liability) {
-    const who = names[win.liability.payer]
+    const who = win.liability.payerName || names[win.liability.payer]
     const reason = liabilityNames[win.liability.reason]
     return win.payers.length ? reason+'，'+who+'包付三份，共 '+win.result.totalIncome+' 分'
       : reason+'，'+who+'国士听牌，免胡分和包牌码'

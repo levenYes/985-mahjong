@@ -4,7 +4,7 @@ const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
-const {newMeldWarnings, activeMeldWarning} = require('./meld-warnings')
+const {newMeldWarnings, activeMeldWarning, assignedHonorPayer} = require('./meld-warnings')
 const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
@@ -774,6 +774,7 @@ Page({
       earlierMatches: selectedRiverTile ? player.river.slice(0,-18).filter(tile=>tile===selectedRiverTile).length : 0,
       seat: i,
       warning: activeMeldWarning(g, i),
+      honorPayer: assignedHonorPayer(g, i),
       name: g.names[i],
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
@@ -857,7 +858,7 @@ Page({
       handDora: seatDora[0],
       readyHint,
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
-      ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning ? {sheet:''} : {}),
+      ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer ? {sheet:''} : {}),
       round: g.round,
       roundLimit:g.roundLimit || 0,
       minDealerMa:g.minDealerMa ?? defaultMinDealerMa,
@@ -1268,7 +1269,8 @@ Page({
   openSettings() { this.setData({sheet:'settings'}) },
   openMeldRisk(e) {
     const seat = Number(e.currentTarget.dataset.seat)
-    if (!this.data.players[seat]?.warning) return
+    const player = this.data.players[seat]
+    if (!player?.warning && !player?.honorPayer) return
     if (this.replayRound) this.pauseReplay()
     this.setData({sheet:'meldRisk', riskSeat:seat})
   },

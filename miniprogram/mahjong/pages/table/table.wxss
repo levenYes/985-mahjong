@@ -123,6 +123,8 @@ button.drawer-row {
   white-space:nowrap; font:bold clamp(10px,2.85vh,14px)/1.4 -apple-system,sans-serif;
 }
 .risk-badge::after { content:""; position:absolute; inset:-2px -3px -5px; }
+.payer-badge { border-color:#ffb795; background:#752f24; color:#fff0d9; max-width:14vw; }
+.payer-badge > text { white-space:normal; overflow-wrap:anywhere; line-height:1.2; text-align:center; }
 .risk-symbol { color:#ffd47b; }
 .sheet.risk-sheet { width:min(78vw,405px); border-top:3px solid #bd8739; }
 .risk-sheet .rule > text { color:#704817; }

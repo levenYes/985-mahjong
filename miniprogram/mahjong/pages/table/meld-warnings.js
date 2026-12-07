@@ -57,4 +57,23 @@ function activeMeldWarning(game, seat) {
   return details.length ? {label:details.map(row => row.label).join(' · '), details} : null
 }
 
-module.exports = {newMeldWarnings, activeMeldWarning}
+function assignedHonorPayer(game, seat) {
+  const ended = game.phase === 'ended'
+  const win = ended && game.results.find(result => result.seat === seat)
+  const liability = ended ? win?.liability : game.players[seat].honorLiability
+  if (!liability || !['fourWinds','threeDragons'].includes(liability.reason)) return null
+  const payer = liability.payer
+  if (!Number.isInteger(payer) || payer === seat || !game.names[payer]) return null
+  const winds = liability.reason === 'fourWinds'
+  const type = winds ? '四喜' : '三元'
+  const name = liability.payerName || game.names[payer]
+  const label = name + '包' + type
+  const text = ended
+    ? (win.payers.length ? '本局由' + name + '向' + game.names[seat] + '包付三份。'
+      : name + '国士听牌，本局免付。')
+    : name + '供了第三种' + (winds ? '风牌' : '三元牌') + '。若' + game.names[seat] +
+      '自摸' + (winds ? '大四喜或小四喜' : '大三元') + '，由' + name + '包三份。'
+  return {label, text}
+}
+
+module.exports = {newMeldWarnings, activeMeldWarning, assignedHonorPayer}

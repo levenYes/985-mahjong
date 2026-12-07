@@ -1062,7 +1062,7 @@ Page({
     audio.volume=volume
     audio.loop=true
     audio.onError(()=>{if (this.musicAudio===audio) this.stopMusic()})
-    audio.src='/assets/table-music.mp3'
+    audio.src='/assets/shenyang.m4a'
     audio.play()
   },
   adjustVolume(e) {

@@ -38,6 +38,7 @@
                 <view class="volume-label"><text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text></view>
                 <slider value="{{musicVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
                   aria-label="背景音乐音量" data-channel="musicVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
+                <text class="music-credit">Shenyang · Kevin MacLeod · CC BY 3.0</text>
               </view>
               <view class="drawer-volume">
                 <view class="volume-label"><text>音效</text><text class="drawer-value">{{effectsVolume}}%</text></view>

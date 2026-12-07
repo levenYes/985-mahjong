@@ -116,6 +116,21 @@ button.drawer-row {
   content:""; position:absolute; top:50%; left:50%; width:3px; height:3px;
   transform:translate(-50%,-50%); background:#b22e28; border-radius:50%;
 }
+.meld-warning {
+  position:absolute; z-index:6; top:13%; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; flex-direction:column; max-width:40%; padding:3px 14px 5px;
+  pointer-events:none; border-top:2px solid #efb566; border-radius:3px;
+  background:#672a20f2; color:#fff5d8; box-shadow:0 2px 6px #27171466;
+  animation:meld-warning-in .24s ease-out both;
+}
+.meld-warning-title { font:bold clamp(17px,5.6vh,29px)/1.18 "Kaiti SC","Songti SC",serif; }
+.meld-warning-seat { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:clamp(10px,2.9vh,15px); }
+@keyframes meld-warning-in {
+  from { opacity:0; transform:translate(-50%,-5px) scale(.93); }
+  to { opacity:1; transform:translate(-50%,0) scale(1); }
+}
+@media (prefers-reduced-motion:reduce) { .meld-warning { animation:none; } }
+
 .riichi-call {
   position:absolute; z-index:5; top:39%; left:26%; transform:translate(-50%,-50%); pointer-events:none;
   width:clamp(98px,16.4vw,172px); display:flex; flex-direction:column; align-items:center;

@@ -349,7 +349,7 @@ Page({
     if (this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
     const target = Number(e.currentTarget.dataset.seat)
     if (!this.g?.names[target]) return
-    this.setData({sheet:'emotes', emoteTab:'expressions', emoteTarget:target, emoteName:this.g.names[target],
+    this.setData({sheet:'emotes', emoteTab:target===0 ? 'phrases' : 'expressions', emoteTarget:target, emoteName:this.g.names[target],
       emoteOptions:target===0 ? expressions : interactions})
   },
   selectEmoteTab(e) {
@@ -392,7 +392,7 @@ Page({
         const from = rects[event.from], to = rects[event.to]
         if (!option || !from || !to) continue
         effects.push({...option,id:event.id,expires:now+emoteMotion.duration,travel:event.from!==event.to,
-          particles:emoteMotion.particles[event.kind],style:emoteMotion.effectStyle(from,to)})
+          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to)})
       }
       if (!effects.length) return
       this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{

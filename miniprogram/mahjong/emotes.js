@@ -2,6 +2,8 @@ const expressions = [
   {kind:'clap', label:'鼓掌', icon:'👏'},
   {kind:'giggle', label:'偷笑', icon:'🤭'},
   {kind:'sweat', label:'流汗', icon:'😅'},
+  {kind:'angry', label:'愤怒', icon:'😡'},
+  {kind:'speechless', label:'无语', icon:'😑'},
 ]
 const interactions = [
   {kind:'flower', label:'送花', icon:'🌹'},

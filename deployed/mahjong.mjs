@@ -30,7 +30,9 @@ var require_emotes = __commonJS({
     var expressions = [
       { kind: "clap", label: "\u9F13\u638C", icon: "\u{1F44F}" },
       { kind: "giggle", label: "\u5077\u7B11", icon: "\u{1F92D}" },
-      { kind: "sweat", label: "\u6D41\u6C57", icon: "\u{1F605}" }
+      { kind: "sweat", label: "\u6D41\u6C57", icon: "\u{1F605}" },
+      { kind: "angry", label: "\u6124\u6012", icon: "\u{1F621}" },
+      { kind: "speechless", label: "\u65E0\u8BED", icon: "\u{1F611}" }
     ];
     var interactions = [
       { kind: "flower", label: "\u9001\u82B1", icon: "\u{1F339}" },

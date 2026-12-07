@@ -3,6 +3,7 @@ const palettes = {
   clap:   {symbols:['✦','✧'], colors:['#ffd35a','#fff6b4'], reach:45},
   giggle: {symbols:['哈','♪'], colors:['#ffe88e','#ff9dc3'], reach:42},
   sweat:  {symbols:['💧','·'], colors:['#b3f9ff','#69dfff'], reach:40},
+  angry:  {symbols:['ϟ','✦'], colors:['#ff6845','#ffd169'], reach:48},
   flower: {symbols:['❀','♥','✦'], colors:['#ff668b','#ffa4b1','#ffe3a7'], reach:48},
   toast:  {symbols:['✧','●','✦'], colors:['#fff9bf','#ffc34d'], reach:46},
   egg:    {symbols:['●','◖','◗'], colors:['#ffbe33','#fff4cf'], reach:42},

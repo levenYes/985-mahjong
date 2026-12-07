@@ -172,7 +172,9 @@
           <text class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
           <text wx:if="{{item.kind==='bomb'}}" class="fuse-star">✦</text>
         </view>
-        <view class="emote-ring"></view>
+        <view wx:if="{{item.kind==='speechless'}}" class="quiet-dots"><view></view><view></view><view></view></view>
+        <view wx:else class="emote-ring"></view>
+        <view wx:if="{{item.kind==='angry'}}" class="anger-steam"><view></view><view></view></view>
         <block wx:if="{{item.kind==='bomb'}}">
           <view class="bomb-smoke smoke-left"></view><view class="bomb-smoke smoke-right"></view>
           <view class="bomb-flash"></view><text class="bomb-caption">嘭!</text>
@@ -311,8 +313,8 @@
     <view class="sheet emote-sheet" catchtap="noop">
       <view class="sheet-head">
         <view wx:if="{{emoteTarget===0}}" class="social-tabs">
-          <button data-tab="expressions" bindtap="selectEmoteTab" class="{{emoteTab==='expressions'?'social-selected':''}}">我的表情</button>
           <button data-tab="phrases" bindtap="selectEmoteTab" class="{{emoteTab==='phrases'?'social-selected':''}}">快捷语音</button>
+          <button data-tab="expressions" bindtap="selectEmoteTab" class="{{emoteTab==='expressions'?'social-selected':''}}">我的表情</button>
         </view>
         <text wx:else>给{{emoteName}}发互动</text><view bindtap="closeSheet">关闭</view>
       </view>

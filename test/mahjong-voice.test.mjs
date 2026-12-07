@@ -254,12 +254,12 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.ok(tracks.every(a=>a.destroyed))
 })
 
-test('七个音效和六句双声线素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
+test('九个音效和六句双声线素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
   for (const speaker of ['serena','dylan'])
     for (const p of quickPhrases) clips.push('/assets/quick-voice/'+speaker+'/'+p.kind+'.mp3')
-  assert.equal(clips.length,19)
+  assert.equal(clips.length,21)
   for (const clip of clips) assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)),clip)
   const tracks=[]
   globalThis.wx={createInnerAudioContext(){

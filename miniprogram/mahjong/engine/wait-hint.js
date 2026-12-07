@@ -1,0 +1,48 @@
+const { TILE_IDS, countsFromTiles, knownPhysicalCounts, tileLabel } = require('./tiles')
+const { calculateShanten } = require('./shanten')
+const { scoreWinningHand } = require('./scoring')
+
+function waitHint(g, selected, declaringRiichi) {
+  if (!['turn', 'response', 'rob'].includes(g.phase)) return null
+  const [self, ...others] = g.players
+  const base = self.hand.slice()
+  const readyLength = 13 - 3 * self.melds.length
+  let discard = ''
+  if (base.length === readyLength + 1) {
+    if (g.phase !== 'turn' || g.actor !== 0) return null
+    const index = selected >= 0 ? selected : g.drawn ? base.lastIndexOf(g.drawn) : -1
+    if (index < 0 || index >= base.length) return null
+    discard = base.splice(index, 1)[0]
+    if (declaringRiichi && !g.options.some(o => o.kind === 'riichi' && o.tile === discard)) return null
+  }
+  if (base.length !== readyLength || calculateShanten(countsFromTiles(base), self.melds.length) !== 0) return null
+
+  const held = knownPhysicalCounts({concealedTiles:base, melds:self.melds})
+  const seen = knownPhysicalCounts({
+    concealedTiles:self.hand, melds:self.melds, doraIndicators:g.indicators,
+    opponentDiscards:g.players.flatMap(p => p.river),
+    opponentMelds:others.flatMap(p => p.melds.filter(m => m.tile)),
+    publicTiles:g.phase === 'rob' && g.pending ? [g.pending.tile] : [],
+  })
+  const cards = []
+  let total = 0
+  for (const [index, tile] of TILE_IDS.entries()) {
+    if (held[index] >= 4) continue
+    const hand = {concealedTiles:base.concat(tile), winTile:tile, melds:self.melds, doraIndicators:g.indicators}
+    const context = {redDie:g.dice[0], whiteDie:g.dice[1], riichi:!!(self.riichi || declaringRiichi)}
+    const fanFor = winMethod => {
+      const result = scoreWinningHand({...hand, context:{...context, winMethod}})
+      return result.legal ? result.totalFan : 0
+    }
+    const selfDraw = fanFor('tsumo'), ron = fanFor('ron')
+    if (!selfDraw && !ron) continue
+    const fan = selfDraw === ron ? selfDraw + '番' :
+      [selfDraw && '自摸' + selfDraw + '番', ron && '点胡' + ron + '番'].filter(Boolean).join(' / ')
+    const remaining = Math.max(0, 4 - seen[index])
+    cards.push({tile, label:tileLabel(tile), fan, remaining})
+    total += remaining
+  }
+  return cards.length ? {cards, total, discard:discard && tileLabel(discard)} : null
+}
+
+module.exports = {waitHint}

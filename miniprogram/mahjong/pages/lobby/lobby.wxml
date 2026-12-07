@@ -1,0 +1,28 @@
+<view class="lobby">
+  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
+  <view class="panel">
+    <view class="heading">
+      <navigator class="back" open-type="navigateBack" aria-label="返回985记分">‹ 返回</navigator>
+      <text class="title">985麻将</text>
+      <button wx:if="{{loaded}}" class="history" bindtap="history">历史回放</button>
+    </view>
+    <view wx:if="{{room}}" class="room-actions">
+      <view><text class="label">麻将房间号</text><text class="number">{{room.number}}</text></view>
+      <view class="room-buttons"><button class="primary" bindtap="enter">回到牌桌</button><button class="quiet" bindtap="leave">退出房间</button></view>
+    </view>
+    <view wx:elif="{{loaded}}" class="actions">
+      <view class="create">
+        <text class="game">单人练习</text>
+        <text class="note">和三位机器人打完一局。</text>
+        <button class="primary" bindtap="solo" disabled="{{busy}}">和机器人打一局</button>
+      </view>
+      <view class="join">
+        <button class="friends" bindtap="create" disabled="{{busy}}">和朋友组桌</button>
+        <input type="number" maxlength="2" placeholder="输入两位房间号" value="{{number}}" bindinput="input" confirm-type="go" bindconfirm="join"/>
+        <view class="join-choices"><button class="join-button" bindtap="join" disabled="{{busy || number.length!==2}}">加入房间</button><button class="friends" bindtap="watch" disabled="{{busy || number.length!==2}}">申请观战</button></view>
+      </view>
+    </view>
+    <text wx:else class="empty">正在读取房间…</text>
+    <text wx:if="{{error}}" class="error">{{error}}</text>
+  </view>
+</view>

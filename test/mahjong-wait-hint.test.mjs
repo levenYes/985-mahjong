@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const require=createRequire(import.meta.url)
+const {waitHint}=require('../miniprogram/mahjong/engine/wait-hint')
+const {parseCompactTiles}=require('../miniprogram/mahjong/engine/tiles')
+
+function board(tiles) {
+  const players=Array.from({length:4},()=>({river:[],melds:[]}))
+  players[0].hand=parseCompactTiles(tiles)
+  return {players,phase:'turn',actor:1,indicators:[],dice:[2,3]}
+}
+test('七对听口只扣本手与明牌，同一张待打牌仍算已见',()=>{
+  const g=board('1122m 3344p 5566s E')
+  g.players[1].river=['east']
+  g.players[2].hand=['east']
+  g.players[3].melds=[{kind:'concealedKan'}]
+  g.indicators=['east']
+  const h=waitHint(g,-1,false)
+  assert.equal(h.total,1)
+  assert.deepEqual(h.cards.map(c=>c.tile),['east'])
+  assert.ok(h.cards[0].fan.includes('番'))
+  g.players[0].hand.push('east')
+  g.actor=0
+  assert.equal(waitHint(g,13,false).total,0)
+  assert.equal(waitHint(g,13,false).cards[0].remaining,0)
+})
+test('选中弃牌预览，排除换牌、结算以及无胡牌资格的普通完成形',()=>{
+  const g=board('123456m 123p 456s E')
+  assert.equal(waitHint(g,-1,false),null)
+  g.players[0].hand=parseCompactTiles('1122m 3344p 5566s E S')
+  g.actor=0
+  assert.equal(waitHint(g,-1,false),null)
+  assert.equal(waitHint(g,13,false).discard,'南')
+  assert.equal(waitHint(g,12,false).cards[0].tile,'south')
+  for(const phase of ['exchange','ended']){
+    g.phase=phase
+    assert.equal(waitHint(g,13,false),null)
+  }
+})
+
+test('两面听只显示有胡牌资格的一端，碰牌按三张计入已见',()=>{
+  const g=board('123678m 123p 23s EE')
+  g.players[2].melds=[{kind:'pon',tile:'1s'}]
+  const h=waitHint(g,-1,false)
+  assert.deepEqual(h.cards.map(c=>[c.tile,c.remaining]),[['1s',1]])
+  assert.equal(h.total,1)
+})

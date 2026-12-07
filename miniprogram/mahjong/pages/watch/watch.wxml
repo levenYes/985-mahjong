@@ -1,0 +1,16 @@
+<view class="lobby">
+  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
+  <view class="panel">
+    <view class="heading"><button class="back" bindtap="back">‹ 返回</button><text class="title">申请观战</text><text wx:if="{{number}}" class="watch-number">房间 {{number}}</text></view>
+    <view class="body">
+      <text class="label" wx:if="{{targets.length}}">选择要看的牌友</text>
+      <view class="targets">
+        <button wx:for="{{targets}}" wx:key="id" data-id="{{item.id}}" bindtap="choose" class="target {{target===item.id?'selected':''}}">{{item.name}}</button>
+      </view>
+      <text class="message" wx:if="{{message}}">{{message}}</text>
+      <text wx:if="{{status==='pending'}}" class="message">申请已发出，等牌友同意后进入牌桌</text>
+      <button wx:if="{{status==='pending'}}" class="quiet" bindtap="back">撤回申请</button>
+      <button wx:elif="{{targets.length}}" class="primary" bindtap="request" disabled="{{!target || busy}}">{{status==='active'?'进入观战':'申请看手牌'}}</button>
+    </view>
+  </view>
+</view>

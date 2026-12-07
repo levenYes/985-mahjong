@@ -1,0 +1,68 @@
+const api = require('../../room')
+Page({
+  data:{room:null, number:'', loaded:false, busy:false, error:''},
+  onShow() { this.active = true; this.refresh() },
+  onHide() { this.active = false; clearTimeout(this.timer) },
+  onUnload() { this.onHide() },
+  input(e) { this.setData({number:e.detail.value}) },
+  async refresh() {
+    clearTimeout(this.timer)
+    if (!this.active || this.reading || this.data.busy) return
+    this.reading = true
+    const previous = this.data.room
+    try {
+      const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version}) : await api.call('mjcurrent')
+      if (!this.active || this.data.busy || previous!==this.data.room) return
+      this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
+      if (!previous && result.room) this.enter()
+    } catch (e) {
+      if (this.active && !this.data.busy && previous===this.data.room) this.setData({loaded:true,error:e.message,...([403,404].includes(e.status)?{room:null}:{})})
+    } finally {
+      this.reading = false
+      if (this.active) this.timer = setTimeout(()=>this.refresh(),this.data.room ? 1300 : 4500)
+    }
+  },
+  async send(action, body) {
+    if (this.data.busy) return
+    this.setData({busy:true,error:''})
+    clearTimeout(this.timer)
+    try {
+      const result = await api.call(action,body)
+      if (this.active) {
+        this.setData({room:result.room})
+        if (result.room && (action==='mjjoin' || action==='mjsolo')) this.enter()
+      }
+    } catch (e) { if (this.active) this.setData({error:e.message}) }
+    finally {
+      this.setData({busy:false})
+      if (this.active) this.timer = setTimeout(()=>this.refresh(),1500)
+    }
+  },
+  solo() { return this.send('mjsolo',{}) },
+  create() {
+    if (this.entering || this.data.busy || this.data.room) return
+    this.entering=true
+    wx.navigateTo({
+      url:'/mahjong/pages/setup/setup',
+      events:{roomCreated:room=>this.setData({room})},
+      fail:e=>this.setData({error:e.errMsg || '无法打开开房设置'}),
+      complete:()=>{this.entering=false},
+    })
+  },
+  watch() { wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+encodeURIComponent(this.data.number)}) },
+  join() { return this.send('mjjoin',{number:this.data.number}) },
+  enter() {
+    if (!this.entering && this.data.room) {
+      this.entering = true
+      wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.data.room.id,complete:()=>{this.entering=false}})
+    }
+  },
+  leave() {
+    const r=this.data.room
+    wx.showModal({title:'退出麻将房间？',content:r.started?'退出后，你的座位将交给机器人。':'座位将留给其他牌友。',confirmText:'退出',
+      success:res=>{if(res.confirm) this.send('mjleave',{id:r.id})}})
+  },
+  history() {
+    wx.navigateTo({url:'/mahjong/pages/history/history'})
+  }
+})

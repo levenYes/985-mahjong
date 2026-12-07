@@ -1,0 +1,23 @@
+{
+  "pages": [
+    "pages/table/table"
+  ],
+  "window": {
+    "navigationBarTitleText": "985记分",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#ffffff"
+  },
+  "subPackages": [
+    {
+      "root": "mahjong",
+      "pages": [
+        "pages/lobby/lobby",
+        "pages/watch/watch",
+        "pages/setup/setup",
+        "pages/history/history",
+        "pages/table/table"
+      ]
+    }
+  ]
+}

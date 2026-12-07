@@ -1,0 +1,412 @@
+const { api } = require('../../config')
+const local = {
+  profile: 'score985-cloud-profile-v1', room: 'score985-cloud-code-v1',
+  create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1',
+  showSettlement: 'score985-show-settlement'
+}
+const points = value => (value > 0 ? '+' : '') + String(value / 100)
+function scoreTone(value) {
+  if (value > 0) return 'scorePositive'
+  if (value < 0) return 'scoreNegative'
+  return 'scoreZero'
+}
+const key = () => 'room-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+function timestamp(value) {
+  const date = new Date(value)
+  return (date.getMonth()+1) + '/' + date.getDate() + ' ' + [date.getHours(), date.getMinutes()].map(n => ('0'+n).slice(-2)).join(':')
+}
+// Stored entries arrive newest first. A hand starts with its oldest entry.
+const handGap = 140 * 1000
+const sourcePreviewLimit = 3
+function buildHands(entries, accounts, expandedSources) {
+  const hands = []
+  let current
+  let previousStamp
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]
+    if (!current || entry.stamp - previousStamp > handGap) {
+      current = {id: entry.id, number: hands.length + 1, start: timestamp(entry.stamp), entries: []}
+      hands.push(current)
+    }
+    current.entries.push(entry)
+    previousStamp = entry.stamp
+  }
+  return hands.reverse().map(hand => {
+    const totals = new Map()
+    for (const entry of hand.entries.reverse()) {
+      const sender = accounts.get(entry.sender)
+      const recipient = accounts.get(entry.recipient)
+      const score = String(entry.value / 100)
+      if (!totals.has(entry.recipient)) {
+        const groupId = hand.id + ':' + entry.recipient
+        totals.set(entry.recipient, {id: entry.recipient, groupId, expanded: expandedSources.has(groupId),
+          name: recipient.name, total: 0, count: 0, lines: []})
+      }
+      const receipt = totals.get(entry.recipient)
+      receipt.total += entry.value
+      receipt.count++
+      if (receipt.expanded || receipt.lines.length < sourcePreviewLimit) receipt.lines.push({id: entry.id, name: sender.name, score})
+    }
+    const summaries = Array.from(totals.values(), r => ({
+      ...r, total: points(r.total), extraCount: Math.max(0, r.count - sourcePreviewLimit)
+    }))
+    return {id: hand.id, number: hand.number, start: hand.start, teaPaid: totals.has('tea'), summaries}
+  })
+}
+function request(action, body, token) {
+  return new Promise((resolve,reject)=>wx.request({
+    url: api + action, method: 'POST', data: body, timeout: 6500,
+    header: { 'Content-Type': 'application/json', 'X-Demo-Session': token || '' },
+    success(res) {
+      if(res.statusCode===200) return resolve(res.data)
+      reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode}))
+    },
+    fail() { reject(new Error('暂时连不上记分服务，请检查网络后重试。')) }
+  }))
+}
+function wechatLogin(previous, useExisting = false) {
+  return new Promise((resolve,reject)=>wx.login({
+    timeout:5000,
+    success: result => result.code ? resolve(result.code) : reject(new Error('微信登录未完成，请重试')),
+    fail: () => reject(new Error('微信登录未完成，请重试'))
+  })).then(code=>request('login',{code,useExisting},previous?.token))
+}
+function confirmAccountSwitch() {
+  return new Promise(resolve=>wx.showModal({
+    title:'使用已绑定的微信账号？',
+    content:'本机旧房间与这个微信已绑定的战绩分开保存。继续将切换到已绑定账号。',
+    confirmText:'切换账号', cancelText:'暂不切换',
+    success: result=>resolve(result.confirm), fail:()=>resolve(false)
+  }))
+}
+Page({
+  data: {
+    screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
+    amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',nameInput:'',
+    selected:'',selectedName:'',unpaidOnly:false,showSettlement:false
+  },
+  onLoad(query) {
+    this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true})
+    this.watchInvite=query && query.watchRoom && {id:query.watchRoom,target:query.watchTarget || ''}
+    this.invite = query && query.room || ''
+    this.inviteNumber = query && query.number || ''
+    this.bootstrap()
+  },
+  onShow() {
+    clearInterval(this.poll)
+    this.poll = setInterval(()=>this.refresh(),2000)
+    this.refresh()
+  },
+  onHide() { clearInterval(this.poll) },
+  onUnload() { clearInterval(this.poll) },
+  async ensureProfile() {
+    if (this.profile) return
+    if (!this.signingIn) this.signingIn = this.loginProfile()
+    try { await this.signingIn } finally { this.signingIn = null }
+  },
+  async loginProfile() {
+    const previous = wx.getStorageSync(local.profile)
+    let profile
+    try { profile = await wechatLogin(previous) }
+    catch (e) {
+      if (e.status !== 409 || !await confirmAccountSwitch()) throw e
+      profile = await wechatLogin(previous,true)
+    }
+    if (previous && previous.id !== profile.id) {
+      // Keep pending work and the legacy identity on this device, isolated by player.
+      const stateKeys = [local.room,local.create,local.transfer]
+      const saved = {profile:previous}
+      for (const k of stateKeys) saved[k] = wx.getStorageSync(k)
+      wx.setStorageSync(local.profile + ':' + previous.id,saved)
+      const restored = wx.getStorageSync(local.profile + ':' + profile.id)
+      for (const k of stateKeys) {
+        if (restored && restored[k]) wx.setStorageSync(k,restored[k])
+        else wx.removeStorageSync(k)
+      }
+    }
+    this.profile = profile
+    wx.setStorageSync(local.profile,profile)
+    this.showName(profile.name)
+  },
+  async call(action,body={}) {
+    await this.ensureProfile()
+    const before = this.profile
+    try { return await request(action,body,before.token) }
+    catch (e) {
+      if (e.status !== 401) throw e
+      this.profile = null
+      await this.ensureProfile()
+      if (this.profile.id !== before.id) throw new Error('微信账号已切换，请重新打开小程序。')
+      return request(action,body,this.profile.token)
+    }
+  },
+  showFailure(error, background = false) {
+    if (error.status === 401) {
+      this.profile = null
+      this.lastSnapshot = null
+      this.setData({screen:'home',room:null,sheet:'',pending:false,resume:'',history:[],wins:0,total:'0',
+        syncError:'',error:'微信登录状态已失效，请重新打开小程序。'})
+      return
+    }
+    this.setData({[background ? 'syncError' : 'error']: error.message})
+  },
+  async act(task) {
+    if(this.data.busy) return
+    this.generation=(this.generation || 0)+1
+    this.setData({busy:true,error:''})
+    try { await task() } catch(e) {this.showFailure(e)}
+    finally {this.setData({busy:false})}
+  },
+  async bootstrap() {
+    await this.act(async()=>{
+      await this.ensureProfile()
+      if (this.watchInvite) {
+        const {id,target}=this.watchInvite
+        this.watchInvite=null
+        wx.navigateTo({url:'/mahjong/pages/watch/watch?id='+encodeURIComponent(id)+'&target='+encodeURIComponent(target)})
+        return
+      }
+      const pending = wx.getStorageSync(local.transfer)
+      if (!pending && this.openInvite()) return
+      const code = pending?.code || wx.getStorageSync(local.room)
+      if (code) {
+        let room
+        try { room = await this.call('state', {code}) }
+        catch (e) { if (e.status !== 404 && e.status !== 403) throw e }
+        if (room && !room.closed) {
+          if (this.invite === code) this.invite = ''
+          this.showRoom(room)
+          return
+        }
+        wx.removeStorageSync(local.room)
+        if (pending) {
+          if (!room) {
+            this.setData({error:'无法读取旧房间，请与同桌核对上次记分。'})
+          } else if (!room.entries.some(entry => entry.id === pending.key)) {
+            this.setData({error:'房间已结束，上次记分未入账。'})
+          }
+          wx.removeStorageSync(local.transfer)
+        }
+        if (this.openInvite()) return
+      }
+      await this.loadHistory()
+    })
+  },
+  openInvite() {
+    if (!this.invite) return false
+    const labeled=/^\d{6}$/.test(this.invite) && /^[1-9]\d$/.test(this.inviteNumber)
+    this.joinTarget=labeled ? {number:this.inviteNumber,code:this.invite} : null
+    this.setData({sheet:'join', codeInput:labeled ? this.inviteNumber : this.invite})
+    this.inviteNumber=''
+    this.invite = ''
+    return true
+  },
+  showName(name) {this.setData({name,initial:Array.from(name)[0]})},
+  async loadHistory() {
+    this.showHistory(await this.call('history'))
+  },
+  showHistory({list,version}) {
+    this.historyVersion=version
+    this.setData({managingHistory:this.data.managingHistory && list.length>0,history:list.map(r=>({...r,label:timestamp(r.stamp),score:points(r.points)})),
+      wins:list.filter(r=>r.points>0).length,total:points(list.reduce((n,r)=>n+r.points,0))})
+  },
+  showRoom(raw, unpaidOnly = this.data.unpaidOnly) {
+    const seats = raw.seats.map((seat, index) => ({
+      ...seat, initial: Array.from(seat.name)[0], color: 'c' + index % 5,
+      isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
+      settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
+    }))
+    const accounts = new Map(seats.map(seat => [seat.id, seat]))
+    accounts.set('tea', {name: '茶水'})
+    if (this.data.room?.code !== raw.code) {
+      this.expandedSources = new Set()
+      unpaidOnly = false
+    }
+    const hands = buildHands(raw.entries, accounts, this.expandedSources)
+    const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
+      capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
+      hands: unpaidOnly ? hands.filter(hand => !hand.teaPaid) : hands}
+    this.lastSnapshot = raw
+    const patch={room,unpaidOnly,screen:'room',syncError:''}
+    const pending=wx.getStorageSync(local.transfer)
+    if(pending && pending.code===room.code) {
+      const recorded = raw.entries.some(e=>e.id===pending.key)
+      if(recorded || room.closed) {
+        wx.removeStorageSync(local.transfer)
+        Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : '房间已结束，上次记分未入账。'})
+      } else {
+        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount})
+      }
+    }
+    if(room.closed && this.data.sheet!=='history') patch.sheet=''
+    const targetId = patch.selected || this.data.selected
+    patch.scorePlayer = seats.find(seat => seat.id === targetId) || null
+    this.setData(patch)
+    if(!room.closed) {this.resumeNumber=room.number;wx.setStorageSync(local.room,room.code)}
+  },
+  async refresh() {
+    if(this.data.screen!=='room' || !this.data.room || this.data.room.closed || this.data.busy || this.reading) return
+    const gen=this.generation, code=this.data.room.code
+    this.reading=true
+    try {
+      const room=await this.call('state',{code})
+      if(gen===this.generation && this.data.screen==='room') this.showRoom(room)
+    } catch(e) {if(gen===this.generation)this.showFailure(e, true)}
+    finally {this.reading=false}
+  },
+  create() {
+    if (wx.getStorageSync(local.transfer)) return this.bootstrap()
+    return this.act(async()=>{
+      const creation=wx.getStorageSync(local.create) || key()
+      wx.setStorageSync(local.create,creation)
+      const room=await this.call('create',{key:creation})
+      wx.removeStorageSync(local.create)
+      this.showRoom(room)
+      if (!room.closed) await this.invitation()
+    })
+  },
+  async invitation() {
+    this.setData({sheet:'invite',qr:''})
+    const {qr}=await this.call('invite',{code:this.data.room.code})
+    this.setData({qr})
+  },
+  inviteQuery() {
+    const {code,number}=this.data.room
+    return '?room='+code+(number!==code ? '&number='+number : '')
+  },
+  copyWebInvite() {
+    wx.setClipboardData({data:'https://www.liwenye.cn/985-score/'+this.inviteQuery()})
+  },
+  scan() {
+    wx.scanCode({success: result=>{
+      const match=/^(?:table-score:room:|https:\/\/www\.liwenye\.cn\/985-score\/\?room=)(\d{6}|[1-9]\d)(?:&number=[1-9]\d)?$/.exec(result.result || '')
+      if(!match) return this.setData({error:'请扫描本程序房间内的邀请二维码'})
+      this.joinTarget=null
+      this.setData({codeInput:match[1]});this.join()
+    },fail:e=>{if(!/cancel/i.test(e.errMsg || ''))this.setData({error:'扫码未成功，也可以输入房间号加入'})}})
+  },
+  join() {
+    const input=this.data.codeInput.trim()
+    const target=this.joinTarget
+    const code=target && target.number===input ? target.code : input
+    if (wx.getStorageSync(local.transfer)) {
+      this.invite = code
+      this.inviteNumber = target && target.code===code ? target.number : ''
+      return this.bootstrap()
+    }
+    return this.act(async()=>{
+      if(!/^(?:[1-9]\d|\d{6})$/.test(code)) throw new Error('请输入两位房间号')
+      const room=await this.call('join',{code})
+      this.setData({sheet:''});this.showRoom(room)
+    })
+  },
+  async home() {
+    if(this.data.pending || this.data.busy) return
+    this.generation++
+    if(this.data.room && this.data.room.closed && wx.getStorageSync(local.room)===this.data.room.code) wx.removeStorageSync(local.room)
+    const saved=wx.getStorageSync(local.room)
+    const resume=saved && (saved===this.data.room?.code ? this.data.room.number : this.resumeNumber || saved)
+    this.setData({screen:'home',room:null,sheet:'',error:'',syncError:'',resume})
+    await this.act(()=>this.loadHistory())
+    this.openInvite()
+  },
+  resume() {return this.act(async()=>this.showRoom(await this.call('state',{code:wx.getStorageSync(local.room)})))},
+  openSheet(e) {
+    if(this.data.busy || this.data.pending) return
+    const sheet=e.currentTarget.dataset.sheet
+    if(sheet==='invite') return this.act(()=>this.invitation())
+    const patch={sheet,error:''}
+    if(sheet==='history') patch.managingHistory=false
+    if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
+    if(sheet==='rename') patch.nameInput=this.data.name
+    if(sheet==='settings') Object.assign(patch,{limit:this.data.room.capacity,locked:this.data.room.locked})
+    this.setData(patch)
+    if(sheet==='history') return this.act(()=>this.loadHistory())
+  },
+  closeSheet() {if(!this.data.busy && !this.data.pending)this.setData({sheet:'',error:''})},
+  input(e) {
+    if(e.currentTarget.dataset.field==='codeInput') this.joinTarget=null
+    this.setData({[e.currentTarget.dataset.field]:e.detail.value})
+  },
+  rename() {
+    return this.act(async()=>{
+      const {name}=await this.call('rename',{name:this.data.nameInput})
+      this.profile.name=name
+      wx.setStorageSync(local.profile,this.profile)
+      this.showName(name);this.setData({sheet:''})
+    })
+  },
+  score(e) {
+    const {id,name}=e.currentTarget.dataset
+    if(id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
+    const scorePlayer = this.data.room.seats.find(seat => seat.id === id) || null
+    this.setData({sheet:'score',selected:id,selectedName:name,scorePlayer,amount:'',error:''})
+  },
+  toggleSettlement(event) {
+    const showSettlement = event.detail.value
+    this.setData({showSettlement})
+    wx.setStorageSync(local.showSettlement, showSettlement)
+  },
+  toggleSources(event) {
+    const groupId = event.currentTarget.dataset.id
+    if (this.expandedSources.has(groupId)) this.expandedSources.delete(groupId)
+    else this.expandedSources.add(groupId)
+    this.showRoom(this.lastSnapshot)
+  },
+  filterTea(event) {
+    this.showRoom(this.lastSnapshot, event.detail.value)
+  },
+  send(event) {
+    return this.act(async()=>{
+      const {amount,selected,room}=this.data
+      if(!/^\d{1,7}(\.\d{1,2})?$/.test(amount) || Number(amount)<=0) throw new Error('请输入大于零的分数，最多两位小数')
+      const body=this.data.pending ? wx.getStorageSync(local.transfer) : {code:room.code,to:selected,amount,key:key(),mode:event.currentTarget.dataset.mode || 'give'}
+      wx.setStorageSync(local.transfer,body);this.setData({pending:true})
+      try {this.showRoom(await this.call('transfer',body))}
+      catch(e) {
+        if(e.status>=400 && e.status<500){wx.removeStorageSync(local.transfer);this.setData({pending:false})}
+        throw e
+      }
+    })
+  },
+  lockChange(e) {this.setData({locked:e.detail.value})},
+  settings() {return this.act(async()=>{this.showRoom(await this.call('settings',{code:this.data.room.code,locked:this.data.locked,capacity:Number(this.data.limit)}));this.setData({sheet:''})})},
+  end() {
+    wx.showModal({title:'结束本房间？',content:'所有成员将停止记分。有记分的房间会保留在战绩里。',confirmText:'结束房间',
+      success:r=>{if(r.confirm)this.act(async()=>{this.showRoom(await this.call('end',{code:this.data.room.code}));this.setData({sheet:''})})}})
+  },
+  toggleHistoryManagement() {
+    if(!this.data.busy) this.setData({managingHistory:!this.data.managingHistory,error:''})
+  },
+  removeHistory(e) {
+    const code=e.currentTarget.dataset.code
+    const {history,managingHistory,sheet}=this.data
+    if(sheet!=='history' || !managingHistory || !history.length) return
+    const row=code && history.find(item=>item.code===code)
+    if(code && !row) return
+    const version=this.historyVersion
+    return this.act(async()=>{
+      const confirmed=await new Promise(resolve=>wx.showModal({
+        title:row?'删除这场战绩？':'清空我的战绩？',
+        content:row ? row.label+' · 房间 '+row.number+' · '+row.score+' 分。仅从你的战绩中删除。'
+                    : '将清空你当前的 '+history.length+' 场战绩，仅对你自己生效。',
+        confirmText:row?'删除':'清空',confirmColor:'#ad392c',cancelText:'取消',
+        success:result=>resolve(result.confirm),fail:()=>resolve(false)
+      }))
+      if(!confirmed) return
+      try {
+        const result=row ? await this.call('deletehistory',{code:row.code})
+                         : await this.call('clearhistory',{version})
+        this.showHistory(result)
+      } catch(error) {
+        if(error.status===409) await this.loadHistory()
+        throw error
+      }
+    })
+  },
+  past(e) {return this.act(async()=>{this.setData({sheet:''});this.showRoom(await this.call('state',{code:e.currentTarget.dataset.code}))})},
+  onShareAppMessage() {
+    const code=this.data.room && this.data.room.code
+    return {title:code?'来我的记分房间 · '+this.data.room.number:'985记分',path:'/pages/table/table'+(code?this.inviteQuery():'')}
+  }
+})

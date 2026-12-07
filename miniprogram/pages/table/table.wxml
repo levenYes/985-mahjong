@@ -1,0 +1,99 @@
+<view wx:if="{{screen==='home'}}" class="home">
+  <view class="profile">
+    <button class="identity" data-sheet="rename" bindtap="openSheet"><text class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
+    <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">战绩</text><text>近 {{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
+    <button class="primary open" bindtap="create" disabled="{{busy}}">开房间</button>
+    <navigator wx:if="{{!webClient}}" class="practiceEntry" url="/mahjong/pages/lobby/lobby">985麻将</navigator>
+    <button wx:if="{{resume}}" class="textBtn" bindtap="resume">回到房间 {{resume}}</button>
+  </view>
+  <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">加入房间</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
+</view>
+<view wx:elif="{{room}}" class="room">
+  <view class="roomTop">
+    <view class="roomIdentity"><text class="roomLabel">房间号</text><text class="roomNo">{{room.number}}</text></view>
+    <button data-sheet="settings" bindtap="openSheet" disabled="{{room.closed}}">{{room.closed ? '已结束' : (room.locked ? '已锁房 · 设置' : '房间设置')}}</button>
+  </view>
+  <view class="tableTools">
+    <button class="tea" data-id="tea" data-name="茶水" bindtap="score" disabled="{{room.closed}}">
+      <text>茶水</text><text class="teaTotal">{{room.teaScore}}</text><text wx:if="{{!room.closed}}" class="plus">＋</text>
+    </button>
+    <label class="settlementControl"><text>显示结算分</text><switch checked="{{showSettlement}}" bindchange="toggleSettlement" color="#bd4c3c" aria-label="显示结算分"/></label>
+  </view>
+  <view class="sectionHead"><text>桌上成员</text><text class="seatCount">{{room.seats.length}} / {{room.capacity}} 人</text></view>
+  <view class="seats panel">
+    <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
+      <view class="seat">
+        <button class="seatMain" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
+          <text class="avatar {{item.color}}">{{item.initial}}</text>
+          <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
+          <view class="seatScores"><text class="score {{item.scoreTone}}">{{item.score}}</text><text wx:if="{{showSettlement}}" class="settledScore {{item.settlementTone}}">（{{item.settlementScore}}）</text></view>
+        </button>
+      <button wx:if="{{!item.isMe && !room.closed}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
+      <button wx:if="{{item.isMe && !room.closed}}" class="edit" data-sheet="rename" bindtap="openSheet" aria-label="修改昵称">✎</button>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{room.handCount}}" class="sectionHead">
+    <text>每把流水</text>
+    <label class="filterControl"><text>只看未交茶水</text><switch checked="{{unpaidOnly}}" bindchange="filterTea" color="#bd4c3c" aria-label="只看未交茶水"/></label>
+  </view>
+  <view wx:if="{{unpaidOnly && room.handCount && !room.hands.length}}" class="emptyHands">每一把都交过茶水了</view>
+  <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow">
+    <view class="handTitle"><text class="flowTitle">第 {{hand.number}} 把</text><text class="small muted">{{hand.start}}</text></view>
+    <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
+      <view class="sources">
+        <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">
+          <text class="sourceName">{{item.name}}</text><text>−{{item.score}}</text>
+        </view>
+        <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
+      </view>
+      <view class="subtotal"><text>{{summary.name}}</text><text class="subtotalScore">{{summary.total}}</text></view>
+    </view>
+  </view>
+  <view class="bar" wx:if="{{!room.closed}}">
+    <button class="primary" data-sheet="invite" bindtap="openSheet">邀请好友</button>
+    <button class="leaveRoom" bindtap="home">退出房间</button>
+    <button class="endRoom" bindtap="end">结束本场</button>
+  </view>
+  <view class="bar" wx:else><text>房间已结束</text><button class="outline" bindtap="home">回首页</button></view>
+</view>
+<view wx:if="{{sheet}}" class="mask {{sheet==='invite' ? 'center' : ''}}">
+  <view class="modal">
+    <block wx:if="{{sheet==='invite'}}"><view class="invite">
+      <text class="heading">邀请好友加入房间</text><text class="muted">好友在本程序「加入房间」中扫码</text>
+      <image wx:if="{{qr}}" class="qr" mode="aspectFit" src="{{qr}}"/><text class="inviteCode">房间号 {{room.number}}</text>
+      <button class="primary" open-type="share">分享给微信好友</button>
+      <button wx:if="{{!webClient}}" class="textBtn" bindtap="copyWebInvite">复制网页版邀请链接</button>
+    </view><button class="dismiss" bindtap="closeSheet">关闭</button></block>
+    <block wx:elif="{{sheet==='score'}}">
+      <view class="pad">
+        <view wx:if="{{scorePlayer}}" class="recipient">
+          <text class="avatar {{scorePlayer.color}}">{{scorePlayer.initial}}</text>
+          <text>{{scorePlayer.name}}</text>
+        </view>
+        <view class="inputRow"><text>{{selected==='tea' ? '茶水' : '记'}}</text><input focus type="digit" value="{{amount}}" disabled="{{busy || pending}}" maxlength="10" placeholder="请输入" data-field="amount" bindinput="input"/></view></view>
+      <view class="actions"><button disabled="{{busy || pending}}" bindtap="closeSheet">取消</button><button wx:if="{{selected==='tea' && !pending}}" disabled="{{busy || room.tea===0}}" data-mode="refund" bindtap="send">退</button><button class="accent" disabled="{{busy}}" data-mode="give" bindtap="send">{{pending ? '重试' : (selected==='tea' ? '付' : '确认')}}</button></view>
+    </block>
+    <block wx:elif="{{sheet==='join'}}"><view class="pad"><text class="heading">加入房间</text><view class="inputRow"><text>房间号</text><input type="number" value="{{codeInput}}" maxlength="6" placeholder="两位房间号" data-field="codeInput" bindinput="input"/></view><button class="textBtn" bindtap="scan">扫码加入</button></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="join">加入</button></view></block>
+    <block wx:elif="{{sheet==='settings'}}"><view class="pad"><view class="switchLine">锁房<switch checked="{{locked}}" color="#e96955" bindchange="lockChange"/></view><view class="inputRow"><text>房间人数</text><input type="number" value="{{limit}}" data-field="limit" maxlength="3" bindinput="input"/></view></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="settings">确认</button></view></block>
+    <block wx:elif="{{sheet==='rename'}}"><view class="pad"><text class="avatar">{{initial}}</text><view class="inputRow"><text>昵称</text><input value="{{nameInput}}" maxlength="16" data-field="nameInput" bindinput="input"/></view></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="rename">确认</button></view></block>
+    <block wx:elif="{{sheet==='history'}}"><view class="pad">
+      <view class="historyHeader"><text class="heading">我的战绩</text>
+        <button wx:if="{{history.length}}" class="manageHistory" disabled="{{busy}}" bindtap="toggleHistoryManagement">{{managingHistory ? '完成' : '管理'}}</button>
+      </view>
+      <scroll-view class="history" scroll-y>
+        <view class="historyRow" wx:for="{{history}}" wx:key="code">
+          <button wx:if="{{!managingHistory}}" class="past" data-code="{{item.code}}" bindtap="past"><text>{{item.label}} · {{item.number || item.code}}</text><text>{{item.score}} 分 ›</text></button>
+          <block wx:else><view class="past"><text>{{item.label}} · {{item.number || item.code}}</text><text>{{item.score}} 分</text></view>
+            <button class="deleteRecord" data-code="{{item.code}}" disabled="{{busy}}" bindtap="removeHistory">删除</button>
+          </block>
+        </view>
+        <text wx:if="{{!history.length}}" class="muted">已结束且有记分的房间会出现在这里。</text>
+      </scroll-view>
+      <button wx:if="{{managingHistory && history.length}}" class="clearHistory" disabled="{{busy}}" bindtap="removeHistory">清空我的战绩</button>
+    </view><button class="dismiss" disabled="{{busy}}" bindtap="closeSheet">关闭</button></block>
+    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入分数，再点「确认」。自己的分数会减少，对方的分数会增加。</text><text class="help">同桌相邻两笔记分间隔超过 2 分 20 秒，后一笔自动归入新的一把。</text><text class="help">茶水独立记分，可从余额中退给自己。打开「显示结算分」可查看括号里的分数。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。历史战绩和首页总分按结算分统计，结算分大于 0 才计一胜。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
+    <text wx:if="{{error || syncError}}" class="error">{{error || syncError}}</text>
+  </view>
+</view>
+<view wx:if="{{(error || syncError) && !sheet}}" class="notice">{{error || syncError}}</view>

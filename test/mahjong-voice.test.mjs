@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {existsSync} from 'node:fs'
+import test from 'node:test'
+const require=createRequire(import.meta.url)
+const {TILE_IDS}=require('../miniprogram/mahjong/engine/tiles')
+let page
+globalThis.Page=definition=>{page=definition}
+require('../miniprogram/mahjong/pages/table/table')
+delete globalThis.Page
+
+test('四个视角在同一房间座位听到相同音色，所有可报告的牌名和动作均已打包',()=>{
+  for (let viewer=0;viewer<4;viewer++) {
+    for (let seat=0;seat<4;seat++) {
+      const speaker=['serena','dylan','serena','dylan'][(viewer+seat)%4]
+      for (const cue of [...TILE_IDS,'pon','kong','win','draw','riichi','count-3','count-2','count-1']) {
+        let clip
+        page.play.call({...page,g:{viewSeat:viewer},playClip:value=>{clip=value}},cue,seat)
+        assert.equal(clip,speaker+'/'+cue)
+        assert.ok(existsSync(new URL('../miniprogram/mahjong/assets/voice/'+clip+'.mp3',import.meta.url)))
+      }
+    }
+  }
+})
+test('语音排队时保留出声者，切成静音后忽略迟到的回调',t=>{
+  const tracks=[]
+  t.after(()=>{delete globalThis.wx})
+  globalThis.wx={createInnerAudioContext(){
+    const a={onEnded(fn){this.ended=fn},onError(fn){this.error=fn},onStop(){},play(){},destroy(){this.destroyed=true}}
+    tracks.push(a);return a
+  }}
+  const p={...page,g:{viewSeat:1},active:true,data:{sound:true}}
+  p.play('3m',3)
+  p.play('3m',0)
+  p.play('riichi',3)
+  p.play('pon',0)
+  assert.equal(tracks.length,1)
+  tracks[0].ended()
+  assert.match(tracks[0].src,/serena\/3m\.mp3$/)
+  assert.match(tracks[1].src,/serena\/riichi\.mp3$/)
+  tracks[1].ended()
+  assert.match(tracks[2].src,/dylan\/pon\.mp3$/)
+  p.play('pon',1)
+  p.stopVoice()
+  tracks[2].ended()
+  assert.equal(tracks.length,3)
+  assert.equal(p.nextVoice,null)
+})
+
+test('真人只能设置自己的房间报牌声，重进保留，离桌后机器人恢复座位音色', async t => {
+  const {localTable} = await import('./local-room.mjs')
+  const table = await localTable(t)
+  const [host, guest, outsider] = Array.from({length: 3}, () => table.device())
+  await Promise.all([host.boot(), guest.boot(), outsider.boot()])
+  const {room: {id, number}} = await host.page.call('mjcreate')
+  await guest.page.call('mjjoin', {number})
+  const choose = (client, speaker) => client.page.call('mjvoice', {id, speaker})
+  await assert.rejects(choose(outsider, 'serena'), e => e.status === 403)
+  await assert.rejects(choose(guest, 'other'), e => e.status === 400)
+  const choice = (await choose(guest, 'serena')).room
+  assert.equal(choice.seats[1].speaker, 'serena')
+  assert.equal((await choose(guest, 'serena')).room.version, choice.version)
+  await choose(host, 'dylan')
+  await table.restart()
+  for (const client of [host, guest]) {
+    const {room} = await client.page.call('mjcurrent')
+    assert.deepEqual(room.seats.map(s => s.speaker), ['dylan','serena','serena','dylan'])
+    await client.page.call('mjready', {id})
+  }
+  const {room} = await host.page.call('mjstate', {id})
+  await host.page.call('mjstart', {id, version: room.version})
+  await choose(host, 'serena')
+  const view = (await guest.page.call('mjstate', {id})).room
+  const ctx = {...page, version: 0, setData(){}, clearExchangeFeedback(){}, render(){}, playClip(src){this.clip = src}}
+  ctx.accept(view)
+  ctx.play('3m', 3)
+  assert.equal(ctx.clip, 'serena/3m')
+  ctx.play('pon', 0)
+  assert.equal(ctx.clip, 'serena/pon')
+  ctx.play('3m', 2)
+  assert.equal(ctx.clip, 'dylan/3m')
+  await guest.page.call('mjleave', {id})
+  const next = (await host.page.call('mjstate', {id})).room
+  assert.equal(next.seats[1].speaker, 'dylan')
+})
+
+test('同一微信换设备、换房和换座位都沿用最后一次主动选择，包括选中当前默认值', async t => {
+  const {localTable} = await import('./local-room.mjs')
+  const table = await localTable(t)
+  const open = async identity => {
+    const device = table.device(new Map(),identity)
+    await device.boot()
+    return (action,body) => device.page.call(action,body)
+  }
+  const a = await open('甲'), b = await open('乙')
+  const {room:first} = await a('mjcreate')
+  await a('mjvoice',{id:first.id,speaker:'serena'})
+  await a('mjleave',{id:first.id})
+  await table.restart()
+  const same = await open('甲')
+  const {room:second} = await b('mjcreate')
+  const {room:joined} = await same('mjjoin',{number:second.number})
+  assert.deepEqual(joined.seats.map(s=>s.speaker),['serena','serena','serena','dylan'])
+  await same('mjvoice',{id:second.id,speaker:'dylan'})
+  await same('mjleave',{id:second.id})
+  const {room:third} = await a('mjcreate')
+  assert.deepEqual(third.seats.map(s=>s.speaker),['dylan','dylan','serena','dylan'])
+  assert.equal((await b('mjcurrent')).room.seats[0].speaker,'serena')
+})
+
+test('升级后保留旧房间中主动选过的报牌声，默认座位音色不会成为账号偏好', async t => {
+  const {DatabaseSync} = await import('node:sqlite')
+  const {localTable} = await import('./local-room.mjs')
+  const table = await localTable(t, filename => {
+    const db = new DatabaseSync(filename)
+    db.exec(`CREATE TABLE people(id TEXT PRIMARY KEY,token TEXT UNIQUE,name TEXT NOT NULL);
+      CREATE TABLE mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
+      CREATE TABLE mahjong_members(person TEXT PRIMARY KEY,room TEXT NOT NULL);
+      INSERT INTO people VALUES('a','key-a','甲'),('b','key-b','乙');
+      INSERT INTO mahjong_members VALUES('a','old'),('b','old');`)
+    const people = [{id:'a',name:'甲',speaker:'dylan'},{id:'b',name:'乙'},null,null]
+    db.prepare('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)').run('old','12',Date.UTC(2026,0,1,10),1,JSON.stringify({host:0,people,game:null}))
+    db.close()
+  })
+  for (const [token,expected] of [['key-a','dylan'],['key-b','serena']]) {
+    assert.equal((await table.post('mjleave',{id:'old'},token)).status,200)
+    const {data:{room}} = await table.post('mjcreate',{},token)
+    assert.equal(room.seats[0].speaker,expected)
+  }
+})
+
+test('相邻快照即使跳过立直弃牌仍按座位宣告，同一状态只报一次，重进只显示标记',t=>{
+  const calls=[]
+  const p={...page,data:{sound:true},play:(cue,seat)=>calls.push([cue,seat]),setData(update){Object.assign(this.data,update)}}
+  const board=(flags)=>({round:2,phase:'turn',names:['阿业','小周','阿鹏','小林'],players:flags.map(riichi=>({riichi}))})
+  const before=board([false,false,false,false]),after=board([false,true,false,true])
+  t.after(()=>clearTimeout(p.riichiTimer))
+  p.announceRiichi(null,before)
+  p.announceRiichi(before,after)
+  p.announceRiichi(after,after)
+  assert.deepEqual(calls,[['riichi',1],['riichi',3]])
+  assert.equal(p.data.riichiNotice,'小周、小林')
+  p.announceRiichi(null,after)
+  assert.equal(calls.length,2)
+})
+
+test('桌心只在出牌阶段走十秒，多次同步不重报，背景回来跳过错过的秒数',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout']})
+  const spoken=[]
+  const p={...page,active:true,g:{round:1,eventNumber:1,actor:2,phase:'turn'},
+    data:{sound:true,turnSeconds:null},setData(v){Object.assign(this.data,v)},playCountVoice(n,seat){spoken.push([n,seat])}}
+  p.syncTurnClock(15900)
+  t.mock.timers.tick(5900)
+  assert.equal(p.data.turnSeconds,10)
+  t.mock.timers.tick(7000)
+  assert.equal(p.data.turnSeconds,3)
+  p.syncTurnClock(3000)
+  t.mock.timers.tick(1000)
+  t.mock.timers.tick(1000)
+  t.mock.timers.tick(1000)
+  assert.deepEqual(spoken,[[3,2],[2,2],[1,2]])
+  assert.equal(p.data.turnSeconds,0)
+  p.g={...p.g,eventNumber:2,actor:1}
+  p.syncTurnClock(10000)
+  assert.equal(p.data.turnSeconds,10)
+  p.active=false
+  clearTimeout(p.turnTimer)
+  t.mock.timers.tick(8800)
+  p.active=true
+  p.syncTurnClock(1200)
+  assert.equal(p.data.turnSeconds,2)
+  assert.deepEqual(spoken.at(-1),[2,1])
+  p.data.sound=false
+  t.mock.timers.tick(1000)
+  assert.equal(spoken.length,4)
+  for(const phase of ['response','rob','exchange','ended']){
+    p.g.phase=phase
+    p.syncTurnClock(null)
+    assert.equal(p.data.turnSeconds,null)
+  }
+})

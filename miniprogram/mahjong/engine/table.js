@@ -1,0 +1,579 @@
+const { defaultMinDealerMa } = require('../match')
+const {
+  TILE_IDS,
+  tileIndex,
+  countsFromTiles,
+  isClosedHand,
+  isTerminalOrHonorIndex,
+  tileLabel,
+} = require('./tiles')
+const { scoreWinningHand } = require('./scoring')
+const { calculateShanten, clearShantenCache, kokushiShanten } = require('./shanten')
+const { decomposeStandard, isKokushi, isSevenPairs } = require('./decompose')
+
+const { forEachMaTransfer } = require('./ma-payments')
+const { chooseAction } = require('./bot')
+
+const minWallForRiichiOrPon = 5
+const minWallForKan = 3
+const SEATS = [0, 1, 2, 3]
+const names = ['你', '下家', '对家', '上家']
+const count = (hand, tile) => hand.filter((t) => t === tile).length
+const die = () => 1 + Math.floor(Math.random() * 6)
+const sorted = (hand) =>
+  hand.slice().sort((a, b) => tileIndex(a) - tileIndex(b))
+const unique = (hand) => Array.from(new Set(hand))
+function without(hand, tile, n = 1) {
+  const copy = hand.slice()
+  for (let i = 0; i < n; i++) {
+    const index = copy.indexOf(tile)
+    if (index < 0) throw Error('手中没有该牌')
+    copy.splice(index, 1)
+  }
+  return copy
+}
+
+function firstDealer() {
+  let eligible = SEATS.slice()
+  while (eligible.length > 1) {
+    const rolls = eligible.map(() => die() + die())
+    eligible = eligible.filter((_, i) => rolls[i] === Math.max(...rolls))
+  }
+  return eligible[0]
+}
+function shuffledWall() {
+  const wall = TILE_IDS.flatMap((t) => [t, t, t, t])
+  for (let i = wall.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[wall[i], wall[j]] = [wall[j], wall[i]]
+  }
+  return wall
+}
+
+function dealerAfterRound(round) {
+  const wins = round.results
+  if (!wins || !wins.length) return round.nextDealer ?? round.dealer
+  if (wins.length === 1) return wins[0].seat
+  if (wins.length === 2 && wins.every(win => win.seat !== round.dealer)) return wins[0].source
+  return round.dealer
+}
+
+function newRound(previous, minDealerMa = defaultMinDealerMa) {
+  clearShantenCache()
+  const wall = shuffledWall()
+  const dealer = previous ? dealerAfterRound(previous) : firstDealer()
+  const dealerMaCount = previous && Number.isInteger(previous.dealerMaCount)
+    ? Math.max(minDealerMa, previous.dealerMaCount + (dealer === previous.dealer ? 2 : -2))
+    : minDealerMa
+  const players = SEATS.map((seat) => ({
+    hand: sorted(wall.splice(0, seat === dealer ? 14 : 13)),
+    melds: [],
+    river: [],
+    riichi: false,
+    sinceRiichi: 0,
+    missedPon: [],
+    missedFan: -1,
+    score: previous ? previous.players[seat].score : 0,
+  }))
+  return {
+    players,
+    openingScores: players.map((p) => p.score),
+    dealer,
+    dealerMaCount,
+    kongPayments: [],
+    turn: dealer,
+    wall,
+    phase: 'exchange',
+    round: previous ? previous.round + 1 : 1,
+    indicators: [],
+    dice: [],
+    drawn: null,
+    rinshan: false,
+    discards: 0,
+    firstDiscard: false,
+    event: { seat: dealer, text: '开局' },
+    results: [],
+    nextDealer: dealer,
+  }
+}
+
+function validExchange(tiles) {
+  return (
+    tiles.length === 3 &&
+    (tiles.every((t) => isTerminalOrHonorIndex(tileIndex(t))) ||
+      ['m', 'p', 's'].some((s) =>
+        tiles.every((t) => t.length === 2 && t[1] === s),
+      ))
+  )
+}
+function suggestExchange(hand) {
+  const groups = ['m', 'p', 's'].map((s) =>
+    hand.filter((t) => t.length === 2 && t[1] === s),
+  )
+  groups.push(hand.filter((t) => isTerminalOrHonorIndex(tileIndex(t))))
+  return groups
+    .filter((g) => g.length >= 3)
+    .sort((a, b) => a.length - b.length)[0]
+    .slice()
+    .sort((a, b) => count(hand, a) - count(hand, b))
+    .slice(0, 3)
+}
+function exchange(g, picks) {
+  return exchangeAll(g, g.players.map((p, i) => i === 0 ? picks : suggestExchange(p.hand)))
+}
+function exchangeAll(g, chosen) {
+  if (g.phase !== 'exchange' || chosen.length !== 4 || !chosen.every(validExchange))
+    throw Error('请选择同门三张或三张幺九字牌')
+  const rest = g.players.map((p, i) =>
+    chosen[i].reduce((h, t) => without(h, t), p.hand),
+  )
+  g.dice = [die(), die()]
+  const offset = Math.ceil(g.dice[0] / 2)
+  g.players.forEach((p, i) => {
+    p.hand = sorted(rest[i].concat(chosen[(i + offset) % 4]))
+  })
+  g.receivedBySeat = g.players.map((_, i) => chosen[(i + offset) % 4])
+  g.received = g.receivedBySeat[0]
+  g.indicators.push(g.wall.pop())
+  g.phase = 'turn'
+  g.drawn = g.players[g.dealer].hand[g.players[g.dealer].hand.length - 1]
+  g.event = { seat: g.dealer, text: '换牌完成' }
+}
+
+function score(g, seat, tile, source, extra = [], lastDraw = !g.wall.length) {
+  const p = g.players[seat]
+  const self = source === null
+  return scoreWinningHand({
+    concealedTiles: self ? p.hand : p.hand.concat(tile),
+    melds: p.melds,
+    winTile: tile,
+    doraIndicators: g.indicators.concat(extra),
+    context: {
+      winMethod: self ? 'tsumo' : 'ron',
+      riichiDiscarder: !self && g.players[source].riichi,
+      redDie: g.dice[0],
+      whiteDie: g.dice[1],
+      riichi: p.riichi,
+      firstRon: !self && p.riichi && p.sinceRiichi === 0,
+      firstTsumo: self && p.riichi && p.sinceRiichi === 1,
+      heavenly:
+        self &&
+        !g.discards &&
+        !g.rinshan &&
+        !p.melds.length &&
+        seat === g.dealer,
+      earthly:
+        !self && g.firstDiscard && g.phase !== 'rob' && seat !== g.dealer,
+      rinshan: self && g.rinshan,
+      haitei: self && lastDraw,
+      robbingKan: !self && g.phase === 'rob',
+    },
+  })
+}
+function shapes(hand, melds, win) {
+  if (
+    count(hand, win) +
+      melds
+        .filter((m) => m.tile === win)
+        .reduce((n, m) => n + (m.kind === 'pon' ? 3 : 4), 0) >=
+    4
+  )
+    return []
+  const counts = countsFromTiles(hand.concat(win))
+  const ways = decomposeStandard(counts, melds)
+  if (!melds.length && (isKokushi(counts) || isSevenPairs(counts)))
+    ways.push({ melds: [] })
+  return ways
+}
+function unchangedKan(p, tile) {
+  const before = without(p.hand, tile)
+  const after = without(p.hand, tile, 4)
+  const melds = p.melds.concat({ tile, kind: 'concealedKan' })
+  let ready = false
+  for (const win of TILE_IDS) {
+    const ways = shapes(before, p.melds, win)
+    if (Boolean(ways.length) !== Boolean(shapes(after, melds, win).length))
+      return false
+    if (
+      ways.some(
+        (d) =>
+          !d.melds.some(
+            (m) =>
+              m.type === 'triplet' &&
+              m.tile === tileIndex(tile) &&
+              m.source === 'hand',
+          ),
+      )
+    )
+      return false
+    ready = ready || ways.length > 0
+  }
+  return ready
+}
+function canRiichiAfter(g, tile) {
+  const { hand, melds } = g.players[g.turn]
+  const rest = without(hand, tile)
+  if (calculateShanten(countsFromTiles(rest), melds.length) !== 0) return false
+
+  return TILE_IDS.some(winTile => {
+    if (!shapes(rest, melds, winTile).length) return false
+    const concealedTiles = rest.concat(winTile)
+    // 试算弃牌后的听口，只计已翻开的指示牌，不带入本回合的天胡、地胡等状态。
+    return ['tsumo', 'ron'].some(winMethod => scoreWinningHand({
+      concealedTiles,
+      melds,
+      winTile,
+      doraIndicators: g.indicators,
+      context: { winMethod, riichi: true, redDie: g.dice[0], whiteDie: g.dice[1] },
+    }).legal)
+  })
+}
+function turnOptions(g) {
+  if (g.phase !== 'turn') return []
+  const p = g.players[g.turn]
+  const opts = []
+  if (g.drawn && score(g, g.turn, g.drawn, null).legal)
+    opts.push({ kind: 'win' })
+  if (g.drawn && g.wall.length >= minWallForKan) {
+    for (const tile of unique(p.hand)) {
+      if (
+        count(p.hand, tile) === 4 &&
+        (!p.riichi || (g.drawn === tile && unchangedKan(p, tile)))
+      )
+        opts.push({ kind: 'concealedKan', tile })
+      if (p.melds.some((m) => m.kind === 'pon' && m.tile === tile))
+        opts.push({ kind: 'addedKan', tile })
+    }
+  }
+  if (g.wall.length >= minWallForRiichiOrPon && !p.riichi && isClosedHand(p.melds)) {
+    for (const tile of unique(p.hand))
+      if (canRiichiAfter(g, tile)) opts.push({ kind: 'riichi', tile })
+  }
+  return opts
+}
+function draw(g, seat, supplement = false) {
+  g.firstDiscard = false
+  if (!g.wall.length) {
+    for (const bill of g.kongPayments || []) {
+      pay(g, { ...bill, amount: -bill.amount })
+    }
+    g.kongPayments = []
+    g.phase = 'ended'
+    g.event = { seat, text: '流局' }
+    return
+  }
+  const p = g.players[seat]
+  p.missedFan = -1
+  p.missedPon = []
+  if (p.riichi) p.sinceRiichi++
+  else p.passedDiscards = []
+  g.drawn = supplement ? g.wall.pop() : g.wall.shift()
+  p.hand = sorted(p.hand).concat(g.drawn)
+  g.turn = seat
+  g.rinshan = supplement
+  g.phase = 'turn'
+}
+function payment(to, source, amount) {
+  return { to, payers: source === null ? SEATS.filter(i => i !== to) : [source], amount }
+}
+
+function pay(g, { to, payers, amount }) {
+  for (const from of payers) {
+    g.players[from].score -= amount
+    g.players[to].score += amount
+  }
+}
+
+const kongPoints = { openKan: 3, addedKan: 1, concealedKan: 2 }
+function bookKong(g, kind, to, source) {
+  // A hand already in progress at upgrade has no record of its earlier payers.
+  if (!g.kongPayments) return
+  const bill = { kind, ...payment(to, source, kongPoints[kind]) }
+  g.kongPayments.push(bill)
+  pay(g, bill)
+}
+
+function dealerMaDeltas(dealer, hits, payments) {
+  const delta = [0, 0, 0, 0]
+  for (const bill of payments) {
+    hits.forEach((count, hit) => {
+      if (!count) return
+      forEachMaTransfer(hit, dealer, bill, (from, to, amount) => {
+        delta[from] -= count * amount
+        delta[to] += count * amount
+      })
+    })
+  }
+  return delta
+}
+
+function settleDealerMa(g, winPayments) {
+  const count = g.dealerMaCount
+  // Rooms opened before this rule finish their current hand under the old rules.
+  if (!count) return
+  const fresh = g.wall.length < count
+  const drawn = fresh ? [] : g.wall.splice(0, count)
+  while (drawn.length < count) drawn.push(...shuffledWall().slice(0, count - drawn.length))
+  const hits = [0, 0, 0, 0]
+  const cards = drawn.map(tile => {
+    const index = tileIndex(tile)
+    // Suits start at one; honors are ordered east, south, west, north, red, green, white.
+    const offset = (index < 27 ? index % 9 : index - 27) % 4
+    const seat = (g.dealer + offset) % 4
+    hits[seat]++
+    return { tile, seat }
+  })
+  const winDelta = dealerMaDeltas(g.dealer, hits, winPayments)
+  const kongDelta = dealerMaDeltas(g.dealer, hits, g.kongPayments || [])
+  const delta = winDelta.map((value, i) => value + kongDelta[i])
+  g.players.forEach((player, seat) => { player.score += delta[seat] })
+  g.dealerMa = { cards, delta, kongDelta, fresh }
+}
+
+// After the fourth called set, the remaining singleton is the pair wait.
+function recordFourthSetLiability(g, player, payer) {
+  const [wait] = player.hand
+  const hand = scoreWinningHand({
+    concealedTiles: [wait, wait], melds: player.melds, winTile: wait,
+    doraIndicators: g.indicators,
+    context: {winMethod: 'tsumo', redDie: g.dice[0], whiteDie: g.dice[1]},
+  })
+  if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer
+}
+
+function winLiability(g, player, source) {
+  if (source !== null) return g.phase === 'rob' ? {payer:source, reason:'rob'} : null
+  if (g.rinshan && Number.isInteger(g.openKanPayer)) return {payer:g.openKanPayer, reason:'rinshan'}
+  if (Number.isInteger(player.fourthSetPayer)) return {payer:player.fourthSetPayer, reason:'fourthSet'}
+  return null
+}
+
+function settle(g, winners, source, tile) {
+  const self = source === null
+  const lastDraw = !g.wall.length
+  const winPayments = []
+  for (const seat of winners) {
+    const p = g.players[seat]
+    const extraCount =
+      Number(p.riichi) + Number(!self && g.players[source].riichi)
+    const available = Math.min(extraCount, g.wall.length)
+    const extra = g.wall.splice(g.wall.length - available, available).reverse()
+    const result = score(g, seat, tile, source, extra, lastDraw)
+    if (!result.legal) throw Error('胡牌资格无效')
+    const liability = winLiability(g, p, source)
+    const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer)
+    if (liability) bill.liability = liability
+    bill.payers = bill.payers.filter(from => {
+      const { hand, melds } = g.players[from]
+      return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0
+    })
+    result.payerCount = bill.payers.length
+    const amount = bill.amount * (liability ? 3 : 1)
+    result.totalIncome = amount * bill.payers.length
+    winPayments.push(bill)
+    pay(g, {...bill, amount})
+    const concealed = sorted(self ? p.hand : p.hand.concat(tile))
+    g.results.push({ seat, source, tile, concealed, extra, result, ...(liability ? {liability} : {}), payers: bill.payers })
+  }
+  settleDealerMa(g, winPayments)
+  g.nextDealer = dealerAfterRound(g)
+  g.event = { seat: winners[0], text: self ? '自摸' : '胡牌', voice: 'win', fromDiscard: !self && g.phase === 'response' }
+  g.phase = 'ended'
+}
+
+// Recheck saved options too: a room may have queued a response before the rule changed.
+function responseOptions(g, candidates = g.pending.seats[g.pending.answers.length].options) {
+  return candidates.filter(kind =>
+    (kind !== 'pon' || g.wall.length >= minWallForRiichiOrPon) &&
+    (kind !== 'openKan' || g.wall.length >= minWallForKan))
+}
+function responses(g, source, tile, kind) {
+  const seats = []
+  for (let d = 1; d < 4; d++) {
+    const seat = (source + d) % 4,
+      p = g.players[seat],
+      options = []
+    const result = score(g, seat, tile, source)
+    if (
+      result.legal &&
+      result.totalFan > p.missedFan &&
+      (kind !== 'concealedKan' || result.shape === 'kokushi')
+    )
+      options.push('win')
+    if (kind === 'discard' && !p.riichi) {
+      const n = count(p.hand, tile)
+      if (n >= 2 && !p.missedPon.includes(tile)) options.push('pon')
+      if (n === 3) options.push('openKan')
+    }
+    const allowed = responseOptions(g, options)
+    if (allowed.length) seats.push({ seat, options: allowed, fan: result.totalFan })
+  }
+  g.pending = { source, tile, kind, seats, answers: [] }
+  if (!seats.length) resolve(g)
+}
+
+function takeTurn(g, action) {
+  if (g.phase !== 'turn') throw Error('还没轮到出牌')
+  const seat = g.turn,
+    p = g.players[seat],
+    { kind, tile } = action
+  if (
+    kind !== 'discard' &&
+    !turnOptions(g).some((o) => o.kind === kind && o.tile === tile)
+  )
+    throw Error('当前不可执行该操作')
+  if (kind === 'win') return settle(g, [seat], null, g.drawn)
+  if (kind === 'addedKan' || kind === 'concealedKan') {
+    g.phase = 'rob'
+    return responses(g, seat, tile, kind)
+  }
+  if (!p.hand.includes(tile) || (p.riichi && g.drawn !== tile))
+    throw Error('只能打出合法手牌')
+  p.hand = sorted(without(p.hand, tile))
+  if (Number.isInteger(p.fourthPonSource)) {
+    recordFourthSetLiability(g, p, p.fourthPonSource)
+    delete p.fourthPonSource
+  }
+  delete g.openKanPayer
+  if (kind === 'riichi') {
+    p.riichi = true
+    // A called discard is popped. Its replacement naturally lands in this same slot.
+    p.riichiRiverIndex = p.river.length
+  }
+  p.river.push(tile)
+  g.discards++
+  g.firstDiscard = g.discards === 1 && seat === g.dealer && !p.melds.length
+  g.drawn = null
+  g.phase = 'response'
+  g.event = {
+    seat,
+    text: kind === 'riichi' ? '立直' : tileLabel(tile),
+    voice: tile,
+    tile,
+  }
+  responses(g, seat, tile, 'discard')
+}
+function respond(g, choice) {
+  if (!['rob', 'response'].includes(g.phase)) throw Error('没有待响应的牌')
+  const q = g.pending,
+    info = q.seats[q.answers.length]
+  const options = info ? responseOptions(g, info.options) : []
+  if (!info || (choice !== 'pass' && !options.includes(choice)))
+    throw Error('当前不能执行该响应')
+  const p = g.players[info.seat]
+  if (options.includes('win') && choice !== 'win')
+    p.missedFan = Math.max(p.missedFan, info.fan)
+  if (
+    options.includes('pon') &&
+    choice === 'pass' &&
+    !p.missedPon.includes(q.tile)
+  )
+    p.missedPon.push(q.tile)
+  q.answers.push({ seat: info.seat, choice })
+  if (q.answers.length === q.seats.length) resolve(g)
+}
+function revealKanIndicator(g) {
+  g.indicators.push(g.wall.pop())
+  for (const player of g.players) player.passedDiscards = []
+}
+function resolve(g) {
+  const { source, tile, kind, answers } = g.pending
+  const winners = answers.filter((a) => a.choice === 'win').map((a) => a.seat)
+  if (winners.length) {
+    if (kind !== 'discard')
+      g.players[source].hand = without(g.players[source].hand, tile)
+    settle(g, winners, source, tile)
+  } else if (kind === 'discard') {
+    // Everyone observed this discard survive. Track it only while the same
+    // hand and dora indicators remain in play, including across room restarts.
+    for (const seat of SEATS) {
+      const player = g.players[seat]
+      if (seat === source) continue
+      const passed = player.passedDiscards || (player.passedDiscards = [])
+      if (!passed.includes(tile)) passed.push(tile)
+    }
+    const claim = answers.find(
+      (a) => a.choice === 'pon' || a.choice === 'openKan',
+    )
+    if (!claim) draw(g, (source + 1) % 4)
+    else {
+      const p = g.players[claim.seat],
+        pon = claim.choice === 'pon'
+      const fourthSet = p.hand.length === 4 && p.melds.length === 3
+      p.hand = without(p.hand, tile, pon ? 2 : 3)
+      p.melds.push({ tile, kind: claim.choice })
+      p.passedDiscards = []
+      g.players[source].river.pop()
+      g.turn = claim.seat
+      g.firstDiscard = false
+      g.phase = 'turn'
+      g.rinshan = false
+      g.drawn = null
+      if (fourthSet) {
+        if (pon) p.fourthPonSource = source
+        else recordFourthSetLiability(g, p, source)
+      }
+      if (!pon) {
+        g.openKanPayer = source
+        bookKong(g, claim.choice, claim.seat, source)
+        revealKanIndicator(g)
+        draw(g, claim.seat, true)
+      }
+      g.event = {
+        seat: claim.seat,
+        text: pon ? '碰' : '明杠',
+        voice: pon ? 'pon' : 'kong',
+        tile,
+      }
+    }
+  } else {
+    const p = g.players[source]
+    if (kind === 'addedKan') {
+      p.hand = without(p.hand, tile)
+      p.melds.find((m) => m.tile === tile && m.kind === 'pon').kind = kind
+    } else {
+      p.hand = without(p.hand, tile, 4)
+      p.melds.push({ kind, tile })
+    }
+    revealKanIndicator(g)
+    bookKong(g, kind, source, null)
+    draw(g, source, true)
+    g.event = {
+      seat: source,
+      text: kind === 'addedKan' ? '加杠' : '暗杠',
+      voice: 'kong',
+    }
+  }
+  g.pending = null
+}
+function actor(g) {
+  if (g.phase === 'turn') return g.turn
+  if (g.phase === 'response' || g.phase === 'rob')
+    return g.pending.seats[g.pending.answers.length].seat
+  return null
+}
+function autoStep(g) {
+  const seat = actor(g)
+  if (seat === null) return
+  const responding = g.phase !== 'turn'
+  const options = responding
+    ? responseOptions(g).map(kind => ({kind}))
+    : turnOptions(g)
+  const action = chooseAction(g, seat, options, responding)
+  return responding ? respond(g, action.kind) : takeTurn(g, action)
+}
+module.exports = {
+  newRound,
+  exchange,
+  exchangeAll,
+  validExchange,
+  suggestExchange,
+  turnOptions,
+  responseOptions,
+  takeTurn,
+  respond,
+  actor,
+  autoStep,
+  names,
+  sorted,
+}

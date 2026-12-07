@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { localTable, idle } from './local-room.mjs'
+
+const tools = process.env.WECHAT_COMPILERS || '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec'
+const template = 'pages/table/table.wxml'
+const options = {cwd:fileURLToPath(new URL('../miniprogram/',import.meta.url)),encoding:'utf8'}
+
+function flatten(node) {
+  if (!node || typeof node !== 'object') return []
+  return [node,...(node.children || []).flatMap(flatten)]
+}
+function screen(render, device) {
+  const page=device.page
+  function all() {return flatten(render(page.data))}
+  return {
+    all,
+    async use(binding,handler,match={},value) {
+      const control=all().find(({attr})=>attr && attr[binding]===handler && Object.entries(match).every(([key,v])=>attr[key]===v))
+      assert.ok(control,'rendered control: '+handler+' '+JSON.stringify(match))
+      assert.ok(!control.attr.disabled,'control enabled: '+handler)
+      const dataset=Object.fromEntries(Object.entries(control.attr).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5),v]))
+      await page[handler]({currentTarget:{dataset},detail:{value}})
+      await idle(page)
+    }
+  }
+}
+test('微信官方编译器：四个已渲染页面经真实控件绑定建房、加入、记分、交茶水、查看结算、筛选、结束和查战绩', {
+  skip:existsSync(join(tools,'wcc')) && existsSync(join(tools,'wcsc')) ? false : '未安装微信开发者工具编译器'
+}, async t=>{
+  const js=execFileSync(join(tools,'wcc'),[template],options)
+  assert.ok(execFileSync(join(tools,'wcsc'),['pages/table/table.wxss'],options).trim())
+  const context={window:{},console:{...console,log(e){throw e}}}
+  vm.runInNewContext(js,context)
+  const render=context.$gwx(template)
+  const table=await localTable(t)
+  const devices=Array.from({length:4},()=>table.device())
+  await Promise.all(devices.map(d=>d.boot()))
+  const [host,...guests]=devices.map(d=>screen(render,d))
+  await host.use('bindtap','create')
+  assert.ok(host.all().some(n=>n.tag==='wx-image' && n.attr.src.startsWith('data:image/png;')))
+  await host.use('bindtap','closeSheet')
+  const code=devices[0].page.data.room.code
+  for(const guest of guests){
+    await guest.use('bindtap','openSheet',{'data-sheet':'join'})
+    await guest.use('bindinput','input',{'data-field':'codeInput'},code)
+    await guest.use('bindtap','join')
+  }
+  await devices[0].page.refresh()
+  const recipient=devices[1].page.profile.id
+  for(const [to,amount] of [[recipient,'3'],['tea','5']]){
+    await host.use('bindtap','score',{'data-id':to})
+    await host.use('bindinput','input',{'data-field':'amount'},amount)
+    await host.use('bindtap','send',{'data-mode':'give'})
+  }
+  assert.ok(!host.all().some(n=>n.children?.includes('最近一把')))
+  assert.ok(host.all().some(n=>n.children?.includes('每把流水')))
+  const subtotals=host.all().filter(n=>n.attr?.class==='subtotal')
+  assert.equal(subtotals.length,2)
+  for(const subtotal of subtotals) assert.equal(subtotal.children.length,2,'每组只显示收分人和合计')
+  await host.use('bindchange','toggleSettlement',{},true)
+  const cells=host.all().filter(n=>n.attr?.class?.startsWith('settledScore '))
+  assert.deepEqual(Array.from(cells,n=>[n.attr.class,n.children.join('')]),[
+    ['settledScore scoreNegative','（-3）'],['settledScore scorePositive','（+3）'],
+    ['settledScore scoreZero','（0）'],['settledScore scoreZero','（0）']])
+  await host.use('bindchange','filterTea',{},true)
+  assert.ok(host.all().some(n=>n.attr?.class==='emptyHands'))
+  await host.use('bindchange','filterTea',{},false)
+  for (const amount of ['4','5','6']) await devices[0].pay(recipient,amount)
+  const sourceScores=()=>host.all().filter(n=>n.attr?.class==='sourceLine').map(n=>n.children[1].children.join(''))
+  assert.deepEqual(sourceScores(),['−6','−5','−4','−5'])
+  await host.use('bindtap','toggleSources')
+  assert.deepEqual(sourceScores(),['−6','−5','−4','−3','−5'])
+  await devices[0].page.refresh()
+  assert.equal(sourceScores().length,5)
+  await host.use('bindtap','toggleSources')
+  assert.equal(sourceScores().length,4)
+  await host.use('bindtap','end')
+  await host.use('bindtap','home')
+  await host.use('bindtap','openSheet',{'data-sheet':'history'})
+  await host.use('bindtap','past',{'data-code':code})
+  assert.equal(devices[0].page.data.room.closed,true)
+  await host.use('bindtap','toggleSources')
+  assert.deepEqual(sourceScores(),['−6','−5','−4','−3','−5'])
+  assert.equal(host.all().filter(n=>n.attr?.class==='playerRow').length,4)
+  await host.use('bindtap','home')
+  await host.use('bindtap','openSheet',{'data-sheet':'history'})
+  await host.use('bindtap','toggleHistoryManagement')
+  devices[0].confirm=false
+  await host.use('bindtap','removeHistory',{'data-code':code})
+  assert.equal(devices[0].page.data.history.length,1)
+  devices[0].confirm=true
+  await host.use('bindtap','removeHistory',{'data-code':code})
+  assert.equal(devices[0].page.data.history.length,0)
+  assert.equal(devices[0].page.data.total,'0')
+  await devices[1].page.refresh()
+  await guests[0].use('bindtap','home')
+  await guests[0].use('bindtap','openSheet',{'data-sheet':'history'})
+  assert.equal(devices[1].page.data.wins,1)
+  await guests[0].use('bindtap','toggleHistoryManagement')
+  await guests[0].use('bindtap','removeHistory',{class:'clearHistory'})
+  assert.equal(devices[1].page.data.wins,0)
+})

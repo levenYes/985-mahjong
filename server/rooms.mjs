@@ -1,0 +1,259 @@
+import { createServer } from 'node:http'
+import { randomInt, randomUUID, createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+
+import { mahjongRooms } from './mahjong.mjs'
+import QRCode from 'qrcode'
+import { settlementScores } from './settlement.mjs'
+import { exchangeLoginCode } from './wechat.mjs'
+
+const idle = 60 * 60_000
+function fail(message, status = 400) { throw Object.assign(new Error(message), { status }) }
+function nickname(value) {
+  if (typeof value !== 'string' || !value.trim() || Array.from(value.trim()).length > 16) fail('称呼请填 1 到 16 个字')
+  return value.trim()
+}
+
+export function roomServer(filename, now = Date.now, exchange = exchangeLoginCode) {
+  const db = new DatabaseSync(filename)
+  db.exec(`PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, token TEXT UNIQUE, name TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS wechat_accounts(openid TEXT PRIMARY KEY, person TEXT UNIQUE NOT NULL REFERENCES people(id));
+    CREATE TABLE IF NOT EXISTS wechat_sessions(digest TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people(id), expires INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS wechat_sessions_expiry ON wechat_sessions(expires);
+    CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY, opener TEXT, creation TEXT, active_at INTEGER, closed INTEGER DEFAULT 0, locked INTEGER DEFAULT 0, capacity INTEGER DEFAULT 10, UNIQUE(opener,creation));
+    CREATE TABLE IF NOT EXISTS seats(code TEXT, id TEXT, PRIMARY KEY(code,id));
+    CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
+    CREATE TABLE IF NOT EXISTS entries(code TEXT, key TEXT, sender TEXT, recipient TEXT, value INTEGER, stamp INTEGER, PRIMARY KEY(code,key));`)
+  const one = (sql,...args) => db.prepare(sql).get(...args)
+  const all = (sql,...args) => db.prepare(sql).all(...args)
+  const run = (sql,...args) => db.prepare(sql).run(...args)
+  // The permanent code is used by seats, ledger entries, links and older clients.
+  // Only active rooms reserve a two-digit number.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    if (!all('PRAGMA table_info(rooms)').some(column => column.name === 'number')) {
+      db.exec('ALTER TABLE rooms ADD COLUMN number TEXT')
+    }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS active_room_number ON rooms(number) WHERE closed=0')
+    // Older releases also touched active_at on joins and settings changes.
+    db.exec(`UPDATE rooms SET active_at=latest.stamp
+      FROM (SELECT e.code,MAX(e.stamp) AS stamp FROM entries e JOIN rooms r ON r.code=e.code
+            WHERE r.closed=0 GROUP BY e.code) AS latest
+      WHERE rooms.code=latest.code AND rooms.active_at<>latest.stamp`)
+    db.exec('COMMIT')
+  } catch (error) { db.exec('ROLLBACK'); throw error }
+  const mahjong = mahjongRooms({db, one, all, run, fail, availableNumber})
+  function expireRooms(stamp) {
+    mahjong.expire(stamp-idle)
+    run('UPDATE rooms SET closed=1 WHERE closed=0 AND active_at<=?',stamp-idle)
+  }
+  let expiryTimer
+  function scheduleExpiry() {
+    if (expiryTimer) return
+    const first=one('SELECT MIN(active_at) AS stamp FROM rooms WHERE closed=0').stamp
+    if (first===null) return
+    // New records can postpone an existing deadline. At wake-up always check the database.
+    expiryTimer=setTimeout(()=>{
+      expiryTimer=null
+      expireRooms(now())
+      scheduleExpiry()
+    },Math.max(1,Math.min(idle,first+idle-now())))
+    expiryTimer.unref()
+  }
+  function availableNumber() {
+    const occupied = new Set(all('SELECT number FROM rooms WHERE closed=0 AND number IS NOT NULL UNION SELECT number FROM mahjong_rooms').map(row => row.number))
+    const free = Array.from({length:90}, (_,i) => String(i+10)).filter(number => !occupied.has(number))
+    if (!free.length) fail('两位房间号已用完，请稍后再开房',409)
+    return free[randomInt(free.length)]
+  }
+  const digest = token => createHash('sha256').update(token || '').digest('hex')
+  function login(openid, token, allowSwitch) {
+    const guest = one('SELECT id,name FROM people WHERE token=?', token || '')
+    let account = one('SELECT p.id,p.name FROM wechat_accounts w JOIN people p ON p.id=w.person WHERE w.openid=?', openid)
+    if (account && guest && guest.id !== account.id && one('SELECT 1 FROM seats WHERE id=? LIMIT 1',guest.id)) {
+      if (!one('SELECT 1 FROM seats WHERE id=? LIMIT 1',account.id)) {
+        // An earlier sign-in without any rooms must not strand the original device's ledger.
+        mahjong.transferSpeaker(account.id,guest.id)
+        run('DELETE FROM wechat_sessions WHERE person=?',account.id)
+        run('UPDATE wechat_accounts SET person=? WHERE openid=?',guest.id,openid)
+        run('UPDATE people SET token=NULL WHERE id=?',guest.id)
+        account = guest
+      } else if (!allowSwitch) {
+        fail('这个微信已有记分账号，本机还有另一份独立的旧房间记录。',409)
+      }
+    }
+    if (!account) {
+      account = guest || {id:randomUUID(),name:'牌友' + randomInt(1000,10000)}
+      if (guest) run('UPDATE people SET token=NULL WHERE id=?',guest.id)
+      else run('INSERT INTO people(id,token,name) VALUES(?,NULL,?)',account.id,account.name)
+      run('INSERT INTO wechat_accounts(openid,person) VALUES(?,?)',openid,account.id)
+    }
+    const expiry = now() + 30 * 24 * 60 * 60_000
+    run('DELETE FROM wechat_sessions WHERE expires<=?',now())
+    if (token && one('SELECT 1 FROM wechat_sessions WHERE digest=? AND person=?',digest(token),account.id)) {
+      run('UPDATE wechat_sessions SET expires=? WHERE digest=?',expiry,digest(token))
+      return {...account,token}
+    }
+    const session = randomUUID()
+    run('INSERT INTO wechat_sessions VALUES(?,?,?)',digest(session),account.id,expiry)
+    return {...account,token:session}
+  }
+  function snapshot(room) {
+    const seats = all('SELECT p.id,p.name FROM seats s JOIN people p ON p.id=s.id WHERE code=? ORDER BY s.rowid',room.code)
+    const entries = all('SELECT key AS id,sender,recipient,value,stamp FROM entries WHERE code=? ORDER BY rowid DESC',room.code)
+    const scores = new Map(seats.map(p => [p.id,0]))
+    scores.set('tea',0)
+    for(const e of entries) {
+      scores.set(e.sender,scores.get(e.sender)-e.value)
+      scores.set(e.recipient,scores.get(e.recipient)+e.value)
+    }
+    const players = seats.map(p=>({...p,host:p.id===room.opener,points:scores.get(p.id)}))
+    const settled = settlementScores(players,scores.get('tea'))
+    return {code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+      seats:players.map((p,i)=>({...p,settledPoints:settled[i]})),tea:scores.get('tea'),entries}
+  }
+  const historyBalances = db.prepare(`WITH movements AS (
+      SELECT sender AS id,-value AS change FROM entries WHERE code=?
+      UNION ALL SELECT recipient AS id,value AS change FROM entries WHERE code=?
+    ), balances AS (SELECT id,SUM(change) AS points FROM movements GROUP BY id)
+    SELECT s.id,COALESCE(b.points,0) AS points FROM seats s LEFT JOIN balances b ON b.id=s.id
+    WHERE s.code=? ORDER BY s.rowid`)
+  function personalHistory(person) {
+    const rooms=all(`SELECT r.code,COALESCE(r.number,r.code) AS number,r.active_at AS stamp
+      FROM rooms r JOIN seats s ON s.code=r.code AND s.id=?
+      WHERE r.closed=1 AND EXISTS (SELECT 1 FROM entries e WHERE e.code=r.code)
+        AND NOT EXISTS (SELECT 1 FROM hidden_history h WHERE h.person=s.id AND h.code=r.code)
+      ORDER BY r.active_at DESC,r.code`,person)
+    const list=rooms.map(room=>{
+      const seats=historyBalances.all(room.code,room.code,room.code)
+      // Every transfer balances to zero across the seats and the tea account.
+      const tea=-seats.reduce((sum,seat)=>sum+seat.points,0)
+      const settled=settlementScores(seats,tea)
+      return {...room,points:settled[seats.findIndex(seat=>seat.id===person)]}
+    })
+    // Bind a clear confirmation to the exact list shown, including when a request is retried.
+    return {list,version:digest(JSON.stringify([person,...list.map(row=>row.code)]))}
+  }
+  function handle(action, token, body) {
+    const stamp = now()
+    if(action === 'profile') {
+      const id=randomUUID(), secret=randomUUID()
+      const name=nickname(body.name || '牌友' + randomInt(1000,10000))
+      run('INSERT INTO people VALUES(?,?,?)',id,secret,name)
+      return {id,token:secret,name}
+    }
+    const me=one('SELECT id,name FROM people WHERE token=?',token || '') ||
+      one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
+    if(!me) fail('本机身份已失效，请重新打开小程序',401)
+    expireRooms(stamp)
+    if(action.startsWith('mj')) return mahjong.handle(action, me, body, stamp)
+    if(action==='rename') {
+      const name=nickname(body.name)
+      run('UPDATE people SET name=? WHERE id=?',name,me.id)
+      return {name}
+    }
+    if(action==='history') return personalHistory(me.id)
+    if(action==='clearhistory') {
+      const current=personalHistory(me.id)
+      if(body.version!==current.version) fail('战绩已更新，请核对列表后再清空。',409)
+      const hide=db.prepare('INSERT OR IGNORE INTO hidden_history(person,code) VALUES(?,?)')
+      for(const room of current.list) hide.run(me.id,room.code)
+      return personalHistory(me.id)
+    }
+    if(action==='create') {
+      if(!/^[\w-]{16,80}$/.test(body.key || '')) fail('开房请求无效')
+      let room=one('SELECT * FROM rooms WHERE opener=? AND creation=?',me.id,body.key)
+      if(!room) {
+        let code
+        do {code=String(randomInt(100000,1000000))} while(one('SELECT code FROM rooms WHERE code=?',code))
+        run('INSERT INTO rooms(code,opener,creation,active_at,capacity,number) VALUES(?,?,?,?,10,?)',code,me.id,body.key,stamp,availableNumber())
+        run('INSERT INTO seats VALUES(?,?)',code,me.id)
+        room=one('SELECT * FROM rooms WHERE code=?',code)
+      }
+      return snapshot(room)
+    }
+    const requested=String(body.code || '')
+    const room=action==='join' && /^[1-9]\d$/.test(requested)
+      ? one('SELECT * FROM rooms WHERE closed=0 AND number=?',requested)
+      : one('SELECT * FROM rooms WHERE code=?',requested)
+    if(!room) fail('没有找到这个房间',404)
+    const member=one('SELECT 1 FROM seats WHERE code=? AND id=?',room.code,me.id)
+    if(action==='join' && !member) {
+      if(room.closed || room.locked) fail(room.closed?'房间已结束':'房间已锁定',409)
+      if(one('SELECT count(*) AS n FROM seats WHERE code=?',room.code).n>=room.capacity) fail('房间已满',409)
+      run('INSERT INTO seats VALUES(?,?)',room.code,me.id)
+    } else if(!member) fail('请先加入这间房',403)
+    if(action==='deletehistory') {
+      if(!room.closed) fail('房间进行中，结束后才能删除战绩。',409)
+      if(!one('SELECT 1 FROM entries WHERE code=? LIMIT 1',room.code)) fail('这场没有记分记录',404)
+      run('INSERT OR IGNORE INTO hidden_history(person,code) VALUES(?,?)',me.id,room.code)
+      return personalHistory(me.id)
+    }
+    if(['join','state'].includes(action)) return snapshot(room)
+    if(action==='invite') return {code:room.code}
+    if(action==='transfer') {
+      const key=body.key, refund=body.mode==='refund', target=refund ? me.id : body.to, sender=refund ? 'tea' : me.id, amount=body.amount
+      if(refund && body.to!=='tea') fail('只能从茶水退给自己')
+      if(typeof key!=='string' || !/^[\w-]{16,80}$/.test(key)) fail('记分请求无效')
+      if(typeof amount!=='string' || !/^\d{1,7}(\.\d{1,2})?$/.test(amount)) fail('请输入正分数，最多两位小数')
+      const value=Math.round(Number(amount)*100)
+      if(value<=0) fail('分数必须大于零')
+      const prior=one('SELECT * FROM entries WHERE code=? AND key=?',room.code,key)
+      if(prior) {
+        if(prior.sender!==sender || prior.recipient!==target || prior.value!==value) fail('请重新发起记分',409)
+        return snapshot(room)
+      }
+      if(room.closed) fail('房间已结束',409)
+      if(!refund && (target===me.id || (target!=='tea' && !one('SELECT 1 FROM seats WHERE code=? AND id=?',room.code,target || '')))) fail('请选择本桌其他牌友或茶水')
+      if(refund && snapshot(room).tea<value) fail('茶水余额不足',409)
+      run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,sender,target,value,stamp)
+      run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)
+    } else if(action==='end') {
+      if(!room.closed) run('UPDATE rooms SET closed=1,active_at=? WHERE code=?',stamp,room.code)
+      return snapshot({...room,closed:1})
+    } else if(action==='settings') {
+      if(room.closed) fail('房间已结束',409)
+      if(typeof body.locked!=='boolean' || !Number.isInteger(body.capacity) || body.capacity<2 || body.capacity>100) fail('人数范围为 2 到 100')
+      if(body.capacity<one('SELECT count(*) AS n FROM seats WHERE code=?',room.code).n) fail('人数上限不能小于当前在桌人数')
+      run('UPDATE rooms SET locked=?,capacity=? WHERE code=?',Number(body.locked),body.capacity,room.code)
+    } else fail('没有这个操作',404)
+    return snapshot(one('SELECT * FROM rooms WHERE code=?',room.code))
+  }
+  const server=createServer(async(req,res)=>{
+    res.setHeader('Content-Type','application/json; charset=utf-8')
+    res.setHeader('Cache-Control','no-store')
+    try {
+      if(req.url==='/api/health') return res.end('{"ok":true}')
+      if(req.method!=='POST' || !/^\/api\/[a-z]+$/.test(req.url)) fail('没有这个操作',404)
+      if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) fail('请求来源无效',403)
+      let raw='', size=0
+      req.setEncoding('utf8')
+      for await(const part of req) { size+=Buffer.byteLength(part); if(size>4096) fail('内容太长',413); raw+=part }
+      let body
+      try { body=JSON.parse(raw) } catch { fail('请求格式无效') }
+      if(!body || typeof body!=='object' || Array.isArray(body)) fail('请求格式无效')
+      const action=req.url.slice(5), token=req.headers['x-demo-session']
+      let openid
+      if (action === 'login') {
+        if (typeof body.code !== 'string' || !body.code.trim() || body.code.length > 256) fail('微信登录凭证无效')
+        openid = await exchange(body.code)
+      }
+      let data
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        data=action === 'login' ? login(openid,token,body.useExisting === true) : handle(action,token,body)
+        db.exec('COMMIT')
+      } catch(e) {db.exec('ROLLBACK');throw e}
+      if(action==='create') scheduleExpiry()
+      if(req.url==='/api/invite') data.qr=await QRCode.toDataURL('table-score:room:'+data.code,{width:280,margin:2})
+      return res.end(JSON.stringify(data))
+    } catch(e) {
+      res.statusCode=e.status || 500
+      res.end(JSON.stringify({error:e.status?e.message:'服务暂时不可用'}))
+    }
+  })
+  server.on('listening',()=>{expireRooms(now());scheduleExpiry()})
+  server.on('close',()=>{clearTimeout(expiryTimer);db.close()})
+  return server
+}

@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import test from 'node:test'
+import {receivedIndices,moveMarks} from '../server/mahjong.mjs'
+const require = createRequire(import.meta.url)
+const {parseCompactTiles} = require('../miniprogram/mahjong/engine/tiles')
+let definition
+globalThis.Page = page=>{definition=page}
+require('../miniprogram/mahjong/pages/table/table')
+delete globalThis.Page
+const hand=parseCompactTiles('222234456p 23456s'), received=['2p','2p','4p']
+test('换入实牌展示两秒，落手金圈三秒，返回牌桌从剩余时间继续', t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']})
+  const page={...definition,g:{received,dice:[1,2]},render(){},data:{},setData(patch){Object.assign(this.data,patch)}}
+  const clock=require('../miniprogram/mahjong/exchange-clock')
+  page.exchangeFeedback(0)
+  t.mock.timers.tick(clock.diceEnd)
+  assert.equal(page.data.motionStage,'flight')
+  t.mock.timers.tick(clock.flightEnd-clock.diceEnd)
+  assert.equal(page.data.motionStage,'flip')
+  t.mock.timers.tick(clock.flipEnd-clock.flightEnd)
+  assert.equal(page.data.motionStage,'hold')
+  assert.deepEqual(page.data.exchangeFaces.map(c=>c.tile),received)
+  t.mock.timers.tick(1999)
+  assert.equal(page.data.exchangeFaces.length,3)
+  t.mock.timers.tick(1)
+  assert.equal(page.data.exchangeFaces,null)
+  assert.equal(page.data.motionStage,'land')
+  t.mock.timers.tick(clock.landed-clock.revealEnd)
+  assert.equal(page.data.exchangeGlow,true)
+  t.mock.timers.tick(2999)
+  assert.equal(page.data.exchangeGlow,true)
+  t.mock.timers.tick(1)
+  assert.equal(page.data.exchangeGlow,false)
+  // A delayed callback must catch up, including when the whole animation has elapsed.
+  page.exchangeFeedback(0)
+  t.mock.timers.setTime(Date.now()+clock.glowEnd+100)
+  t.mock.timers.tick(1)
+  assert.equal(page.data.exchangeGlow,false)
+  assert.equal(page.data.motionStage,'')
+  page.exchangeFeedback(clock.glowEnd+1000)
+  assert.equal(page.data.exchangeGlow,false)
+  page.exchangeFeedback(clock.glowEnd-50)
+  assert.equal(page.data.exchangeGlow,true)
+  t.mock.timers.tick(50)
+  assert.equal(page.data.exchangeGlow,false)
+})
+for (const marked of [true,false]) test('打出'+(marked?'换入':'原有')+'重牌后，新摸同牌不补标',()=>{
+  const marks=receivedIndices(hand,received)
+  const flags=(tiles,indices,tile)=>tiles.flatMap((v,i)=>v===tile?[indices.includes(i)]:[])
+  assert.deepEqual(flags(hand,marks,'2p'),[false,false,true,true])
+  const tapped=hand.findIndex((t,i)=>t==='2p' && marks.includes(i)===marked)
+  const after=hand.filter((_,i)=>i!==tapped)
+  const kept=moveMarks(hand,marks,after,false,tapped)
+  assert.deepEqual(flags(after,kept,'2p'),marked?[false,false,true]:[false,true,true])
+  assert.deepEqual(flags(after.concat('4p'),moveMarks(after,kept,after.concat('4p'),true),'4p'),[false,true,false])
+})
+
+test('骰子六个点数对应四家真实流向，只有自己发出的牌有正面，换入重牌各占一个位置',()=>{
+  const {buildMotion}=require('../miniprogram/mahjong/pages/table/exchange-motion')
+  const screen={windowWidth:844,windowHeight:390}
+  const before=['1m','2m','3m','4m','5m','6m','7m','8m','9m','2p','2p','3p','4p']
+  const after=['4m','5m','6m','7m','8m','9m','2p','2p','2p','2p','3p','3p','4p']
+  const selection={tiles:before.slice(0,3),indices:[0,1,2]}
+  for(let red=1;red<=6;red++){
+    const g={players:[{hand:after}],dice:[red,4],received:['2p','3p','2p'],marks:[11,9,8],exchangeSelection:selection}
+    const motion=buildMotion(g,[],[],screen)
+    assert.deepEqual(motion.before,before)
+    assert.equal(motion.packets.length,12)
+    assert.ok(motion.packets.every(t=>t.to===(t.from+4-Math.ceil(red/2))%4))
+    assert.deepEqual(motion.packets.filter(t=>t.face).map(t=>t.face),selection.tiles)
+    assert.deepEqual(motion.arrivals.map(t=>t.tile),g.received)
+    const targetX=motion.arrivals.map(t=>Number(/--hx:([\d.]+)/.exec(t.style)[1]))
+    assert.equal(new Set(targetX).size,3)
+    assert.ok(targetX[0]<targetX[2] && targetX[2]<targetX[1])
+  }
+})
+
+test('红白骰子的六种落点各有完整的滚动帧', async ()=>{
+  const {readFileSync}=await import('node:fs')
+  for(const color of ['red','white']) {
+    for(let value=1;value<=6;value++) {
+      const file=new URL('../miniprogram/mahjong/assets/dice/'+color+'-'+value+'.png',import.meta.url)
+      const png=readFileSync(file)
+      assert.equal(png.readUInt32BE(16),31*84)
+      assert.equal(png.readUInt32BE(20),84)
+    }
+  }
+})
+
+test('骰子音效跟随实际动画进度，静音和错过摇骰阶段时跳过',t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']})
+  const contexts=[]
+  const previousWx=globalThis.wx
+  globalThis.wx={createInnerAudioContext(){
+    const audio={onEnded(fn){this.ended=fn},onError(){},play(){this.played=true},destroy(){this.destroyed=true}}
+    contexts.push(audio)
+    return audio
+  },setStorageSync(){}}
+  t.after(()=>{globalThis.wx=previousWx})
+  const page={...definition,active:true,g:{received,dice:[2,6]},render(){},data:{sound:true},setData(v){Object.assign(this.data,v)}}
+  page.exchangeFeedback(420)
+  assert.equal(contexts.length,1)
+  assert.equal(contexts[0].src,'/mahjong/assets/dice/roll.mp3')
+  assert.equal(contexts[0].startTime,.42)
+  assert.equal(contexts[0].played,true)
+  page.toggleSound()
+  assert.equal(contexts[0].destroyed,true)
+  page.exchangeFeedback(0)
+  assert.equal(contexts.length,1)
+  page.data.sound=true
+  page.exchangeFeedback(1600)
+  assert.equal(contexts.length,1)
+  page.exchangeFeedback(0)
+  page.clearExchangeFeedback()
+  assert.equal(contexts[1].destroyed,true)
+})

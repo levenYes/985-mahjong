@@ -1,0 +1,366 @@
+import {mahjongWatch} from './mahjong-watch.mjs'
+import { randomUUID } from 'node:crypto'
+import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
+import game from '../miniprogram/mahjong/engine/table.js'
+
+import match from '../miniprogram/mahjong/match.js'
+
+const seats = [0, 1, 2, 3]
+const botDelay = 600
+const allReady = people => people.every(person => !person || person.ready === true)
+
+// Incoming copies follow kept copies in the stable hand sort.
+export function receivedIndices(hand, incoming) {
+  const wanted = incoming.slice(), indices = []
+  for (let i = hand.length - 1; i >= 0; i--) {
+    const hit = wanted.indexOf(hand[i])
+    if (hit >= 0) { indices.push(i); wanted.splice(hit, 1) }
+  }
+  return indices
+}
+export function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
+  if (hand === oldHand) return marks
+  const copies = new Map(), result = []
+  oldHand.forEach((tile, i) => {
+    if (i === tapped) return
+    if (!copies.has(tile)) copies.set(tile, [])
+    copies.get(tile).push(marks.includes(i))
+  })
+  for (let i = hand.length - 1 - Number(freshDraw); i >= 0; i--)
+    if (copies.get(hand[i])?.pop()) result.push(i)
+  return result
+}
+function step(room, now, apply, seat, index) {
+  const g = room.game, hands = g.players.map(p => p.hand), event = g.event
+  apply()
+  if (event !== g.event) room.eventNumber++
+  room.marks = g.players.map((p, i) => moveMarks(hands[i], room.marks[i], p.hand,
+    g.phase === 'turn' && g.turn === i && !!g.drawn, i === seat ? index : undefined))
+  room.due = now + botDelay
+}
+function finishExchange(room, now) {
+  const g = room.game
+  if (room.people.some((person, i) => person && !room.picks[i])) return
+  game.exchangeAll(g, g.players.map((p, i) => room.picks[i] || game.suggestExchange(p.hand)))
+  room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]))
+  room.exchangedAt = now
+  room.due = now + exchangeClock.landed
+  room.eventNumber++
+}
+function matchFinished(room) {
+  return room.game?.phase === 'ended' && room.game.round >= room.roundLimit
+}
+function nextReadySeats(room) {
+  return room.people.map(person => !person || person.nextReadyRound === room.game.round)
+}
+function nextReadyCount(room) {
+  return nextReadySeats(room).filter(Boolean).length
+}
+function startRound(room) {
+  room.game = game.newRound(room.game, room.minDealerMa)
+  room.recordReplay = true
+  room.pickIndices = seats.map(()=>null)
+  room.picks = seats.map(()=>null)
+  room.marks = seats.map(()=>[])
+  room.eventNumber = 0
+  room.exchangedAt = null
+}
+const seatName = (room,i) => room.people[i]?.name || '机器人' + (i+1)
+
+function board(room, self, recording = false) {
+  const g = room.game, acting = game.actor(g)
+  const rel = i => i === null ? null : (i + 4 - self) % 4
+  const order = seats.map(i => (self + i) % 4)
+  const canAnswer = acting === self && (g.phase === 'response' || g.phase === 'rob')
+  return {
+    roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
+    dealerMaCount:g.dealerMaCount,
+    kongPayments:(g.kongPayments || []).map(({kind,to,payers,amount})=>({kind,to:rel(to),payers:payers.map(rel),amount})),
+    dealerMa:g.dealerMa ? {
+      fresh:g.dealerMa.fresh,
+      cards:g.dealerMa.cards.map(({tile,seat})=>({tile,seat:rel(seat)})),
+      delta:order.map(i=>g.dealerMa.delta[i]),
+      kongDelta:g.dealerMa.kongDelta && order.map(i=>g.dealerMa.kongDelta[i]),
+    } : null,
+    round:g.round, phase:g.phase, dealer:rel(g.dealer), turn:rel(g.turn), actor:g.phase === 'turn' || canAnswer ? rel(acting) : null,
+    wallCount:g.wall.length, viewSeat:self, dice:g.dice, indicators:g.indicators,
+    event:{...g.event, seat:rel(g.event.seat)}, eventNumber:room.eventNumber,
+    names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
+    players:order.map(i => {
+      const p = g.players[i]
+      return {handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
+        ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
+        score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}
+    }),
+    openingScores:order.map(i => g.openingScores[i]),
+    drawn:acting===self && g.phase==='turn' ? g.drawn : null,
+    pending:canAnswer ? {source:rel(g.pending.source),tile:g.pending.tile} : null,
+    options:recording || acting!==self ? [] : canAnswer
+      ? [...game.responseOptions(g),'pass'].map(kind=>({kind}))
+      : game.turnOptions(g),
+    submitted:g.phase==='exchange' && !!room.picks[self],
+    exchangeSelection:!recording && room.pickIndices?.[self] && (g.phase==='exchange' || room.eventNumber===1)
+      ? {indices:room.pickIndices[self],tiles:room.picks[self]} : null,
+    received:g.receivedBySeat?.[self] || [], marks:room.marks[self],
+    results:g.results.map(r => ({...r,seat:rel(r.seat),source:rel(r.source),
+      ...(r.liability ? {liability:{...r.liability,payer:rel(r.liability.payer)}} : {}),
+      ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
+  }
+}
+export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
+    CREATE TABLE IF NOT EXISTS mahjong_members(person TEXT PRIMARY KEY,room TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS mahjong_members_room ON mahjong_members(room);
+    CREATE TABLE IF NOT EXISTS mahjong_frames (
+      room TEXT, round INTEGER, person TEXT, version INTEGER, frame TEXT NOT NULL,
+      finished INTEGER, outcome TEXT, PRIMARY KEY(room,round,person,version));
+    CREATE INDEX IF NOT EXISTS mahjong_finished ON mahjong_frames(person,finished DESC) WHERE finished IS NOT NULL;`)
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_speaker_preferences(
+      person TEXT PRIMARY KEY, speaker TEXT NOT NULL CHECK(speaker IN ('serena','dylan')), chosen_at INTEGER NOT NULL);
+    INSERT OR IGNORE INTO mahjong_speaker_preferences(person,speaker,chosen_at)
+      SELECT m.person, json_extract(p.value,'$.speaker'), 0 FROM mahjong_members m
+      JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
+      WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`)
+  const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
+  function memberWithSpeaker(me) {
+    const preference = one('SELECT speaker FROM mahjong_speaker_preferences WHERE person=?',me.id)
+    return preference ? {...me,speaker:preference.speaker} : me
+  }
+  function transferSpeaker(from,to) {
+    run(`INSERT INTO mahjong_speaker_preferences(person,speaker,chosen_at)
+      SELECT ?,speaker,chosen_at FROM mahjong_speaker_preferences WHERE person=?
+      ON CONFLICT(person) DO UPDATE SET speaker=excluded.speaker,chosen_at=excluded.chosen_at
+      WHERE excluded.chosen_at > mahjong_speaker_preferences.chosen_at`,to,from)
+  }
+  function expire(before) {
+    run(`DELETE FROM mahjong_frames AS f WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)
+      AND NOT EXISTS (SELECT 1 FROM mahjong_frames end WHERE end.person=f.person AND end.room=f.room
+        AND end.round=f.round AND end.finished IS NOT NULL)`,before)
+    run('DELETE FROM mahjong_members WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)',before)
+    run('DELETE FROM mahjong_rooms WHERE updated<=?',before)
+  }
+  function record(room, id, version, now) {
+    const ended = room.game.phase === 'ended'
+    for (const seat of seats) {
+      const person = room.people[seat]?.id
+      if (!person) continue
+      const frame = board(room, seat, true)
+      const outcome = ended && frame.results.length
+        ? frame.results.map(r => frame.names[r.seat] + (r.source === null ? '自摸' : '胡牌')).join('、')
+        : '流局'
+      run('INSERT INTO mahjong_frames VALUES(?,?,?,?,?,?,?)',
+        id,frame.round,person,version,JSON.stringify(frame),ended ? now : null,ended ? outcome : null)
+    }
+  }
+  function handle(action, me, body, now) {
+    if (action.startsWith('mjwatch')) return watch.handle(action,me,body,now)
+    if (action==='mjmatches') {
+      const items=all(`SELECT f.room AS id,f.round,f.finished,
+        json_extract(f.frame,'$.players[0].score') AS total,json_extract(f.frame,'$.names') AS names
+        FROM mahjong_frames f JOIN (
+          SELECT room,MAX(version) AS version FROM mahjong_frames
+          WHERE person=? AND finished IS NOT NULL GROUP BY room
+        ) last ON f.room=last.room AND f.version=last.version
+        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`,me.id,me.id)
+      return {items:items.map(r=>({...r,names:JSON.parse(r.names)}))}
+    }
+    if (action==='mjmatchrounds') {
+      if (typeof body.id!=='string') fail('回放不存在',404)
+      const items=all(`SELECT f.round,f.finished,f.outcome,
+        json_extract(f.frame,'$.players[0].score') AS total,
+        json_extract(f.frame,'$.players[0].score')-json_extract(f.frame,'$.openingScores[0]') AS delta
+        FROM mahjong_frames f JOIN (
+          SELECT round,MAX(version) AS version FROM mahjong_frames
+          WHERE person=? AND room=? AND finished IS NOT NULL GROUP BY round
+        ) last ON f.round=last.round AND f.version=last.version
+        WHERE f.person=? AND f.room=? ORDER BY f.round`,me.id,body.id,me.id,body.id)
+      if (!items.length) fail('回放不存在',404)
+      return {items}
+    }
+    if (action==='mjreplays') return {items:all(`SELECT room AS id,round,finished,outcome FROM mahjong_frames
+      WHERE person=? AND finished IS NOT NULL ORDER BY finished DESC,rowid DESC LIMIT 5`,me.id)}
+    if (action==='mjreplay') {
+      if (typeof body.id!=='string' || !Number.isSafeInteger(body.round)) fail('回放不存在',404)
+      if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL',me.id,body.id,body.round))
+        fail('回放不存在',404)
+      const rows=all('SELECT frame FROM mahjong_frames WHERE room=? AND round=? AND person=? ORDER BY version',body.id,body.round,me.id)
+      const frames = rows.map(row => JSON.parse(row.frame))
+      // Older recordings have no declaration index. Recover it only from a recorded discard.
+      // Earlier frames hid opposing concealed kongs. Their identities are recorded at settlement.
+      const finalPlayers = frames.at(-1)?.players
+      const declared = seats.map(() => null)
+      for (const frame of frames) {
+        for (const [i, player] of frame.players.entries()) {
+          player.melds.forEach((meld, index) => {
+            if (meld.kind !== 'concealedKan' || meld.tile) return
+            const known = finalPlayers?.[i]?.melds[index]
+            if (known?.kind === 'concealedKan' && known.tile) meld.tile = known.tile
+          })
+          if (Number.isInteger(player.riichiRiverIndex)) declared[i] = player.riichiRiverIndex
+          else if (player.riichi && declared[i] === null && frame.event.seat === i &&
+            frame.event.text === '立直' && frame.event.tile && player.river.at(-1) === frame.event.tile)
+            declared[i] = player.river.length - 1
+          if (player.riichi) player.riichiRiverIndex = declared[i]
+        }
+      }
+      return {frames}
+    }
+    const mine = one('SELECT room FROM mahjong_members WHERE person=?',me.id)?.room
+    let id = body.id, changed = false
+    const solo = action==='mjsolo'
+    const creating = action==='mjcreate' || solo
+    if (action==='mjcurrent' || creating) id = mine
+    if (action==='mjcurrent' && !id) return {room:null}
+    if (creating && !id) {
+      id = randomUUID()
+      const {roundLimit: requestedLimit = match.defaultRoundLimit} = body
+      const roundLimit = solo ? 1 : requestedLimit
+      if (!solo && !match.roundLimits.includes(roundLimit)) fail('请选择有效局数')
+      const {minDealerMa = match.defaultMinDealerMa} = body
+      if (!match.validMinDealerMa(minDealerMa)) fail('请选择有效的初始最低码量')
+      const room = {host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
+      if (solo) {
+        room.people[0].ready = true
+        startRound(room)
+      }
+      run('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)',id,availableNumber(),now,1,JSON.stringify(room))
+      run('INSERT INTO mahjong_members VALUES(?,?)',me.id,id)
+      if (solo) record(room,id,1,now)
+    } else if (action==='mjjoin') {
+      if (typeof body.number!=='string' || !/^[1-9]\d$/.test(body.number)) fail('请输入两位房间号')
+      id = one('SELECT id FROM mahjong_rooms WHERE number=?',body.number)?.id
+      if (!id) fail('没有找到这个麻将房间',404)
+      if (mine && mine!==id) fail('请先退出当前麻将房间',409)
+    } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {
+      fail('你已不在这个麻将房间',403)
+    }
+    const row = one('SELECT * FROM mahjong_rooms WHERE id=?',id)
+    if (!row) fail('房间已结束',404)
+    const r = JSON.parse(row.data)
+    // Pre-limit rooms already beyond the default can finish their current hand.
+    r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
+    r.minDealerMa ??= match.defaultMinDealerMa
+    let self = r.people.findIndex(p => p?.id===me.id)
+    if (action==='mjjoin' && self===-1) {
+      if (r.game) fail('这桌已经开局',409)
+      watch.joining(id,me.id)
+      self = r.people.indexOf(null)
+      if (self<0) fail('房间已满',409)
+      r.people[self] = memberWithSpeaker(me)
+      run('INSERT INTO mahjong_members VALUES(?,?)',me.id,id)
+      changed = true
+    }
+    if (self<0) fail('请先加入房间',403)
+    const g = r.game
+    if (action==='mjleave') {
+      watch.leaving(id,me.id)
+      if (g) r.formerPlayers=[...new Set([...(r.formerPlayers || []),me.id])]
+      run('DELETE FROM mahjong_members WHERE person=?',me.id)
+      if (g && g.phase!=='ended') run('DELETE FROM mahjong_frames WHERE room=? AND round=? AND person=?',id,g.round,me.id)
+      if (matchFinished(r) && !r.finalNames) r.finalNames=seats.map(i=>seatName(r,i))
+      r.people[self] = null
+      if (!r.people.some(Boolean)) {
+        run('DELETE FROM mahjong_rooms WHERE id=?',id)
+        return {room:null}
+      }
+      if (self===r.host) r.host = r.people.findIndex(Boolean)
+      if (g?.phase==='exchange') finishExchange(r,now)
+      if (g?.phase==='ended' && !matchFinished(r) && nextReadyCount(r)===4) startRound(r)
+      changed = true
+    } else if (action==='mjvoice') {
+      if (!['serena','dylan'].includes(body.speaker)) fail('请选择男声或女声')
+      run(`INSERT INTO mahjong_speaker_preferences(person,speaker,chosen_at) VALUES(?,?,?)
+        ON CONFLICT(person) DO UPDATE SET speaker=excluded.speaker,chosen_at=excluded.chosen_at`,
+        me.id,body.speaker,now)
+      if (r.people[self].speaker !== body.speaker) {
+        r.people[self].speaker = body.speaker
+        changed = true
+      }
+    } else if (action==='mjready') {
+      if (g) fail('这桌已经开局',409)
+      if (!r.people[self].ready) {
+        r.people[self].ready = true
+        changed = true
+      }
+    } else if (action==='mjstart') {
+      if (self!==r.host) fail('由房主开局',403)
+      if (body.version!==row.version || g) fail('牌桌已更新',409)
+      if (!allReady(r.people)) fail('等所有真人点准备后再开始',409)
+      startRound(r)
+      changed = true
+    } else if (action==='mjnext') {
+      if (g?.phase!=='ended') fail('牌桌已更新',409)
+      if (matchFinished(r)) fail('本场已结束',409)
+      if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
+      const person = r.people[self]
+      if (person.nextReadyRound!==g.round) {
+        person.nextReadyRound = g.round
+        if (nextReadyCount(r)===4) startRound(r)
+        changed = true
+      }
+    } else if (action==='mjexchange') {
+      if (g?.round!==body.round || g.phase!=='exchange') fail('换牌已结束',409)
+      const indices = body.indices, hand = g.players[self].hand
+      if (!Array.isArray(indices) || indices.length!==3 || new Set(indices).size!==3 ||
+        !indices.every(i=>Number.isInteger(i) && i>=0 && i<hand.length) ||
+        !game.validExchange(indices.map(i=>hand[i]))) fail('请选择同门三张或三张幺九字牌')
+      if (!r.picks[self]) {
+        if (!r.pickIndices) r.pickIndices = seats.map(()=>null)
+        r.pickIndices[self] = indices.slice()
+        r.picks[self] = indices.map(i=>hand[i])
+        finishExchange(r,now)
+        changed = true
+      }
+    } else if (action==='mjturn' || action==='mjrespond') {
+      if (!g || body.version!==row.version) fail('牌桌已更新',409)
+      if (game.actor(g)!==self) fail('还没轮到你',403)
+      if (action==='mjturn' && g.phase!=='turn' || action==='mjrespond' && !['response','rob'].includes(g.phase)) fail('牌桌已更新',409)
+      const kind = body.kind, index = body.index
+      let tile = body.tile
+      if (kind==='discard' || kind==='riichi') {
+        const p = g.players[self]
+        if (!Number.isInteger(index) || index<0 || index>=p.hand.length || (p.riichi && index!==p.hand.length-1)) fail('请选择可打出的手牌')
+        tile = p.hand[index]
+      }
+      try {
+        step(r,now,()=>action==='mjrespond' ? game.respond(g,kind) : game.takeTurn(g,{kind,tile}),self,index)
+      } catch (error) { fail(error.message) }
+      changed = true
+    } else if (!creating && !['mjjoin','mjstate','mjcurrent'].includes(action)) fail('没有这个操作',404)
+    if (action==='mjstate' && g && now>=r.due) {
+      const actor = game.actor(g)
+      const obsoleteResponse=(g.phase==='response' || g.phase==='rob') && !game.responseOptions(g).length
+      if (actor!==null && (!r.people[actor] || obsoleteResponse)) {
+        step(r,now,()=>game.autoStep(g))
+        changed = true
+      } else if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
+        const index = g.players[g.turn].hand.length-1
+        step(r,now,()=>game.takeTurn(g,{kind:'discard',tile:g.drawn}),g.turn,index)
+        changed = true
+      }
+    }
+    if (changed) {
+      row.version++
+      watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
+      if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
+        record(r,id,row.version,now)
+      run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',JSON.stringify(r),now,row.version,id)
+    }
+    if (action==='mjleave') return {room:null}
+    const watchInfo=body.watchInfo ? watch.info(id,r,self,now) : undefined
+    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo}
+    return {room:{watchInfo,id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+      replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
+      ...(r.game?.phase==='ended' && !matchFinished(r) ? {
+        selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),
+        nextReadySeats:nextReadySeats(r),
+      } : {}),
+      selfReady:r.people[self].ready===true,allReady:allReady(r.people),
+      seats:r.people.map((p,i)=>({speaker:p?.speaker || (i%2 ? 'dylan' : 'serena'),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
+      // The first discard waits for the exchange animation; later discards start at the last game step.
+      turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
+        ? Math.max(0,10000+r.due-(r.eventNumber===1 ? 0 : botDelay)-now) : null,
+      game:r.game ? board(r,self) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
+  }
+  return {expire,handle,transferSpeaker}
+}

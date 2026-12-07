@@ -1,0 +1,786 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {existsSync,readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import vm from 'node:vm'
+import {fileURLToPath} from 'node:url'
+import game from '../miniprogram/mahjong/engine/table.js'
+import {localTable} from './local-room.mjs'
+
+const mini=new URL('../miniprogram/',import.meta.url)
+const compiler=(process.env.WECHAT_COMPILERS || '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec')+'/wcc'
+function mounted(name,api,wx) {
+  const file=new URL('mahjong/pages/'+name+'/'+name+'.js',mini)
+  const relative='mahjong/pages/'+name+'/'+name+'.wxml'
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(compiler,[relative],{cwd:fileURLToPath(mini),encoding:'utf8'}),context)
+  const draw=context.$gwx(relative)
+  let page
+  vm.runInNewContext(readFileSync(file,'utf8'),{wx,getCurrentPages:()=>[{},{}],Page:p=>{page=p},require:p=>p==='../../room'?api:createRequire(file)(p),clearTimeout,setTimeout})
+  page.setData=(patch,done)=>{Object.assign(page.data,patch);done?.()}
+  function find(node,event,handler) {
+    if(node?.attr?.[event]===handler)return node
+    for(const child of node?.children || []){const hit=find(child,event,handler);if(hit)return hit}
+  }
+  async function use(handler,{event='bindtap',value}={}) {
+    const control=find(draw(page.data),event,handler)
+    assert.ok(control,handler+' rendered')
+    const dataset=Object.fromEntries(Object.entries(control.attr).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5),v]))
+    await page[handler]({currentTarget:{dataset},detail:{value}})
+  }
+  return {page,use,draw:()=>draw(page.data),find}
+}
+test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整个回放只读', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const call=(a,b={})=>me.page.call(a,b)
+  let {room}=await call('mjcreate')
+  const {id}=room
+  ;({room}=await call('mjready',{id}))
+  ;({room}=await call('mjstart',{id,version:room.version}))
+  const hand=room.game.players[0].hand,indices=[]
+  for(const tile of game.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile&&!indices.includes(i)))
+  await call('mjexchange',{id,round:1,indices})
+  for(let i=0;i<500;i++){
+    h.advance(3000);({room}=await call('mjstate',{id}))
+    if(room.game.phase==='ended')break
+    if(room.game.actor===0){
+      const g=room.game,answer=g.phase!=='turn'
+      await call(answer?'mjrespond':'mjturn',{id,version:room.version,kind:g.options.some(o=>o.kind==='win')?'win':answer?'pass':'discard',index:g.players[0].hand.length-1})
+    }
+  }
+  assert.equal(room.game.phase,'ended')
+  const requests=[],api={call:(a,b)=>{requests.push(a);return call(a,b)}}
+  let route,back=false
+  const wx={navigateTo:o=>{route=o.url},getStorageSync:()=>'',navigateBack:()=>{back=true}}
+  const lobby=mounted('lobby',api,wx)
+  lobby.page.active=true;lobby.page.setData({loaded:true})
+  await lobby.use('history')
+  assert.equal(route,'/mahjong/pages/history/history')
+  const matches=mounted('history',api,wx)
+  await matches.page.onLoad({})
+  const signed=n=>(n>0?'+':'')+n+' 分'
+  assert.equal(matches.page.data.items[0].amount,signed(room.game.players[0].score))
+  assert.ok(!matches.find(matches.draw(),'bindtap','replay'))
+  await matches.use('selectMatch')
+  const matchURL=new URL(route,'https://test.invalid')
+  assert.equal(matchURL.searchParams.get('id'),id)
+  const rounds=mounted('history',api,wx)
+  await rounds.page.onLoad(Object.fromEntries(matchURL.searchParams))
+  assert.equal(rounds.page.data.items[0].round,1)
+  assert.equal(rounds.page.data.items[0].amount,signed(room.game.players[0].score-room.game.openingScores[0]))
+  await rounds.use('replay')
+  const dest=new URL(route,'https://test.invalid')
+  t.mock.timers.enable({apis:['setTimeout']})
+  const table=mounted('table',api,wx)
+  table.page.onLoad(Object.fromEntries(dest.searchParams))
+  table.page.active=true
+  await table.page.loadReplay()
+  assert.deepEqual(Array.from(table.page.data.hand,c=>c.tile),hand)
+  const counter = () => table.find(table.draw(), 'class', 'wall-count')?.children.join('')
+  assert.equal(counter(), String(table.page.g.wallCount))
+  await table.use('togglePlayback');assert.equal(table.page.data.playing,true)
+  await table.use('togglePlayback');assert.equal(table.page.data.playing,false)
+  assert.equal(table.page.data.canJumpBack,false)
+  const marks=table.page.landmarks
+  assert.equal(marks[0].index,0)
+  assert.equal(marks[0].label,'换三张')
+  const forwards=table.find(table.draw(),'ariaLabel','下一个关键动作')
+  assert.equal(forwards.attr.bindtap,'jumpReplay')
+  assert.equal(Number(forwards.attr['data-delta']),1)
+  await table.page.jumpReplay({currentTarget:{dataset:{delta:1}}})
+  assert.equal(table.page.data.replayIndex,marks[1].index)
+  assert.equal(table.page.data.replayCaption,'下一步 · '+marks[1].label)
+  await table.use('jumpReplay')
+  assert.equal(table.page.data.replayIndex,0)
+  await table.use('seekReplay',{event:'bindchange',value:1})
+  assert.match(table.page.data.replayCaption,/换入/)
+  await table.use('seekReplay',{event:'bindchange',value:table.page.data.replayLast})
+  assert.equal(counter(), String(room.game.wallCount))
+  assert.deepEqual(Array.from(table.page.data.players,p=>Number(p.score)),room.game.players.map(p=>p.score))
+  if (room.game.results.length) {
+    assert.equal(table.page.data.sheet,'winReveal')
+    if(room.game.dealerMa?.cards.length) {
+      t.mock.timers.tick(4000)
+      assert.equal(table.page.data.sheet,'maReveal')
+      await table.use('openMaResult')
+    }
+    assert.equal(table.page.data.sheet,'')
+  }
+  await table.page.showSheet({currentTarget:{dataset:{sheet:'result'}}})
+  const seat=table.find(table.draw(),'ariaLabel','查看'+room.game.names[2]+'的本局账单')
+  assert.equal(seat.attr.bindtap,'inspectWinner')
+  await table.page.inspectWinner({currentTarget:{dataset:{seat:seat.attr['data-seat']}}})
+  assert.equal(table.page.data.billSeat,2)
+  assert.match(table.page.data.bills[2].summary,/合计/)
+  await table.page.closeSheet()
+  await table.use('toggleMenu')
+  await table.use('returnToScore');assert.equal(back,true)
+  assert.deepEqual(requests,['mjmatches','mjmatchrounds','mjreplay'])
+})
+
+test('开房先选局数再确认，加入直接进桌，所有真人在桌上准备后原地换牌', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), host=h.device(), guest=h.device()
+  await Promise.all([host.boot(),guest.boot()])
+  const screens=[]
+  t.after(()=>screens.forEach(s=>s.page.onHide()))
+  async function enter(device, number) {
+    let route,events,back=false
+    const wx={
+      createInnerAudioContext:()=>({onEnded(){},onError(){},play(){},destroy(){}}),
+      navigateTo:o=>{route=o.url;events=o.events},
+      redirectTo:o=>{route=o.url},
+      navigateBack:()=>{back=true},
+      getStorageSync:()=>'',
+    }
+    const api={call:(a,b)=>device.page.call(a,b)}
+    const lobby=mounted('lobby',api,wx)
+    screens.push(lobby)
+    lobby.page.active=true
+    lobby.page.setData({loaded:true,number:number||''})
+    await lobby.use(number?'join':'create')
+    if (!number) {
+      assert.equal(route,'/mahjong/pages/setup/setup')
+      assert.equal((await api.call('mjcurrent')).room,null)
+      const cancel=mounted('setup',api,wx)
+      await cancel.use('cancel')
+      assert.equal(back,true)
+      assert.equal((await api.call('mjcurrent')).room,null)
+      const setup=mounted('setup',api,wx)
+      setup.page.getOpenerEventChannel=()=>({emit:(name,data)=>events[name](data)})
+      setup.page.onShow()
+      assert.equal(setup.page.data.roundLimit,8)
+      assert.equal(Number(setup.page.data.minDealerMa),6)
+      await setup.use('editMinDealerMa',{event:'bindinput',value:'9'})
+
+      await setup.use('chooseRoundLimit')
+      assert.equal(setup.page.data.roundLimit,4)
+      assert.equal((await api.call('mjcurrent')).room,null)
+      await Promise.all([setup.use('confirmCreate'),setup.use('confirmCreate')])
+      assert.equal(lobby.page.data.room.roundLimit,4)
+      assert.equal(lobby.page.data.room.minDealerMa,9)
+      assert.equal(device.requests.filter(a=>a==='mjcreate').length,1)
+    }
+    assert.match(route,/^\/mahjong\/pages\/table\/table\?id=/)
+    lobby.page.onHide()
+    const table=mounted('table',api,wx)
+    screens.push(table)
+    table.page.onLoad({id:lobby.page.data.room.id})
+    table.page.active=true
+    await table.page.refresh()
+    assert.equal(table.page.data.waitSeats[0].self,true)
+    return table
+  }
+  const first=await enter(host), second=await enter(guest,first.page.data.number)
+  assert.equal(second.page.data.waitSeats[3].host,true)
+  await first.use('prepare')
+  assert.equal(first.page.data.allReady,false)
+  await second.use('prepare')
+  await first.page.refresh()
+  assert.equal(first.page.data.allReady,true)
+  await first.use('startRoom')
+  await second.page.refresh()
+  assert.equal(first.page.data.phase,'exchange')
+  assert.equal(second.page.data.phase,'exchange')
+  assert.equal(second.page.data.dealerMaCount,9)
+  assert.equal(first.page.data.minDealerMa,9)
+  assert.equal(first.page.data.waiting,false)
+  assert.deepEqual(Array.from(first.page.data.exchangeSlots,s=>s.tile),['','',''])
+  await first.use('pick')
+  assert.equal(first.page.data.exchangeSlots[0].tile,first.page.data.hand[0].tile)
+  await first.use('pick')
+  assert.ok(first.page.data.exchangeSlots.every(s=>!s.tile))
+  function chooseThree(screen) {
+    const notice=screen.find(screen.draw(),'class','swap-notice')
+    assert.ok(notice)
+    const button=screen.find(notice,'bindtap','confirmExchange')
+    assert.ok(button,'桌心提示框内包含确认换牌')
+    assert.ok(button.attr.disabled)
+    assert.ok(!screen.find(screen.draw(),'bindtap','suggest'))
+    const hand=Array.from(screen.page.data.hand,t=>t.tile), chosen=[]
+    for(const tile of game.suggestExchange(hand)) {
+      const index=hand.findIndex((t,i)=>t===tile && !chosen.includes(i))
+      chosen.push(index)
+      screen.page.pick({currentTarget:{dataset:{index}}})
+    }
+    assert.ok(!screen.find(screen.draw(),'bindtap','confirmExchange').attr.disabled)
+  }
+  chooseThree(first)
+  assert.equal(first.page.data.canExchange,true)
+  assert.deepEqual(Array.from(first.page.data.exchangeSlots,s=>s.tile),Array.from(first.page.picks,i=>first.page.data.hand[i].tile))
+  await first.use('confirmExchange')
+  assert.equal(first.page.data.submitted,true)
+  chooseThree(second)
+  await second.use('confirmExchange')
+  await first.page.refresh()
+  assert.notEqual(first.page.data.phase,'exchange')
+})
+
+test('从记分首页进入麻将，大厅、开房设置和牌桌始终使用横屏',()=>{
+  const home=readFileSync(new URL('pages/table/table.wxml',mini),'utf8')
+  assert.match(home,/url="\/mahjong\/pages\/lobby\/lobby"/)
+  for(const page of ['lobby','setup','table']){
+    const config=JSON.parse(readFileSync(new URL('mahjong/pages/'+page+'/'+page+'.json',mini),'utf8'))
+    assert.equal(config.pageOrientation,'landscape',page)
+  }
+})
+
+test('准备桌与对局从同一个菜单进入声音设置，关闭后恢复桌面操作', {skip:!existsSync(compiler)}, async ()=>{
+  let saved
+  const table=mounted('table',{}, {setStorageSync:(key,value)=>{saved=[key,value]}})
+  for (const waiting of [true,false]) {
+    table.page.setData({waiting,phase:waiting?'':'turn',sound:true})
+    assert.ok(!table.find(table.draw(),'bindtap','chooseSpeaker'))
+    await table.use('toggleMenu')
+    assert.equal(table.page.data.sheet,'menu')
+    assert.ok(table.find(table.draw(),'bindtap',waiting?'leaveWaitingRoom':'returnToScore'))
+    await table.use('openSettings')
+    await table.use('toggleSound')
+    assert.deepEqual(saved,['practice-sound',false])
+    assert.ok(table.find(table.draw(),'bindtap','chooseSpeaker'))
+    await table.use('toggleMenu')
+    assert.equal(table.page.data.sheet,'')
+    assert.ok(!table.find(table.draw(),'bindtap','toggleSound'))
+  }
+})
+
+test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标牌河，重收快照留在桌面', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  const concealed=['1m','1m','3m','3m','4p','4p','5p','5p','6s','6s','8s','8s','east','east']
+  const {scoreWinningHand}=createRequire(import.meta.url)('../miniprogram/mahjong/engine/scoring')
+  const result=scoreWinningHand({concealedTiles:concealed,winTile:'east'})
+  assert.ok(result.legal)
+  for(const [seats,source] of [[[3],null],[[1],0],[[0,2,3],1],[[],null]]){
+    const g={...room.game, phase:'ended',actor:null,event:{seat:seats[0]||0,fromDiscard:true},
+      players:room.game.players.map((p,i)=>({...p,revealedHand:p.hand||['1m','east'],river:i===source?['east','east']:[]})),results:seats.map(seat=>({seat,source,tile:'east',concealed,result,extra:[]}))}
+    const table=mounted('table',{},{});table.page.onLoad({id})
+    table.page.accept({...room,game:g})
+    assert.equal(table.page.data.sheet,seats.length?'winReveal':'')
+    const announcement=table.find(table.draw(),'class','win-announcement')
+    assert.equal(!!announcement,!!seats.length)
+    if(announcement){
+      const shown=JSON.stringify(announcement.children)
+      for(const seat of seats)assert.ok(shown.includes(g.names[seat]))
+      if(source!==null)assert.ok(shown.includes(g.names[source]))
+      assert.ok(shown.includes(source===null?'自摸':'点炮'))
+      assert.ok(shown.includes('七对'))
+      assert.ok(shown.includes('东'))
+    }
+    assert.ok(table.page.data.players.every(p=>p.showReveal && p.reveal.length))
+    const rightRack=table.find(table.draw(),'data-sheet','result')
+    assert.match(rightRack.attr.class,/rack-1 revealed-rack/)
+    assert.equal(rightRack.children.length,table.page.data.players[1].reveal.length)
+    assert.ok(table.find(table.draw(),'data-sheet','result'))
+    for (const p of table.page.data.players) {
+      assert.equal(p.reveal.filter(c=>c.winning).length,seats.includes(p.seat)?1:0)
+      assert.equal(p.visibleRiver.filter(c=>c.losing).length,p.seat===source?1:0)
+    }
+    if (!seats.length) continue
+    assert.equal(table.page.data.winReveal.tileName,'东')
+    assert.deepEqual(Array.from(table.page.data.results,r=>r.seat),seats)
+    assert.equal(table.page.data.winReveal.sourceName,source===null?'':g.names[source])
+    table.page.accept({...room,game:g})
+    assert.equal(table.page.data.sheet,'winReveal')
+    table.page.accept({...room,game:{...g,event:{...g.event,fromDiscard:false}}})
+    assert.ok(table.page.data.players.every(p=>p.visibleRiver.every(c=>!c.losing)))
+    if(source!==null)assert.equal(table.page.data.winReveal.sourceAction,'被抢杠')
+    table.page.showSheet({currentTarget:{dataset:{sheet:'result'}}})
+    assert.equal(table.page.data.sheet,'result')
+    await table.use('closeSheet')
+    assert.ok(table.find(table.draw(),'class','win-receipt'))
+    table.page.accept({...room,game:g})
+    assert.equal(table.page.data.sheet,'')
+  }
+})
+
+test('宝牌角标随当前帧指示牌变化，数字和字牌循环，同牌只标一次', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  const table=mounted('table',{},{})
+  table.page.onLoad({id})
+  const g=room.game
+  g.players[0].hand=['9m','1m','east','white']
+  g.players[1].melds=[{kind:'concealedKan'}]
+  g.players[2].melds=[{kind:'pon',tile:'1m'}]
+  g.players[2].river=['9m','1m','east']
+  function count(node){
+    return Number(node?.attr?.class==='dora-badge')+(node?.children||[]).reduce((n,c)=>n+count(c),0)
+  }
+  function expect(indicators, hand, river, melds){
+    table.page.accept({...room,game:{...g,indicators}})
+    const root=table.draw()
+    assert.equal(count(table.find(root,'class','hand')),hand)
+    assert.equal(count(table.find(root,'class','river river-2')),river)
+    assert.equal(count(table.find(root,'class','melds melds-2')),melds)
+    assert.equal(count(table.find(root,'class','melds melds-1')),0)
+    assert.equal(count(table.find(root,'class','indicator')),0)
+  }
+  expect([],0,0,0)
+  expect(['9m'],1,1,3)
+  expect(['9m','white','9m'],2,2,3)
+  expect(['white'],1,1,0)
+})
+
+test('多响亮牌后所有码同时翻开，逐张标记胡杠净分，回桌常驻并在下一局清空', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const {id}=room
+  await me.page.call('mjready',{id})
+  ;({room}=await me.page.call('mjstate',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  t.mock.timers.enable({apis:['setTimeout']})
+  const table=mounted('table',{},{}), p=table.page
+  p.onLoad({id})
+  const cards=[{tile:'8s',seat:1},{tile:'east',seat:2},{tile:'8s',seat:1},{tile:'6m',seat:3},{tile:'7p',seat:0}]
+  const concealed=['1m','1m','3m','3m','4p','4p','5p','5p','6s','6s','8s','8s','east','east']
+  const {scoreWinningHand}=createRequire(import.meta.url)('../miniprogram/mahjong/engine/scoring')
+  const result=scoreWinningHand({concealedTiles:concealed,winTile:'east'})
+  const n=result.pointsPerPayer
+  const g={...room.game,phase:'ended',actor:null,dealer:2,results:[1,2].map(seat=>({seat,source:3,tile:'east',concealed,result,extra:[]})),
+    dealerMa:{cards,delta:[0,n-3,2*n+3,-3*n],fresh:true},kongPayments:[{kind:'openKan',to:2,payers:[1],amount:3}]}
+  p.accept({...room,game:g})
+  const labels=['赢 +'+n,'赢 +'+(n+3),'赢 +'+n,'输 -'+n,'平 0']
+  const sum=Array.from(p.data.dealerMa.cards,c=>Number(c.scoreLabel.split(' ')[1])).reduce((a,b)=>a+b,0)
+  assert.equal(sum,g.dealerMa.delta[g.dealer])
+  assert.deepEqual(Array.from(p.data.dealerMa.cards,c=>c.scoreLabel),labels)
+  p.replayRound=1
+  p.frames=[g]
+  p.onShow()
+  t.mock.timers.tick(1900)
+  p.onHide()
+  t.mock.timers.tick(6000)
+  assert.equal(p.data.sheet,'winReveal')
+  p.onShow()
+  t.mock.timers.tick(4000)
+  assert.equal(p.data.sheet,'maReveal')
+  function verifyCards(row){
+    assert.equal(row.children.length,cards.length)
+    row.children.forEach((child,i)=>{
+      const badge=table.find(child,'class','ma-card-face')
+      assert.ok(badge)
+      assert.equal(table.find(child,'src','/mahjong/assets/tiles/'+cards[i].tile+'.png').tag,'wx-image')
+      assert.ok(JSON.stringify(badge.children).includes(labels[i]))
+    })
+  }
+  verifyCards(table.find(table.draw(),'class','ma-reveal-grid '))
+  t.mock.timers.tick(1800)
+  assert.equal(p.data.sheet,'')
+  verifyCards(table.find(table.draw(),'class','ma-shelf-row'))
+  p.viewWinResult()
+  await table.use('openMaResult')
+  verifyCards(table.find(table.draw(),'class','ma-shelf-row'))
+  p.replayRound=0
+  p.accept({...room,game:{...room.game,round:g.round+1}})
+  assert.ok(!table.find(table.draw(),'class','ma-shelf-row'))
+})
+
+test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后恢复等待并在开局时发牌', {skip:!existsSync(compiler)},async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room:{id}}=await me.page.call('mjcreate')
+  const ready=(await me.page.call('mjready',{id})).room
+  const {room}=await me.page.call('mjstart',{id,version:ready.version})
+  const ended={...room,host:false,replayAvailable:true,selfNextReady:false,nextReadyCount:2,
+    game:{...room.game,phase:'ended',actor:null}}
+  const routes=[]
+  const table=mounted('table',{},{navigateTo:({url})=>routes.push(url)}),{page}=table
+  page.onLoad({id})
+  page.accept(ended)
+  const sent=[]
+  page.send=action=>sent.push(action)
+  for(const sheet of ['', 'result']){
+    page.setData({sheet})
+    const surface=table.find(table.draw(),'class',sheet?'result-footer':'actions end-actions')
+    assert.ok(!table.find(table.draw(),'bindtap','openReplay'))
+    const next=table.find(surface,'bindtap','next')
+    assert.equal(next.tag,'wx-button')
+    assert.equal(next.attr.ariaLabel,'下一局，已有 2 人就绪')
+  }
+  page.openReplay()
+  assert.deepEqual(routes,[])
+  page.closeSheet()
+  await table.use('next')
+  assert.deepEqual(sent,['mjnext'])
+  assert.ok(table.find(table.draw(),'class','actions end-actions'))
+  const seats=['甲','乙','丙',''].map((name,i)=>({name,self:i===1,host:i===0}))
+  const waiting={...ended,seats,selfNextReady:true,nextReadyCount:2,nextReadySeats:[false,true,false,true]}
+  page.accept(waiting)
+  function check(screen, expected) {
+    const tree=screen.draw()
+    assert.ok(!screen.find(tree,'class','settlement'))
+    assert.ok(!screen.find(tree,'class','hand'))
+    assert.ok(!screen.find(tree,'bindtap','prepare'))
+    assert.ok(!screen.find(tree,'bindtap','openReplay'))
+    for(let i=0;i<4;i++) {
+      const seat=screen.find(tree,'class','wait-seat wait-seat-'+i+' occupied')
+      assert.ok(seat)
+      assert.match(JSON.stringify(seat),new RegExp(['乙','丙','机器人4','甲'][i]))
+      assert.match(JSON.stringify(seat),new RegExp(expected[i]?'已就绪':'未就绪'))
+    }
+  }
+  check(table,[true,false,true,false])
+  const updated={...waiting,nextReadyCount:3,nextReadySeats:[true,true,false,true]}
+  page.accept(updated)
+  check(table,[true,false,true,true])
+  const rejoin=mounted('table',{},{});rejoin.page.onLoad({id});rejoin.page.accept(updated)
+  check(rejoin,[true,false,true,true])
+  await page.next()
+  assert.equal(sent.length,1)
+  page.accept({...room,game:{...room.game,round:2}})
+  assert.ok(table.find(table.draw(),'class','hand'))
+  assert.equal(page.data.phase,'exchange')
+  const final={...ended,game:{...ended.game,round:8,matchFinished:true}}
+  page.accept(final)
+  page.setData({sheet:'result'})
+  await table.use('openReplay')
+  assert.deepEqual(routes,['/mahjong/pages/table/table?id='+id+'&replay=8'])
+  page.accept({...final,replayAvailable:false})
+  assert.ok(!table.find(table.draw(),'bindtap','openReplay'))
+})
+
+test('出牌前点选手牌，只标同牌；合计包含折叠弃牌，换人后清除', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  const table=mounted('table',{},{}), page=table.page
+  page.onLoad({id})
+  const g={...room.game,phase:'turn',actor:0}
+  g.players[0].hand=['5m','5p','east','white']
+  g.players[0].river=['east','5m']
+  g.players[1].river=['5m',...Array.from({length:18},(_,i)=>(i%9+1)+(i<9?'p':'s'))]
+  g.players[2].river=['5m']
+  g.players[3].river=['east']
+  g.players[3].melds=[{kind:'pon',tile:'white'}]
+  page.accept({...room,game:g})
+  const pick=index=>page.pick({currentTarget:{dataset:{index}}})
+  function marked(node) {
+    return Number((node?.attr?.class || '').split(' ').includes('river-match'))+
+      (node?.children||[]).reduce((n,c)=>n+marked(c),0)
+  }
+  for(const [index,count,visible] of [[0,3,2],[1,1,1],[2,2,2],[3,0,0]]){
+    pick(index)
+    assert.ok(page.data.riverMatchLabel.endsWith('牌河 '+count+' 张'))
+    assert.equal(marked(table.draw()),visible)
+    assert.equal(page.data.players[1].earlierMatches,index===0?1:0)
+  }
+  pick(0)
+  page.showSheet({currentTarget:{dataset:{sheet:'record'}}})
+  assert.equal(marked(table.draw()),5)
+  page.closeSheet()
+  page.accept({...room,game:{...g,actor:1}})
+  assert.equal(marked(table.draw()),0)
+  assert.equal(page.data.riverMatchLabel,'')
+})
+
+test('牌桌显示当前快照的余牌，耗尽时仍显示零张', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  const table=mounted('table',{},{}), page=table.page
+  page.onLoad({id})
+  page.accept(room)
+  const counter=()=>table.find(table.draw(),'class','wall-count')?.children.join('')
+  assert.equal(counter(),undefined)
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  for(const wallCount of [room.game.wallCount,3,1,0]){
+    page.accept({...room,game:{...room.game,wallCount}})
+    assert.equal(counter(),String(wallCount))
+    assert.ok(table.find(table.draw(),'ariaLabel','牌墙剩余 '+wallCount+' 张'))
+  }
+})
+
+test('碰杠跟随四家牌架，暗杠各家都看见顶上一张，另三张盖着', {skip:!existsSync(compiler)},async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  const table=mounted('table',{},{});table.page.onLoad({id})
+  for(const phase of ['turn','ended']){
+    const players=room.game.players.map(p=>({...p,handCount:7,revealedHand:p.hand,
+      melds:[{kind:'pon',tile:'white'},{kind:'concealedKan',tile:'9p'}]}))
+    table.page.accept({...room,game:{...room.game,players,phase}})
+    const tree=table.draw()
+    for(let seat=0;seat<4;seat++){
+      const rack=table.find(tree,'data-rack-seat',seat)
+      const melds=table.find(rack,'class','melds melds-'+seat)
+      assert.ok(melds,'seat '+seat+' in '+phase)
+      assert.deepEqual(Array.from(melds.children,set=>set.children.length),[3,4])
+      assert.match(melds.children[1].children[3].attr.class,/stacked-piece/)
+      const kong=melds.children[1].children
+      assert.deepEqual(Array.from(kong,c=>c.attr.class.includes('covered')),[true,true,true,false])
+      assert.ok(table.find(kong[3],'src','/mahjong/assets/tiles/9p.png'))
+      assert.equal(melds.children[0].children.some(c=>c.attr.class.includes('covered')),false)
+      assert.equal(melds.attr.catchtap,'showSheet')
+    }
+  }
+})
+
+test('四席牌河逢六换行，超过十八张后其余弃牌保持原位，末张仍可定位', {skip:!existsSync(compiler)},async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  const table=mounted('table',{},{}), {page}=table
+  page.onLoad({id})
+  page.data.sound=false
+  const g={...room.game,phase:'turn',actor:0,event:{seat:3,tile:'east',voice:'east'}}
+  const start=[[1,1],[6,1],[3,6],[1,3]], next=[[2,1],[6,2],[2,6],[1,2]]
+  let prior=[], initialTableClass
+  for(let n=1;n<=21;n++){
+    for(const p of g.players)p.river.push('east')
+    page.accept({...room,game:g})
+    const felt=table.find(table.draw(),'class','frame').children[0]
+    if(n===1) initialTableClass=felt.attr.class
+    assert.equal(felt.attr.class,initialTableClass,'第三排弃牌只调整牌河，不切换整桌布局')
+    const layout=page.data.players.map(p=>new Map(p.visibleRiver.map(c=>[c.key,[c.row,c.column]])))
+    for(let i=0;i<4;i++){
+      assert.equal(layout[i].size,Math.min(n,18))
+      for(const [key,cell] of layout[i]){
+        if(prior[i]?.has(key))assert.deepEqual(cell,prior[i].get(key))
+      }
+      if(n===1 || n===7)assert.deepEqual(Array.from(layout[i].get(n-1)),(n===1?start:next)[i])
+    }
+    assert.equal(page.data.players[3].visibleRiver.at(-1).latest,true)
+    prior=layout
+  }
+})
+
+test('终局为本家和对家的牌河行数、余墙单独预留空间', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room:{id}}=await me.page.call('mjcreate')
+  const ready=(await me.page.call('mjready',{id})).room
+  const {room}=await me.page.call('mjstart',{id,version:ready.version})
+  const table=mounted('table',{},{}), page=table.page
+  page.onLoad({id})
+  const g={...room.game,phase:'ended',viewSeat:0,wallCount:30}
+  g.players[0].river=Array(10).fill('east')
+  g.players[2].river=Array(19).fill('south')
+  for(const [viewSeat,nearWall,farWall] of [[0,0,1],[2,1,0]]) {
+    page.accept({...room,game:{...g,viewSeat}})
+    const felt=table.find(table.draw(),'class','frame').children[0]
+    assert.match(felt.attr.style,/--near-rows:2;/)
+    assert.match(felt.attr.style,/--far-rows:3;/)
+    assert.ok(felt.attr.style.includes('--near-wall:'+nearWall+';'))
+    assert.ok(felt.attr.style.includes('--far-wall:'+farWall+';'))
+  }
+})
+
+test('出牌从所点手牌或出牌者牌架飞到对应牌河的最新一格，过期测量不覆盖新事件', {skip:!existsSync(compiler)}, ()=>{
+  const selectors=[]
+  let measured
+  const query={
+    in(){return this},
+    select(name){selectors.push(name);return this},
+    boundingClientRect(){return this},
+    exec(callback){measured=callback},
+  }
+  const {page}=mounted('table',{}, {createSelectorQuery:()=>query})
+  const rack={left:10,top:20,width:100,height:60},river={left:90,top:50,width:20,height:30}
+  page.setData({flashTile:'7p'})
+  for(const seat of [0,1,2,3]){
+    const g={round:1,eventNumber:9,event:{seat,tile:'7p',voice:'7p'}}
+    page.g=g
+    page.discardTouch={x:30,y:20,round:1,number:8,tile:'7p'}
+    page.animateDiscard(g)
+    assert.deepEqual(selectors.splice(0),[seat?'.rack-'+seat:'.hand','.river-'+seat+' .last-discard'])
+    measured([rack,river])
+    assert.match(page.data.discardFlight[0].style,/left:100px;top:65px;/)
+    if(seat===0)assert.match(page.data.discardFlight[0].style,/--dx:-70px;--dy:-45px;/)
+    page.g={...g,eventNumber:10}
+    page.setData({discardFlight:[]})
+    measured([rack,river])
+    assert.equal(page.data.discardFlight.length,0)
+  }
+})
+
+test('单人入口一键发牌，重复请求回到同一局，已有朋友房不被开局', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device(), guest=h.device()
+  await Promise.all([me.boot(),guest.boot()])
+  const call=(a,b)=>me.page.call(a,b)
+  let url
+  const lobby=mounted('lobby',{call},{navigateTo:o=>{url=o.url;o.complete?.()}})
+  lobby.page.active=true;lobby.page.setData({loaded:true})
+  t.after(()=>lobby.page.onHide())
+  await Promise.all([lobby.use('solo'),lobby.use('solo')])
+  const {room}=await call('mjcurrent')
+  assert.equal(room.game.phase,'exchange');assert.equal(room.roundLimit,1)
+  assert.ok(url.endsWith(room.id));assert.equal((await call('mjsolo')).room.id,room.id)
+  await assert.rejects(guest.page.call('mjjoin',{number:room.number}),/开局/)
+  await call('mjleave',{id:room.id})
+  const friends=(await call('mjcreate',{roundLimit:8})).room
+  const kept=(await call('mjsolo')).room
+  assert.equal(kept.id,friends.id);assert.equal(kept.started,false)
+})
+
+test('个人账单核对自摸、买码、杠分和一炮多响的付款方',()=>{
+  const {roundBills}=createRequire(import.meta.url)('../miniprogram/mahjong/pages/table/round-bills.js')
+  const base={openingScores:[10,20,30,40],names:['甲','乙','丙','丁'],dealer:3}
+  const players=delta=>delta.map((n,i)=>({score:base.openingScores[i]+n}))
+  const draw=roundBills({...base,players:players([-14,-14,126,-98]),
+    results:[{seat:2,source:null,result:{pointsPerPayer:14}}],
+    dealerMa:{cards:Array(6).fill({seat:3}),delta:[0,0,84,-84]}})
+  assert.match(draw[2].summary,/胡牌 \+42.*买码 \+84.*合计 \+126 分/)
+  assert.match(draw[2].peers,/甲净收 14 分.*乙净收 14 分.*丁净收 98 分/)
+  assert.match(draw[3].peers,/向丙净付 98 分/)
+  const multi=roundBills({...base,players:players([-5,7,4,-6]),
+    results:[{seat:1,source:0,result:{pointsPerPayer:3}},{seat:2,source:0,result:{pointsPerPayer:2}}],
+    kongPayments:[{to:1,payers:[3],amount:1}],dealerMa:{cards:[{seat:0}],delta:[0,3,2,-5]}})
+  assert.match(multi[0].peers,/向乙净付 3 分.*向丙净付 2 分/)
+  assert.match(multi[2].summary,/胡牌 \+2.*买码 \+2.*合计 \+4 分/)
+  const legacy=roundBills({...base,players:players([3,-3,0,0]),results:[]})
+  assert.match(legacy[0].summary,/其他已记分 \+3.*合计 \+3 分/);assert.equal(legacy[0].peers,'')
+})
+
+test('碰杠胡响应期间，箭头和头像停在打牌人，等候提示不点名', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const table=mounted('table',{},{}), p=table.page
+  p.onLoad({id:room.id})
+  for(const phase of ['response','rob']) for(const actor of [null,0,2]){
+    // actor=2 also exercises replays recorded before responders were private.
+    const pending=actor===0?{source:3,tile:'4m'}:null
+    const options=pending?[{kind:phase==='rob'?'win':'pon'},{kind:'pass'}]:[]
+    const g={...room.game,phase,turn:3,actor,pending,options}
+    p.accept({...room,game:g})
+    assert.equal(p.data.activeSeat,3)
+    assert.deepEqual(Array.from(p.data.players,x=>x.active),[false,false,false,true])
+    assert.ok(table.find(table.draw(),'src','/mahjong/assets/table/dial-3.png'))
+    assert.equal(p.data.hasChoices,actor===0)
+    assert.equal(p.data.hint,actor===0?g.names[3]+'的4万，请选择响应':'等待响应')
+  }
+})
+
+test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生效', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const prompts=[], sent=[]
+  const {page}=mounted('table',{}, {showModal:dialog=>prompts.push(dialog)})
+  page.onLoad({id:room.id})
+  page.send=(action,body)=>sent.push([action,body.kind,body.index])
+  const show=(phase,options)=>{
+    page.active=false
+    const g={...room.game,phase,turn:phase==='turn'?0:2,actor:0,submitted:false,
+      options:options.map(kind=>({kind})),pending:phase==='turn'?null:{source:2,tile:'4m'}}
+    page.accept({...room,version:page.version+1,game:g})
+    page.active=true
+  }
+  const tap=index=>({currentTarget:{dataset:{index}}})
+  const action=kind=>page.action(tap(page.data.actions.findIndex(o=>o.kind===kind)))
+  const answer=confirm=>{
+    assert.equal(prompts.length,1)
+    const dialog=prompts.shift()
+    assert.equal(dialog.title,'确定放弃胡牌吗？')
+    dialog.complete({confirm,cancel:!confirm})
+  }
+  for (const phase of ['response','rob','turn']) {
+    const self=phase==='turn'
+    show(phase,self?['win']:['win','pass'])
+    sent.length=0
+    const abandon=()=>self?page.pick(tap(1)):action('pass')
+    if(self) {page.pick(tap(1));assert.equal(prompts.length,0)}
+    abandon();abandon()
+    assert.equal(sent.length,0)
+    answer(false)
+    assert.equal(sent.length,0)
+    if(self) assert.equal(page.highlight,1)
+    action('win')
+    assert.deepEqual(sent,[[self?'mjturn':'mjrespond','win',undefined]])
+    if(self) page.pick(tap(1))
+    abandon()
+    answer(true)
+    assert.deepEqual(sent.at(-1),self?['mjturn','discard',1]:['mjrespond','pass',undefined])
+  }
+  show('response',['pon','pass'])
+  action('pass')
+  assert.equal(prompts.length,0)
+  assert.equal(sent.at(-1)[1],'pass')
+  show('turn',[])
+  page.pick(tap(2));page.pick(tap(2))
+  assert.equal(prompts.length,0)
+  assert.deepEqual(sent.at(-1),['mjturn','discard',2])
+  show('response',['win','pass'])
+  action('pass')
+  show('turn',[])
+  sent.length=0
+  answer(true)
+  assert.equal(sent.length,0)
+})
+
+test('横屏观战申请、本人同意、观看、收回和邀请卡使用真实页面绑定', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t),owner=h.device(),viewer=h.device()
+  await Promise.all([owner.boot(),viewer.boot()])
+  const hostApi={call:(a,b)=>owner.page.call(a,b)},watchApi={call:(a,b)=>viewer.page.call(a,b)}
+  const {room}=await hostApi.call('mjsolo',{})
+  let route,back=0
+  const wx={getStorageSync:()=>false,navigateTo:o=>{route=o.url},redirectTo:o=>{route=o.url},navigateBack:()=>back++,showToast(){}}
+  const lobby=mounted('lobby',watchApi,wx)
+  lobby.page.setData({loaded:true,number:room.number})
+  await lobby.use('watch')
+  assert.ok(route.includes('watch?number='+room.number))
+  const application=mounted('watch',watchApi,wx)
+  application.page.onLoad({number:room.number})
+  application.page.active=true
+  await application.page.refresh()
+  await application.use('choose')
+  await application.use('request')
+  assert.equal(application.page.data.status,'pending')
+  const player=mounted('table',hostApi,wx)
+  player.page.onLoad({id:room.id});player.page.active=true
+  t.after(()=>{player.page.onHide();application.page.onHide()})
+  await player.page.refresh()
+  assert.equal(player.page.data.watchPending.length,1)
+  const invite=player.page.onShareAppMessage()
+  assert.ok(invite.path.includes('watchRoom='+room.id+'&watchTarget='+owner.page.profile.id))
+  await player.use('showSheet')
+  assert.equal(player.page.data.sheet,'watch')
+  const allow=findDecision(player.draw(),'allow')
+  assert.ok(allow)
+  await player.page.decideWatch({currentTarget:{dataset:{request:allow.attr['data-request'],decision:'allow'}}})
+  await application.page.refresh()
+  assert.equal(route,'/mahjong/pages/table/table?id='+room.id+'&watch=1')
+  const audience=mounted('table',watchApi,wx)
+  audience.page.onLoad({id:room.id,watch:'1'});audience.page.active=true
+  t.after(()=>audience.page.onHide())
+  await audience.page.refresh()
+  assert.deepEqual(Array.from(audience.page.data.hand,c=>c.tile),Array.from(player.page.data.hand,c=>c.tile))
+  assert.ok(audience.page.data.watchVisible)
+  const rendered=audience.draw()
+  assert.ok(!audience.find(rendered,'bindtap','confirmExchange'))
+  assert.ok(!audience.find(rendered,'bindtap','action'))
+  const remove=findDecision(player.draw(),'remove')
+  await player.page.decideWatch({currentTarget:{dataset:{request:remove.attr['data-request'],decision:'remove'}}})
+  await audience.page.refresh()
+  assert.equal(audience.page.data.watchVisible,false)
+  assert.equal(audience.page.data.hand.length,0)
+  assert.equal(back,1)
+})
+function findDecision(node,decision) {
+  if (node?.attr?.['data-decision']===decision) return node
+  for (const child of node?.children || []) {
+    const match=findDecision(child,decision)
+    if (match) return match
+  }
+}

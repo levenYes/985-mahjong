@@ -1,0 +1,31 @@
+<view class="lobby">
+  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
+  <view class="panel">
+    <view class="heading">
+      <navigator class="back" open-type="navigateBack">{{matchId?'‹ 场次':'‹ 大厅'}}</navigator>
+      <text class="title">{{matchId?'本场牌局':'历史回放'}}</text>
+      <text class="my-total" wx:if="{{matchId && !loading && !error}}">我的场总盈亏 {{total}}</text>
+    </view>
+    <view wx:if="{{loading}}" class="empty">正在读取…</view>
+    <view wx:elif="{{error}}" class="empty">{{error}} <button class="retry" bindtap="load">重试</button></view>
+    <view wx:elif="{{!items.length}}" class="empty">还没有已结算的牌局</view>
+    <block wx:else>
+      <view class="columns"><text>{{matchId?'最近结算 '+time:'牌局场次'}}</text><text>{{matchId?'我的本局盈亏':'我的场总盈亏'}}</text></view>
+      <scroll-view class="entries" scroll-y>
+        <block wx:if="{{matchId}}">
+          <text wx:if="{{partial}}" class="partial">早期部分牌局未保留回放</text>
+          <button wx:for="{{items}}" wx:key="round" class="entry" bindtap="replay" data-round="{{item.round}}">
+            <view class="identity"><text>第 {{item.round}} 局</text><text class="sub">{{item.outcome}}</text></view>
+            <text class="amount {{item.delta>0?'gain':item.delta<0?'loss':''}}">{{item.amount}}</text><text class="arrow">›</text>
+          </button>
+        </block>
+        <block wx:else>
+          <button wx:for="{{items}}" wx:key="id" class="entry" bindtap="selectMatch" data-id="{{item.id}}">
+            <view class="identity"><text>{{item.time}} · 已打 {{item.round}} 局</text><text class="sub">同桌 {{item.others}}</text></view>
+            <text class="amount {{item.total>0?'gain':item.total<0?'loss':''}}">{{item.amount}}</text><text class="arrow">›</text>
+          </button>
+        </block>
+      </scroll-view>
+    </block>
+  </view>
+</view>

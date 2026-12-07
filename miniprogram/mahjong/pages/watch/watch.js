@@ -1,0 +1,63 @@
+const api=require('../../room')
+const messages={denied:'对方婉拒了申请',revoked:'对方已收回授权',left:'已退出观战',closed:'观战已结束'}
+Page({
+  data:{targets:[],target:'',status:'',message:'',busy:false},
+  onLoad(query) {
+    this.id=query.id
+    this.number=query.number
+    this.preferred=query.target || ''
+  },
+  onShow() { this.active=true; this.refresh() },
+  onHide() { this.active=false; clearTimeout(this.timer) },
+  onUnload() {
+    this.onHide()
+    if (!this.entering && this.pendingRequest)
+      api.call('mjwatchstop',{id:this.id,request:this.pendingRequest}).catch(()=>{})
+  },
+  schedule() {
+    clearTimeout(this.timer)
+    if (this.active && this.data.status==='pending') this.timer=setTimeout(()=>this.refresh(),900)
+  },
+  async refresh() {
+    if (this.loading || this.data.busy) return
+    this.loading=true
+    try {
+      const r=await api.call('mjwatchfind',this.id ? {id:this.id} : {number:this.number})
+      if (!this.active) return
+      if (r.status==='closed') { this.setData({status:'closed',message:'本场已结束',targets:[]}); return }
+      this.id=r.id
+      this.pendingRequest=r.status==='pending' ? r.request : null
+      const target=r.status==='pending' || r.status==='active' ? r.target : this.data.target || this.preferred || r.target
+      this.setData({number:r.number,targets:r.targets,target:r.targets.some(p=>p.id===target) ? target : '',status:r.status,
+        message:messages[r.status] || ''})
+      if (r.status==='active') this.enter()
+    } catch(e) { if(this.active) this.setData({message:e.message}) }
+    finally { this.loading=false; this.schedule() }
+  },
+  choose(e) { if (this.data.status!=='pending') this.setData({target:e.currentTarget.dataset.id,message:''}) },
+  async request() {
+    if (!this.data.target || this.data.busy) return
+    this.setData({busy:true,message:''})
+    try {
+      const {status,request}=await api.call('mjwatchask',{id:this.id,target:this.data.target})
+      this.pendingRequest=status==='pending' ? request : null
+      if (!this.active && this.pendingRequest) await api.call('mjwatchstop',{id:this.id,request})
+      if (this.active) { this.setData({status}); if (status==='active') this.enter() }
+    } catch(e) { if(this.active) this.setData({message:e.message}) }
+    finally { this.setData({busy:false}); this.schedule() }
+  },
+  enter() {
+    if(this.entering) return
+    this.entering=true
+    wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(this.id)+'&watch=1',
+      fail:()=>{this.entering=false;this.setData({message:'未能进入牌桌，请重试'})}})
+  },
+  async back() {
+    if(this.data.busy) return
+    if(this.data.status==='pending') {
+      try { await api.call('mjwatchstop',{id:this.id,request:this.pendingRequest});this.pendingRequest=null }
+      catch(e) { this.setData({message:e.message});return }
+    }
+    wx.navigateBack()
+  },
+})

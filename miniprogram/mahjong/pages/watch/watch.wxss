@@ -1,0 +1,7 @@
+@import "../lobby/lobby.wxss";
+.body { padding:3vh 6%; display:flex; flex-direction:column; align-items:flex-start; gap:2vh; }
+.targets { display:flex; flex-wrap:wrap; gap:10px; }
+button.target { padding:0 14px; line-height:36px; background:#fffaf1; color:#634b35; border:1px solid #dbc6a1; border-radius:8px; }
+button.target.selected { background:#31694e; color:white; border-color:#31694e; }
+.body .primary { padding:0 18px; }
+.watch-number { margin-left:auto; color:#73532d; }.message {font-size:14px;}

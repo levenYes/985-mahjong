@@ -948,6 +948,14 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.ok(a.find(a.draw(),'class','bomb-flash'))
   assert.equal(a.played.at(-1),'/assets/emotes/bomb.mp3')
   assert.ok(a.find(a.draw(),'class','bomb-smoke smoke-left'))
+  await b.page.refresh()
+  for (const [screen,target] of [[a,0],[b,3]]) {
+    const table=screen.draw()
+    for (let seat=0;seat<4;seat++) {
+      const avatar=screen.find(table,'bindtap','openEmotes',{'data-seat':seat})
+      assert.equal(!!screen.find(avatar,'class','bomb-soot'),seat===target,'soot follows the recipient')
+    }
+  }
   h.advance(1600)
   await b.use('openEmotes',{match:{'data-seat':0}})
   assert.equal(b.page.data.emoteTab,'phrases')

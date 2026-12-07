@@ -1139,7 +1139,7 @@ button.watch-prompt {top:var(--menu-top);left:calc(var(--safe-left) + var(--menu
   position:fixed; z-index:6; pointer-events:none; width:48px; height:48px; margin:-24px 0 0 -24px;
   --impact:180ms; --accent:#ffdb76; text-align:center;
 }
-.emote-flight { --impact:600ms; }
+.emote-flight,.bomb-soot { --impact:600ms; }
 .fx-sweat { --accent:#87eaff; }
 .fx-flower { --accent:#ff91ab; }
 .emote-sprite,.emote-ring { position:absolute; inset:0; }
@@ -1221,6 +1221,27 @@ button.watch-prompt {top:var(--menu-top);left:calc(var(--safe-left) + var(--menu
   background:#c5c6d9; box-shadow:-7px 2px #9695aa,5px -5px #eee7da;
   animation:bomb-smoke .85s .76s ease-out both;
 }
+/* The four portrait illustrations have different face positions. */
+.bomb-soot {
+  --face-x:55%; --face-y:43%; --eye-l:49%; --eye-r:64%; --eye-ly:34%; --eye-ry:38%;
+  position:absolute; inset:0; border-radius:3px; overflow:hidden; pointer-events:none;
+  background:
+    radial-gradient(ellipse 29% 37% at var(--face-x) var(--face-y),#242224f5 0%,#302b2cf2 48%,#3c3534db 69%,transparent 100%),
+    radial-gradient(ellipse at 31% 53%,#322b29 1%,transparent 12%),
+    radial-gradient(ellipse at 73% 29%,#514644 1%,transparent 9%),
+    radial-gradient(ellipse at 58% 73%,#433835 1%,transparent 14%);
+  animation:soot-clear 2.3s var(--impact) linear both;
+}
+.seat-1 .bomb-soot { --face-x:51%; --face-y:42%; --eye-l:43%; --eye-r:60%; --eye-ly:33%; --eye-ry:36%; }
+.seat-2 .bomb-soot { --face-x:55%; --face-y:43%; --eye-l:48%; --eye-r:64%; --eye-ly:33%; --eye-ry:38%; }
+.seat-3 .bomb-soot { --face-x:45%; --face-y:43%; --eye-l:36%; --eye-r:51%; --eye-ly:40%; --eye-ry:35%; }
+.soot-eye {
+  position:absolute; width:13%; height:16%; border-radius:50%; transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse at 52% 60%,#201d21 0%,#201d21 24%,#fff4da 29%,#fffcef 70%,#d9d2c5 100%);
+}
+.soot-eye-left { left:var(--eye-l); top:var(--eye-ly); }
+.soot-eye-right { left:var(--eye-r); top:var(--eye-ry); }
+@keyframes soot-clear { 0% { opacity:0; } 3%,75% { opacity:1; } 100% { opacity:0; } }
 .smoke-left { --drift:-30px; } .smoke-right { --drift:32px; }
 @keyframes emote-lob {
   0% { transform:translate(var(--emote-dx),var(--emote-dy)) scale(.62) rotate(var(--tilt)); opacity:0; }
@@ -1252,6 +1273,7 @@ button.watch-prompt {top:var(--menu-top);left:calc(var(--safe-left) + var(--menu
 @keyframes bomb-smoke { 0% { transform:scale(.25); opacity:0; } 32% { opacity:.85; } 100% { transform:translate(var(--drift),-27px) scale(1.2); opacity:0; } }
 @media (prefers-reduced-motion:reduce) {
   .emote-effect .emote-sprite,.emote-effect .emote-glyph { animation:none; }
+  .fx-bomb .emote-sprite { display:none; }
   .anger-steam,.quiet-dots,.emote-trail,.emote-ring,.emote-spark,.bomb-flash,.bomb-caption,.bomb-smoke,.egg-splat,.fuse-star { display:none; }
 }
 

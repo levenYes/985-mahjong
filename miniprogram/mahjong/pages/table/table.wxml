@@ -187,6 +187,11 @@
           <view class="seat-identity">
             <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && phase!=='ended'?(player.seat===0?'，发表情':'，发互动'):''}}">
               <image src="/mahjong/assets/portraits/{{player.seat}}.jpg"/>
+              <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">
+                <view wx:if="{{hit.kind==='bomb' && hit.target===player.seat && hit.round===round && phase!=='ended'}}" class="bomb-soot" aria-hidden="true">
+                  <view class="soot-eye soot-eye-left"></view><view class="soot-eye soot-eye-right"></view>
+                </view>
+              </block>
               <text wx:if="{{sheet==='winReveal' && player.resultRole}}" class="seat-call {{player.winner?'seat-call-win':'seat-call-source'}}">{{player.resultRole}}</text>
               <text class="wind">{{player.wind}}</text>
               <text wx:if="{{quickBubble && quickBubble.seat===player.seat}}" class="quick-bubble quick-seat-{{player.seat}}" aria-live="polite">{{quickBubble.label}}</text>

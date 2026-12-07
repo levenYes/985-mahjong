@@ -394,7 +394,8 @@ Page({
         const option = (event.from===event.to ? expressions : interactions).find(o=>o.kind===event.kind)
         const from = rects[event.from], to = rects[event.to]
         if (!option || !from || !to) continue
-        effects.push({...option,id:event.id,expires:now+emoteMotion.duration,travel:event.from!==event.to,
+        const duration=event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
+        effects.push({...option,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
           particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to)})
       }
       if (!effects.length) return
@@ -402,9 +403,18 @@ Page({
         if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
         for (const effect of effects) this.playSocialAudio('/assets/emotes/'+effect.kind+'.mp3')
       })
-      clearTimeout(this.emoteTimer)
-      this.emoteTimer = setTimeout(()=>this.setData({emoteEffects:[]}),emoteMotion.duration)
+      this.scheduleEmoteCleanup()
     }).exec()
+  },
+  scheduleEmoteCleanup() {
+    clearTimeout(this.emoteTimer)
+    if (!this.data.emoteEffects.length) return
+    const nextExpiry=Math.min(...this.data.emoteEffects.map(effect=>effect.expires))
+    this.emoteTimer=setTimeout(()=>{
+      const now=Date.now()
+      this.setData({emoteEffects:this.data.emoteEffects.filter(effect=>effect.expires>now)})
+      this.scheduleEmoteCleanup()
+    },Math.max(0,nextExpiry-Date.now()))
   },
   nextQuickPhrase() {
     this.phraseTimer=null

@@ -263,7 +263,7 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
   const id=room.id
   ;({room}=await me.page.call('mjready',{id}))
   ;({room}=await me.page.call('mjstart',{id,version:room.version}))
-  const concealed=['1m','1m','3m','3m','4p','4p','5p','5p','6s','6s','8s','8s','east','east']
+  const concealed=['1m','1m','3m','3m','4m','4m','5m','5m','6m','6m','8m','8m','east','east']
   const {scoreWinningHand}=createRequire(import.meta.url)('../miniprogram/mahjong/engine/scoring')
   const result=scoreWinningHand({concealedTiles:concealed,winTile:'east'})
   assert.ok(result.legal)
@@ -286,6 +286,11 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
       if(source!==null)assert.ok(shown.includes(g.names[source]))
       assert.ok(shown.includes(source===null?'自摸':'点炮'))
       assert.ok(shown.includes('七对'))
+      assert.ok(shown.includes('混一色'))
+      assert.deepEqual(Array.from(table.page.queuedAnnouncements),seats.flatMap(seat=>{
+        const prefix='/assets/win-voice/'+table.page.speakerAt(seat)+'/'
+        return [prefix+'seven-pairs.mp3',prefix+'half-flush.mp3']
+      }))
       assert.ok(shown.includes('东'))
     }
     assert.ok(table.page.data.players.every(p=>p.showReveal && p.reveal.length))

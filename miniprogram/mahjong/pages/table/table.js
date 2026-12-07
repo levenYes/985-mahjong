@@ -500,6 +500,7 @@ Page({
       })
       if (nextWait) {
         if (!this.data.nextSeatWait) {
+          this.stopVoice()
           clearTimeout(this.maRevealTimer)
           this.clearExchangeFeedback()
           this.setData({sheet:'', flashTile:null})
@@ -516,6 +517,7 @@ Page({
     }
     const previous = this.g, g = room.game
     if (!previous || g.round!==previous.round) {
+      this.stopVoice()
       clearTimeout(this.maRevealTimer)
       this.picks=[]
       this.inspectedIndex=-1
@@ -993,6 +995,12 @@ Page({
   },
   playWin(summary, seat) {
     this.stopVoice()
+    for (const winner of this.g.results) {
+      const speaker = this.speakerAt(winner.seat)
+      for (const pattern of winner.result.qualifications) {
+        this.queuedAnnouncements.push('/assets/win-voice/' + speaker + '/' + pattern.code + '.mp3')
+      }
+    }
     this.play(summary.callCue, seat)
   },
   play(voice, seat = 0) {
@@ -1004,8 +1012,8 @@ Page({
     if (this.audio) {
       // Keep the end of the current call audible. After a burst, report the latest play.
       if (clip.endsWith('/riichi.mp3')) {
-        if (!this.riichiVoices) this.riichiVoices = []
-        this.riichiVoices.push(clip)
+        if (!this.queuedAnnouncements) this.queuedAnnouncements = []
+        this.queuedAnnouncements.push(clip)
       } else this.nextVoice = clip
       return
     }
@@ -1014,7 +1022,7 @@ Page({
     this.audio = audio
     const finished = () => {
       if (this.audio !== audio) return
-      const announcement = this.riichiVoices && this.riichiVoices.shift()
+      const announcement = this.queuedAnnouncements && this.queuedAnnouncements.shift()
       const next = announcement || this.nextVoice
       if (!announcement) this.nextVoice = null
       this.audio = null
@@ -1031,7 +1039,7 @@ Page({
     const audio = this.audio
     this.audio = null
     this.nextVoice = null
-    this.riichiVoices = []
+    this.queuedAnnouncements = []
     if (audio) audio.destroy()
   },
   stopMusic() {
@@ -1159,6 +1167,7 @@ Page({
     clearTimeout(this.maRevealTimer)
     const i = Math.max(0,Math.min(this.frames.length-1,index))
     const g = this.frames[i], previous = this.frames[i-1], e = g.event
+    if (this.g?.phase==='ended' && i!==this.data.replayIndex) this.stopVoice()
     const exchanged = previous && previous.phase==='exchange' && g.phase!=='exchange'
     let caption = g.names[e.seat] + e.text
     if (g.phase==='exchange') caption = g.submitted ? '已确认换牌' : '开局换三张'

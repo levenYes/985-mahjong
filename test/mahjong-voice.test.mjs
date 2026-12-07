@@ -47,6 +47,32 @@ test('语音排队时保留出声者，切成静音后忽略迟到的回调',t=>
   assert.equal(p.nextVoice,null)
 })
 
+test('自摸后按结算顺序用胡家的音色读出每个牌型，静音会取消剩余播报',t=>{
+  const {scoreWinningHand}=require('../miniprogram/mahjong/engine/scoring')
+  const concealedTiles=['1m','1m','2m','2m','4m','4m','5m','5m','7m','7m','east','east','red','red']
+  const result=scoreWinningHand({concealedTiles,winTile:'red',context:{winMethod:'tsumo'}})
+  assert.deepEqual(result.qualifications.map(q=>q.code),['seven-pairs','half-flush'])
+  const tracks=[]
+  globalThis.wx={createInnerAudioContext(){
+    const audio={onEnded(fn){this.end=fn},onError(){},onStop(){},play(){},destroy(){}}
+    tracks.push(audio)
+    return audio
+  }}
+  t.after(()=>{delete globalThis.wx})
+  const p={...page,active:true,g:{viewSeat:1,results:[{seat:0,result}]},data:{sound:true,effectsVolume:70}}
+  p.playWin({callCue:'self-draw'},0)
+  tracks[0].end()
+  assert.equal(tracks[1]?.src,'/assets/win-voice/dylan/seven-pairs.mp3')
+  tracks[1].end()
+  assert.equal(tracks[2]?.src,'/assets/win-voice/dylan/half-flush.mp3')
+  tracks[2].end()
+  assert.equal(tracks.length,3)
+  p.playWin({callCue:'self-draw'},0)
+  p.stopVoice()
+  tracks[3].end()
+  assert.equal(tracks.length,4)
+})
+
 test('真人只能设置自己的房间报牌声，重进保留，离桌后机器人恢复座位音色', async t => {
   const {localTable} = await import('./local-room.mjs')
   const table = await localTable(t)

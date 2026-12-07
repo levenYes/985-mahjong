@@ -3,6 +3,7 @@ const { roundBills, winPaymentLabel } = require('./round-bills')
 const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
+const emoteMotion = require('./emote-motion')
 const {expressions, interactions} = require('../../emotes')
 const {
   tileLabel,
@@ -371,14 +372,13 @@ Page({
         const option = (event.from===event.to ? expressions : interactions).find(o=>o.kind===event.kind)
         const from = rects[event.from], to = rects[event.to]
         if (!option || !from || !to) continue
-        const x = to.left+to.width/2, y = to.top+to.height/2
-        effects.push({...option,id:event.id,expires:now+1500,travel:event.from!==event.to,
-          style:'left:'+x+'px;top:'+y+'px;--emote-dx:'+(from.left+from.width/2-x)+'px;--emote-dy:'+(from.top+from.height/2-y)+'px'})
+        effects.push({...option,id:event.id,expires:now+emoteMotion.duration,travel:event.from!==event.to,
+          particles:emoteMotion.particles[event.kind],style:emoteMotion.effectStyle(from,to)})
       }
       if (!effects.length) return
       this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]})
       clearTimeout(this.emoteTimer)
-      this.emoteTimer = setTimeout(()=>this.setData({emoteEffects:[]}),1500)
+      this.emoteTimer = setTimeout(()=>this.setData({emoteEffects:[]}),emoteMotion.duration)
     }).exec()
   },
   problem(error) {

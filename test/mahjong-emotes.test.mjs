@@ -26,6 +26,11 @@ test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作�
   assert.deepEqual(b.emotes.map(e => [e.kind,e.from,e.to]), [['flower',0,3],['clap',3,3]])
   assert.deepEqual((await read(guest, b.emotes.at(-1).id)).emotes, [])
   assert.equal((await guest.page.call('mjstate', {id, version})).emotes, undefined)
+  table.advance(1600)
+  await assert.rejects(send(guest, 'bomb', 0), /表情/)
+  await send(guest, 'bomb', 3)
+  const [impact] = (await read(host, a.emotes.at(-1).id)).emotes
+  assert.deepEqual([impact.kind,impact.from,impact.to], ['bomb',1,0])
   table.advance(5000)
   assert.deepEqual((await read(host)).emotes, [])
 })

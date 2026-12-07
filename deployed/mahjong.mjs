@@ -35,7 +35,8 @@ var require_emotes = __commonJS({
     var interactions = [
       { kind: "flower", label: "\u9001\u82B1", icon: "\u{1F339}" },
       { kind: "toast", label: "\u78B0\u676F", icon: "\u{1F942}" },
-      { kind: "egg", label: "\u6254\u9E21\u86CB", icon: "\u{1F95A}" }
+      { kind: "egg", label: "\u6254\u9E21\u86CB", icon: "\u{1F95A}" },
+      { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" }
     ];
     module.exports = { expressions, interactions };
   }

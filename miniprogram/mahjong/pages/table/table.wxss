@@ -1095,7 +1095,7 @@ button.watch-prompt {top:var(--menu-top);left:calc(var(--safe-left) + var(--menu
 .stone.watch-draw {outline:2px solid #ffe69c;box-shadow:0 0 12px #ffdb74}
 
 .emote-shade { background:#031c1880; }
-.emote-sheet { width:min(300px,78vw); padding:13px 16px 16px; }
+.emote-sheet { width:min(340px,84vw); padding:13px 16px 16px; }
 .emote-sheet .sheet-head { margin-bottom:10px; font-size:16px; }
 .emote-options { display:flex; gap:8px; }
 .emote-options button {
@@ -1106,34 +1106,90 @@ button.watch-prompt {top:var(--menu-top);left:calc(var(--safe-left) + var(--menu
 .emote-options button::after { border:0; }
 .emote-option-icon { font-size:30px; }
 .emote-effect {
-  position:fixed; z-index:6; pointer-events:none; width:40px; height:40px;
-  margin:-20px 0 0 -20px; text-align:center; line-height:40px; font-size:34px;
-  filter:drop-shadow(0 2px 2px #20352d80); animation:emote-pop 1.4s ease-out both;
+  position:fixed; z-index:6; pointer-events:none; width:48px; height:48px; margin:-24px 0 0 -24px;
+  --impact:180ms; --accent:#ffdb76; text-align:center;
 }
-.emote-flight { animation-name:emote-flight; }
-.emote-glyph { display:block; }
-.glyph-clap,.glyph-giggle { animation:emote-wiggle .24s ease-in-out 4 alternate; }
-.glyph-sweat { animation:emote-sink .85s ease-out both; }
-.emote-impact { position:absolute; right:-5px; top:-5px; font-size:20px; animation:emote-impact 1.4s both; }
-.glyph-egg { animation:emote-egg 1.4s both; }
-@keyframes emote-pop {
+.emote-flight { --impact:600ms; }
+.fx-sweat { --accent:#87eaff; }
+.fx-flower { --accent:#ff91ab; }
+.emote-sprite,.emote-ring { position:absolute; inset:0; }
+.emote-sprite { z-index:2; animation:emote-appear 1.55s both; }
+.emote-flight .emote-sprite { animation:emote-lob 1.55s both; }
+.emote-trail { position:absolute; inset:0; animation:emote-lob 1.55s both; }
+.trail-near { animation-delay:45ms; } .trail-far { animation-delay:90ms; }
+.emote-trail view {
+  position:absolute; top:17px; left:17px; width:14px; height:14px; border-radius:50%;
+  background:#fff3bc; box-shadow:0 0 5px 3px var(--accent),0 0 14px 6px var(--accent);
+  animation:trail-fade .66s ease-in both;
+}
+.trail-far view { top:20px; left:20px; width:8px; height:8px; }
+@keyframes trail-fade { 0%,8% { opacity:0; } 25%,72% { opacity:.85; } 100% { opacity:0; } }
+.emote-glyph,.egg-splat { display:block; font-size:42px; line-height:48px; filter:drop-shadow(0 2px 2px #0c222a99); }
+.glyph-clap { animation:clap-beat .29s ease-in-out 4 alternate; }
+.glyph-giggle { animation:giggle-shake .19s ease-in-out 6 alternate; }
+.glyph-sweat { animation:sweat-sink .8s ease-in-out both; }
+.glyph-toast { animation:toast-clink .42s .57s ease-out both; }
+.glyph-bomb,.glyph-egg,.fuse-star { animation:impact-hide .06s var(--impact) steps(1,end) forwards; }
+.fuse-star { position:absolute; right:0; top:-5px; color:#fff3a8; font-size:19px; text-shadow:0 0 7px #ff802e; }
+.emote-ring {
+  border:2px solid var(--accent); border-radius:50%; box-shadow:0 0 6px var(--accent);
+  animation:impact-ring .56s var(--impact) ease-out both;
+}
+.emote-spark {
+  position:absolute; left:50%; top:50%; z-index:3; width:22px; height:22px; margin:-11px;
+  font:bold 18px/22px sans-serif; text-shadow:0 1px 2px #492c35aa;
+  animation:emote-scatter .84s calc(var(--impact) + var(--lag)) ease-out both;
+}
+.fx-giggle .emote-spark { font-size:13px; }
+.fx-bomb .emote-ring { border-width:3px; inset:-9px; }
+.bomb-flash {
+  position:absolute; inset:-16px; z-index:2;
+  background:radial-gradient(circle,#fff9bb 15%,#ffd641 38%,#ff8b25 60%,#fa394f 78%);
+  clip-path:polygon(50% 0,59% 26%,82% 7%,76% 34%,100% 29%,82% 47%,100% 62%,75% 65%,83% 94%,58% 76%,44% 100%,40% 76%,13% 89%,25% 62%,0 55%,24% 43%,6% 17%,36% 28%);
+  animation:bomb-flash .62s var(--impact) ease-out both;
+}
+.bomb-caption,.egg-splat {
+  position:absolute; inset:0; z-index:4; animation:impact-stamp .83s var(--impact) both;
+}
+.bomb-caption {
+  color:#fff9d4; font:italic 1000 30px/48px sans-serif;
+  -webkit-text-stroke:1px #743323; text-shadow:2px 2px #743323,3px 3px #eb7131;
+}
+.bomb-smoke {
+  position:absolute; z-index:1; left:12px; top:18px; width:24px; height:18px; border-radius:50%;
+  background:#c5c6d9; box-shadow:-7px 2px #9695aa,5px -5px #eee7da;
+  animation:bomb-smoke .85s .76s ease-out both;
+}
+.smoke-left { --drift:-30px; } .smoke-right { --drift:32px; }
+@keyframes emote-lob {
+  0% { transform:translate(var(--emote-dx),var(--emote-dy)) scale(.62) rotate(var(--tilt)); opacity:0; }
+  7% { opacity:1; }
+  21% { transform:translate(var(--mid-x),var(--mid-y)) scale(1.23) rotate(var(--tilt)); animation-timing-function:ease-in; }
+  39% { transform:translate(0,0) scale(1.05); }
+  48% { transform:translateY(-4px) scale(1.19); }
+  77% { transform:translateY(-3px) scale(1); opacity:1; }
+  100% { transform:translateY(-9px) scale(.82); opacity:0; }
+}
+@keyframes emote-appear {
   0% { transform:scale(.35); opacity:0; }
-  18% { transform:translateY(-4px) scale(1.14); opacity:1; }
-  72% { transform:translateY(-3px) scale(1); opacity:1; }
-  100% { transform:translateY(-11px) scale(.9); opacity:0; }
+  15% { transform:scale(1.24); opacity:1; }
+  31%,75% { transform:scale(1); opacity:1; }
+  100% { transform:translateY(-10px) scale(.85); opacity:0; }
 }
-@keyframes emote-flight {
-  0% { transform:translate(var(--emote-dx),var(--emote-dy)) scale(.6) rotate(-18deg); opacity:0; }
-  10% { opacity:1; }
-  55% { transform:translate(0,-5px) scale(1.15) rotate(6deg); }
-  65%,83% { transform:translate(0,0) scale(1); opacity:1; }
-  100% { transform:translateY(-4px) scale(.9); opacity:0; }
+@keyframes clap-beat { from { transform:rotate(-14deg) scale(.88); } to { transform:rotate(7deg) scale(1.12); } }
+@keyframes giggle-shake { from { transform:translateX(-3px) rotate(-7deg); } to { transform:translateX(3px) rotate(7deg); } }
+@keyframes sweat-sink { from { transform:translateY(-10px) rotate(-8deg); } to { transform:translateY(3px) rotate(8deg); } }
+@keyframes toast-clink { 0%,100% { transform:rotate(0); } 40% { transform:rotate(-18deg); } 70% { transform:rotate(12deg); } }
+@keyframes impact-hide { to { opacity:0; } }
+@keyframes impact-ring { 0% { opacity:0; transform:scale(.32); } 12% { opacity:.95; } 100% { opacity:0; transform:scale(1.65); } }
+@keyframes emote-scatter {
+  0% { transform:scale(.15); opacity:0; } 15% { opacity:1; }
+  78% { opacity:1; } 100% { transform:translate(var(--px),var(--py)) rotate(var(--spin)) scale(.62); opacity:0; }
 }
-@keyframes emote-wiggle { from { transform:rotate(-12deg); } to { transform:rotate(10deg) scale(1.08); } }
-@keyframes emote-sink { from { transform:translateY(-7px); } to { transform:rotate(8deg); } }
-@keyframes emote-impact { 0%,48% { opacity:0; transform:scale(.2); } 64%,100% { opacity:1; transform:scale(1.15); } }
-@keyframes emote-egg { 0%,52% { opacity:1; } 62%,100% { opacity:0; } }
+@keyframes bomb-flash { 0% { transform:scale(.18) rotate(-15deg); opacity:0; } 17% { transform:scale(1.12) rotate(5deg); opacity:1; } 60% { opacity:.96; } 100% { transform:scale(.85) rotate(-5deg); opacity:0; } }
+@keyframes impact-stamp { 0% { transform:scale(.2) rotate(-18deg); opacity:0; } 24% { transform:scale(1.15) rotate(-12deg); opacity:1; } 74% { opacity:1; } 100% { transform:translateY(-6px) scale(.92) rotate(-9deg); opacity:0; } }
+@keyframes bomb-smoke { 0% { transform:scale(.25); opacity:0; } 32% { opacity:.85; } 100% { transform:translate(var(--drift),-27px) scale(1.2); opacity:0; } }
 @media (prefers-reduced-motion:reduce) {
-  .emote-effect,.emote-glyph { animation:none; }
-  .emote-impact { display:none; }
+  .emote-effect .emote-sprite,.emote-effect .emote-glyph { animation:none; }
+  .emote-trail,.emote-ring,.emote-spark,.bomb-flash,.bomb-caption,.bomb-smoke,.egg-splat,.fuse-star { display:none; }
 }

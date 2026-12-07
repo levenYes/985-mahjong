@@ -162,9 +162,22 @@
           <text>从{{direction}}换入</text>
         </view>
       </view>
-      <view wx:for="{{emoteEffects}}" wx:key="id" class="emote-effect {{item.travel?'emote-flight':'emote-pop'}}" style="{{item.style}}" aria-label="{{item.label}}">
-        <text class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
-        <text wx:if="{{item.travel}}" class="emote-impact">{{item.kind==='egg'?'🍳':'✨'}}</text>
+      <view wx:for="{{emoteEffects}}" wx:key="id" class="emote-effect fx-{{item.kind}} {{item.travel?'emote-flight':'emote-pop'}}" style="{{item.style}}" aria-label="{{item.label}}">
+        <block wx:if="{{item.travel}}">
+          <view class="emote-trail trail-far"><view></view></view>
+          <view class="emote-trail trail-near"><view></view></view>
+        </block>
+        <view class="emote-sprite">
+          <text class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
+          <text wx:if="{{item.kind==='bomb'}}" class="fuse-star">✦</text>
+        </view>
+        <view class="emote-ring"></view>
+        <block wx:if="{{item.kind==='bomb'}}">
+          <view class="bomb-smoke smoke-left"></view><view class="bomb-smoke smoke-right"></view>
+          <view class="bomb-flash"></view><text class="bomb-caption">嘭!</text>
+        </block>
+        <text wx:elif="{{item.kind==='egg'}}" class="egg-splat">🍳</text>
+        <text wx:for="{{item.particles}}" wx:for-item="spark" wx:key="key" class="emote-spark" style="{{spark.style}}">{{spark.symbol}}</text>
       </view>
       <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
         <view class="seat {{player.hasMelds?'seat-with-melds':''}} {{sheet==='winReveal' && player.winner?'win-lit':''}} seat-{{player.seat}} {{player.active?'active':''}}">

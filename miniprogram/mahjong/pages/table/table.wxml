@@ -213,6 +213,10 @@
           <text wx:if="{{player.earlierMatches}}" class="earlier-match">早先 ×{{player.earlierMatches}}</text>
         </view>
       </block>
+      <view wx:for="{{meldNotice ? [meldNotice] : []}}" wx:key="key" class="meld-warning" aria-live="polite">
+        <text class="meld-warning-title">{{item.label}}</text>
+        <text class="meld-warning-seat">{{item.position}} · {{item.name}}</text>
+      </view>
       <view wx:if="{{riichiNotice && phase!=='ended' && !replayMode}}" class="riichi-call seat-call-{{riichiSeat}}" aria-live="polite">
         <view class="riichi-inscription"><text class="riichi-word">立直</text><view class="riichi-stick" aria-hidden="true"></view></view>
         <text class="riichi-callers">{{riichiPosition ? riichiPosition+' · ' : ''}}{{riichiNotice}}</text>
@@ -430,6 +434,7 @@
         <view class="rule"><text>开局与换牌</text>四人 136 张，不吃。先各选三张同门数牌或三张幺九字牌，再掷骰定向交换。换后不定缺。</view>
         <view class="rule"><text>牌山尾段</text>余牌 4 张及以下不能立直、碰。余牌 2 张及以下不能明杠、公杠或暗杠。自摸和吃胡照常。</view>
         <view class="rule"><text>胡牌资格</text>完成牌形还须至少一个资格名目。三色同顺为万、筒、索各有一组相同顺子，计 3 番。</view>
+        <view class="rule"><text>牌桌告警</text>第三副碰或杠落桌时，其他三家会收到「9张落地」。碰或明杠两种风牌时提示「四喜报警」，两种中发白时提示「三元报警」。暗杠只计入落地副数，碰后加杠仍算一副。</view>
         <view class="rule"><text>包牌</text>手剩四张，别人供你碰或明杠成第四副，按当时已翻的宝牌计算，剩一张单听的牌型满六番，他包你之后的自摸。抢杠胡由被抢杠的人包。别人点明杠后你补牌自摸，由点杠的人包；中途连续暗杠或加杠再补牌自摸，也由最初点杠的人包。</view>
         <view class="rule"><text>四喜、三元包牌</text>已碰或明杠两种风牌，谁供第三种风牌让你碰或明杠，你之后自摸大四喜或小四喜，就由他包三份。中发白同理，供第三种的人包你自摸大三元。碰后加杠仍算原来那一组，暗杠不计入这三组。与第四副满六番或杠爆同时成立，优先由供第三种的人包。</view>
         <view class="rule"><text>包牌收付</text>包牌人付胡家三份。每张庄码另外结算：中包牌人，他再付胡家三份；中胡家，他付码主三份；中其他人，他付胡家一份。若包牌人听国士无双，胡分和这笔包牌码都免付。已成杠的杠账和相应的码另算。</view>

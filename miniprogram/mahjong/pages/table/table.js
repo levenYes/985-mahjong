@@ -4,6 +4,7 @@ const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
+const {newMeldWarnings} = require('./meld-warnings')
 const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
@@ -167,6 +168,7 @@ Page({
     musicVolume: 30,
     effectsVolume: 100,
     riichiNotice: '',
+    meldNotice: null,
     emoteEffects: [],
     quickPhrases,
     quickBubble: null,
@@ -295,6 +297,7 @@ Page({
   onResize() { this.measureTable() },
   onHide() {
     this.winPrompt = null
+    this.clearMeldWarnings()
     clearTimeout(this.emoteTimer)
     this.clearQuickPhrases()
     this.stopSocialAudio()
@@ -487,6 +490,7 @@ Page({
     this.setData({mySpeaker:this.seatSpeakers[self]})
     if (this.g && (room.game?.round!==this.g.round || (room.game.phase==='ended' && this.g.phase!=='ended'))) {
       this.clearQuickPhrases()
+      this.clearMeldWarnings()
       this.stopSocialAudio()
     }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
@@ -539,7 +543,15 @@ Page({
         previous?.players[0].hand[this.inspectedIndex]!==g.players[0].hand[this.inspectedIndex]) this.inspectedIndex=-1
     this.g=g
     this.syncTurnClock(room.turnRemainingMs)
-    this.announceRiichi(this.needRiichiBaseline ? null : previous, g)
+    const baseline = this.needRiichiBaseline ? null : previous
+    if (this.active && !this.watchMode) {
+      const notices = newMeldWarnings(baseline, g)
+      if (notices.length) {
+        this.meldQueue = (this.meldQueue || []).concat(notices)
+        if (!this.meldTimer) this.showNextMeldWarning()
+      }
+    }
+    this.announceRiichi(baseline, g)
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyCount:room.nextReadyCount ?? 0,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
@@ -607,6 +619,19 @@ Page({
     audio.onError(finish)
     audio.src='/mahjong/assets/voice/'+this.speakerAt(seat)+'/count-'+seconds+'.mp3'
     audio.play()
+  },
+  showNextMeldWarning() {
+    const notice = this.meldQueue.shift()
+    if (!notice) return this.clearMeldWarnings()
+    this.setData({meldNotice:{...notice, key:notice.seat + notice.kind, position:seatPositions[notice.seat]}})
+    this.playSocialAudio('/assets/meld-warnings/'+notice.kind+'.mp3')
+    this.meldTimer = setTimeout(() => this.showNextMeldWarning(), 1800)
+  },
+  clearMeldWarnings() {
+    clearTimeout(this.meldTimer)
+    this.meldTimer = null
+    this.meldQueue = []
+    if (this.data.meldNotice) this.setData({meldNotice:null})
   },
   announceRiichi(previous, g) {
     if (!previous || previous.round !== g.round || g.phase === 'ended') return

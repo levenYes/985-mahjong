@@ -24,6 +24,23 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// miniprogram/mahjong/emotes.js
+var require_emotes = __commonJS({
+  "miniprogram/mahjong/emotes.js"(exports, module) {
+    var expressions = [
+      { kind: "clap", label: "\u9F13\u638C", icon: "\u{1F44F}" },
+      { kind: "giggle", label: "\u5077\u7B11", icon: "\u{1F92D}" },
+      { kind: "sweat", label: "\u6D41\u6C57", icon: "\u{1F605}" }
+    ];
+    var interactions = [
+      { kind: "flower", label: "\u9001\u82B1", icon: "\u{1F339}" },
+      { kind: "toast", label: "\u78B0\u676F", icon: "\u{1F942}" },
+      { kind: "egg", label: "\u6254\u9E21\u86CB", icon: "\u{1F95A}" }
+    ];
+    module.exports = { expressions, interactions };
+  }
+});
+
 // miniprogram/mahjong/exchange-clock.js
 var require_exchange_clock = __commonJS({
   "miniprogram/mahjong/exchange-clock.js"(exports, module) {
@@ -2280,6 +2297,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 }
 
 // server/mahjong.mjs
+var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
 var import_table = __toESM(require_table(), 1);
 var import_match = __toESM(require_match(), 1);
@@ -2343,6 +2361,7 @@ function nextReadyCount(room) {
 }
 function startRound(room) {
   room.game = import_table.default.newRound(room.game, room.minDealerMa);
+  room.emotes = [];
   room.recordReplay = true;
   room.pickIndices = seats.map(() => null);
   room.picks = seats.map(() => null);
@@ -2557,6 +2576,18 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     }
     if (self < 0) fail("\u8BF7\u5148\u52A0\u5165\u623F\u95F4", 403);
     const g = r.game;
+    if (action === "mjemote") {
+      if (!g || g.round !== body.round || g.phase === "ended") fail("\u8FD9\u4E00\u5C40\u5DF2\u7ED3\u675F", 409);
+      const { target, kind } = body;
+      const menu = target === 0 ? import_emotes.default.expressions : import_emotes.default.interactions;
+      if (!seats.includes(target) || !menu.some((item) => item.kind === kind)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u8868\u60C5");
+      const recent = (r.emotes || []).filter((event) => now - event.at < 4e3);
+      if (recent.some((event) => event.from === self && now - event.at < 1500)) fail("\u8868\u60C5\u53D1\u5F97\u592A\u5FEB\u4E86", 429);
+      r.emoteSequence = (r.emoteSequence || 0) + 1;
+      r.emotes = [...recent, { id: r.emoteSequence, kind, from: self, to: (self + target) % 4, at: now }];
+      run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
+      return { sent: true };
+    }
     if (action === "mjleave") {
       watch.leaving(id, me.id);
       if (g) r.formerPlayers = [.../* @__PURE__ */ new Set([...r.formerPlayers || [], me.id])];
@@ -2657,8 +2688,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     }
     if (action === "mjleave") return { room: null };
     const watchInfo = body.watchInfo ? watch.info(id, r, self, now) : void 0;
-    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo };
-    return { room: {
+    const emotes = action === "mjstate" && Number.isSafeInteger(body.emoteAfter) ? (r.emotes || []).filter((e) => e.id > body.emoteAfter && now - e.at < 4e3 && r.game?.phase !== "ended").map((e) => ({ id: e.id, round: r.game.round, kind: e.kind, from: (e.from - self + 4) % 4, to: (e.to - self + 4) % 4 })) : void 0;
+    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes };
+    return { emotes, room: {
       watchInfo,
       id,
       number: row.number,

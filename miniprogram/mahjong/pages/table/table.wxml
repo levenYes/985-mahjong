@@ -7,7 +7,7 @@
 <template name="seat-melds">
   <view wx:if="{{player.hasMelds}}" class="melds melds-{{player.seat}}" data-sheet="record" catchtap="showSheet">
     <view class="meld-set" wx:for="{{player.melds}}" wx:key="key" wx:for-item="set" aria-label="{{set.label}}">
-      <view class="table-piece {{set.tile && (!set.concealed || item===3)?'':'covered'}} {{item===3?'stacked-piece':''}}" wx:for="{{set.pieces}}" wx:key="*this"><image wx:if="{{set.tile && (!set.concealed || item===3)}}" src="/mahjong/assets/tiles/{{set.tile}}.png" mode="aspectFit"/><text wx:if="{{set.tile && (!set.concealed || item===3) && player.dora[set.tile]}}" class="dora-badge">宝</text></view>
+      <view class="table-piece {{set.match?'river-match':''}} {{set.tile && (!set.concealed || item===3)?'':'covered'}} {{item===3?'stacked-piece':''}}" wx:for="{{set.pieces}}" wx:key="*this"><image wx:if="{{set.tile && (!set.concealed || item===3)}}" src="/mahjong/assets/tiles/{{set.tile}}.png" mode="aspectFit"/><text wx:if="{{set.tile && (!set.concealed || item===3) && player.dora[set.tile]}}" class="dora-badge">宝</text></view>
     </view>
   </view>
 </template>
@@ -34,6 +34,16 @@
             <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':'房间 '+number}}</text>
             <block wx:if="{{sheet==='settings'}}">
               <button class="drawer-row" bindtap="toggleSound"><text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text></button>
+              <view class="drawer-volume">
+                <view class="volume-label"><text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text></view>
+                <slider value="{{musicVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
+                  aria-label="背景音乐音量" data-channel="musicVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
+              </view>
+              <view class="drawer-volume">
+                <view class="volume-label"><text>音效</text><text class="drawer-value">{{effectsVolume}}%</text></view>
+                <slider value="{{effectsVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
+                  aria-label="音效音量" data-channel="effectsVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
+              </view>
               <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
             </block>
             <block wx:else>
@@ -405,7 +415,7 @@
       <block wx:elif="{{sheet==='record'}}">
         <view class="rule" wx:if="{{dice}}"><text>换牌骰 {{dice}}</text>从{{direction}}换入 {{received}}</view>
         <view class="rule"><text>宝牌指示</text><view wx:for="{{indicators}}" wx:key="key">{{item.label}} → {{item.dora}}</view><view wx:for="{{extraIndicators}}" wx:key="key">{{item.label}} → {{item.dora}} · {{item.reason}}（{{item.player}}）<text wx:if="{{multiWin}}"> · 计入{{item.winner}}</text></view><view wx:if="{{awaitingIndicator}}">换牌完成后翻开</view></view>
-        <view class="rule" wx:for="{{players}}" wx:key="seat"><text>{{item.name}} · {{item.wind}}　{{item.score}} 分</text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><image src="/mahjong/assets/tiles/{{card.tile}}.png"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face" wx:if="{{item.tile}}"><image src="/mahjong/assets/tiles/{{item.tile}}.png"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
+        <view class="rule" wx:for="{{players}}" wx:key="seat"><text>{{item.name}} · {{item.wind}}　{{item.score}} 分</text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><image src="/mahjong/assets/tiles/{{card.tile}}.png"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face {{item.match?'river-match':''}}" wx:if="{{item.tile}}"><image src="/mahjong/assets/tiles/{{item.tile}}.png"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
       </block>
 
     </scroll-view>

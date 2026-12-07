@@ -161,6 +161,8 @@ Page({
     indicators: [],
     sheet: '',
     sound: true,
+    musicVolume: 30,
+    effectsVolume: 100,
     riichiNotice: '',
     emoteEffects: [],
   },
@@ -254,12 +256,18 @@ Page({
     this.setData({replayMode:!!this.replayRound})
     this.picks = []
     this.highlight = -1
+    this.inspectedIndex = -1
     this.version = 0
-    this.setData({sound:readSetting('practice-sound',true)})
+    this.setData({
+      sound:readSetting('practice-sound',true),
+      musicVolume:readSetting('practice-music-volume',30),
+      effectsVolume:readSetting('practice-effects-volume',100),
+    })
   },
   onShow() {
     this.needsSnapshot = true
     this.active = true
+    this.syncMusic()
     this.scheduleMaReveal()
     if (this.replayRound) {
       if (!this.frames) this.loadReplay()
@@ -291,6 +299,7 @@ Page({
       this.setData({watchVisible:false,watchAction:'',watchDraw:false})
     }
     this.active = false
+    this.stopMusic()
     clearTimeout(this.maRevealTimer)
     clearTimeout(this.turnTimer)
     this.stopCountVoice()
@@ -444,6 +453,7 @@ Page({
     if (!previous || g.round!==previous.round) {
       clearTimeout(this.maRevealTimer)
       this.picks=[]
+      this.inspectedIndex=-1
       this.highlight=-1
       this.choosingRiichi=false
       this.feedbackRound=null
@@ -458,6 +468,8 @@ Page({
       this.highlight=-1
       this.choosingRiichi=false
     }
+    if ((g.phase==='turn' && g.actor===0) || g.phase==='ended' ||
+        previous?.players[0].hand[this.inspectedIndex]!==g.players[0].hand[this.inspectedIndex]) this.inspectedIndex=-1
     this.g=g
     this.syncTurnClock(room.turnRemainingMs)
     this.announceRiichi(this.needRiichiBaseline ? null : previous, g)
@@ -521,6 +533,7 @@ Page({
   playCountVoice(seconds,seat) {
     this.stopCountVoice()
     const audio=wx.createInnerAudioContext()
+    audio.volume=this.data.effectsVolume/100
     this.countAudio=audio
     const finish=()=>{if (this.countAudio===audio) this.stopCountVoice()}
     audio.onEnded(finish)
@@ -595,6 +608,7 @@ Page({
   playDice(elapsed) {
     if (this.diceAudio) return
     const audio=wx.createInnerAudioContext()
+    audio.volume=this.data.effectsVolume/100
     this.diceAudio=audio
     const finish=()=>{ if (this.diceAudio===audio) this.stopDice() }
     audio.onEnded(finish)
@@ -624,9 +638,10 @@ Page({
     const isExchange = phase === 'exchange',
       own = actor === 0
     const options = g.options
-    const selectedRiverTile = own && phase === 'turn' && !this.replayRound && !this.data.motionStage
-      ? p.hand[this.highlight] || '' : ''
-    let riverMatchCount = 0
+    const selectedIndex = own && phase === 'turn' ? this.highlight : this.inspectedIndex
+    const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !this.data.motionStage
+      ? p.hand[selectedIndex] || '' : ''
+    let riverMatchCount = 0, ponMatchCount = 0
     const choices = options.filter(o=>o.kind!=='riichi')
     if (options.some((o) => o.kind === 'riichi'))
       choices.push({ kind: 'riichi' })
@@ -689,14 +704,16 @@ Page({
       melds: player.melds.map((m, j) => ({
         key: j,
         label: labels[m.kind],
+        match: m.kind === 'pon' && m.tile === selectedRiverTile,
         pieces: m.kind === 'pon' ? [0, 1, 2] : [0, 1, 2, 3],
         tile: m.tile,
         concealed: m.kind === 'concealedKan',
       })),
     }))
     if (selectedRiverTile) {
-      for (const player of g.players) {
-        for (const tile of player.river) if (tile === selectedRiverTile) riverMatchCount++
+      for (const player of players) {
+        for (const card of player.river) if (card.tile === selectedRiverTile) riverMatchCount++
+        for (const meld of player.melds) if (meld.match) ponMatchCount+=meld.pieces.length
       }
     }
     let hint = own
@@ -732,7 +749,7 @@ Page({
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const output = {
       selectedRiverTile,
-      riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张' : '',
+      riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
       handDora: seatDora[0],
       readyHint,
@@ -788,7 +805,7 @@ Page({
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
           received: g.marks.includes(i),
-          picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || this.highlight===i,
+          picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || selectedIndex===i,
           ghost: !!this.motion && (oldHand ? stage==='flight' && this.motion.indices.includes(i) : g.marks.includes(i)),
           drawn:
             !isExchange && !oldHand &&
@@ -920,6 +937,7 @@ Page({
       return
     }
     const audio = wx.createInnerAudioContext()
+    audio.volume=this.data.effectsVolume/100
     this.audio = audio
     const finished = () => {
       if (this.audio !== audio) return
@@ -943,12 +961,50 @@ Page({
     this.riichiVoices = []
     if (audio) audio.destroy()
   },
+  stopMusic() {
+    const audio=this.musicAudio
+    this.musicAudio=null
+    if (audio) audio.destroy()
+  },
+  syncMusic() {
+    if (!this.active || this.replayRound || this.watchMode || !this.data.sound || !this.data.musicVolume) {
+      this.stopMusic()
+      return
+    }
+    const volume=this.data.musicVolume/100
+    if (this.musicAudio) {
+      this.musicAudio.volume=volume
+      return
+    }
+    const audio=wx.createInnerAudioContext()
+    this.musicAudio=audio
+    audio.volume=volume
+    audio.loop=true
+    audio.onError(()=>{if (this.musicAudio===audio) this.stopMusic()})
+    audio.src='/assets/table-music.mp3'
+    audio.play()
+  },
+  adjustVolume(e) {
+    const channel=e.currentTarget.dataset.channel
+    const value=e.detail.value
+    if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
+    this.setData({[channel]:value})
+    if (channel==='musicVolume') this.syncMusic()
+    else for (const audio of [this.audio,this.countAudio,this.diceAudio]) {
+      if (audio) audio.volume=value/100
+    }
+    if (e.type==='change') {
+      const key=channel==='musicVolume' ? 'practice-music-volume' : 'practice-effects-volume'
+      try { wx.setStorageSync(key,value) } catch (_) {}
+    }
+  },
   toggleSound() {
     const sound = !this.data.sound
     this.setData({ sound })
     try {
       wx.setStorageSync('practice-sound', sound)
     } catch (_) {}
+    this.syncMusic()
     if (sound) this.play('draw')
     else { this.stopDice(); this.stopCountVoice(); this.stopVoice() }
   },
@@ -977,9 +1033,8 @@ Page({
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
       else if (this.picks.length < 3) this.picks.push(i)
       else return wx.showToast({ title: '先放回一张已选牌', icon: 'none' })
-    } else {
-      if (g.actor !== 0 || g.phase !== 'turn' || this.data.hand[i].dim)
-        return
+    } else if (g.phase === 'turn' && g.actor === 0) {
+      if (this.data.hand[i].dim) return
       if (this.highlight !== i) this.highlight = i
       else {
         return this.confirmPassWin(() => {
@@ -987,7 +1042,9 @@ Page({
           return this.send('mjturn',{kind:this.choosingRiichi?'riichi':'discard',index:i})
         })
       }
-    }
+    } else if (g.phase === 'turn' || g.phase === 'response' || g.phase === 'rob') {
+      this.inspectedIndex = i
+    } else return
     this.render()
   },
   confirmExchange() {

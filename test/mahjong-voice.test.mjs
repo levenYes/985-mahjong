@@ -179,3 +179,51 @@ test('桌心只在出牌阶段走十秒，多次同步不重报，背景回来�
     assert.equal(p.data.turnSeconds,null)
   }
 })
+
+test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后台释放播放', t=>{
+  const tracks=[], storage=new Map()
+  const oldWx=globalThis.wx
+  globalThis.wx={
+    getStorageSync:k=>storage.get(k) ?? '',
+    setStorageSync:(k,v)=>storage.set(k,v),
+    createInnerAudioContext(){
+      const a={play(){this.played=true},destroy(){this.destroyed=true},onError(){},onEnded(){},onStop(){}}
+      tracks.push(a)
+      return a
+    },
+  }
+  t.after(()=>{globalThis.wx=oldWx})
+  const setup=()=>({...page,data:{...page.data},setData(v){Object.assign(this.data,v)},refresh(){},scheduleMaReveal(){}})
+  const p=setup()
+  const change=(channel,value,type='change')=>p.adjustVolume({type,detail:{value},currentTarget:{dataset:{channel}}})
+  p.onLoad({id:'test'})
+  p.onShow()
+  const music=tracks[0]
+  assert.ok(music?.played && music.loop)
+  assert.equal(music.volume,.3)
+  p.playClip('serena/1m')
+  p.playDice(0)
+  p.playCountVoice(2,0)
+  change('effectsVolume',25,'changing')
+  assert.deepEqual(tracks.slice(1).map(a=>a.volume),[.25,.25,.25])
+  assert.equal(music.volume,.3)
+  change('effectsVolume',25)
+  change('musicVolume',0)
+  assert.ok(music.destroyed)
+  assert.equal(p.audio.volume,.25)
+  change('musicVolume',50)
+  assert.equal(p.musicAudio.volume,.5)
+  p.toggleSound()
+  assert.ok(tracks.every(a=>a.destroyed))
+  p.onHide()
+  const q=setup()
+  q.onLoad({id:'test'})
+  q.onShow()
+  assert.equal(q.data.sound,false)
+  assert.deepEqual([q.data.musicVolume,q.data.effectsVolume],[50,25])
+  assert.ok(!q.musicAudio)
+  q.toggleSound()
+  assert.equal(q.musicAudio.volume,.5)
+  q.onHide()
+  assert.ok(tracks.every(a=>a.destroyed))
+})

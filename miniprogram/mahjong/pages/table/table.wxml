@@ -85,6 +85,13 @@
         <view class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">
           <view wx:if="{{awaitingIndicator}}" class="back single"></view>
           <view wx:for="{{indicators}}" wx:key="key" class="face tiny"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/></view>
+          <block wx:if="{{sheet!=='winReveal'}}">
+            <block wx:for="{{extraIndicators}}" wx:key="key">
+              <view wx:if="{{sheet!=='indicatorReveal' || indicatorStep > index}}" class="face tiny extra-indicator">
+                <image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit" aria-label="{{item.reason}}，指示牌{{item.label}}，宝牌{{item.dora}}"/>
+              </view>
+            </block>
+          </block>
         </view>
       </view>
       <view class="wall-row wall-row-{{wallRow.seat}} {{players[wallRow.seat].river.length>6?'near-rack':''}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
@@ -383,7 +390,7 @@
       </block>
       <block wx:elif="{{sheet==='record'}}">
         <view class="rule" wx:if="{{dice}}"><text>换牌骰 {{dice}}</text>从{{direction}}换入 {{received}}</view>
-        <view class="rule"><text>宝牌指示</text><view wx:for="{{indicators}}" wx:key="key">{{item.label}} → {{item.dora}}</view><view wx:if="{{awaitingIndicator}}">换牌完成后翻开</view></view>
+        <view class="rule"><text>宝牌指示</text><view wx:for="{{indicators}}" wx:key="key">{{item.label}} → {{item.dora}}</view><view wx:for="{{extraIndicators}}" wx:key="key">{{item.label}} → {{item.dora}} · {{item.reason}}（{{item.player}}）<text wx:if="{{multiWin}}"> · 计入{{item.winner}}</text></view><view wx:if="{{awaitingIndicator}}">换牌完成后翻开</view></view>
         <view class="rule" wx:for="{{players}}" wx:key="seat"><text>{{item.name}} · {{item.wind}}　{{item.score}} 分</text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><image src="/mahjong/assets/tiles/{{card.tile}}.png"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face" wx:if="{{item.tile}}"><image src="/mahjong/assets/tiles/{{item.tile}}.png"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
       </block>
 

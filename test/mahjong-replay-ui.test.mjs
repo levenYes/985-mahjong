@@ -811,10 +811,13 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
   ]){
     const ui=mounted('table',{},{}), p=ui.page
     p.onLoad({id}); p.active=true
-    const g={...room.game,phase:'ended',actor:null,results,
+    const g={...room.game,phase:'ended',actor:null,results,indicators:['south'],
       players:room.game.players.map((v,i)=>({...v,riichi:ready.includes(i)})),
       dealerMa:hasMa?{cards:[{tile:'8s',seat:0}],delta:[0,0,0,0]}:null}
     p.accept({...room,game:g})
+    const cornerTiles=()=>Array.from(ui.find(ui.draw(),'class','indicator').children,face=>face.children[0].attr.src.split('/').pop().replace('.png',''))
+    const revealed=['south']
+    assert.deepEqual(cornerTiles(),revealed)
     assert.equal(p.data.sheet,'winReveal')
     t.mock.timers.tick(results.length>1?4000:3500)
     for(const [winner,tile,reason,actor] of expected){
@@ -825,9 +828,18 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
       for(const label of [reason,g.names[actor],tile==='9m'?'1万':'4万'])assert.ok(shown.includes(label),shown)
       if(results.length>1)assert.ok(shown.includes(g.names[winner]))
       p.accept({...room,game:g})
+      assert.deepEqual(cornerTiles(),revealed)
       t.mock.timers.tick(2000)
+      revealed.push(tile)
+      assert.deepEqual(cornerTiles(),revealed)
     }
     assert.equal(p.data.sheet,hasMa?'maReveal':'')
+    if(hasMa)t.mock.timers.tick(1800)
+    assert.deepEqual(cornerTiles(),revealed)
+    p.showSheet({currentTarget:{dataset:{sheet:'record'}}})
+    if(expected.length)assert.ok(JSON.stringify(ui.draw()).includes(expected[0][2]))
+    p.accept({...room,game:{...room.game,phase:'turn',actor:null,round:g.round+1,indicators:['1s']}})
+    assert.deepEqual(cornerTiles(),['1s'])
     p.onHide()
   }
 })

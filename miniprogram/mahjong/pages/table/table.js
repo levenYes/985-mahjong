@@ -761,6 +761,7 @@ Page({
         label: labels[o.kind],
         tileName: o.tile ? tileLabel(o.tile) : '',
       })),
+      extraIndicators: riichiIndicatorCards(g),
       awaitingIndicator: g.indicators.length === 0,
       bills,
       drawnRound: phase === 'ended' && wins.size === 0,
@@ -1055,7 +1056,7 @@ Page({
     }
   },
   advanceIndicatorReveal(index) {
-    const cards = riichiIndicatorCards(this.g)
+    const cards = this.data.extraIndicators
     if (index < cards.length) {
       // A distinct key remounts the flip, even for two identical indicators.
       this.setData({sheet:'indicatorReveal', indicatorStep:index, indicatorTotal:cards.length,

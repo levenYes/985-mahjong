@@ -160,6 +160,8 @@ Page({
     indicators: [],
     sheet: '',
     sound: true,
+    musicVolume: 30,
+    effectsVolume: 100,
     riichiNotice: '',
   },
   updateWatchInfo(info) {
@@ -252,11 +254,16 @@ Page({
     this.picks = []
     this.highlight = -1
     this.version = 0
-    this.setData({sound:readSetting('practice-sound',true)})
+    this.setData({
+      sound:readSetting('practice-sound',true),
+      musicVolume:readSetting('practice-music-volume',30),
+      effectsVolume:readSetting('practice-effects-volume',100),
+    })
   },
   onShow() {
     this.needsSnapshot = true
     this.active = true
+    this.syncMusic()
     this.scheduleMaReveal()
     if (this.replayRound) {
       if (!this.frames) this.loadReplay()
@@ -286,6 +293,7 @@ Page({
       this.setData({watchVisible:false,watchAction:'',watchDraw:false})
     }
     this.active = false
+    this.stopMusic()
     clearTimeout(this.maRevealTimer)
     clearTimeout(this.turnTimer)
     this.stopCountVoice()
@@ -469,6 +477,7 @@ Page({
   playCountVoice(seconds,seat) {
     this.stopCountVoice()
     const audio=wx.createInnerAudioContext()
+    audio.volume=this.data.effectsVolume/100
     this.countAudio=audio
     const finish=()=>{if (this.countAudio===audio) this.stopCountVoice()}
     audio.onEnded(finish)
@@ -543,6 +552,7 @@ Page({
   playDice(elapsed) {
     if (this.diceAudio) return
     const audio=wx.createInnerAudioContext()
+    audio.volume=this.data.effectsVolume/100
     this.diceAudio=audio
     const finish=()=>{ if (this.diceAudio===audio) this.stopDice() }
     audio.onEnded(finish)
@@ -868,6 +878,7 @@ Page({
       return
     }
     const audio = wx.createInnerAudioContext()
+    audio.volume=this.data.effectsVolume/100
     this.audio = audio
     const finished = () => {
       if (this.audio !== audio) return
@@ -891,12 +902,50 @@ Page({
     this.riichiVoices = []
     if (audio) audio.destroy()
   },
+  stopMusic() {
+    const audio=this.musicAudio
+    this.musicAudio=null
+    if (audio) audio.destroy()
+  },
+  syncMusic() {
+    if (!this.active || this.replayRound || this.watchMode || !this.data.sound || !this.data.musicVolume) {
+      this.stopMusic()
+      return
+    }
+    const volume=this.data.musicVolume/100
+    if (this.musicAudio) {
+      this.musicAudio.volume=volume
+      return
+    }
+    const audio=wx.createInnerAudioContext()
+    this.musicAudio=audio
+    audio.volume=volume
+    audio.loop=true
+    audio.onError(()=>{if (this.musicAudio===audio) this.stopMusic()})
+    audio.src='/assets/table-music.mp3'
+    audio.play()
+  },
+  adjustVolume(e) {
+    const channel=e.currentTarget.dataset.channel
+    const value=e.detail.value
+    if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
+    this.setData({[channel]:value})
+    if (channel==='musicVolume') this.syncMusic()
+    else for (const audio of [this.audio,this.countAudio,this.diceAudio]) {
+      if (audio) audio.volume=value/100
+    }
+    if (e.type==='change') {
+      const key=channel==='musicVolume' ? 'practice-music-volume' : 'practice-effects-volume'
+      try { wx.setStorageSync(key,value) } catch (_) {}
+    }
+  },
   toggleSound() {
     const sound = !this.data.sound
     this.setData({ sound })
     try {
       wx.setStorageSync('practice-sound', sound)
     } catch (_) {}
+    this.syncMusic()
     if (sound) this.play('draw')
     else { this.stopDice(); this.stopCountVoice(); this.stopVoice() }
   },

@@ -240,6 +240,13 @@ test('准备桌与对局从同一个菜单进入声音设置，关闭后恢复�
     assert.equal(table.page.data.sheet,'menu')
     assert.ok(table.find(table.draw(),'bindtap',waiting?'leaveWaitingRoom':'returnToScore'))
     await table.use('openSettings')
+    for (const channel of ['musicVolume','effectsVolume']) {
+      const slider=table.find(table.draw(),'data-channel',channel)
+      assert.equal(slider.attr.bindchanging,'adjustVolume')
+      assert.equal(slider.attr.bindchange,'adjustVolume')
+      await table.page[slider.attr.bindchange]({type:'change',currentTarget:{dataset:{channel}},detail:{value:42}})
+      assert.equal(table.page.data[channel],42)
+    }
     await table.use('toggleSound')
     assert.deepEqual(saved,['practice-sound',false])
     assert.ok(table.find(table.draw(),'bindtap','chooseSpeaker'))

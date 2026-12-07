@@ -34,6 +34,16 @@
             <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':'房间 '+number}}</text>
             <block wx:if="{{sheet==='settings'}}">
               <button class="drawer-row" bindtap="toggleSound"><text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text></button>
+              <view class="drawer-volume">
+                <view class="volume-label"><text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text></view>
+                <slider value="{{musicVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
+                  aria-label="背景音乐音量" data-channel="musicVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
+              </view>
+              <view class="drawer-volume">
+                <view class="volume-label"><text>音效</text><text class="drawer-value">{{effectsVolume}}%</text></view>
+                <slider value="{{effectsVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
+                  aria-label="音效音量" data-channel="effectsVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
+              </view>
               <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
             </block>
             <block wx:else>

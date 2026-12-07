@@ -59,6 +59,8 @@ function winSummary(g) {
     : selfDraw ? '自摸' : robbed ? '抢杠胡' : '点炮胡'
   const headline = selfDraw ? winners+'自摸' : sourcePosition+sourceAction+' · '+winners+'胡'
   return {method, sourceName, sourcePosition, sourceAction, headline,
+    callWord:selfDraw ? '自摸' : '吃胡', callCue:selfDraw ? 'self-draw' : 'discard-win',
+    specialMethod:robbed || g.results.length>1 ? method : '',
     tile:first.tile, tileName:tileLabel(first.tile)}
 }
 
@@ -894,8 +896,10 @@ Page({
     const newEvent = g.eventNumber !== this.lastEvent
     this.setData(output, () => { if (newEvent) this.animateDiscard(g) })
     if (output.sheet === 'winReveal') this.scheduleMaReveal()
-    if (g.eventNumber !== this.lastEvent && g.event.voice && this.data.sound)
-      this.play(g.event.voice, g.event.seat)
+    if (newEvent && g.event.voice && this.data.sound) {
+      if (summary && g.event.voice === 'win') this.playWin(summary, firstWin.seat)
+      else this.play(g.event.voice, g.event.seat)
+    }
     this.lastEvent = g.eventNumber
   },
   animateDiscard(g) {
@@ -923,6 +927,10 @@ Page({
     const viewer = this.g ? this.g.viewSeat || 0 : 0
     const roomSeat = (viewer + seat) % 4
     return (this.seatSpeakers && this.seatSpeakers[roomSeat]) || (roomSeat % 2 ? 'dylan' : 'serena')
+  },
+  playWin(summary, seat) {
+    this.stopVoice()
+    this.play(summary.callCue, seat)
   },
   play(voice, seat = 0) {
     this.playClip(this.speakerAt(seat) + '/' + voice)
@@ -1099,6 +1107,9 @@ Page({
       canJumpForward: marks.some(mark => mark.index > i),
       discardFlight:[],sheet:g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
     this.render()
+    if (this.data.playing && this.data.sound && this.data.winReveal && previous?.phase!=='ended') {
+      this.playWin(this.data.winReveal, g.results[0].seat)
+    }
     this.scheduleMaReveal()
   },
   pauseReplay() {

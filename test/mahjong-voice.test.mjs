@@ -13,7 +13,7 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
   for (let viewer=0;viewer<4;viewer++) {
     for (let seat=0;seat<4;seat++) {
       const speaker=['serena','dylan','serena','dylan'][(viewer+seat)%4]
-      for (const cue of [...TILE_IDS,'pon','kong','win','draw','riichi','count-3','count-2','count-1']) {
+      for (const cue of [...TILE_IDS,'pon','kong','win','discard-win','self-draw','draw','riichi','count-3','count-2','count-1']) {
         let clip
         page.play.call({...page,g:{viewSeat:viewer},playClip:value=>{clip=value}},cue,seat)
         assert.equal(clip,speaker+'/'+cue)

@@ -219,7 +219,9 @@
       <view wx:if="{{sheet==='winReveal' && winReveal}}" class="win-announcement" data-sheet="result" bindtap="showSheet" aria-role="button">
         <view class="win-call-head">
           <view class="face win-call-tile"><image src="/mahjong/assets/tiles/{{winReveal.tile}}.png" mode="aspectFit"/><text wx:if="{{winReveal.isDora}}" class="dora-badge">宝</text></view>
-          <view class="win-call-origin"><text class="win-call-method">{{winReveal.method}} · {{winReveal.tileName}}</text>
+          <view class="win-call-origin">
+            <view class="win-call-title"><text class="win-word win-word-{{winReveal.callCue}}" data-win-call="{{winReveal.callCue}}">{{winReveal.callWord}}</text><text>{{winReveal.tileName}}</text></view>
+            <text wx:if="{{winReveal.specialMethod}}">{{winReveal.specialMethod}}</text>
             <text wx:if="{{winReveal.sourceAction}}">{{winReveal.sourcePosition}} · {{winReveal.sourceName}} {{winReveal.sourceAction}}</text>
           </view>
         </view>

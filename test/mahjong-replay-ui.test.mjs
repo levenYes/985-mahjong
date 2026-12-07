@@ -268,14 +268,19 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
   const result=scoreWinningHand({concealedTiles:concealed,winTile:'east'})
   assert.ok(result.legal)
   for(const [seats,source] of [[[3],null],[[1],0],[[0,2,3],1],[[],null]]){
-    const g={...room.game, phase:'ended',actor:null,event:{seat:seats[0]||0,fromDiscard:true},
+    const g={...room.game, phase:'ended',actor:null,event:{seat:seats[0]||0,fromDiscard:true,voice:seats.length?'win':null},
       players:room.game.players.map((p,i)=>({...p,revealedHand:p.hand||['1m','east'],river:i===source?['east','east']:[]})),results:seats.map(seat=>({seat,source,tile:'east',concealed,result,extra:[]}))}
     const table=mounted('table',{},{});table.page.onLoad({id})
+    const calls=[]
+    table.page.play=(cue,seat)=>calls.push([cue,seat])
     table.page.accept({...room,game:g})
+    assert.deepEqual(calls,seats.length?[[source===null?'self-draw':'discard-win',seats[0]]]:[])
     assert.equal(table.page.data.sheet,seats.length?'winReveal':'')
     const announcement=table.find(table.draw(),'class','win-announcement')
     assert.equal(!!announcement,!!seats.length)
     if(announcement){
+      const word=table.find(announcement,'data-win-call',source===null?'self-draw':'discard-win')
+      assert.equal(word.children.join(''),source===null?'自摸':'吃胡')
       const shown=JSON.stringify(announcement.children)
       for(const seat of seats)assert.ok(shown.includes(g.names[seat]))
       if(source!==null)assert.ok(shown.includes(g.names[source]))
@@ -306,7 +311,18 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
     await table.use('closeSheet')
     assert.ok(table.find(table.draw(),'class','win-receipt'))
     table.page.accept({...room,game:g})
+    assert.equal(calls.length,1)
     assert.equal(table.page.data.sheet,'')
+    table.page.replayRound=1
+    table.page.frames=[room.game,g]
+    table.page.showReplayFrame(1)
+    assert.equal(calls.length,1)
+    table.page.setData({playing:true,sound:false})
+    table.page.showReplayFrame(1)
+    assert.equal(calls.length,1)
+    table.page.setData({sound:true})
+    table.page.showReplayFrame(1)
+    assert.deepEqual(calls[1],calls[0])
   }
 })
 

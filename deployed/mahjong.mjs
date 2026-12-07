@@ -940,6 +940,26 @@ var require_shanten = __commonJS({
   }
 });
 
+// miniprogram/mahjong/engine/ma-payments.js
+var require_ma_payments = __commonJS({
+  "miniprogram/mahjong/engine/ma-payments.js"(exports, module) {
+    function forEachMaTransfer(hit, dealer, bill, transfer) {
+      const { to, payers, amount, liability } = bill;
+      for (const from of payers) {
+        if (liability) {
+          const recipient = hit === to ? dealer : to;
+          const shares = hit === to || hit === from ? 3 : 1;
+          transfer(from, recipient, shares * amount);
+        } else {
+          if (hit === to) transfer(from, dealer, amount);
+          if (hit === from) transfer(dealer, to, amount);
+        }
+      }
+    }
+    module.exports = { forEachMaTransfer };
+  }
+});
+
 // miniprogram/mahjong/engine/routes.js
 var require_routes = __commonJS({
   "miniprogram/mahjong/engine/routes.js"(exports, module) {
@@ -1598,6 +1618,7 @@ var require_table = __commonJS({
     var { scoreWinningHand } = require_scoring();
     var { calculateShanten, clearShantenCache, kokushiShanten } = require_shanten();
     var { decomposeStandard, isKokushi, isSevenPairs } = require_decompose();
+    var { forEachMaTransfer } = require_ma_payments();
     var { chooseAction } = require_bot();
     var minWallForRiichiOrPon = 5;
     var minWallForKan = 3;
@@ -1836,14 +1857,14 @@ var require_table = __commonJS({
     }
     function dealerMaDeltas(dealer, hits, payments) {
       const delta = [0, 0, 0, 0];
-      for (const { to, payers, amount } of payments) {
-        for (const payer of payers) {
-          const winShare = hits[to] * amount;
-          const lossShare = hits[payer] * amount;
-          delta[payer] -= winShare;
-          delta[dealer] += winShare - lossShare;
-          delta[to] += lossShare;
-        }
+      for (const bill of payments) {
+        hits.forEach((count2, hit) => {
+          if (!count2) return;
+          forEachMaTransfer(hit, dealer, bill, (from, to, amount) => {
+            delta[from] -= count2 * amount;
+            delta[to] += count2 * amount;
+          });
+        });
       }
       return delta;
     }
@@ -1869,6 +1890,23 @@ var require_table = __commonJS({
       });
       g.dealerMa = { cards, delta, kongDelta, fresh };
     }
+    function recordFourthSetLiability(g, player, payer) {
+      const [wait] = player.hand;
+      const hand = scoreWinningHand({
+        concealedTiles: [wait, wait],
+        melds: player.melds,
+        winTile: wait,
+        doraIndicators: g.indicators,
+        context: { winMethod: "tsumo", redDie: g.dice[0], whiteDie: g.dice[1] }
+      });
+      if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer;
+    }
+    function winLiability(g, player, source) {
+      if (source !== null) return g.phase === "rob" ? { payer: source, reason: "rob" } : null;
+      if (g.rinshan && Number.isInteger(g.openKanPayer)) return { payer: g.openKanPayer, reason: "rinshan" };
+      if (Number.isInteger(player.fourthSetPayer)) return { payer: player.fourthSetPayer, reason: "fourthSet" };
+      return null;
+    }
     function settle(g, winners, source, tile) {
       const self = source === null;
       const lastDraw = !g.wall.length;
@@ -1880,17 +1918,20 @@ var require_table = __commonJS({
         const extra = g.wall.splice(g.wall.length - available, available).reverse();
         const result = score(g, seat, tile, source, extra, lastDraw);
         if (!result.legal) throw Error("\u80E1\u724C\u8D44\u683C\u65E0\u6548");
-        const bill = payment(seat, source, result.pointsPerPayer);
+        const liability = winLiability(g, p, source);
+        const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer);
+        if (liability) bill.liability = liability;
         bill.payers = bill.payers.filter((from) => {
           const { hand, melds } = g.players[from];
           return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0;
         });
         result.payerCount = bill.payers.length;
-        result.totalIncome = bill.amount * bill.payers.length;
+        const amount = bill.amount * (liability ? 3 : 1);
+        result.totalIncome = amount * bill.payers.length;
         winPayments.push(bill);
-        pay(g, bill);
+        pay(g, { ...bill, amount });
         const concealed = sorted(self ? p.hand : p.hand.concat(tile));
-        g.results.push({ seat, source, tile, concealed, extra, result, payers: bill.payers });
+        g.results.push({ seat, source, tile, concealed, extra, result, ...liability ? { liability } : {}, payers: bill.payers });
       }
       settleDealerMa(g, winPayments);
       g.nextDealer = dealerAfterRound(g);
@@ -1931,6 +1972,11 @@ var require_table = __commonJS({
       if (!p.hand.includes(tile) || p.riichi && g.drawn !== tile)
         throw Error("\u53EA\u80FD\u6253\u51FA\u5408\u6CD5\u624B\u724C");
       p.hand = sorted(without(p.hand, tile));
+      if (Number.isInteger(p.fourthPonSource)) {
+        recordFourthSetLiability(g, p, p.fourthPonSource);
+        delete p.fourthPonSource;
+      }
+      delete g.openKanPayer;
       if (kind === "riichi") {
         p.riichi = true;
         p.riichiRiverIndex = p.river.length;
@@ -1986,6 +2032,7 @@ var require_table = __commonJS({
         if (!claim) draw(g, (source + 1) % 4);
         else {
           const p = g.players[claim.seat], pon = claim.choice === "pon";
+          const fourthSet = p.hand.length === 4 && p.melds.length === 3;
           p.hand = without(p.hand, tile, pon ? 2 : 3);
           p.melds.push({ tile, kind: claim.choice });
           p.passedDiscards = [];
@@ -1995,7 +2042,12 @@ var require_table = __commonJS({
           g.phase = "turn";
           g.rinshan = false;
           g.drawn = null;
+          if (fourthSet) {
+            if (pon) p.fourthPonSource = source;
+            else recordFourthSetLiability(g, p, source);
+          }
           if (!pon) {
+            g.openKanPayer = source;
             bookKong(g, claim.choice, claim.seat, source);
             revealKanIndicator(g);
             draw(g, claim.seat, true);
@@ -2336,6 +2388,7 @@ function board(room, self, recording = false) {
       ...r,
       seat: rel(r.seat),
       source: rel(r.source),
+      ...r.liability ? { liability: { ...r.liability, payer: rel(r.liability.payer) } } : {},
       ...r.payers ? { payers: r.payers.map(rel) } : {}
     }))
   };

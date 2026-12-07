@@ -1,0 +1,31 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {localTable} from './local-room.mjs'
+
+test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作独立', async t => {
+  const table = await localTable(t)
+  const [host, guest, outsider] = Array.from({length:3}, () => table.device())
+  await Promise.all([host, guest, outsider].map(device => device.boot()))
+  const {room:{id, number}} = await host.page.call('mjcreate')
+  await guest.page.call('mjjoin', {number})
+  await host.page.call('mjready', {id})
+  const {room:ready} = await guest.page.call('mjready', {id})
+  const {room:{version}} = await host.page.call('mjstart', {id, version:ready.version})
+  const send = (device, kind, target) => device.page.call('mjemote', {id, round:1, kind, target})
+  await assert.rejects(send(outsider, 'flower', 1), e => e.status === 403)
+  await assert.rejects(send(guest, 'flower', 0), /表情/)
+  await assert.rejects(send(guest, 'clap', 1), /表情/)
+  await assert.rejects(send(guest, 'unknown', 0), /表情/)
+  await send(guest, 'flower', 3)
+  await assert.rejects(send(guest, 'toast', 1), e => e.status === 429)
+  await send(host, 'clap', 0)
+  const read = (device, after=0) => device.page.call('mjstate', {id, version, emoteAfter:after})
+  const a = await read(host), b = await read(guest)
+  assert.equal(a.unchanged, true)
+  assert.deepEqual(a.emotes.map(e => [e.kind,e.from,e.to]), [['flower',1,0],['clap',0,0]])
+  assert.deepEqual(b.emotes.map(e => [e.kind,e.from,e.to]), [['flower',0,3],['clap',3,3]])
+  assert.deepEqual((await read(guest, b.emotes.at(-1).id)).emotes, [])
+  assert.equal((await guest.page.call('mjstate', {id, version})).emotes, undefined)
+  table.advance(5000)
+  assert.deepEqual((await read(host)).emotes, [])
+})

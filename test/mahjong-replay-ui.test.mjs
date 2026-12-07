@@ -19,12 +19,12 @@ function mounted(name,api,wx) {
   let page
   vm.runInNewContext(readFileSync(file,'utf8'),{wx,getCurrentPages:()=>[{},{}],Page:p=>{page=p},require:p=>p==='../../room'?api:createRequire(file)(p),clearTimeout,setTimeout})
   page.setData=(patch,done)=>{Object.assign(page.data,patch);done?.()}
-  function find(node,event,handler) {
-    if(node?.attr?.[event]===handler)return node
-    for(const child of node?.children || []){const hit=find(child,event,handler);if(hit)return hit}
+  function find(node,event,handler,match={}) {
+    if(node?.attr?.[event]===handler && Object.entries(match).every(([k,v])=>node.attr[k]===v)) return node
+    for(const child of node?.children || []){const hit=find(child,event,handler,match);if(hit)return hit}
   }
-  async function use(handler,{event='bindtap',value}={}) {
-    const control=find(draw(page.data),event,handler)
+  async function use(handler,{event='bindtap',value,match}={}) {
+    const control=find(draw(page.data),event,handler,match)
     assert.ok(control,handler+' rendered')
     const dataset=Object.fromEntries(Object.entries(control.attr).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5),v]))
     await page[handler]({currentTarget:{dataset},detail:{value}})
@@ -842,4 +842,48 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
     assert.deepEqual(cornerTiles(),['1s'])
     p.onHide()
   }
+})
+
+test('点头像发表情或发互动，微信模板按两位牌手的视角播放', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t)
+  const devices=[h.device(),h.device()]
+  await Promise.all(devices.map(d=>d.boot()))
+  const [host,guest]=devices.map(d=>d.page)
+  const {room:{id,number}}=await host.call('mjcreate')
+  await guest.call('mjjoin',{number})
+  await host.call('mjready',{id})
+  const {room:ready}=await guest.call('mjready',{id})
+  await host.call('mjstart',{id,version:ready.version})
+  const rects=[{left:10,top:200},{left:450,top:100},{left:300,top:10},{left:10,top:100}]
+    .map(point=>({...point,width:40,height:40}))
+  const screens=devices.map(d=>{
+    const wx={getStorageSync:()=>'', createSelectorQuery:()=>({
+      in(){return this},select(){return this},selectAll(){return this},
+      boundingClientRect(cb){this.cb=cb;return this},exec(cb){this.cb?.(rects);cb?.([null,null])},
+    })}
+    const screen=mounted('table',{call:(a,b)=>d.page.call(a,b)},wx)
+    screen.page.onLoad({id})
+    screen.page.active=true
+    screen.page.schedule=()=>{}
+    t.after(()=>screen.page.onHide())
+    return screen
+  })
+  const [a,b]=screens
+  await Promise.all(screens.map(s=>s.page.refresh()))
+  await a.use('openEmotes',{match:{'data-seat':0}})
+  assert.equal(a.page.data.emoteOptions.length,3)
+  await a.use('sendEmote',{match:{'data-kind':'clap'}})
+  await b.page.refresh()
+  assert.equal(b.page.data.emoteEffects[0].travel,false)
+  assert.match(b.page.data.emoteEffects[0].style,/left:30px;top:120px/)
+  assert.ok(b.find(b.draw(),'class','emote-glyph glyph-clap'))
+  await b.use('openEmotes',{match:{'data-seat':3}})
+  assert.equal(b.page.data.emoteName,b.page.g.names[3])
+  assert.equal(b.page.data.emoteOptions.length,3)
+  await b.use('sendEmote',{match:{'data-kind':'flower'}})
+  await a.page.refresh()
+  const effect=a.page.data.emoteEffects.find(e=>e.kind==='flower')
+  assert.equal(effect.travel,true)
+  assert.match(effect.style,/left:30px;top:220px;--emote-dx:440px;--emote-dy:-100px/)
+  assert.ok(a.find(a.draw(),'class','emote-glyph glyph-flower'))
 })

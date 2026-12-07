@@ -152,10 +152,14 @@
           <text>从{{direction}}换入</text>
         </view>
       </view>
+      <view wx:for="{{emoteEffects}}" wx:key="id" class="emote-effect {{item.travel?'emote-flight':'emote-pop'}}" style="{{item.style}}" aria-label="{{item.label}}">
+        <text class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
+        <text wx:if="{{item.travel}}" class="emote-impact">{{item.kind==='egg'?'🍳':'✨'}}</text>
+      </view>
       <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
         <view class="seat {{player.hasMelds?'seat-with-melds':''}} {{sheet==='winReveal' && player.winner?'win-lit':''}} seat-{{player.seat}} {{player.active?'active':''}}">
           <view class="seat-identity">
-            <view class="avatar">
+            <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && phase!=='ended'?(player.seat===0?'，发表情':'，发互动'):''}}">
               <image src="/mahjong/assets/portraits/{{player.seat}}.jpg"/>
               <text wx:if="{{sheet==='winReveal' && player.resultRole}}" class="seat-call {{player.winner?'seat-call-win':'seat-call-source'}}">{{player.resultRole}}</text>
               <text class="wind">{{player.wind}}</text>
@@ -276,7 +280,17 @@
       </block>
     </view>
   </view>
-  <view wx:if="{{sheet==='watch' && !watchMode}}" class="shade" bindtap="closeSheet"><view class="sheet watch-sheet" catchtap="noop">
+  <view wx:if="{{sheet==='emotes'}}" class="shade emote-shade" bindtap="closeSheet">
+    <view class="sheet emote-sheet" catchtap="noop">
+      <view class="sheet-head"><text>{{emoteTarget===0?'我的表情':'给'+emoteName+'发互动'}}</text><view bindtap="closeSheet">关闭</view></view>
+      <view class="emote-options">
+        <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote" aria-label="{{item.label}}">
+          <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
+        </button>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{sheet==='watch' && !watchMode}}" class="shade" bindtap="closeSheet"><view class="sheet watch-sheet" catchtap="noop">
     <view class="sheet-head"><text>我的观战授权</text><view bindtap="closeSheet">关闭</view></view>
     <scroll-view scroll-y class="scroll">
       <view wx:for="{{watchPending}}" wx:key="request" class="watch-row"><text>{{item.name}} 申请看你的手牌和操作</text><button data-request="{{item.request}}" data-decision="deny" bindtap="decideWatch">拒绝</button><button class="allow" data-request="{{item.request}}" data-decision="allow" bindtap="decideWatch">同意</button></view>

@@ -1,5 +1,6 @@
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
+import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import game from '../miniprogram/mahjong/engine/table.js'
 
@@ -58,6 +59,7 @@ function nextReadyCount(room) {
 }
 function startRound(room) {
   room.game = game.newRound(room.game, room.minDealerMa)
+  room.emotes = []
   room.recordReplay = true
   room.pickIndices = seats.map(()=>null)
   room.picks = seats.map(()=>null)
@@ -252,6 +254,19 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     if (self<0) fail('请先加入房间',403)
     const g = r.game
+    if (action==='mjemote') {
+      if (!g || g.round!==body.round || g.phase==='ended') fail('这一局已结束',409)
+      const {target,kind} = body
+      const menu = target===0 ? emoteMenu.expressions : emoteMenu.interactions
+      if (!seats.includes(target) || !menu.some(item=>item.kind===kind)) fail('请选择有效的表情')
+      const recent = (r.emotes || []).filter(event=>now-event.at<4000)
+      if (recent.some(event=>event.from===self && now-event.at<1500)) fail('表情发得太快了',429)
+      r.emoteSequence = (r.emoteSequence || 0) + 1
+      r.emotes = [...recent,{id:r.emoteSequence,kind,from:self,to:(self+target)%4,at:now}]
+      // Social events must not invalidate an in-flight discard or create a replay frame.
+      run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
+      return {sent:true}
+    }
     if (action==='mjleave') {
       watch.leaving(id,me.id)
       if (g) r.formerPlayers=[...new Set([...(r.formerPlayers || []),me.id])]
@@ -348,8 +363,12 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     if (action==='mjleave') return {room:null}
     const watchInfo=body.watchInfo ? watch.info(id,r,self,now) : undefined
-    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo}
-    return {room:{watchInfo,id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    const emotes = action==='mjstate' && Number.isSafeInteger(body.emoteAfter)
+      ? (r.emotes || []).filter(e=>e.id>body.emoteAfter && now-e.at<4000 && r.game?.phase!=='ended')
+        .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
+      : undefined
+    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes}
+    return {emotes,room:{watchInfo,id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

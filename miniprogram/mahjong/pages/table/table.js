@@ -3,6 +3,7 @@ const { roundBills, winPaymentLabel } = require('./round-bills')
 const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
+const {expressions, interactions} = require('../../emotes')
 const {
   tileLabel,
   tileFromIndex,
@@ -161,6 +162,7 @@ Page({
     sheet: '',
     sound: true,
     riichiNotice: '',
+    emoteEffects: [],
   },
   updateWatchInfo(info) {
     if (!info) return
@@ -243,6 +245,7 @@ Page({
     }
   },
   onLoad(query) {
+    this.emoteAfter = 0
     this.id = query.id
     this.watchMode=query.watch==='1'
     this.watchGeneration=0
@@ -279,6 +282,8 @@ Page({
   onResize() { this.measureTable() },
   onHide() {
     this.winPrompt = null
+    clearTimeout(this.emoteTimer)
+    this.setData({emoteEffects:[], ...(this.data.sheet==='emotes' ? {sheet:''} : {})})
     if (this.watchMode) {
       this.watchGeneration++
       clearTimeout(this.watchActionTimer)
@@ -313,12 +318,59 @@ Page({
     this.reading = true
     try {
       if (this.watchMode) return await this.readWatch()
-      const result = await api.call('mjstate',{id:this.id,version:this.needsSnapshot ? 0 : this.version,watchInfo:true})
+      const result = await api.call('mjstate',{id:this.id,version:this.needsSnapshot ? 0 : this.version,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom) return
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
-      if (this.active) { this.updateWatchInfo(result.watchInfo); this.setData({syncError:''}) }
+      if (this.active) {
+        this.updateWatchInfo(result.watchInfo)
+        this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes)})
+        if (result.emotes?.length) this.showEmoteEffects(result.emotes)
+      }
     } catch (error) { this.problem(error) }
     finally { this.reading=false; this.schedule() }
+  },
+  openEmotes(e) {
+    if (this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
+    const target = Number(e.currentTarget.dataset.seat)
+    if (!this.g?.names[target]) return
+    this.setData({sheet:'emotes', emoteTarget:target, emoteName:this.g.names[target],
+      emoteOptions:target===0 ? expressions : interactions})
+  },
+  async sendEmote(e) {
+    if (this.data.sheet!=='emotes' || this.emoteSending || this.watchMode || this.replayRound) return
+    this.emoteSending = true
+    const {kind} = e.currentTarget.dataset
+    this.setData({sheet:''})
+    try {
+      await api.call('mjemote',{id:this.id,round:this.g.round,kind,target:this.data.emoteTarget})
+      if (this.active) this.refresh()
+    } catch (error) {
+      if (this.active) wx.showToast({title:error.message,icon:'none'})
+    } finally {
+      this.emoteSending = false
+    }
+  },
+  showEmoteEffects(events) {
+    const fresh = events.filter(e=>e.id>this.emoteAfter && e.round===this.g?.round)
+    this.emoteAfter = Math.max(this.emoteAfter,...events.map(e=>e.id))
+    if (!fresh.length || this.g.phase==='ended' || this.data.nextSeatWait) return
+    wx.createSelectorQuery().in(this).selectAll('.avatar').boundingClientRect(rects=>{
+      if (!this.active || this.g?.round!==fresh[0].round || this.g.phase==='ended' || rects?.length!==4) return
+      const effects = []
+      const now = Date.now()
+      for (const event of fresh) {
+        const option = (event.from===event.to ? expressions : interactions).find(o=>o.kind===event.kind)
+        const from = rects[event.from], to = rects[event.to]
+        if (!option || !from || !to) continue
+        const x = to.left+to.width/2, y = to.top+to.height/2
+        effects.push({...option,id:event.id,expires:now+1500,travel:event.from!==event.to,
+          style:'left:'+x+'px;top:'+y+'px;--emote-dx:'+(from.left+from.width/2-x)+'px;--emote-dy:'+(from.top+from.height/2-y)+'px'})
+      }
+      if (!effects.length) return
+      this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]})
+      clearTimeout(this.emoteTimer)
+      this.emoteTimer = setTimeout(()=>this.setData({emoteEffects:[]}),1500)
+    }).exec()
   },
   problem(error) {
     if (!this.active || this.leftRoom) return

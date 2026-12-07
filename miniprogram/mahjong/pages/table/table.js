@@ -253,6 +253,7 @@ Page({
     this.setData({replayMode:!!this.replayRound})
     this.picks = []
     this.highlight = -1
+    this.inspectedIndex = -1
     this.version = 0
     this.setData({
       sound:readSetting('practice-sound',true),
@@ -400,6 +401,7 @@ Page({
     if (!previous || g.round!==previous.round) {
       clearTimeout(this.maRevealTimer)
       this.picks=[]
+      this.inspectedIndex=-1
       this.highlight=-1
       this.choosingRiichi=false
       this.feedbackRound=null
@@ -414,6 +416,8 @@ Page({
       this.highlight=-1
       this.choosingRiichi=false
     }
+    if ((g.phase==='turn' && g.actor===0) || g.phase==='ended' ||
+        previous?.players[0].hand[this.inspectedIndex]!==g.players[0].hand[this.inspectedIndex]) this.inspectedIndex=-1
     this.g=g
     this.syncTurnClock(room.turnRemainingMs)
     this.announceRiichi(this.needRiichiBaseline ? null : previous, g)
@@ -582,9 +586,10 @@ Page({
     const isExchange = phase === 'exchange',
       own = actor === 0
     const options = g.options
-    const selectedRiverTile = own && phase === 'turn' && !this.replayRound && !this.data.motionStage
-      ? p.hand[this.highlight] || '' : ''
-    let riverMatchCount = 0
+    const selectedIndex = own && phase === 'turn' ? this.highlight : this.inspectedIndex
+    const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !this.data.motionStage
+      ? p.hand[selectedIndex] || '' : ''
+    let riverMatchCount = 0, ponMatchCount = 0
     const choices = options.filter(o=>o.kind!=='riichi')
     if (options.some((o) => o.kind === 'riichi'))
       choices.push({ kind: 'riichi' })
@@ -647,14 +652,16 @@ Page({
       melds: player.melds.map((m, j) => ({
         key: j,
         label: labels[m.kind],
+        match: m.kind === 'pon' && m.tile === selectedRiverTile,
         pieces: m.kind === 'pon' ? [0, 1, 2] : [0, 1, 2, 3],
         tile: m.tile,
         concealed: m.kind === 'concealedKan',
       })),
     }))
     if (selectedRiverTile) {
-      for (const player of g.players) {
-        for (const tile of player.river) if (tile === selectedRiverTile) riverMatchCount++
+      for (const player of players) {
+        for (const card of player.river) if (card.tile === selectedRiverTile) riverMatchCount++
+        for (const meld of player.melds) if (meld.match) ponMatchCount+=meld.pieces.length
       }
     }
     let hint = own
@@ -690,7 +697,7 @@ Page({
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const output = {
       selectedRiverTile,
-      riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张' : '',
+      riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
       handDora: seatDora[0],
       readyHint,
@@ -746,7 +753,7 @@ Page({
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
           received: g.marks.includes(i),
-          picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || this.highlight===i,
+          picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || selectedIndex===i,
           ghost: !!this.motion && (oldHand ? stage==='flight' && this.motion.indices.includes(i) : g.marks.includes(i)),
           drawn:
             !isExchange && !oldHand &&
@@ -974,9 +981,8 @@ Page({
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
       else if (this.picks.length < 3) this.picks.push(i)
       else return wx.showToast({ title: '先放回一张已选牌', icon: 'none' })
-    } else {
-      if (g.actor !== 0 || g.phase !== 'turn' || this.data.hand[i].dim)
-        return
+    } else if (g.phase === 'turn' && g.actor === 0) {
+      if (this.data.hand[i].dim) return
       if (this.highlight !== i) this.highlight = i
       else {
         return this.confirmPassWin(() => {
@@ -984,7 +990,9 @@ Page({
           return this.send('mjturn',{kind:this.choosingRiichi?'riichi':'discard',index:i})
         })
       }
-    }
+    } else if (g.phase === 'turn' || g.phase === 'response' || g.phase === 'rob') {
+      this.inspectedIndex = i
+    } else return
     this.render()
   },
   confirmExchange() {

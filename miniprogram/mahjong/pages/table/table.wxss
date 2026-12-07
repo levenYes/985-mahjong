@@ -293,7 +293,8 @@ button.drawer-row {
 .river-3 .after-declaration { top:calc(var(--tile-h) * .28); }
 .record-row .small.declaration { width:20px; height:15px; }
 .record-row .small.declaration image { width:14px; height:19px; flex:none; transform:rotate(-90deg); }
-.river .small.river-match, .record-row .small.river-match {
+.river .small.river-match, .record-row .small.river-match,
+.melds .table-piece.river-match, .record-meld .dora-inline-face.river-match {
   background: linear-gradient(145deg,#fff4ab,#ffcf57);
   box-shadow: inset 0 0 0 2px #ffa91d, inset 0 0 6px 2px #fff38d, 0 0 6px 2px #ffd258;
 }

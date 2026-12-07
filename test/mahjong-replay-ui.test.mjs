@@ -460,7 +460,7 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
   assert.ok(!table.find(table.draw(),'bindtap','openReplay'))
 })
 
-test('出牌前点选手牌，只标同牌；合计包含折叠弃牌，换人后清除', {skip:!existsSync(compiler)}, async t=>{
+test('轮内轮外点手牌均可查弃牌和碰牌，轮外查牌不会触发出牌', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
   let {room}=await me.page.call('mjcreate')
@@ -482,9 +482,9 @@ test('出牌前点选手牌，只标同牌；合计包含折叠弃牌，换人�
     return Number((node?.attr?.class || '').split(' ').includes('river-match'))+
       (node?.children||[]).reduce((n,c)=>n+marked(c),0)
   }
-  for(const [index,count,visible] of [[0,3,2],[1,1,1],[2,2,2],[3,0,0]]){
+  for(const [index,count,pon,visible] of [[0,3,0,2],[1,1,0,1],[2,2,0,2],[3,0,3,3]]){
     pick(index)
-    assert.ok(page.data.riverMatchLabel.endsWith('牌河 '+count+' 张'))
+    assert.ok(page.data.riverMatchLabel.endsWith('牌河 '+count+' 张 · 碰牌 '+pon+' 张'))
     assert.equal(marked(table.draw()),visible)
     assert.equal(page.data.players[1].earlierMatches,index===0?1:0)
   }
@@ -495,6 +495,24 @@ test('出牌前点选手牌，只标同牌；合计包含折叠弃牌，换人�
   page.accept({...room,game:{...g,actor:1}})
   assert.equal(marked(table.draw()),0)
   assert.equal(page.data.riverMatchLabel,'')
+  const sent=[]
+  page.send=(action,payload)=>sent.push([action,payload.kind,payload.index])
+  for(const phase of ['turn','response','rob']){
+    page.accept({...room,game:{...g,phase,pending:{source:2,tile:'south'},actor:phase==='turn'?1:0}})
+    pick(0)
+    assert.equal(marked(table.draw()),2)
+    pick(3)
+    pick(3)
+    assert.equal(marked(table.draw()),3)
+    assert.equal(page.data.hand[3].picked,true)
+    assert.equal(sent.length,0)
+  }
+  page.accept({...room,game:g})
+  assert.equal(marked(table.draw()),0)
+  pick(3)
+  assert.equal(sent.length,0)
+  pick(3)
+  assert.deepEqual(sent,[['mjturn','discard',3]])
 })
 
 test('牌桌显示当前快照的余牌，耗尽时仍显示零张', {skip:!existsSync(compiler)}, async t=>{

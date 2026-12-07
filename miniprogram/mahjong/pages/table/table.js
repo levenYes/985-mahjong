@@ -60,6 +60,23 @@ function winSummary(g) {
     tile:first.tile, tileName:tileLabel(first.tile)}
 }
 
+function riichiIndicatorCards(g) {
+  const cards = []
+  for (const win of g.results) {
+    for (const [i, tile] of win.extra.entries()) {
+      // The engine consumes the winner's draw first when both players declared.
+      const winnerDraw = i === 0 && g.players[win.seat].riichi
+      cards.push({
+        key: cards.length, tile, label: tileLabel(tile), dora: tileLabel(nextDora(tile)),
+        reason: winnerDraw ? '胡家立直' : '放铳者立直',
+        player: g.names[winnerDraw ? win.seat : win.source],
+        winner: g.names[win.seat],
+      })
+    }
+  }
+  return cards
+}
+
 function replayLandmarks(frames) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
@@ -1029,9 +1046,25 @@ Page({
     } else if (this.data.sheet === 'winReveal') {
       this.maRevealTimer = setTimeout(() => {
         if (this.data.sheet !== 'winReveal') return
-        if (this.g?.dealerMa?.cards.length) this.viewWinResult()
-        else this.setData({sheet:''})
+        this.advanceIndicatorReveal(0)
       }, this.data.multiWin ? 4000 : 3500)
+    } else if (this.data.sheet === 'indicatorReveal') {
+      this.maRevealTimer = setTimeout(() => {
+        if (this.data.sheet === 'indicatorReveal') this.advanceIndicatorReveal(this.data.indicatorStep + 1)
+      }, 2000)
+    }
+  },
+  advanceIndicatorReveal(index) {
+    const cards = riichiIndicatorCards(this.g)
+    if (index < cards.length) {
+      // A distinct key remounts the flip, even for two identical indicators.
+      this.setData({sheet:'indicatorReveal', indicatorStep:index, indicatorTotal:cards.length,
+        revealingIndicator:[cards[index]]})
+      this.scheduleMaReveal()
+    } else if (this.g.dealerMa?.cards.length) {
+      this.viewWinResult()
+    } else {
+      this.setData({sheet:''})
     }
   },
   viewWinResult() {

@@ -102,7 +102,11 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   if (room.game.results.length) {
     assert.equal(table.page.data.sheet,'winReveal')
     if(room.game.dealerMa?.cards.length) {
-      t.mock.timers.tick(4000)
+      t.mock.timers.tick(room.game.results.length > 1 ? 4000 : 3500)
+      for (const win of room.game.results) for (const _ of win.extra) {
+        assert.equal(table.page.data.sheet,'indicatorReveal')
+        t.mock.timers.tick(2000)
+      }
       assert.equal(table.page.data.sheet,'maReveal')
       await table.use('openMaResult')
     }
@@ -784,3 +788,46 @@ function findDecision(node,decision) {
     if (match) return match
   }
 }
+
+test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才开庄码', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const {id}=room
+  await me.page.call('mjready',{id})
+  ;({room}=await me.page.call('mjstate',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  t.mock.timers.enable({apis:['setTimeout']})
+  const concealed=['1m','1m','3m','3m','4p','4p','5p','5p','6s','6s','8s','8s','east','east']
+  const {scoreWinningHand}=createRequire(import.meta.url)('../miniprogram/mahjong/engine/scoring')
+  const result=scoreWinningHand({concealedTiles:concealed,winTile:'east'})
+  const win=(seat,source,extra)=>({seat,source,extra,result,concealed,tile:'east'})
+  for(const [results,ready,expected,hasMa] of [
+    [[win(0,null,['9m'])],[0],[[0,'9m','胡家立直',0]],true],
+    [[win(2,0,['3m'])],[0],[[2,'3m','放铳者立直',0]],false],
+    [[win(3,2,['9m'])],[2,3],[[3,'9m','胡家立直',3]],true],
+    [[win(2,0,['9m','9m']),win(1,0,['3m'])],[2,0],[[2,'9m','胡家立直',2],[2,'9m','放铳者立直',0],[1,'3m','放铳者立直',0]],true],
+    [[win(0,null,[])],[0],[],true],
+  ]){
+    const ui=mounted('table',{},{}), p=ui.page
+    p.onLoad({id}); p.active=true
+    const g={...room.game,phase:'ended',actor:null,results,
+      players:room.game.players.map((v,i)=>({...v,riichi:ready.includes(i)})),
+      dealerMa:hasMa?{cards:[{tile:'8s',seat:0}],delta:[0,0,0,0]}:null}
+    p.accept({...room,game:g})
+    assert.equal(p.data.sheet,'winReveal')
+    t.mock.timers.tick(results.length>1?4000:3500)
+    for(const [winner,tile,reason,actor] of expected){
+      assert.equal(p.data.sheet,'indicatorReveal')
+      const stage=ui.find(ui.draw(),'class','indicator-stage')
+      assert.ok(ui.find(stage,'src','/mahjong/assets/tiles/'+tile+'.png'))
+      const shown=JSON.stringify(stage.children)
+      for(const label of [reason,g.names[actor],tile==='9m'?'1万':'4万'])assert.ok(shown.includes(label),shown)
+      if(results.length>1)assert.ok(shown.includes(g.names[winner]))
+      p.accept({...room,game:g})
+      t.mock.timers.tick(2000)
+    }
+    assert.equal(p.data.sheet,hasMa?'maReveal':'')
+    p.onHide()
+  }
+})

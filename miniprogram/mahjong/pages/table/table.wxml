@@ -230,7 +230,7 @@
         </view>
         <template is="seat-melds" data="{{player:players[0]}}"/>
       </view>
-      <view wx:if="{{phase==='ended' && dealerMa.count && sheet!=='winReveal' && sheet!=='maReveal'}}" class="ma-shelf">
+      <view wx:if="{{phase==='ended' && dealerMa.count && sheet!=='winReveal' && sheet!=='indicatorReveal' && sheet!=='maReveal'}}" class="ma-shelf">
         <view class="ma-shelf-title"><text>庄码</text><text>{{dealerMa.count}} 张</text></view>
         <scroll-view scroll-x class="ma-shelf-scroll">
           <view class="ma-shelf-row">
@@ -278,6 +278,23 @@
       <button class="watch-share" open-type="share">邀请牌友看我打牌</button>
     </scroll-view>
   </view></view>
+  <view wx:elif="{{sheet==='indicatorReveal'}}" class="indicator-stage" catchtap="noop" catchtouchmove="noop">
+    <view class="indicator-tray" wx:for="{{revealingIndicator}}" wx:key="key">
+      <view class="indicator-heading"><text>额外宝牌指示牌</text><text wx:if="{{indicatorTotal>1}}" class="indicator-progress">{{indicatorStep+1}} / {{indicatorTotal}}</text></view>
+      <view class="indicator-content">
+        <view class="indicator-slot"><view class="ma-turn">
+          <view class="ma-back"><view class="ma-inlay"></view></view>
+          <view class="ma-face"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit" aria-label="{{item.label}}"/></view>
+        </view></view>
+        <view class="indicator-caption">
+          <text class="indicator-reason">{{item.reason}}</text>
+          <text class="indicator-player">{{item.player}}</text>
+          <text wx:if="{{multiWin}}" class="indicator-winner">计入 {{item.winner}} 的胡牌</text>
+          <text class="indicator-target">{{item.label}} → 宝牌 {{item.dora}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
   <view wx:elif="{{sheet==='maReveal'}}" class="ma-stage" catchtap="noop" catchtouchmove="noop">
     <view class="ma-tray {{dealerMa.count>8?'ma-tray-wide':''}}">
       <view class="ma-caption">

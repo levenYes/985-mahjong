@@ -15,8 +15,9 @@ page {
   --safe-right: max(2vw, env(safe-area-inset-right));
   background: #096363;
 }
+.live-rack { --controls-foot:max(3px,env(safe-area-inset-bottom)); }
 .cloth, .dial-metal, .ivory { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.round-label, .seat-id, .tray-title {
+.round-label, .seat-id {
   font-family: "Songti SC", "STSong", serif;
   font-weight: bold;
 }
@@ -255,15 +256,16 @@ button.drawer-row {
   left:calc(50% - 10.7em); top:calc(var(--dial-y,40.4%) + 10.2em);
 }
 /* Keep three rows above even a selected hand tile, including the river tiles' raised edges. */
+.live-rack .river-0 { --tile-h:8.1em; --tile-w:7.1em; }
 .felt:not(.table-ended) .river-0.river-deep {
-  --tile-h: min(7.35em, calc((47vh - var(--hand-zone) - 8px) / 3));
+  --tile-h: min(8.1em, calc((47vh - var(--hand-zone) - 8px) / 3));
   --tile-w: calc(var(--tile-h) * .88);
 }
 .river-2 {
   --tile-w:5.75em; --tile-h:6.25em;
   right:calc(50% - 12.6em); bottom:calc(100% - var(--dial-y,40.4%) + 11.8em);
 }
-.river-2 image { transform:rotate(180deg); }
+.river-2 .discard-art { transform:rotate(180deg); }
 .river-1,.river-3 {
   --tile-w:7.95em; --tile-h:4.9em;
   grid-template-columns:repeat(3,var(--tile-w));
@@ -280,65 +282,51 @@ button.drawer-row {
   border-radius: 2.5px;
   box-shadow: inset 0 0 1px #6c786f,0 2px #d8d9d2,0 3.5px #9fa69d,0 5px #2d6537,1px 6px 2px #0b403a99;
 }
-.face image { width: 94%; height: 94%; }
+.face > image { width: 94%; height: 94%; }
 .river .small {
   width: var(--tile-w);
   height: var(--tile-h);
-  background: linear-gradient(155deg,#fffefa,#eeefea 76%,#e4e6de);
-  box-shadow: inset 0 0 0 .14vh #b8c0b3;
+  background:transparent;
+  box-shadow:none;
 }
-/* The next row covers the far tile's lip, just as it covers its shadow. */
-.river .small::before {
-  content: "";
-  position: absolute;
-  top: calc(100% - .15vh);
-  left: .15%;
-  right: .15%;
-  height: 1.65vh;
-  pointer-events: none;
-  border-radius: 0 0 .65vh .65vh;
-  background:
-    linear-gradient(90deg,#46574a3b,transparent 9%,transparent 91%,#34443855),
-    linear-gradient(#dfe2d8 0%,#b5bcb0 17%,#a1aa9d 62%,#718372 65%,#337342 66%,#205a32 92%,#19492b);
-  box-shadow: 0 .28vh .34vh #07372d88;
-}
-.river .small image { width:94%; height:96%; }
-.river-1 .small image,.river-3 .small image { width:var(--tile-h); height:var(--tile-w); flex:none; }
-.river-1 .small image { transform: rotate(-90deg); }
-.river-3 .small image { transform: rotate(90deg); }
-/* Turn the face in table space so the green tile base still faces the viewer. */
+.discard-art { position:relative; flex:none; width:100%; height:100%; pointer-events:none; }
+.river-1 .discard-art,.river-3 .discard-art { width:var(--tile-h); height:var(--tile-w); }
+.river-1 .discard-art { transform:rotate(-90deg); }
+.river-3 .discard-art { transform:rotate(90deg); }
+/* Rotate the complete tile for each seat and its sideways declaration. */
 .river-0 .small.declaration,.river-2 .small.declaration {
   width:calc(var(--tile-w) * 1.28); height:calc(var(--tile-h) * .72); align-self:center;
 }
 .river-2 .declaration { justify-self:end; }
-.river-0 .small.declaration image,.river-2 .small.declaration image {
-  width:calc(var(--tile-h) * .69); height:calc(var(--tile-w) * 1.21); flex:none;
+.river-0 .small.declaration .discard-art,.river-2 .small.declaration .discard-art {
+  width:calc(var(--tile-h) * .72); height:calc(var(--tile-w) * 1.28); flex:none;
 }
-.river-0 .declaration image { transform:rotate(-90deg); }
-.river-2 .declaration image { transform:rotate(90deg); }
+.river-0 .declaration .discard-art { transform:rotate(-90deg); }
+.river-2 .declaration .discard-art { transform:rotate(90deg); }
 .river-1 .small.declaration,.river-3 .small.declaration {
   width:calc(var(--tile-w) * .70); height:calc(var(--tile-h) * 1.28); justify-self:center;
 }
 .river-1 .declaration { align-self:end; }
-.river-1 .small.declaration image,.river-3 .small.declaration image { width:94%; height:96%; }
-.river-1 .small.declaration image { transform:rotate(180deg); }
-.river-3 .small.declaration image { transform:none; }
+.river-1 .small.declaration .discard-art,.river-3 .small.declaration .discard-art { width:100%; height:100%; }
+.river-1 .small.declaration .discard-art { transform:rotate(180deg); }
+.river-3 .small.declaration .discard-art { transform:none; }
 .river-0 .after-declaration { left:calc(var(--tile-w) * .28); }
 .river-2 .after-declaration { right:calc(var(--tile-w) * .28); }
 .river-1 .after-declaration { bottom:calc(var(--tile-h) * .28); }
 .river-3 .after-declaration { top:calc(var(--tile-h) * .28); }
 .record-row .small.declaration { width:20px; height:15px; }
-.record-row .small.declaration image { width:14px; height:19px; flex:none; transform:rotate(-90deg); }
+.record-row .small.declaration .discard-art { width:14px; height:19px; flex:none; transform:rotate(-90deg); }
 .river .small.river-match, .record-row .small.river-match,
 .melds .table-piece.river-match, .record-meld .dora-inline-face.river-match {
   background: linear-gradient(145deg,#fff4ab,#ffcf57);
   box-shadow: inset 0 0 0 2px #ffa91d, inset 0 0 6px 2px #fff38d, 0 0 6px 2px #ffd258;
 }
-.river-count, .earlier-match {
+.river-match .discard-art { outline:2px solid #ffa91d; border-radius:8%; }
+.rack-feedback, .earlier-match {
   border: 1px solid #efcc76; border-radius: 5px; background: #243d37;
   color: #ffe7a2; white-space: nowrap; font-weight: bold; line-height: 1.25;
 }
-.river-count { padding: 2px 7px; font-size: clamp(12px,3.4vh,16px); }
+.rack-feedback { position:absolute; z-index:6; right:var(--safe-right); bottom:calc(var(--hand-zone) + 6px); padding:2px 7px; font-size:clamp(12px,3.4vh,16px); pointer-events:none; }
 .earlier-match { position: absolute; z-index: 5; left: 0; bottom: 100%; padding: 1px 4px; font-size: 10px; }
 .last-discard::after {
   content:""; position:absolute; left:50%; bottom:92%;
@@ -443,9 +431,7 @@ button.drawer-row {
 }
 .stone.picked .foot-shadow { transform: translateY(-8px); }
 .stone.dim .tile-body { opacity: .55; }
-.tray-head, .actions { position: absolute; display: flex; align-items: center; height: 27px; bottom: max(4px,calc((var(--controls-foot) - 27px) / 2)); }
-.tray-head { left: max(6vw,env(safe-area-inset-left)); gap: 7px; max-width: 47%; }
-.tray-title { font-size: 12px; color: #ffe4aa; white-space: nowrap; } .hint { font-size: 10px; color: #d4e1d5; }
+.actions { position: absolute; display: flex; align-items: center; height: 27px; bottom: max(4px,calc((var(--controls-foot) - 27px) / 2)); }
 .actions { right: max(6vw,env(safe-area-inset-right)); max-width: 44%; gap: 5px; overflow-x: auto; white-space: nowrap; }
 .actions > view { flex: none; }
 .primary { border-radius: 15px; border: 1px solid #f5cb7f; background: linear-gradient(#ffdf95,#e8ad4e 65%,#db953e); color: #4b3017; box-shadow: inset 0 1px #ffefbc; padding: 3px 13px; text-align: center; font-size: 12px; line-height: 18px; font-weight: bold; }
@@ -894,10 +880,8 @@ button.wait-toggle {
 }
 .face,.table-piece:not(.covered),.arrival-face,.ma-face { background:linear-gradient(136deg,#fffef6 3%,#f7f3e5 55%,#e5e1ce 100%); }
 .face:not(.small),.table-piece:not(.covered) { border-radius:9% / 8%; box-shadow:inset 1px 1px 1px #fffefb,inset -1px -1px 1px #b1b7a3,0 1px #d6d6bf,0 2px #8c9c80,0 3px #295e49,0 4px 2px #12352d70; }
-.river .small { border-radius:6% / 5%; background:linear-gradient(145deg,#e1e4df 0%,#d7dbd8 55%,#cbd0cf 100%);
-  box-shadow:inset .12vh .14vh .2vh #eaf0e8,inset -.14vh -.15vh .18vh #98a39c; }
-.river .small::before { height:1.65vh; background:linear-gradient(90deg,#48554f40,transparent 12%,transparent 88%,#35433844),linear-gradient(#acb3b0,#808c88 25%,#74807c 73%,#385e48 76%,#204433); }
-.river-2 .small::before { height:1.1vh; }
+.discard-art .standing-base,.discard-art .ceramic-standing { width:100%; }
+.record-row .small { background:transparent; box-shadow:none; }
 .wall-stack image,.rack .back image,.tile-back { filter:saturate(.87) brightness(1.07); }
 /* Reserve both revealed hands and any remaining wall before fitting the four rivers. */
 .table-ended {
@@ -938,7 +922,7 @@ button.wait-toggle {
 .river .small.losing-piece,.rack .winning-piece { outline:2px solid #ffd47a; z-index:5; box-shadow:0 0 9px 2px #ffc35e99; }
 .rack-2 .winning-piece { margin-left:4px; }.rack-1 .winning-piece,.rack-3 .winning-piece { margin-block:2px; }
 .stone.winning-piece { margin-left:1vw; }.stone.winning-piece .ceramic-standing { outline:2px solid #ffdb80; box-shadow:0 0 11px #ffbf5a; }
-.end-actions { max-width:62%; }.table-ended .tray-head { max-width:34%; }
+.end-actions { max-width:62%; }
 .show-next-round { --controls-foot: max(55px,11.6vh,calc(env(safe-area-inset-bottom) + 50px)); }
 .show-next-round .end-actions {
   height: auto; max-width: none; bottom: max(5px,env(safe-area-inset-bottom));

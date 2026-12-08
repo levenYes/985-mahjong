@@ -10,6 +10,9 @@
   <image class="standing-symbol" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
   <image wx:if="{{handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/{{tile}}.png" mode="scaleToFill"/>
 </template>
+<template name="discard-face">
+  <view class="discard-art"><template is="standing-face" data="{{tile:tile}}"/></view>
+</template>
 <template name="opened-ma-face">
   <view class="ma-card-face" aria-label="{{card.label}}，中{{card.wind}}，{{card.scoreLabel}}">
     <image src="/mahjong/assets/tiles/{{card.tile}}.png" mode="aspectFit"/>
@@ -38,7 +41,7 @@
   <block wx:else>
   <view wx:if="{{replayMode && !replayReady}}" class="shade"><view class="sheet"><view>{{syncError || '正在读取回放…'}}</view><view class="history-row"><view wx:if="{{syncError}}" bindtap="loadReplay">重试</view><view bindtap="returnToScore">返回</view></view></view></view>
   <view class="frame" wx:else>
-    <view style="{{endFieldStyle}}" class="felt {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="{{endFieldStyle}}" class="felt {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet">{{watchPending[0].name}} 申请看你的手牌 ›</button>
@@ -258,7 +261,7 @@
           <template is="seat-melds" data="{{player}}"/>
         </view>
         <view class="river river-{{player.seat}}{{player.river.length>12?' river-deep':''}}" data-sheet="record" bindtap="showSheet">
-          <view class="face small {{item.declaration?'declaration':''}} {{item.afterDeclaration?'after-declaration':''}} {{selectedRiverTile===item.tile?'river-match':''}} {{item.latest?'last-discard':''}} {{item.losing?'losing-piece':''}}" style="grid-row: {{item.row}}; grid-column: {{item.column}}; z-index: {{item.row}};" wx:for="{{player.visibleRiver}}" wx:key="key"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
+          <view class="face small {{item.declaration?'declaration':''}} {{item.afterDeclaration?'after-declaration':''}} {{selectedRiverTile===item.tile?'river-match':''}} {{item.latest?'last-discard':''}} {{item.losing?'losing-piece':''}}" style="grid-row: {{item.row}}; grid-column: {{item.column}}; z-index: {{item.row}};" wx:for="{{player.visibleRiver}}" wx:key="key"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
           <text wx:if="{{player.earlierMatches}}" class="earlier-match">早先 ×{{player.earlierMatches}}</text>
         </view>
       </block>
@@ -271,8 +274,8 @@
         <text class="riichi-callers">{{riichiPosition ? riichiPosition+' · ' : ''}}{{riichiNotice}}</text>
       </view>
       <view wx:if="{{burst && !riichiNotice}}" class="burst">{{burst}}</view>
-      <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><image mode="aspectFit" src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
-      <view wx:if="{{flashTile && !discardFlight.length && !motionStage}}" class="discard-flash flash-{{discardSeat}}"><view class="face flash-face"><image mode="aspectFit" src="/mahjong/assets/tiles/{{flashTile}}.png"/><text wx:if="{{publicDora[flashTile]}}" class="dora-badge">宝</text></view><text>{{players[discardSeat].name}}打出</text></view>
+      <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
+      <view wx:if="{{flashTile && !discardFlight.length && !motionStage}}" class="discard-flash flash-{{discardSeat}}"><view class="face flash-face"><template is="discard-face" data="{{tile:flashTile}}"/><text wx:if="{{publicDora[flashTile]}}" class="dora-badge">宝</text></view><text>{{players[discardSeat].name}}打出</text></view>
       <view wx:if="{{sheet==='winReveal' && winStage}}">
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="face win-flight-face"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/></view>
@@ -302,7 +305,7 @@
         <text>{{winReveal.headline}} · {{winReveal.tileName}}</text>
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
-      <view wx:elif="{{sheet!=='maReveal' && !replayMode && !watchMode && !motionStage && (phase!=='exchange' || syncError)}}" class="tray-head"><text wx:if="{{selectedRiverTile}}" class="river-count" aria-live="polite">{{riverMatchLabel}}</text><text wx:elif="{{phase!=='exchange'}}" class="tray-title">{{phase==='ended'?(drawnRound?'流局':multiWin?'一炮多响':'本局结束'):own?'轮到你了':'你的手牌'}}</text><text class="hint">{{phase==='ended'?(winReveal?(multiWin?'胡'+winReveal.tileName:winReveal.method+' · 胡'+winReveal.tileName):syncError):syncError || hint}}</text></view>
+      <view wx:elif="{{!replayMode && !watchMode && !motionStage && !sheet && (syncError || selectedRiverTile)}}" class="rack-feedback" aria-live="polite">{{syncError || riverMatchLabel}}</view>
       <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
         <button class="wait-toggle" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌提示'}}"><text>听</text><text class="wait-count">{{readyHint.total}}张</text></button>
         <block wx:if="{{sheet==='waits'}}">
@@ -326,7 +329,7 @@
           </view>
         </block>
       </block>
-      <view class="hand" data-rack-seat="{{0}}">
+      <view class="hand" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" class="stone {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?'drawn':''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" aria-label="{{item.label}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
@@ -522,7 +525,7 @@
       <block wx:elif="{{sheet==='record'}}">
         <view class="rule" wx:if="{{dice}}"><text>换牌骰 {{dice}}</text>从{{direction}}换入 {{received}}</view>
         <view class="rule"><text>宝牌指示</text><view wx:for="{{indicators}}" wx:key="key">{{item.label}} → {{item.dora}}</view><view wx:for="{{extraIndicators}}" wx:key="key">{{item.label}} → {{item.dora}} · {{item.reason}}（{{item.player}}）<text wx:if="{{multiWin}}"> · 计入{{item.winner}}</text></view><view wx:if="{{awaitingIndicator}}">换牌完成后翻开</view></view>
-        <view class="rule" wx:for="{{players}}" wx:key="seat"><text>{{item.name}} · {{item.wind}}　{{item.score}} 分</text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><image src="/mahjong/assets/tiles/{{card.tile}}.png"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face {{item.match?'river-match':''}}" wx:if="{{item.tile}}"><image src="/mahjong/assets/tiles/{{item.tile}}.png"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
+        <view class="rule" wx:for="{{players}}" wx:key="seat"><text>{{item.name}} · {{item.wind}}　{{item.score}} 分</text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><template is="discard-face" data="{{tile:card.tile}}"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face {{item.match?'river-match':''}}" wx:if="{{item.tile}}"><image src="/mahjong/assets/tiles/{{item.tile}}.png"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
       </block>
 
     </scroll-view>

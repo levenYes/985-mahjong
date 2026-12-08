@@ -17,13 +17,13 @@ function game(melds, caller=2) {
     players:[0,1,2,3].map(seat => ({melds:seat === caller ? melds : []}))}
 }
 
-test('同一动作可触发两种告警，另外三家各自看见正确座位', () => {
+test('同一动作可触发两种告警，四家各自看见正确座位', () => {
   for (const [honors, kind] of [[['east','south'],'winds'], [['red','white'],'dragons']]) {
     const before = [pon('5m'), pon(honors[0])]
     const after = [...before, kan(honors[1])]
     for (let caller=0; caller<4; caller++) {
       const alerts = newMeldWarnings(game(before,caller), game(after,caller))
-      assert.deepEqual(alerts.map(a => a.kind), caller ? [kind,'nine'] : [])
+      assert.deepEqual(alerts.map(a => a.kind), [kind,'nine'])
       for (const alert of alerts) assert.equal(alert.seat,caller)
     }
   }
@@ -92,8 +92,12 @@ test('重进即可看到当前包牌风险，第三种字牌和第四副落地�
   assert.match(badge(dragons,{wallCount:3}).details[0].text,/让对方明杠/)
   assert.equal(badge(winds,{wallCount:2}),null)
   assert.equal(badge(winds,{phase:'ended'}),null)
-  const g = game(winds,0)
-  assert.equal(activeMeldWarning(g,0),null)
+  for (const [melds, label] of [[winds,'四喜'],[dragons,'三元']]) {
+    const g = {...game([...melds,pon('5m')],0),wallCount:24}
+    const own = activeMeldWarning(g,0)
+    assert.equal(own.label,label+' · 9张落地')
+    for (const row of own.details) assert.match(row.text,/由供牌人包三份/)
+  }
 })
 
 test('告警播报排在正在播放的语音后，两种告警连续出现时逐条读完', t => {

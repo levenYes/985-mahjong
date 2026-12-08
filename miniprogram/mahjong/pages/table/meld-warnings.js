@@ -19,7 +19,7 @@ const labels = {winds:'四喜报警', dragons:'三元报警', nine:'9张落地'}
 function newMeldWarnings(previous, game) {
   if (!previous || previous.round !== game.round || game.phase === 'ended') return []
   const notices = []
-  for (let seat = 1; seat < game.players.length; seat++) {
+  for (let seat = 0; seat < game.players.length; seat++) {
     const before = previous.players[seat].melds
     const after = game.players[seat].melds
     if (before.length === after.length) continue
@@ -33,9 +33,12 @@ function newMeldWarnings(previous, game) {
 
 function activeMeldWarning(game, seat) {
   const player = game.players[seat]
-  if (!seat || player.riichi || game.phase === 'exchange' || game.phase === 'ended' ||
+  if (player.riichi || game.phase === 'exchange' || game.phase === 'ended' ||
       game.wallCount < 3 || player.melds.length >= 4) return null
 
+  const supplier = seat === 0 ? '其他玩家' : '你'
+  const caller = seat === 0 ? '你' : '对方'
+  const payer = seat === 0 ? '供牌人' : '你'
   const claim = game.wallCount < 5 ? '明杠' : '碰或明杠'
   const details = []
   for (const family of [windTiles, dragonTiles]) {
@@ -47,12 +50,12 @@ function activeMeldWarning(game, seat) {
     const name = tile => tileLabel(tile) + (wind ? '风' : '')
     const tiles = remaining.map(name).join('或')
     details.push({label:wind ? '四喜' : '三元',
-      text:'已亮' + called.map(name).join('、') + '。你打' + tiles + '让对方' + claim +
-        '，对方之后自摸' + (wind ? '大四喜或小四喜' : '大三元') + '，由你包三份。'})
+      text:'已亮' + called.map(name).join('、') + '。' + supplier + '打' + tiles + '让' + caller + claim +
+        '，' + caller + '之后自摸' + (wind ? '大四喜或小四喜' : '大三元') + '，由' + payer + '包三份。'})
   }
   if (player.melds.length === 3) {
-    details.push({label:'9张落地', text:'已落地三副。你供牌让对方' + claim +
-      '成第四副，若当时单听的牌型满六番，对方之后自摸，由你包三份。'})
+    details.push({label:'9张落地', text:'已落地三副。' + supplier + '供牌让' + caller + claim +
+      '成第四副，若当时单听的牌型满六番，' + caller + '之后自摸，由' + payer + '包三份。'})
   }
   return details.length ? {label:details.map(row => row.label).join(' · '), details} : null
 }

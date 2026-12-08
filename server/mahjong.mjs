@@ -76,6 +76,12 @@ function canRequestDraw(g) {
   return !!g && ['exchange','turn','response','rob'].includes(g.phase) &&
     !g.pending?.answers.some(answer=>answer.choice==='win')
 }
+const emoteCooldownMs = 4000
+function remainingEmoteCooldown(room, seat, now) {
+  const last = (room.emotes || []).findLast(event => event.from === seat)
+  return last ? Math.max(0, last.at + emoteCooldownMs - now) : 0
+}
+
 function drawConsent(room, self) {
   if (!canRequestDraw(room.game)) return null
   const vote = room.drawVote
@@ -293,13 +299,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       const {target,kind} = body
       const menu = target===0 ? [...emoteMenu.expressions,...emoteMenu.quickPhrases] : emoteMenu.interactions
       if (!seats.includes(target) || !menu.some(item=>item.kind===kind)) fail('请选择有效的表情')
-      const recent = (r.emotes || []).filter(event=>now-event.at<4000)
-      if (recent.some(event=>event.from===self && now-event.at<1500)) fail('表情发得太快了',429)
+      const recent = (r.emotes || []).filter(event=>now-event.at<emoteCooldownMs)
+      const remaining = remainingEmoteCooldown(r, self, now)
+      if (remaining) fail('请等' + Math.ceil(remaining / 1000) + '秒再发', 429)
       r.emoteSequence = (r.emoteSequence || 0) + 1
       r.emotes = [...recent,{id:r.emoteSequence,kind,from:self,to:(self+target)%4,at:now}]
       // Social events must not invalidate an in-flight discard or create a replay frame.
       run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
-      return {sent:true}
+      return {sent:true,cooldownMs:emoteCooldownMs}
     }
     const before = {pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
     let respondingSeat
@@ -457,8 +464,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       ? (r.emotes || []).filter(e=>e.id>body.emoteAfter && now-e.at<4000 && r.game?.phase!=='ended')
         .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
       : undefined
-    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,room:{watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,leaveLocked,
+    const cooldown = emotes && remainingEmoteCooldown(r, self, now)
+    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
+    return {emotes,emoteCooldownMs:cooldown,room:{watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,leaveLocked,
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

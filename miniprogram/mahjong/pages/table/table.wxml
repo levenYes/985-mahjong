@@ -425,15 +425,17 @@
           <button data-tab="phrases" bindtap="selectEmoteTab" class="{{emoteTab==='phrases'?'social-selected':''}}">快捷语音</button>
           <button data-tab="expressions" bindtap="selectEmoteTab" class="{{emoteTab==='expressions'?'social-selected':''}}">我的表情</button>
         </view>
-        <text wx:else>给{{emoteName}}发互动</text><view bindtap="closeSheet">关闭</view>
+        <text wx:else>给{{emoteName}}发互动</text>
+        <text wx:if="{{emoteCooldownSeconds}}" class="emote-cooldown">{{emoteCooldownSeconds}} 秒后可发</text>
+        <view bindtap="closeSheet">关闭</view>
       </view>
       <scroll-view wx:if="{{emoteTab==='phrases' && emoteTarget===0}}" class="phrase-scroll" scroll-y="true">
         <view class="phrase-options">
-          <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote">{{item.label}}</button>
+          <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote">{{item.label}}</button>
         </view>
       </scroll-view>
       <view wx:else class="emote-options">
-        <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote" aria-label="{{item.label}}">
+        <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote" aria-label="{{item.label}}">
           <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
         </button>
       </view>

@@ -960,6 +960,10 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     t.after(()=>screen.page.onHide())
     return {...screen,played,stored}
   })
+  async function advanceCooldown() {
+    h.advance(4000)
+    await Promise.all(screens.map(s=>s.page.refresh()))
+  }
   const [a,b]=screens
   await Promise.all(screens.map(s=>s.page.refresh()))
   await a.use('openEmotes',{match:{'data-seat':0}})
@@ -968,6 +972,12 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
   assert.equal(a.page.data.emoteOptions.length,5)
   await a.use('sendEmote',{match:{'data-kind':'clap'}})
+  await a.use('openEmotes',{match:{'data-seat':0}})
+  assert.equal(a.page.data.emoteCooldownSeconds,4)
+  assert.ok(a.find(a.draw(),'data-kind','pass-hu').attr.disabled)
+  await a.use('sendEmote',{match:{'data-kind':'pass-hu'}})
+  assert.equal(a.page.data.sheet,'emotes')
+  await a.use('closeSheet')
   await b.page.refresh()
   assert.equal(b.page.data.emoteEffects[0].travel,false)
   assert.match(b.page.data.emoteEffects[0].style,/left:30px;top:120px/)
@@ -984,7 +994,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(effect.travel,true)
   assert.match(effect.style,/left:30px;top:220px;--emote-dx:440px;--emote-dy:-100px/)
   assert.ok(a.find(a.draw(),'class','emote-glyph glyph-flower'))
-  h.advance(1600)
+  await advanceCooldown()
   await b.use('openEmotes',{match:{'data-seat':3}})
   await b.use('sendEmote',{match:{'data-kind':'bomb'}})
   await a.page.refresh()
@@ -999,7 +1009,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
       assert.equal(!!screen.find(avatar,'class','bomb-soot'),seat===target,'soot follows the recipient')
     }
   }
-  h.advance(1600)
+  await advanceCooldown()
   await b.use('openEmotes',{match:{'data-seat':0}})
   assert.equal(b.page.data.emoteTab,'phrases')
   assert.ok(b.find(b.draw(),'data-kind','key-tile'))
@@ -1011,7 +1021,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.ok(a.find(a.draw(),'class','quick-bubble quick-seat-1'))
   assert.equal(a.played.at(-1),'/assets/quick-voice/dylan/mystery-code.mp3')
   for (const [kind,label] of [['inspect','我要验牌'],['all-clear','牌没有问题'],['shine-shoes','给我擦皮鞋']]) {
-    h.advance(4000)
+    await advanceCooldown()
     await b.use('openEmotes',{match:{'data-seat':0}})
     await b.use('sendEmote',{match:{'data-kind':kind}})
     await a.page.refresh()
@@ -1025,7 +1035,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     assert.equal(a.played.at(-1),'/assets/quick-voice/movie/'+kind+'.mp3')
   }
   for (const [kind,decoration] of [['angry','anger-steam'],['speechless','quiet-dots']]) {
-    h.advance(1600)
+    await advanceCooldown()
     await a.use('openEmotes',{match:{'data-seat':0}})
     assert.equal(a.page.data.emoteTab,'phrases')
     await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
@@ -1045,7 +1055,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await b.use('closeSheet')
   const before=b.played.length
   for (const [kind,seat] of [['bomb',1],['inspect',0]]) {
-    h.advance(1600)
+    await advanceCooldown()
     await a.use('openEmotes',{match:{'data-seat':seat}})
     await a.use('sendEmote',{match:{'data-kind':kind}})
     await b.page.refresh()
@@ -1057,7 +1067,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await b.use('togglePlayerMute')
   assert.equal(b.page.data.emoteMuted,false)
   await b.use('closeSheet')
-  h.advance(1600)
+  await advanceCooldown()
   await a.use('openEmotes',{match:{'data-seat':0}})
   await a.use('sendEmote',{match:{'data-kind':'shine-shoes'}})
   await b.page.refresh()

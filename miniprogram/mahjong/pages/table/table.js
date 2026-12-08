@@ -194,6 +194,7 @@ Page({
     riichiNotice: '',
     meldNotice: null,
     emoteEffects: [],
+    emoteCooldownSeconds: 0,
     quickPhrases,
     quickBubble: null,
   },
@@ -279,6 +280,7 @@ Page({
   },
   onLoad(query) {
     this.emoteAfter = 0
+    this.emoteSendCount = 0
     this.id = query.id
     this.watchMode=query.watch==='1'
     this.watchGeneration=0
@@ -363,13 +365,16 @@ Page({
     try {
       if (this.watchMode) return await this.readWatch()
       const version=this.needsSnapshot ? 0 : this.version
+      const sendCount=this.emoteSendCount
       const result = await api.call('mjstate',{id:this.id,version,drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom) return
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
       if (this.active) {
         if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
         this.updateWatchInfo(result.watchInfo)
-        this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes)})
+        this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes),
+          ...(sendCount===this.emoteSendCount && Number.isFinite(result.emoteCooldownMs)
+            ? {emoteCooldownSeconds:Math.ceil(result.emoteCooldownMs/1000)} : {})})
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
       }
     } catch (error) { this.problem(error) }
@@ -414,13 +419,15 @@ Page({
     if (this.data.sheet==='emotes' && this.data.emoteTarget===0) this.setData({emoteTab:e.currentTarget.dataset.tab})
   },
   async sendEmote(e) {
-    if (this.data.sheet!=='emotes' || this.emoteSending || this.watchMode || this.replayRound) return
+    if (this.data.sheet!=='emotes' || this.data.emoteCooldownSeconds || this.emoteSending || this.watchMode || this.replayRound) return
     this.emoteSending = true
     const {kind} = e.currentTarget.dataset
     this.setData({sheet:''})
     try {
-      await api.call('mjemote',{id:this.id,round:this.g.round,kind,target:this.data.emoteTarget})
-      if (this.active) this.refresh()
+      const result=await api.call('mjemote',{id:this.id,round:this.g.round,kind,target:this.data.emoteTarget})
+      this.emoteSendCount++
+      this.setData({emoteCooldownSeconds:Math.ceil((result.cooldownMs || 0)/1000)})
+      if (this.active) await this.refresh()
     } catch (error) {
       if (this.active) wx.showToast({title:error.message,icon:'none'})
     } finally {

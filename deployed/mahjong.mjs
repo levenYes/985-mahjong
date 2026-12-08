@@ -2581,6 +2581,12 @@ var seatName = (room, i) => room.people[i]?.name || "\u673A\u5668\u4EBA" + (i + 
 function canRequestDraw(g) {
   return !!g && ["exchange", "turn", "response", "rob"].includes(g.phase) && !g.pending?.answers.some((answer) => answer.choice === "win");
 }
+const emoteCooldownMs = 4000
+function remainingEmoteCooldown(room, seat, now) {
+  const last = (room.emotes || []).findLast(event => event.from === seat)
+  return last ? Math.max(0, last.at + emoteCooldownMs - now) : 0
+}
+
 function drawConsent(room, self) {
   if (!canRequestDraw(room.game)) return null;
   const vote = room.drawVote;
@@ -2825,12 +2831,13 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       const { target, kind } = body;
       const menu = target === 0 ? [...import_emotes.default.expressions, ...import_emotes.default.quickPhrases] : import_emotes.default.interactions;
       if (!seats.includes(target) || !menu.some((item) => item.kind === kind)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u8868\u60C5");
-      const recent = (r.emotes || []).filter((event) => now - event.at < 4e3);
-      if (recent.some((event) => event.from === self && now - event.at < 1500)) fail("\u8868\u60C5\u53D1\u5F97\u592A\u5FEB\u4E86", 429);
+      const recent = (r.emotes || []).filter((event) => now - event.at < emoteCooldownMs);
+      const remaining = remainingEmoteCooldown(r, self, now)
+      if (remaining) fail('请等' + Math.ceil(remaining / 1000) + '秒再发', 429)
       r.emoteSequence = (r.emoteSequence || 0) + 1;
       r.emotes = [...recent, { id: r.emoteSequence, kind, from: self, to: (self + target) % 4, at: now }];
       run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
-      return { sent: true };
+      return { sent: true, cooldownMs:emoteCooldownMs };
     }
     const before = { pending: g?.pending, round: g?.round, turn: g?.turn, discards: g?.discards };
     let respondingSeat;
@@ -2992,8 +2999,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     if (action === "mjleave") return { room: null };
     const watchInfo = body.watchInfo ? watch.info(id, r, self, now) : void 0;
     const emotes = action === "mjstate" && Number.isSafeInteger(body.emoteAfter) ? (r.emotes || []).filter((e) => e.id > body.emoteAfter && now - e.at < 4e3 && r.game?.phase !== "ended").map((e) => ({ id: e.id, round: r.game.round, kind: e.kind, from: (e.from - self + 4) % 4, to: (e.to - self + 4) % 4 })) : void 0;
-    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes, drawConsent: body.drawConsent ? drawConsent(r, self) : void 0 };
-    return { emotes, room: {
+    const cooldown = emotes && remainingEmoteCooldown(r, self, now)
+    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes, emoteCooldownMs:cooldown, drawConsent: body.drawConsent ? drawConsent(r, self) : void 0 };
+    return { emotes, emoteCooldownMs:cooldown, room: {
       watchInfo,
       drawConsent: drawConsent(r, self),
       id,

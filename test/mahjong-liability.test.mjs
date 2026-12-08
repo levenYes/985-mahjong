@@ -47,19 +47,23 @@ test('第四副明杠：新杠宝不能跨过六番门槛，过了补牌回合�
     assert.equal(laterWin(g).liability?.payer,high?1:undefined)
   }
 })
-test('第四副碰或明杠后手里的单张与自己的碰牌相同，换听后自摸仍由三家支付',()=>{
+test('第四副碰或明杠时一筒已用尽，换听自摸仍由供第四副的人包三份',()=>{
   for (const kind of ['pon','openKan']) {
     const g=board(), player=g.players[0]
     g.wall=['6s','8p','9m','7m','2s','9s']
-    player.melds=['1m','2m','3m'].map(tile=>({kind:'pon',tile}))
-    player.hand=kind==='pon'?['1m','4m','4m','7p']:['1m','4m','4m','4m']
-    g.players[1].hand=['4m']
-    game.takeTurn(g,{kind:'discard',tile:'4m'})
+    player.melds=['1p','2p','3p'].map(tile=>({kind:'pon',tile}))
+    player.hand=kind==='pon'?['1p','4p','4p','7p']:['1p','4p','4p','4p']
+    g.players[1].hand=['4p']
+    game.takeTurn(g,{kind:'discard',tile:'4p'})
     answer(g,0,kind)
     game.takeTurn(g,{kind:'discard',tile:kind==='pon'?'7p':g.drawn})
     answer(g,-1,'pass')
-    assert.deepEqual(player.hand,['1m'])
-    assert.deepEqual(laterWin(g).payers,[1,2,3])
+    assert.deepEqual(player.hand,['1p'])
+    assert.equal(player.fourthSetPayer,1)
+    const win=finishHonorWin(g,['5p','5p'],'5p')
+    assert.deepEqual(win.liability,{payer:1,reason:'fourthSet'})
+    assert.deepEqual(win.payers,[1])
+    assert.equal(win.result.totalIncome,3*win.result.pointsPerPayer)
   }
 })
 test('包牌三份与逐张码：八分一份，胡家收56、码主收24、包家付80',()=>{

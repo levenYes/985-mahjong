@@ -350,7 +350,6 @@ function settleDealerMa(g, winPayments) {
 // After the fourth called set, the remaining singleton is the pair wait.
 function recordFourthSetLiability(g, player, payer) {
   const [wait] = player.hand
-  if (!shapes(player.hand, player.melds, wait).length) return
   const hand = scoreWinningHand({
     concealedTiles: [wait, wait], melds: player.melds, winTile: wait,
     doraIndicators: g.indicators,

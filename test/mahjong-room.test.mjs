@@ -94,7 +94,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
       assert.deepEqual(items.at(-1).kongPayments,g.kongPayments)
       assert.deepEqual(items.at(-1).dealerMa,g.dealerMa)
       if (g.results.length) {
-        assert.equal(g.dealerMa.cards.length,6)
+        assert.equal(g.dealerMa.cards.length,20)
         assert.equal(g.dealerMa.delta.reduce((a,b)=>a+b,0),0)
       } else assert.equal(g.dealerMa,null)
       assert.ok(items.every(frame=>frame.players.slice(1).every(p=>!('hand' in p))))

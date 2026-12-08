@@ -104,7 +104,9 @@ button.drawer-row {
 }
 .progress-chosen,.progress-ready,.progress-auto { color:#d9ffdf; background:#215841; }
 .score-info .seat-progress { align-self:flex-start; }
-.seat-identity { display:flex; align-items:center; gap:4px; }
+.seat-identity .seat-progress { position:absolute; left:calc(100% + 3px); top:50%; transform:translateY(-50%); margin:0; }
+.seat-1 .seat-identity .seat-progress { left:auto; right:calc(100% + 3px); }
+.seat-identity { position:relative; display:flex; align-items:center; gap:4px; }
 .seat-1 .seat-identity { flex-direction:row-reverse; }
 .riichi-marker {
   display:flex; flex:none; flex-direction:column; align-items:center; justify-content:center; gap:3px;

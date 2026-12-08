@@ -121,7 +121,7 @@
           </view>
           <view class="swap-copy">
             <text class="swap-title">{{submitted?'已确认换牌':'换三张'}}</text>
-            <text class="swap-detail">{{submitted?'等待其他牌友确认':picked===0?'选同门三张，或三张幺九字牌':picked===3?(canExchange?'已选好三张':'请改选同门三张或三张幺九字牌'):'再选 '+(3-picked)+' 张'}}</text>
+            <text class="swap-detail">{{submitted?'等待其他牌友确认':picked===0?'选同门三张，或三张幺九字牌':picked===3?(canExchange?'三张已选，待确认':'请改选同门三张或三张幺九字牌'):'再选 '+(3-picked)+' 张'}}</text>
           </view>
           <button wx:if="{{!submitted}}" class="primary swap-confirm" disabled="{{!canExchange}}" bindtap="confirmExchange">确认换牌</button>
         </view>
@@ -203,12 +203,12 @@
               <view class="riichi-stick" aria-hidden="true"></view>
               <text class="riichi-label">立直</text>
             </view>
+            <template is="seat-progress" data="{{player}}"/>
           </view>
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
           <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net {{player.gain?'net-plus':player.loss?'net-minus':''}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
-          <template is="seat-progress" data="{{player}}"/>
           <view wx:if="{{player.honorPayer}}" class="risk-badge payer-badge" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.name}}的包牌人，{{player.honorPayer.label}}，查看详情"><text>{{player.honorPayer.label}}</text></view>
           <view wx:if="{{player.warning}}" class="risk-badge" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.name}}的包牌预警，{{player.warning.label}}，查看详情">
             <text class="risk-symbol" aria-hidden="true">⚠</text><text>{{player.warning.label}}</text>

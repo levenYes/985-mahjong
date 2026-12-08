@@ -1099,3 +1099,26 @@ test('回放场次按日期归组，零分可见，空的逐局列表可正常�
   assert.equal(empty.page.data.loading,false)
   assert.ok(JSON.stringify(empty.draw()).includes('暂无可回放的牌局'))
 })
+
+test('场次筛选按本地自然日含首尾，按同一批场次统计净分和胜负平', {skip:!existsSync(compiler)}, async ()=>{
+  const now = new Date()
+  const stamp = (offset,hour) => new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset,hour).getTime()
+  const rows = [[0,0,12],[-6,23,-5],[-7,12,0],[-29,0,10],[-30,23,-4]].map(([day,hour,total],i)=>({
+    finished:stamp(day,hour),total,round:i+1,id:String(i),names:['我','东','南','北']
+  }))
+  const h = mounted('history',{call:async()=>({items:rows})},{})
+  await h.page.onLoad({})
+  const d=h.page.data
+  const range=key=>h.use('selectRange',{match:{'data-range':key}})
+  const date=(edge,value)=>h.use('changeDate',{event:'bindchange',value,match:{'data-edge':edge}})
+  assert.deepEqual([d.net,d.rounds,d.wins,d.losses,d.ties],['+13 分',15,2,2,1])
+  await range('today');assert.equal(d.net,'+12 分')
+  await range('week');assert.deepEqual([d.net,d.gained,d.lost,d.items.length],['+7 分','+12 分','-5 分',2])
+  const weekStart=d.start
+  await range('month');assert.deepEqual([d.net,d.items.length],['+17 分',4])
+  await range('custom');await date('end',weekStart)
+  assert.deepEqual([d.net,d.items.length],['-5 分',1])
+  await date('start','2001-04-02');await date('end','2001-04-02')
+  assert.deepEqual([d.net,d.rounds,d.items.length],['0 分',0,0])
+  await range('all');await range('custom');assert.equal(d.end,'2001-04-02')
+})

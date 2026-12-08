@@ -1219,6 +1219,7 @@ Page({
   confirmPassWin(submit) {
     if (!this.g.options.some(option => option.kind === 'win')) return submit()
     const version = this.version
+    const offer = this.g.pending?.sinceVersion
     const dialog = {
       title: '确定放弃胡牌吗？',
       cancelText: '取消',
@@ -1226,7 +1227,9 @@ Page({
       complete: result => {
         if (this.winPrompt !== dialog) return
         this.winPrompt = null
-        if (result.confirm && this.active && !this.leftRoom && this.version === version) submit()
+        const stillOffered = offer != null && this.g?.pending?.sinceVersion === offer &&
+          this.g.options.some(option => option.kind === 'win')
+        if (result.confirm && this.active && !this.leftRoom && (this.version === version || stillOffered)) submit()
       },
     }
     this.winPrompt = dialog

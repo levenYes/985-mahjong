@@ -443,10 +443,25 @@ function settle(g, winners, source, tile, rolls = []) {
 }
 
 // Recheck saved options too: a room may have queued a response before the rule changed.
-function responseOptions(g, candidates = g.pending.seats[g.pending.answers.length].options) {
+function legalClaims(g, candidates) {
   return candidates.filter(kind =>
     (kind !== 'pon' || g.wall.length >= minWallForRiichiOrPon) &&
     (kind !== 'openKan' || g.wall.length >= minWallForKan))
+}
+// A discard can have several winners. Preserve seat order for settlement, while
+// allowing all outstanding winners (including robots) to answer independently.
+function activeResponses(g) {
+  if (!g.pending || (g.phase !== 'response' && g.phase !== 'rob')) return []
+  const {seats, answers} = g.pending
+  const remaining = seats.filter(info => !answers.some(a => a.seat === info.seat))
+  const winners = remaining.filter(info => info.options.includes('win'))
+  if (winners.length) return winners.map(info => ({...info, options:['win']}))
+  if (answers.some(a => a.choice === 'win')) return []
+  // An obsolete claim in an old save may have only the automatic pass left.
+  return remaining.slice(0, 1).map(info => ({...info, options:legalClaims(g,info.options)}))
+}
+function responseOptions(g, seat = actor(g)) {
+  return activeResponses(g).find(info => info.seat === seat)?.options || []
 }
 function responses(g, source, tile, kind) {
   const seats = []
@@ -466,7 +481,7 @@ function responses(g, source, tile, kind) {
       if (n >= 2 && !p.missedPon.includes(tile)) options.push('pon')
       if (n === 3) options.push('openKan')
     }
-    const allowed = responseOptions(g, options)
+    const allowed = legalClaims(g, options)
     if (allowed.length) seats.push({ seat, options: allowed, fan: result.totalFan })
   }
   g.pending = { source, tile, kind, seats, answers: [] }
@@ -514,11 +529,11 @@ function takeTurn(g, action) {
   }
   responses(g, seat, tile, 'discard')
 }
-function respond(g, choice) {
+function respond(g, choice, seat = actor(g)) {
   if (!['rob', 'response'].includes(g.phase)) throw Error('没有待响应的牌')
-  const q = g.pending,
-    info = q.seats[q.answers.length]
-  const options = info ? responseOptions(g, info.options) : []
+  const q = g.pending
+  const info = activeResponses(g).find(entry => entry.seat === seat)
+  const options = info?.options || []
   if (!info || (choice !== 'pass' && !options.includes(choice)))
     throw Error('当前不能执行该响应')
   const p = g.players[info.seat]
@@ -530,8 +545,13 @@ function respond(g, choice) {
     !p.missedPon.includes(q.tile)
   )
     p.missedPon.push(q.tile)
-  q.answers.push({ seat: info.seat, choice })
-  if (q.answers.length === q.seats.length) resolve(g)
+  const original = q.seats.find(entry => entry.seat === seat)
+  if (choice === 'pass' && options.includes('win') && original.options.length > 1) {
+    original.options = original.options.filter(kind => kind !== 'win')
+  } else {
+    q.answers.push({seat, choice})
+  }
+  if (!activeResponses(g).length) resolve(g)
 }
 function revealKanIndicator(g) {
   g.indicators.push(g.wall.pop())
@@ -539,7 +559,7 @@ function revealKanIndicator(g) {
 }
 function resolve(g) {
   const { source, tile, kind, answers } = g.pending
-  const winners = answers.filter((a) => a.choice === 'win').map((a) => a.seat)
+  const winners = g.pending.seats.filter(info => answers.some(a => a.seat === info.seat && a.choice === 'win')).map(info => info.seat)
   if (winners.length) {
     if (kind !== 'discard')
       g.players[source].hand = without(g.players[source].hand, tile)
@@ -615,19 +635,23 @@ function actor(g) {
   }
   if (g.phase === 'turn') return g.turn
   if (g.phase === 'response' || g.phase === 'rob')
-    return g.pending.seats[g.pending.answers.length].seat
+    return activeResponses(g)[0]?.seat ?? null
   return null
 }
-function autoStep(g) {
+function autoStep(g, seat = actor(g)) {
   if (g.phase === 'kokushiRoll') return actor(g) === null ? advanceKokushi(g) : rollKokushi(g)
-  const seat = actor(g)
-  if (seat === null) return
+  if (seat === null) {
+    // Rooms saved by the sequential responder may already have a winning vote
+    // and only obsolete meld decisions left. Finish that pending discard.
+    if (g.pending && (g.phase === 'response' || g.phase === 'rob')) resolve(g)
+    return
+  }
   const responding = g.phase !== 'turn'
   const options = responding
-    ? responseOptions(g).map(kind => ({kind}))
+    ? responseOptions(g, seat).map(kind => ({kind}))
     : turnOptions(g)
   const action = chooseAction(g, seat, options, responding)
-  return responding ? respond(g, action.kind) : takeTurn(g, action)
+  return responding ? respond(g, action.kind, seat) : takeTurn(g, action)
 }
 module.exports = {
   newRound,
@@ -636,6 +660,7 @@ module.exports = {
   validExchange,
   suggestExchange,
   turnOptions,
+  activeResponses,
   responseOptions,
   takeTurn,
   respond,

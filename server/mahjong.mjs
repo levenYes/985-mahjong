@@ -81,7 +81,7 @@ function board(room, self, recording = false) {
     progress=nextReadySeats(room).map(ready=>ready ? 'ready' : 'unready')
   }
   const roll = g.kokushi?.rolls[g.kokushi.index]
-  const canAnswer = acting === self && (g.phase === 'response' || g.phase === 'rob')
+  const response = game.activeResponses(g).find(entry => entry.seat === self)
   return {
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
     dealerMaCount:g.dealerMaCount,
@@ -92,7 +92,7 @@ function board(room, self, recording = false) {
       delta:order.map(i=>g.dealerMa.delta[i]),
       kongDelta:g.dealerMa.kongDelta && order.map(i=>g.dealerMa.kongDelta[i]),
     } : null,
-    round:g.round, phase:g.phase, dealer:rel(g.dealer), turn:rel(g.turn), actor:g.phase === 'turn' || roll || canAnswer ? rel(acting) : null,
+    round:g.round, phase:g.phase, dealer:rel(g.dealer), turn:rel(g.turn), actor:response ? 0 : g.phase === 'turn' || roll ? rel(acting) : null,
     ...(roll ? {kokushiRoll:{seat:rel(roll.seat), dice:roll.dice}} : {}),
     wallCount:g.wall.length, viewSeat:self, dice:g.dice, indicators:g.indicators,
     event:{...g.event, seat:rel(g.event.seat)}, eventNumber:room.eventNumber,
@@ -106,10 +106,9 @@ function board(room, self, recording = false) {
     }),
     openingScores:order.map(i => g.openingScores[i]),
     drawn:acting===self && g.phase==='turn' ? g.drawn : null,
-    pending:canAnswer ? {source:rel(g.pending.source),tile:g.pending.tile} : null,
-    options:recording || acting!==self ? [] : canAnswer
-      ? [...game.responseOptions(g),'pass'].map(kind=>({kind}))
-      : game.turnOptions(g),
+    pending:response ? {source:rel(g.pending.source),tile:g.pending.tile,sinceVersion:g.pending.sinceVersion} : null,
+    options:recording ? [] : response ? [...response.options,'pass'].map(kind=>({kind}))
+      : acting===self ? game.turnOptions(g) : [],
     submitted:g.phase==='exchange' && !!room.picks[self],
     exchangeSelection:!recording && room.pickIndices?.[self] && (g.phase==='exchange' || room.eventNumber===1)
       ? {indices:room.pickIndices[self],tiles:room.picks[self]} : null,
@@ -265,6 +264,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     if (self<0) fail('请先加入房间',403)
     const g = r.game
+    if (g?.pending) g.pending.sinceVersion ??= row.version
     const leaveLocked = !!g && !matchFinished(r) && r.people.filter(Boolean).length >= 2
     if (action==='mjemote') {
       if (!g || g.round!==body.round || g.phase==='ended') fail('这一局已结束',409)
@@ -348,8 +348,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       step(r,now,()=>game.rollKokushi(g))
       changed = true
     } else if (action==='mjturn' || action==='mjrespond') {
-      if (!g || body.version!==row.version) fail('牌桌已更新',409)
-      if (game.actor(g)!==self) fail('还没轮到你',403)
+      const responding = action==='mjrespond'
+      const response = responding && g && game.activeResponses(g).find(entry=>entry.seat===self)
+      // Only concurrent win votes for this very offer may cross a room version change.
+      const sameWinOffer = response && response.options.includes('win') && Number.isSafeInteger(body.version) &&
+        body.version>=g.pending.sinceVersion && body.version<row.version
+      if (!g || (body.version!==row.version && !sameWinOffer)) fail('牌桌已更新',409)
+      if (responding ? !response : game.actor(g)!==self) fail('还没轮到你',403)
       if (action==='mjturn' && g.phase!=='turn' || action==='mjrespond' && !['response','rob'].includes(g.phase)) fail('牌桌已更新',409)
       const kind = body.kind, index = body.index
       let tile = body.tile
@@ -363,16 +368,17 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         if (kind==='win' && body.manualKokushiRoll!==true) {
           g.autoRollSeats = [...(g.autoRollSeats || []), self]
         }
-        step(r,now,()=>action==='mjrespond' ? game.respond(g,kind) : game.takeTurn(g,{kind,tile}),self,index)
+        step(r,now,()=>action==='mjrespond' ? game.respond(g,kind,self) : game.takeTurn(g,{kind,tile}),self,index)
       } catch (error) { fail(error.message) }
       changed = true
     } else if (!creating && !['mjjoin','mjstate','mjcurrent'].includes(action)) fail('没有这个操作',404)
     if (action==='mjstate' && g && now>=r.due) {
       const actor = game.actor(g)
-      const obsoleteResponse=(g.phase==='response' || g.phase==='rob') && !game.responseOptions(g).length
+      const autoResponse=game.activeResponses(g).find(entry=>!r.people[entry.seat] || !entry.options.length)
       const automaticRoll = g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
-      if (automaticRoll || (actor!==null && (!r.people[actor] || obsoleteResponse))) {
-        step(r,now,()=>game.autoStep(g))
+      const completedResponse = g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
+      if (automaticRoll || completedResponse || autoResponse || (actor!==null && !r.people[actor])) {
+        step(r,now,()=>game.autoStep(g,autoResponse?.seat ?? actor))
         changed = true
       } else if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
         const index = g.players[g.turn].hand.length-1
@@ -382,6 +388,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     if (changed) {
       row.version++
+      if (g?.pending) g.pending.sinceVersion ??= row.version
       watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
       if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
         record(r,id,row.version,now)

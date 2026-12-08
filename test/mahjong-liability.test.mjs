@@ -12,7 +12,7 @@ function board() {
   return g
 }
 function answer(g,seat,kind) {
-  while(g.pending) game.respond(g,game.actor(g)===seat ? kind : 'pass')
+  while(g.pending) game.respond(g,game.actor(g)===seat && game.responseOptions(g).includes(kind) ? kind : 'pass')
 }
 function fourth(g,kind,high) {
   const p=g.players[0]

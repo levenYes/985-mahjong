@@ -1036,7 +1036,7 @@ test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指
       const board=ui.draw(), rack=ui.find(board,'class','hand')
       const body=ui.find(rack,'class','ceramic-standing')
       const painted=tile.endsWith('m') || ['9s','9p','white'].includes(tile)
-      assert.equal(body.attr.src,'/mahjong/assets/hand/'+(painted?tile:'blank')+'.png')
+      assert.equal(body.attr.src,tile==='9m'?'/assets/hand/9m.png':'/mahjong/assets/hand/'+(painted?tile:'blank')+'.png')
       assert.equal(readFileSync(new URL(body.attr.src.slice(1),mini)).subarray(0,8).toString('hex'),'89504e470d0a1a0a')
       assert.ok(ui.find(rack,'class','standing-base'),tile)
       assert.ok(ui.find(rack,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
@@ -1057,7 +1057,8 @@ test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身�
   const face=(node,code=tile)=>{
     assert.ok(node)
     assert.ok(ui.find(node,'src','/mahjong/assets/tiles/'+code+'.png'))
-    assert.ok(ui.find(node,'src','/mahjong/assets/hand/'+(['5p','8s'].includes(code)?'blank':code)+'.png'))
+    const body=code==='9m'?'/assets/hand/9m.png':'/mahjong/assets/hand/'+(['5p','8s'].includes(code)?'blank':code)+'.png'
+    assert.ok(ui.find(node,'src',body))
   }
   for(const [seat,code] of [['nine','9m'],['eight','8s'],['five','5p']])
     face(lobby.find(lobby.draw(),'class','display-tile tile-'+seat),code)

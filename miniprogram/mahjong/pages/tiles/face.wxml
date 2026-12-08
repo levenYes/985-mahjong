@@ -9,7 +9,7 @@
   <view class="standing-base"></view>
   <image wx:if="{{!handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/blank.png" mode="scaleToFill"/>
   <image class="standing-symbol {{handArt.isDot(tile) ? 'standing-dot' : ''}}" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
-  <image wx:if="{{handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/{{tile}}.png" mode="scaleToFill"/>
+  <image wx:if="{{handArt.painted(tile)}}" class="ceramic-standing" src="{{tile === '9m' ? '/assets/hand/9m.png' : '/mahjong/assets/hand/' + tile + '.png'}}" mode="scaleToFill"/>
 </template>
 <template name="tile-face">
   <view class="tile-art" aria-label="{{label}}"><template is="standing-face" data="{{tile:tile}}"/></view>

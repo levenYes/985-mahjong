@@ -20,7 +20,7 @@ button::after {border:0}
 .practiceCopy {display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .practiceTitle {font:700 34px/1.13 "Songti SC","STSong",serif;letter-spacing:.035em}
 .practiceLink {font-size:13px;color:#e1d9b7}
-.practiceMark {display:flex;align-items:center;justify-content:center;width:46px;height:62px;transform:rotate(12deg);border-radius:7px;background:linear-gradient(150deg,#fffbed,#e8dfc0);box-shadow:inset 1px 1px #fffdf3,1px 3px #c6b99a,2px 6px #6b8c70,4px 9px 0 #3b654f,7px 14px 12px #0b2d2ba6;color:#9f372b;font:700 37px/1 "Songti SC",serif}
+.practiceMark { flex:none; width:46px; height:62px; transform:rotate(12deg); border-radius:8% / 6%; box-shadow:2px 4px 0 #365d48,4px 8px 8px #0b2d2b77; }
 .home-wechat .open {line-height:46px;border-radius:10px;border:1px solid #aeb9a7;color:#254e3e;background:#faf7eb;font-size:16px}
 .home.home-wechat .homeFoot {position:static;box-sizing:border-box;width:100%;max-width:500px;margin-top:18px;padding:0;background:transparent;justify-content:space-between}
 .home.home-wechat .homeFoot button {color:#47644e;font-size:14px}

@@ -285,6 +285,9 @@ button.drawer-row {
   --tile-w:5.75em; --tile-h:6.25em;
   right:calc(50% - 12.6em); bottom:calc(100% - var(--dial-y,40.4%) + 11.8em);
 }
+.felt:not(.table-ended):not(.far-melds) .river-2:not(.river-deep) {
+  --tile-w:6.85em; --tile-h:7.5em;
+}
 /* Fit a full three-row river between the wall and its usual edge beside the dial. */
 .far-melds:not(.table-ended) .river-2.river-deep {
   --tile-h: min(6.25em,calc((44vh - 11.8em - var(--meld-wall-top) - var(--meld-wall-height) - .28em - 5px) / 3));

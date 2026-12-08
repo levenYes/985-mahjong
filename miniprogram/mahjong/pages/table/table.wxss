@@ -13,14 +13,15 @@ page {
   --far-meld-width: min(2.25vw,4.6vh);
   --menu-top: max(6px, 1.8vh, env(safe-area-inset-top));
   --menu-size: clamp(36px, 10vh, 48px);
-  --side-edge:1vw;
+  --side-edge:4px;
+  --side-inset-trim:min(3.5vh,14px);
   --safe-left: max(4.5vw, env(safe-area-inset-left));
   --safe-right: max(2vw, env(safe-area-inset-right));
   background: #211916;
 }
 /* Some landscape WebViews report zero safe insets on notched phones. */
 @media (min-aspect-ratio:2/1) {
-  .felt { --side-edge:4.2vw; }
+  .felt { --side-edge:clamp(32px,3.95vw,38px); }
 }
 /* Project every object on the felt from the same viewpoint. HUD, sheets and
    the upright foreground hand keep their usual screen-space touch targets. */
@@ -101,11 +102,11 @@ button.drawer-row {
 .indicator .single { background: linear-gradient(#efeede 12%,#4c995a 18%,#216938); border-radius: 3px; }
 .seat { position: absolute; display: flex; flex-direction: column; align-items: center; z-index: 2; }
 .seat-0 { left:var(--safe-left); }
-.seat-3 { left:max(var(--side-edge),env(safe-area-inset-left)); align-items:flex-start; }
+.seat-3 { left:max(var(--side-edge),calc(env(safe-area-inset-left) - var(--side-inset-trim))); align-items:flex-start; }
 .seat-0 { bottom: calc(var(--hand-zone) + 4px); }
 .seat-2 { top: 2vh; left: 74%; }
 .seat-1, .seat-3 { top: 43%; transform: translateY(-50%); }
-.seat-1 { right:max(var(--side-edge),env(safe-area-inset-right)); align-items:flex-end; }
+.seat-1 { right:max(var(--side-edge),calc(env(safe-area-inset-right) - var(--side-inset-trim))); align-items:flex-end; }
 .avatar {
   position: relative; box-sizing: border-box; width: clamp(29px,10vh,62px); height: clamp(29px,10vh,62px);
   background: #253e38; border-radius: 4px;
@@ -1138,11 +1139,8 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 
 .discard-flash { animation:discard-fallback .1s step-end both; }
 @keyframes discard-fallback { from { opacity:0; } to { opacity:1; } }
-/* Above the central cutout at settlement, the avatar edges may extend
-   outward by less than half an avatar. Its center stays in the safe area. */
-.table-ended .seat-1,.table-ended .seat-3 { top:31%; --edge-room:min(4vh,18px); }
-.table-ended .seat-1 { right:max(var(--side-edge),calc(env(safe-area-inset-right) - var(--edge-room))); }
-.table-ended .seat-3 { left:max(var(--side-edge),calc(env(safe-area-inset-left) - var(--edge-room))); }
+/* Settlement places the portraits higher, leaving more room toward the edge. */
+.table-ended .seat-1,.table-ended .seat-3 { top:31%; --side-inset-trim:min(7vh,28px); }
 .table-ended .seat-2 { left:auto; right:calc(var(--rack-right) + 5.5vh + .75vw); width:min(var(--score-width),8vw); }
 .table-ended .rack-2.revealed-rack { left:48%; }
 /* Put readiness below the score, clear of the round counter and exposed hands. */

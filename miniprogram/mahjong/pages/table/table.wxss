@@ -98,6 +98,12 @@ button.drawer-row {
 .wind { position: absolute; bottom: -2px; right: -4px; padding: 0 3px; border-radius: 3px; background: #efd49a; color: #533718; font: bold 10px serif; }
 .seat-id { display: flex; gap: 4px; align-items: baseline; margin-top: 3px; padding: 1px 5px 2px; border-radius: 3px; color: #f9e7b1; background: #092f2ed9; font-size: 10px; }
 .points { font-family: Georgia,serif; color: #ffda78; font-size: 12px; }
+.seat-progress {
+  align-self:center; margin-top:2px; padding:1px 5px; border-radius:4px; white-space:nowrap;
+  font:600 clamp(10px,2.8vh,14px)/1.25 sans-serif; color:#ffdfae; background:#553b28;
+}
+.progress-chosen,.progress-ready,.progress-auto { color:#d9ffdf; background:#215841; }
+.score-info .seat-progress { align-self:flex-start; }
 .seat-identity { display:flex; align-items:center; gap:4px; }
 .seat-1 .seat-identity { flex-direction:row-reverse; }
 .riichi-marker {

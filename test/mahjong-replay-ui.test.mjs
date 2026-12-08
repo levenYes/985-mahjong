@@ -425,7 +425,7 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
   const ready=(await me.page.call('mjready',{id})).room
   const {room}=await me.page.call('mjstart',{id,version:ready.version})
   const ended={...room,host:false,replayAvailable:true,selfNextReady:false,nextReadyCount:2,
-    game:{...room.game,phase:'ended',actor:null}}
+    game:{...room.game,phase:'ended',actor:null,players:room.game.players.map((p,i)=>({...p,progress:i===1||i===3?'ready':'unready'}))}}
   const routes=[]
   const table=mounted('table',{},{navigateTo:({url})=>routes.push(url)}),{page}=table
   page.onLoad({id})
@@ -436,6 +436,11 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
     page.setData({sheet})
     const surface=table.find(table.draw(),'class',sheet?'result-footer':'actions end-actions')
     assert.ok(!table.find(table.draw(),'bindtap','openReplay'))
+    const statusSurface=sheet?table.find(table.draw(),'class','scoreboard'):table.draw()
+    for(let seat=0;seat<4;seat++) {
+      const label=room.game.names[seat]+'，'+(seat%2?'已就绪':'未就绪')
+      assert.ok(table.find(statusSurface,'ariaLabel',label),label)
+    }
     const next=table.find(surface,'bindtap','next')
     assert.equal(next.tag,'wx-button')
     assert.equal(next.attr.ariaLabel,'下一局，已有 2 人就绪')
@@ -473,6 +478,9 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
   page.accept({...room,game:{...room.game,round:2}})
   assert.ok(table.find(table.draw(),'class','hand'))
   assert.equal(page.data.phase,'exchange')
+  for(let i=0;i<4;i++) {
+    assert.ok(table.find(table.draw(),'ariaLabel',room.game.names[i]+'，'+(i?'自动换牌':'未选好')))
+  }
   const final={...ended,game:{...ended.game,round:8,matchFinished:true}}
   page.accept(final)
   page.setData({sheet:'result'})

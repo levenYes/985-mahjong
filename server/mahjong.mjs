@@ -73,6 +73,12 @@ function board(room, self, recording = false) {
   const g = room.game, acting = game.actor(g)
   const rel = i => i === null ? null : (i + 4 - self) % 4
   const order = seats.map(i => (self + i) % 4)
+  let progress
+  if (g.phase==='exchange') {
+    progress=room.people.map((person,i)=>!person ? 'auto' : room.picks[i] ? 'chosen' : 'choosing')
+  } else if (g.phase==='ended' && !matchFinished(room)) {
+    progress=nextReadySeats(room).map(ready=>ready ? 'ready' : 'unready')
+  }
   const canAnswer = acting === self && (g.phase === 'response' || g.phase === 'rob')
   return {
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
@@ -90,7 +96,7 @@ function board(room, self, recording = false) {
     names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
     players:order.map(i => {
       const p = g.players[i]
-      return {handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
+      return {...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
         ...(p.honorLiability ? {honorLiability:{...p.honorLiability,payer:rel(p.honorLiability.payer)}} : {}),
         score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}

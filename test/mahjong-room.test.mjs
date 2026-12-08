@@ -53,12 +53,23 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
     assert.ok(!('wall' in g) && !('receivedBySeat' in g))
     assert.ok(g.players.slice(1).every(p=>!('hand' in p) && p.handCount>=13))
   }
-  await Promise.all(views.map((r,i)=>call(i,'mjexchange',{id,round:1,indices:indices(r.game.players[0].hand)})))
+  const submit=(r,i)=>call(i,'mjexchange',{id,round:1,indices:indices(r.game.players[0].hand)})
+  await submit(views[0],0)
+  for(let i=1;i<humans;i++) {
+    const other=(await current(i)).game
+    assert.equal(other.exchangeSelection,null)
+    assert.deepEqual(other.players.map(p=>p.progress),other.players.map((_,rel)=>{
+      const seat=(other.viewSeat+rel)%4
+      return seat===0?'chosen':seat<humans?'choosing':'auto'
+    }))
+  }
+  await Promise.all(views.slice(1).map((r,i)=>submit(r,i+1)))
   await h.restart()
   const samePhone=h.device(clients[0].storage)
   await samePhone.boot()
   assert.equal((await samePhone.page.call('mjcurrent')).room.id,id)
   const own=await current(0)
+  assert.ok(own.game.players.every(p=>p.progress===undefined))
   assert.equal(own.game.marks.length,3)
   assert.equal(own.game.received.length,3)
   assert.ok(!own.game.names.some(n=>!n))
@@ -115,6 +126,8 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
         assert.equal((await current(1)).selfNextReady,false)
         await Promise.all(Array.from({length:humans-2},(_,i)=>confirm(i+1)))
         const waiting=await current(humans-1)
+        assert.deepEqual(waiting.game.players.map(p=>p.progress),waiting.game.players.map((_,rel)=>
+          waiting.nextReadySeats[(waiting.game.viewSeat+rel)%4]?'ready':'unready'))
         assert.equal(waiting.game.round,1)
         assert.equal(waiting.nextReadyCount,3)
         assert.equal(waiting.nextReadySeats[waiting.seats.findIndex(s=>s.self)],false)

@@ -21,6 +21,7 @@ const labels = {
   pon: '碰',
   pass: '过',
 }
+const progressLabels = {choosing:'未选好', chosen:'已选好', auto:'自动换牌', unready:'未就绪', ready:'已就绪'}
 const clock = require('../../exchange-clock')
 const {buildMotion} = require('./exchange-motion')
 const winds = ['东', '南', '西', '北']
@@ -777,6 +778,8 @@ Page({
     const players = g.players.map((player, i) => ({
       earlierMatches: selectedRiverTile ? player.river.slice(0,-18).filter(tile=>tile===selectedRiverTile).length : 0,
       seat: i,
+      progress: !this.replayRound && progressLabels[player.progress] || '',
+      progressKind: player.progress || '',
       warning: activeMeldWarning(g, i),
       honorPayer: assignedHonorPayer(g, i),
       name: g.names[i],

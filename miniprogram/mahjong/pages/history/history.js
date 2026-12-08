@@ -2,10 +2,11 @@ const api = require('../../room')
 
 const ranges = [
   {key:'all', label:'全部'}, {key:'today', label:'今天'},
-  {key:'week', label:'近7天'}, {key:'month', label:'近30天'}, {key:'custom', label:'自选日期'}
+  {key:'week', label:'近7天'}, {key:'month', label:'近30天'}, {key:'custom', label:'自选时间'}
 ]
+const pad = n => String(n).padStart(2, '0')
+const clockKey = date => pad(date.getHours()) + ':' + pad(date.getMinutes())
 function dateKey(date) {
-  const pad = n => String(n).padStart(2, '0')
   return date.getFullYear() + '-' + pad(date.getMonth()+1) + '-' + pad(date.getDate())
 }
 function daysBack(date, days) {
@@ -15,9 +16,7 @@ function daysBack(date, days) {
 }
 function timeLabel(timestamp) {
   const date = new Date(timestamp)
-  const pad = n => String(n).padStart(2, '0')
-  return date.getFullYear() + '/' + pad(date.getMonth()+1) + '/' + pad(date.getDate()) +
-    ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes())
+  return dateKey(date).replace(/-/g,'/') + ' ' + clockKey(date)
 }
 const scoreLabel = score => (score > 0 ? '+' : '') + score + ' 分'
 
@@ -57,22 +56,22 @@ Page({
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
     finally { this.setData({loading:false}) }
   },
-  applyRange(range, dates = {}) {
+  applyRange(range, custom = this.customRange) {
     const now = new Date(), today = dateKey(now)
-    let start = '', end = ''
+    let start = '', end = '', startTime = '00:00', endTime = '23:59'
     if (range === 'custom') {
-      start = dates.start || this.customStart || daysBack(now, 6)
-      end = dates.end || this.customEnd || today
-      this.customStart = start
-      this.customEnd = end
+      this.customRange = custom || {start:daysBack(now,6), end:today, startTime, endTime}
+      ;({start,end,startTime,endTime} = this.customRange)
     } else if (range !== 'all') {
       start = daysBack(now, {today:0, week:6, month:29}[range])
       end = today
     }
+    const first = start + ' ' + startTime, last = end + ' ' + endTime
     const rows = (this.matches || []).filter(row => {
       if (!start) return true
-      const day = dateKey(new Date(row.finished))
-      return day >= start && day <= end
+      const date = new Date(row.finished)
+      const minute = dateKey(date) + ' ' + clockKey(date)
+      return minute >= first && minute <= last
     })
     let gained = 0, lost = 0, wins = 0, losses = 0, rounds = 0
     for (const row of rows) {
@@ -80,19 +79,24 @@ Page({
       if (row.total > 0) { gained += row.total; wins++ }
       if (row.total < 0) { lost += row.total; losses++ }
     }
-    this.setData({range, start, end, today, items:entries(rows,false),
+    this.setData({range, start, end, startTime, endTime, today, items:entries(rows,false),
       net:scoreLabel(gained + lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:rows.length-wins-losses, rounds})
   },
   selectRange(e) { this.applyRange(e.currentTarget.dataset.range) },
   changeDate(e) {
-    const {start,end} = this.data
-    const date = e.detail.value
-    if (e.currentTarget.dataset.edge === 'start') {
-      this.applyRange('custom', {start:date, end:date > end ? date : end})
-    } else {
-      this.applyRange('custom', {start:date < start ? date : start, end:date})
+    const edge = e.currentTarget.dataset.edge
+    const range = {...this.customRange, [edge]:e.detail.value}
+    if (range.start + ' ' + range.startTime > range.end + ' ' + range.endTime) {
+      if (edge === 'start' || edge === 'startTime') {
+        range.end = range.start
+        range.endTime = range.startTime
+      } else {
+        range.start = range.end
+        range.startTime = range.endTime
+      }
     }
+    this.applyRange('custom',range)
   },
   selectMatch(e) {
     wx.navigateTo({url:'/mahjong/pages/history/history?id='+e.currentTarget.dataset.id})

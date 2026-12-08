@@ -13,7 +13,7 @@
         <text class="label">我的净得失分</text><text class="total">{{net}}</text>
         <text class="score-detail">赢分 {{gained}} · 输分 {{lost}}</text>
         <text class="score-detail">{{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text>
-        <text class="finished">按每场最近结算日期统计</text>
+        <text class="finished">按每场最近结算时间统计</text>
       </view>
       <view wx:else class="cover-tiles" aria-hidden="true">
         <view class="illustration-tile tile-a"><template is="tile-face" data="{{tile:'9m'}}"/></view>
@@ -26,14 +26,20 @@
       <view wx:if="{{!matchId && !loading && !error}}" class="filters">
         <view class="presets"><button wx:for="{{ranges}}" wx:key="key" class="preset {{range===item.key?'selected':''}}" data-range="{{item.key}}" bindtap="selectRange" aria-label="{{item.label}}{{range===item.key?'，已选择':''}}">{{item.label}}</button></view>
         <view wx:if="{{range==='custom'}}" class="dates">
-          <picker mode="date" value="{{start}}" end="{{today}}" data-edge="start" bindchange="changeDate" aria-label="开始日期"><view class="date">{{start}} ▾</view></picker>
+          <view class="endpoint">
+            <picker mode="date" value="{{start}}" end="{{today}}" data-edge="start" bindchange="changeDate" aria-label="开始日期"><view class="date">{{start}} ▾</view></picker>
+            <picker mode="time" value="{{startTime}}" data-edge="startTime" bindchange="changeDate" aria-label="开始时分"><view class="date">{{startTime}} ▾</view></picker>
+          </view>
           <text>至</text>
-          <picker mode="date" value="{{end}}" end="{{today}}" data-edge="end" bindchange="changeDate" aria-label="结束日期"><view class="date">{{end}} ▾</view></picker>
+          <view class="endpoint">
+            <picker mode="date" value="{{end}}" end="{{today}}" data-edge="end" bindchange="changeDate" aria-label="结束日期"><view class="date">{{end}} ▾</view></picker>
+            <picker mode="time" value="{{endTime}}" data-edge="endTime" bindchange="changeDate" aria-label="结束时分"><view class="date">{{endTime}} ▾</view></picker>
+          </view>
         </view>
       </view>
       <view wx:if="{{loading}}" class="state"><view class="spinner"></view><text>正在读取牌谱…</text></view>
       <view wx:elif="{{error}}" class="state"><text>{{error}}</text><button class="retry" bindtap="load">重新读取</button></view>
-      <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='all'?'历史牌局':'符合日期的场次'}}</text><text class="hint">{{!matchId && range!=='all'?'可切换日期范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
+      <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='all'?'历史牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='all'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
       <scroll-view wx:else scroll-y class="entries">
         <text wx:if="{{matchId && partial}}" class="partial">早期部分牌局未保留回放</text>
         <block wx:for="{{items}}" wx:key="entryKey">

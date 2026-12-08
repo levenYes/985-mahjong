@@ -1261,3 +1261,31 @@ test('观战首次断网后自动重查，离开页面停止重试，也可手�
   assert.ok(!find(draw(),'bindtap','refresh'))
   page.onUnload()
 })
+
+test('自选时间跨午夜，包含结束分钟的最后一毫秒，切换快捷范围后保留选择', {skip:!existsSync(compiler)},async ()=>{
+  const timestamps=[[1,23,58,59],[1,23,59,0],[2,0,0,59],[2,0,1,0]]
+  const items=timestamps.map(([day,hour,minute,second],index)=>({
+    id:String(index),names:['我','同桌'],round:1,total:index+1,
+    finished:new Date(2020,0,day,hour,minute,second,second===59?999:0).getTime()
+  }))
+  const h=mounted('history',{call:async()=>({items})},{})
+  await h.page.onLoad({})
+  const range=key=>h.use('selectRange',{match:{'data-range':key}})
+  const pick=(edge,value)=>h.use('changeDate',{event:'bindchange',value,match:{'data-edge':edge}})
+  await range('custom')
+  await pick('start','2020-01-01')
+  await pick('end','2020-01-02')
+  await pick('startTime','23:59')
+  await pick('endTime','00:00')
+  assert.deepEqual(Array.from(h.page.data.items,row=>row.id),['1','2'])
+  assert.equal(h.page.data.net,'+5 分')
+  await range('all')
+  assert.equal(h.page.data.items.length,4)
+  await range('custom')
+  assert.deepEqual([h.page.data.startTime,h.page.data.endTime],['23:59','00:00'])
+  await pick('start','2020-01-02')
+  assert.deepEqual([h.page.data.end,h.page.data.endTime],['2020-01-02','23:59'])
+  await pick('endTime','00:00')
+  assert.equal(h.page.data.startTime,'00:00')
+  assert.equal(h.page.data.net,'+3 分')
+})

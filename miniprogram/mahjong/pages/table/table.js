@@ -101,6 +101,21 @@ function replayLandmarks(frames) {
   return marks
 }
 
+function kokushiRollView(g) {
+  const roll = g.kokushiRoll
+  if (!roll) return null
+  const name = g.names[roll.seat]
+  if (!roll.dice) return {name, seat:roll.seat}
+  const [red, white] = roll.dice
+  const high = Math.max(red, white)
+  return {
+    name, seat:roll.seat,
+    dice:roll.dice.map((value,i)=>({color:i===0?'red':'white', label:i===0?'红骰':'白骰', value, keep:value===high})),
+    choice:red===white ? '同点，取一次' : red>white ? '取红骰' : '取白骰',
+    high, fan:13+high,
+  }
+}
+
 function winningGroups(win) {
   const group = (label, cards) => ({ label, cards: tiles(cards) })
   if (win.result.shape === 'kokushi') return [group('国士无双', win.concealed)]
@@ -558,6 +573,9 @@ Page({
     if ((g.phase==='turn' && g.actor===0) || g.phase==='ended' ||
         previous?.players[0].hand[this.inspectedIndex]!==g.players[0].hand[this.inspectedIndex]) this.inspectedIndex=-1
     this.g=g
+    if (g.kokushiRoll && previous?.phase !== 'kokushiRoll') this.setData({sheet:''})
+    if (g.kokushiRoll?.dice && previous?.eventNumber !== g.eventNumber && this.active && this.data.sound)
+      this.playDice(0)
     this.syncTurnClock(room.turnRemainingMs)
     const baseline = this.needRiichiBaseline ? null : previous
     if (this.active && !this.watchMode) {
@@ -833,6 +851,7 @@ Page({
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
     if (phase === 'ended')
       hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : '牌山摸尽，庄家连庄'
+    else if (g.kokushiRoll) hint = g.names[g.kokushiRoll.seat] + '国士无双'
     else if (awaitingResponse && !own) hint = '等待响应'
     else if (own && awaitingResponse)
       hint =
@@ -900,6 +919,7 @@ Page({
         }),
       } : null,
       phase,
+      kokushiRoll:kokushiRollView(g),
       own,
       submitted:g.submitted,
       players,
@@ -973,6 +993,9 @@ Page({
         title: g.names[r.seat] + (r.source === null ? '自摸' : '胡牌'),
         tile: r.tile,
         fan: r.result.totalFan,
+        kokushiDetail:r.kokushiDice ? '红骰 ' + r.kokushiDice[0] + ' 点、白骰 ' + r.kokushiDice[1] +
+          ' 点，' + (r.kokushiDice[0]===r.kokushiDice[1] ? '同点取一次' : '取较大值') +
+          '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
         delta: r.result.totalIncome,
         paymentLabel: winPaymentLabel(r,g.names),
         tileName: tileLabel(r.tile),
@@ -1187,6 +1210,9 @@ Page({
     } else return
     this.render()
   },
+  rollKokushi() {
+    if (this.g?.kokushiRoll && this.g.actor === 0 && !this.g.kokushiRoll.dice) return this.send('mjkokushiroll',{})
+  },
   confirmExchange() {
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
     return this.send('mjexchange',{indices:this.picks.slice()})
@@ -1202,7 +1228,7 @@ Page({
       return this.render()
     }
     return this.send(this.g.phase==='turn' ? 'mjturn' : 'mjrespond',
-      {kind:option.kind,...(option.tile ? {tile:option.tile} : {})})
+      {kind:option.kind,...(option.kind==='win' ? {manualKokushiRoll:true} : {}),...(option.tile ? {tile:option.tile} : {})})
   },
   openReplay() {
     if (this.replayRound || !this.data.canReplayRound) return

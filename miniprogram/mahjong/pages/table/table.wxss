@@ -1378,3 +1378,25 @@ button.ready-number {display:flex;align-items:baseline;gap:6px;padding:0;margin:
 .ready-error {color:#ffd0ac;}
 button.ready-action {margin:0;padding:0 20px;min-width:clamp(115px,19vw,210px);border-radius:8px;line-height:clamp(35px,10vh,52px);background:#ecd49e;color:#234537;font-size:clamp(15px,4.2vh,20px);font-weight:650;}
 button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
+
+.kokushi-panel {
+  --edge:clamp(32px,10vh,60px); --delay:0ms; position:absolute; z-index:35;
+  top:44%; left:50%; transform:translate(-50%,-50%); box-sizing:border-box;
+  width:clamp(235px,42vw,390px); padding:2.4vh 2vw; border:1px solid #d9b67e;
+  border-radius:14px; background:#103936; color:#fff5dc; text-align:center;
+  box-shadow:0 8px 32px #001e19b3; display:flex; align-items:center; flex-direction:column;
+}
+.kokushi-title {font-size:clamp(20px,6vh,35px);color:#ffdf95;font-weight:700;letter-spacing:.12em}
+.kokushi-owner,.kokushi-instruction,.kokushi-wait {font-size:clamp(12px,3.2vh,17px);line-height:1.55}
+.kokushi-owner {color:#e4cfaa}
+.kokushi-instruction {margin:2vh 0}
+.kokushi-button {background:#f6d489;color:#30291a;font-weight:700;line-height:2.1;padding:0 1.7em;border-radius:20px;font-size:clamp(15px,4vh,22px)}
+.kokushi-pair {display:flex;gap:4vw;margin:2vh 0 1.6vh}
+.kokushi-slot,.kokushi-equation {display:flex;align-items:center;justify-content:center}
+.kokushi-slot {flex-direction:column;gap:1vh}
+.kokushi-label,.kokushi-equation {animation:kokushi-readout .18s ease-out 1.4s both}
+.kokushi-label {padding:2px .6em;border-radius:20px;color:#e9eee8;font-size:clamp(13px,3.6vh,19px)}
+.kokushi-kept {background:#f8d582;color:#292412;font-weight:700}
+.kokushi-equation {gap:.75em;color:#ffdf95;font-weight:700;font-size:clamp(16px,4.6vh,25px)}
+.kokushi-equation text:first-child {font-size:.75em}
+@keyframes kokushi-readout {from {opacity:0;transform:translateY(3px)} to {opacity:1;transform:translateY(0)}}

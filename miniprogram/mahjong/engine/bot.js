@@ -161,7 +161,7 @@ function evaluator(g, seen, dora) {
       function fan(winMethod) {
         const r = scoreWinningHand({
           ...input,
-          context: { winMethod, redDie: g.dice[0], whiteDie: g.dice[1] },
+          context: { winMethod },
         })
         return r.legal ? r.totalFan : 0
       }

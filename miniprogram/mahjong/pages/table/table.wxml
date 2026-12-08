@@ -350,6 +350,24 @@
           </view>
         </scroll-view>
       </view>
+      <view wx:if="{{kokushiRoll}}" class="kokushi-panel" catchtap="noop" aria-live="polite">
+        <text class="kokushi-title">国士无双</text>
+        <text class="kokushi-owner">{{kokushiRoll.name}} · 胡牌摇骰</text>
+        <block wx:if="{{kokushiRoll.dice}}">
+          <view class="kokushi-pair">
+            <view wx:for="{{kokushiRoll.dice}}" wx:key="color" class="kokushi-slot">
+              <view class="die-cast die-{{item.color}}"><view class="die-contact"></view><view class="die-bounce"><view class="die-window"><image class="die-strip" src="/mahjong/assets/dice/{{item.color}}-{{item.value}}.png" mode="scaleToFill"/></view></view></view>
+              <text class="kokushi-label {{item.keep?'kokushi-kept':''}}">{{item.label}} {{item.value}} 点</text>
+            </view>
+          </view>
+          <view class="kokushi-equation"><text>{{kokushiRoll.choice}}</text><text>13 + {{kokushiRoll.high}} = {{kokushiRoll.fan}} 番</text></view>
+        </block>
+        <block wx:else>
+          <text class="kokushi-instruction">摇两颗骰子，取较大点数加到 13 番</text>
+          <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
+          <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
+        </block>
+      </view>
       <view class="replay-controls" wx:if="{{replayMode}}">
         <text class="replay-caption">{{replayCaption}}</text>
         <button class="replay-jump" bindtap="jumpReplay" data-delta="-1" disabled="{{!canJumpBack}}" aria-label="上一个关键动作">‹ 关键</button>
@@ -479,6 +497,7 @@
             <view class="group-cards"><view class="face result-face" wx:for="{{group.cards}}" wx:key="key"><image src="/mahjong/assets/tiles/{{item.tile}}.png" aria-label="{{item.label}}"/><text wx:if="{{win.dora[item.tile]}}" class="dora-badge">宝</text></view></view><text>{{group.label}}</text>
           </view>
         </view>
+        <view class="fan-line" wx:if="{{win.kokushiDetail}}"><text>国士摇骰</text><view>{{win.kokushiDetail}}</view></view>
         <view class="fan-line"><text>胡牌资格</text><view><text wx:for="{{win.qualifications}}" wx:key="code">{{item.label}} {{item.fan}}番　</text></view></view>
         <view class="fan-line" wx:if="{{win.hasBonuses}}"><text>加番</text><view><text wx:for="{{win.bonuses}}" wx:key="code">{{item.label}} {{item.fan}}番　</text></view></view>
         <view class="fan-line"><text>宝牌指示</text><view>{{win.indicatorText}}</view></view>
@@ -515,6 +534,7 @@
         <view class="rule"><text>包牌</text>手剩四张，别人供你碰或明杠成第四副，按当时已翻的宝牌计算，剩一张单听的牌型满六番，他包你之后的自摸。抢杠胡由被抢杠的人包。别人点明杠后你补牌自摸，由点杠的人包；中途连续暗杠或加杠再补牌自摸，也由最初点杠的人包。</view>
         <view class="rule"><text>四喜、三元包牌</text>已碰或明杠两种风牌，谁供第三种风牌让你碰或明杠，你之后自摸大四喜或小四喜，就由他包三份。中发白同理，供第三种的人包你自摸大三元。碰后加杠仍算原来那一组，暗杠不计入这三组。与第四副满六番或杠爆同时成立，优先由供第三种的人包。</view>
         <view class="rule"><text>包牌收付</text>包牌人付胡家三份。每张庄码另外结算：中包牌人，他再付胡家三份；中胡家，他付码主三份；中其他人，他付胡家一份。若包牌人听国士无双，胡分和这笔包牌码都免付。已成杠的杠账和相应的码另算。</view>
+        <view class="rule"><text>国士无双</text>胡牌后由胡家重摇红、白两颗骰子，取较大点数加到 13 番。同点只加一次。多家胡国士时各自摇骰。</view>
         <view class="rule"><text>国士听牌免付</text>国士无双单听或十三面听时，自己放炮或别人自摸，自己的胡牌分免付，其他人照原份额结算。庄码跟实际收付，独立码分和杠账照算。</view>
         <view class="rule"><text>四暗刻（大富豪）</text>四组刻子均未碰、未明杠或加杠，计 10 番。暗杠可算一组。吃胡补成第四刻或将牌都算，门清和对对胡不再另计。</view>
         <view class="rule"><text>下一局谁坐庄</text>一人胡牌，由胡牌的人坐庄。双响时，有庄家胡就连庄，两位胡家都是闲家则由放炮者坐庄。三响或流局，原庄家连庄。</view>

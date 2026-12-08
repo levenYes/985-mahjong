@@ -155,7 +155,7 @@ function exchangeAll(g, chosen) {
   g.event = { seat: g.dealer, text: '换牌完成' }
 }
 
-function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length) {
+function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length, kokushiDice) {
   const p = g.players[seat]
   const self = source === null
   return scoreWinningHand({
@@ -167,8 +167,7 @@ function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length)
       winMethod: self ? 'tsumo' : 'ron',
       riichiDiscarder: !self && g.players[source].riichi,
       kanDiscard: !self && g.phase === 'response' && g.rinshan,
-      redDie: g.dice[0],
-      whiteDie: g.dice[1],
+      ...(kokushiDice ? { redDie: kokushiDice[0], whiteDie: kokushiDice[1] } : {}),
       riichi: p.riichi,
       firstRon: !self && p.riichi && p.sinceRiichi === 0,
       firstTsumo: self && p.riichi && p.sinceRiichi === 1,
@@ -240,7 +239,7 @@ function canRiichiAfter(g, tile) {
       melds,
       winTile,
       doraIndicators: g.indicators,
-      context: { winMethod, riichi: true, redDie: g.dice[0], whiteDie: g.dice[1] },
+      context: { winMethod, riichi: true },
     }).legal)
   })
 }
@@ -352,7 +351,7 @@ function recordFourthSetLiability(g, player, payer) {
   const hand = scoreWinningHand({
     concealedTiles: [wait, wait], melds: player.melds, winTile: wait,
     doraIndicators: g.indicators,
-    context: {winMethod: 'tsumo', redDie: g.dice[0], whiteDie: g.dice[1]},
+    context: {winMethod: 'tsumo'},
   })
   if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer
 }
@@ -376,7 +375,40 @@ function winLiability(g, player, source, result) {
   return null
 }
 
-function settle(g, winners, source, tile) {
+function declareWins(g, winners, source, tile) {
+  const rolls = []
+  for (const seat of winners) {
+    const { hand, melds } = g.players[seat]
+    const complete = source === null ? hand : hand.concat(tile)
+    if (!melds.length && isKokushi(countsFromTiles(complete))) rolls.push({seat, dice:null})
+  }
+  if (!rolls.length) return settle(g, winners, source, tile)
+  g.kokushi = {winners, source, tile, winPhase:g.phase, rolls, index:0}
+  g.phase = 'kokushiRoll'
+  g.event = {seat:rolls[0].seat, text:'国士无双，等待摇骰'}
+}
+
+function rollKokushi(g) {
+  if (g.phase !== 'kokushiRoll' || actor(g) === null) throw Error('当前不能摇骰子')
+  const roll = g.kokushi.rolls[g.kokushi.index]
+  roll.dice = [die(), die()]
+  g.event = {seat:roll.seat, text:'国士无双，摇得 ' + roll.dice.join('、') + ' 点'}
+}
+
+function advanceKokushi(g) {
+  if (g.phase !== 'kokushiRoll' || actor(g) !== null) throw Error('尚无待结算的骰点')
+  const pending = g.kokushi
+  pending.index++
+  if (pending.index < pending.rolls.length) {
+    g.event = {seat:pending.rolls[pending.index].seat, text:'国士无双，等待摇骰'}
+    return
+  }
+  g.phase = pending.winPhase
+  delete g.kokushi
+  settle(g, pending.winners, pending.source, pending.tile, pending.rolls)
+}
+
+function settle(g, winners, source, tile, rolls = []) {
   const self = source === null
   const wallAfterDraw = g.wall.length
   const winPayments = []
@@ -386,7 +418,8 @@ function settle(g, winners, source, tile) {
     const extraCount = Number(p.riichi) + Number(extraForTable || (!self && g.players[source].riichi))
     const available = Math.min(extraCount, g.wall.length)
     const extra = g.wall.splice(g.wall.length - available, available).reverse()
-    const result = score(g, seat, tile, source, extra, wallAfterDraw)
+    const dice = rolls.find(roll => roll.seat === seat)?.dice
+    const result = score(g, seat, tile, source, extra, wallAfterDraw, dice)
     if (!result.legal) throw Error('胡牌资格无效')
     const liability = winLiability(g, p, source, result)
     const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer)
@@ -401,7 +434,7 @@ function settle(g, winners, source, tile) {
     winPayments.push(bill)
     pay(g, {...bill, amount})
     const concealed = sorted(self ? p.hand : p.hand.concat(tile))
-    g.results.push({ seat, source, tile, concealed, extra, result, ...(liability ? {liability} : {}), payers: bill.payers })
+    g.results.push({ seat, source, tile, concealed, extra, result, ...(dice ? {kokushiDice:dice} : {}), ...(liability ? {liability} : {}), payers: bill.payers })
   }
   settleDealerMa(g, winPayments)
   g.nextDealer = dealerAfterRound(g)
@@ -450,7 +483,7 @@ function takeTurn(g, action) {
     !turnOptions(g).some((o) => o.kind === kind && o.tile === tile)
   )
     throw Error('当前不可执行该操作')
-  if (kind === 'win') return settle(g, [seat], null, g.drawn)
+  if (kind === 'win') return declareWins(g, [seat], null, g.drawn)
   if (kind === 'addedKan' || kind === 'concealedKan') {
     g.phase = 'rob'
     return responses(g, seat, tile, kind)
@@ -510,7 +543,7 @@ function resolve(g) {
   if (winners.length) {
     if (kind !== 'discard')
       g.players[source].hand = without(g.players[source].hand, tile)
-    settle(g, winners, source, tile)
+    declareWins(g, winners, source, tile)
   } else if (kind === 'discard') {
     // Everyone observed this discard survive. Track it only while the same
     // hand and dora indicators remain in play, including across room restarts.
@@ -576,12 +609,17 @@ function resolve(g) {
   g.pending = null
 }
 function actor(g) {
+  if (g.phase === 'kokushiRoll') {
+    const roll = g.kokushi.rolls[g.kokushi.index]
+    return roll.dice ? null : roll.seat
+  }
   if (g.phase === 'turn') return g.turn
   if (g.phase === 'response' || g.phase === 'rob')
     return g.pending.seats[g.pending.answers.length].seat
   return null
 }
 function autoStep(g) {
+  if (g.phase === 'kokushiRoll') return actor(g) === null ? advanceKokushi(g) : rollKokushi(g)
   const seat = actor(g)
   if (seat === null) return
   const responding = g.phase !== 'turn'
@@ -603,6 +641,8 @@ module.exports = {
   respond,
   actor,
   autoStep,
+  rollKokushi,
+  advanceKokushi,
   names,
   sorted,
 }

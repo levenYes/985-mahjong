@@ -12,7 +12,7 @@ const { calculateShanten, clearShantenCache, kokushiShanten } = require('./shant
 const { decomposeStandard, isKokushi, isSevenPairs } = require('./decompose')
 
 const { forEachMaTransfer } = require('./ma-payments')
-const { chooseAction } = require('./bot')
+const { chooseAction, exchangeValue } = require('./bot')
 
 const minWallForRiichiOrPon = 5
 const minWallForKan = 3
@@ -108,16 +108,31 @@ function validExchange(tiles) {
   )
 }
 function suggestExchange(hand) {
-  const groups = ['m', 'p', 's'].map((s) =>
-    hand.filter((t) => t.length === 2 && t[1] === s),
-  )
-  groups.push(hand.filter((t) => isTerminalOrHonorIndex(tileIndex(t))))
-  return groups
-    .filter((g) => g.length >= 3)
-    .sort((a, b) => a.length - b.length)[0]
-    .slice()
-    .sort((a, b) => count(hand, a) - count(hand, b))
-    .slice(0, 3)
+  const tiles = sorted(hand)
+  const seen = countsFromTiles(tiles)
+  const kept = seen.slice()
+  let best, bestValue = -Infinity
+  // Skip duplicate physical copies at each depth. Equal scores keep the first
+  // combination in tile order so the answer is independent of hand order.
+  for (let a = 0; a < tiles.length - 2; a++) {
+    if (a && tiles[a] === tiles[a - 1]) continue
+    for (let b = a + 1; b < tiles.length - 1; b++) {
+      if (b > a + 1 && tiles[b] === tiles[b - 1]) continue
+      for (let c = b + 1; c < tiles.length; c++) {
+        if (c > b + 1 && tiles[c] === tiles[c - 1]) continue
+        const picks = [tiles[a], tiles[b], tiles[c]]
+        if (!validExchange(picks)) continue
+        for (const tile of picks) kept[tileIndex(tile)]--
+        const value = exchangeValue(kept, seen)
+        for (const tile of picks) kept[tileIndex(tile)]++
+        if (value > bestValue) {
+          bestValue = value
+          best = picks
+        }
+      }
+    }
+  }
+  return best
 }
 function exchange(g, picks) {
   return exchangeAll(g, g.players.map((p, i) => i === 0 ? picks : suggestExchange(p.hand)))

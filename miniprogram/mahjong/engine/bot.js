@@ -9,7 +9,7 @@ const {
   tilesFromCounts,
 } = require('./tiles')
 const { calculateShanten } = require('./shanten')
-const { routeDistance } = require('./routes')
+const { routeDistance, straightCoverage } = require('./routes')
 const { discardDanger } = require('./bot-defense')
 const { scoreWinningHand } = require('./scoring')
 
@@ -450,4 +450,14 @@ function chooseAction(g, seat, options, responding) {
   return { kind: best.kind, ...(best.tile ? { tile: best.tile } : {}) }
 }
 
-module.exports = { chooseAction }
+// The first indicator is revealed after the exchange. Only this seat's
+// original hand is known, including the three copies it is giving away.
+const noDora = Array(34).fill(0)
+function exchangeValue(kept, seen) {
+  const generic = calculateShanten(kept)
+  const qualifying = routeDistance(kept, 0, 0, seen, 0, generic)
+  const straight = Math.max(0, straightCoverage(kept) - 6)
+  return shapeValue(kept, [], generic, noDora) - 32 * qualifying + 4 * straight ** 2
+}
+
+module.exports = { chooseAction, exchangeValue }

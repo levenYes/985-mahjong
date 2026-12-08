@@ -1045,7 +1045,10 @@ var require_routes = __commonJS({
       }
       return Math.max(generic, best);
     }
-    module.exports = { routeDistance };
+    function straightCoverage(counts) {
+      return Math.max(...straights.map((pattern) => pattern.reduce((n, tile) => n + Number(counts[tile] > 0), 0)));
+    }
+    module.exports = { routeDistance, straightCoverage };
   }
 });
 
@@ -1278,7 +1281,7 @@ var require_bot = __commonJS({
       tilesFromCounts
     } = require_tiles();
     var { calculateShanten } = require_shanten();
-    var { routeDistance } = require_routes();
+    var { routeDistance, straightCoverage } = require_routes();
     var { discardDanger } = require_bot_defense();
     var { scoreWinningHand } = require_scoring();
     function completions(counts, fixed, missing) {
@@ -1636,7 +1639,14 @@ var require_bot = __commonJS({
       }
       return { kind: best.kind, ...best.tile ? { tile: best.tile } : {} };
     }
-    module.exports = { chooseAction };
+    var noDora = Array(34).fill(0);
+    function exchangeValue(kept, seen) {
+      const generic = calculateShanten(kept);
+      const qualifying = routeDistance(kept, 0, 0, seen, 0, generic);
+      const straight = Math.max(0, straightCoverage(kept) - 6);
+      return shapeValue(kept, [], generic, noDora) - 32 * qualifying + 4 * straight ** 2;
+    }
+    module.exports = { chooseAction, exchangeValue };
   }
 });
 
@@ -1656,7 +1666,7 @@ var require_table = __commonJS({
     var { calculateShanten, clearShantenCache, kokushiShanten } = require_shanten();
     var { decomposeStandard, isKokushi, isSevenPairs } = require_decompose();
     var { forEachMaTransfer } = require_ma_payments();
-    var { chooseAction } = require_bot();
+    var { chooseAction, exchangeValue } = require_bot();
     var minWallForRiichiOrPon = 5;
     var minWallForKan = 3;
     var SEATS = [0, 1, 2, 3];
@@ -1740,11 +1750,29 @@ var require_table = __commonJS({
       ));
     }
     function suggestExchange(hand) {
-      const groups = ["m", "p", "s"].map(
-        (s) => hand.filter((t) => t.length === 2 && t[1] === s)
-      );
-      groups.push(hand.filter((t) => isTerminalOrHonorIndex(tileIndex(t))));
-      return groups.filter((g) => g.length >= 3).sort((a, b) => a.length - b.length)[0].slice().sort((a, b) => count(hand, a) - count(hand, b)).slice(0, 3);
+      const tiles = sorted(hand);
+      const seen = countsFromTiles(tiles);
+      const kept = seen.slice();
+      let best, bestValue = -Infinity;
+      for (let a = 0; a < tiles.length - 2; a++) {
+        if (a && tiles[a] === tiles[a - 1]) continue;
+        for (let b = a + 1; b < tiles.length - 1; b++) {
+          if (b > a + 1 && tiles[b] === tiles[b - 1]) continue;
+          for (let c = b + 1; c < tiles.length; c++) {
+            if (c > b + 1 && tiles[c] === tiles[c - 1]) continue;
+            const picks = [tiles[a], tiles[b], tiles[c]];
+            if (!validExchange(picks)) continue;
+            for (const tile of picks) kept[tileIndex(tile)]--;
+            const value = exchangeValue(kept, seen);
+            for (const tile of picks) kept[tileIndex(tile)]++;
+            if (value > bestValue) {
+              bestValue = value;
+              best = picks;
+            }
+          }
+        }
+      }
+      return best;
     }
     function exchange(g, picks) {
       return exchangeAll(g, g.players.map((p, i) => i === 0 ? picks : suggestExchange(p.hand)));

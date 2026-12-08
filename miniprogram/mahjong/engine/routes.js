@@ -57,4 +57,11 @@ function routeDistance(counts, fixed, meldSuitMask, seen, doraCount, generic) {
   return Math.max(generic, best)
 }
 
-module.exports = { routeDistance }
+// At the exchange, three tiles arrive together. Among similarly advanced
+// hands, keep a near-complete three-suit sequence or full straight intact.
+function straightCoverage(counts) {
+  return Math.max(...straights.map(pattern =>
+    pattern.reduce((n, tile) => n + Number(counts[tile] > 0), 0)))
+}
+
+module.exports = { routeDistance, straightCoverage }

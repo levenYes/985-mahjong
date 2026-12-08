@@ -348,14 +348,18 @@ function settleDealerMa(g, winPayments) {
 }
 
 // After the fourth called set, the remaining singleton is the pair wait.
-function recordFourthSetLiability(g, player, payer) {
-  const [wait] = player.hand
+function qualifiesFourthSet(handTiles, melds, indicators) {
+  if (handTiles.length !== 1 || melds.length !== 4) return false
+  const [wait] = handTiles
   const hand = scoreWinningHand({
-    concealedTiles: [wait, wait], melds: player.melds, winTile: wait,
-    doraIndicators: g.indicators,
+    concealedTiles: [wait, wait], melds, winTile: wait,
+    doraIndicators: indicators,
     context: {winMethod: 'tsumo'},
   })
-  if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer
+  return hand.legal && hand.totalFan >= 6
+}
+function recordFourthSetLiability(g, player, payer) {
+  if (qualifiesFourthSet(player.hand, player.melds, g.indicators)) player.fourthSetPayer = payer
 }
 
 function recordHonorCall(player, tile, payer) {
@@ -656,6 +660,7 @@ function autoStep(g, seat = actor(g)) {
   return responding ? respond(g, action.kind, seat) : takeTurn(g, action)
 }
 module.exports = {
+  qualifiesFourthSet,
   endDraw,
   newRound,
   exchange,

@@ -123,6 +123,7 @@ function board(room, self, recording = false) {
       const p = g.players[i]
       return {avatar:room.people[i]?.avatar || '',...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
+        ...(p.melds.length === 4 ? {fourthSetPayer:Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null} : {}),
         ...(p.honorLiability ? {honorLiability:{...p.honorLiability,payer:rel(p.honorLiability.payer)}} : {}),
         score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}
     }),
@@ -138,6 +139,41 @@ function board(room, self, recording = false) {
     results:g.results.map(r => ({...r,seat:rel(r.seat),source:rel(r.source),
       ...(r.liability ? {liability:{...r.liability,payer:rel(r.liability.payer)}} : {}),
       ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
+  }
+}
+// Old archives did not record this public relationship. Consult the caller's
+// contemporaneous private frame only for scoring; return only the relative payer.
+function restoreFourthSetPayers(frames, versions, readHand) {
+  const pending = new Map(), assigned = new Map()
+  for (let index = 1; index < frames.length; index++) {
+    const frame = frames[index], before = frames[index - 1]
+    const event = frame.event, seat = event.seat
+    const caller = frame.players[seat], previous = before.players[seat]
+    if (caller?.melds.length === 4 && caller.fourthSetPayer === undefined) {
+      const meld = caller.melds[3]
+      const discard = before.event
+      if (previous?.melds.length === 3 && ['pon','openKan'].includes(meld.kind) &&
+          discard.voice === meld.tile && discard.tile === meld.tile && discard.seat !== seat &&
+          event.tile === meld.tile && event.voice === (meld.kind === 'pon' ? 'pon' : 'kong')) {
+        if (meld.kind === 'pon') pending.set(seat, discard.seat)
+        else {
+          const hand = readHand(before, versions[index - 1], seat)
+          if (hand?.length === 4 && hand.filter(t => t === meld.tile).length === 3 &&
+              game.qualifiesFourthSet(hand.filter(t => t !== meld.tile), caller.melds, before.indicators))
+            assigned.set(seat, discard.seat)
+        }
+      }
+      if (pending.has(seat) && event.tile && event.voice === event.tile) {
+        const hand = readHand(frame, versions[index], seat)
+        if (hand && game.qualifiesFourthSet(hand, caller.melds, frame.indicators))
+          assigned.set(seat, pending.get(seat))
+        pending.delete(seat)
+      }
+    }
+    for (const [callerSeat, payer] of assigned) {
+      const player = frame.players[callerSeat]
+      if (player.fourthSetPayer === undefined) player.fourthSetPayer = payer
+    }
   }
 }
 export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
@@ -242,7 +278,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (typeof body.id!=='string' || !Number.isSafeInteger(body.round)) fail('回放不存在',404)
       if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL',me.id,body.id,body.round))
         fail('回放不存在',404)
-      const rows=all('SELECT frame FROM mahjong_frames WHERE room=? AND round=? AND person=? ORDER BY version',body.id,body.round,me.id)
+      const rows=all('SELECT version,frame FROM mahjong_frames WHERE room=? AND round=? AND person=? ORDER BY version',body.id,body.round,me.id)
       const frames = rows.map(row => JSON.parse(row.frame))
       // Older recordings have no declaration index. Recover it only from a recorded discard.
       // Earlier frames hid opposing concealed kongs. Their identities are recorded at settlement.
@@ -262,6 +298,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
           if (player.riichi) player.riichiRiverIndex = declared[i]
         }
       }
+      restoreFourthSetPayers(frames, rows.map(row => row.version), (frame, version, seat) => {
+        if (seat === 0) return frame.players[0].hand
+        const owner = (frame.viewSeat + seat) % 4
+        const row = one(`SELECT json_extract(frame,'$.players[0].hand') AS hand FROM mahjong_frames
+          WHERE room=? AND round=? AND version=? AND json_extract(frame,'$.viewSeat')=?`,
+          body.id, body.round, version, owner)
+        return row?.hand && JSON.parse(row.hand)
+      })
       return {frames}
     }
     const mine = one('SELECT room FROM mahjong_members WHERE person=?',me.id)?.room

@@ -6,7 +6,7 @@ const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
-const {newMeldWarnings, activeMeldWarning, assignedHonorPayer} = require('./meld-warnings')
+const {newMeldWarnings, activeMeldWarning, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
 const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
@@ -898,6 +898,7 @@ Page({
       progressKind: player.progress || '',
       warning: activeMeldWarning(g, i),
       honorPayer: assignedHonorPayer(g, i),
+      fourthPayer: assignedFourthPayer(g, i),
       name: g.names[i],
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
@@ -980,7 +981,7 @@ Page({
       handDora: seatDora[0],
       readyHint,
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
-      ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer ? {sheet:''} : {}),
+      ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer && !players[this.data.riskSeat]?.fourthPayer ? {sheet:''} : {}),
       round: g.round,
       roundLimit:g.roundLimit || 0,
       minDealerMa:g.minDealerMa ?? legacyMinDealerMa,
@@ -1426,7 +1427,7 @@ Page({
   openMeldRisk(e) {
     const seat = Number(e.currentTarget.dataset.seat)
     const player = this.data.players[seat]
-    if (!player?.warning && !player?.honorPayer) return
+    if (!player?.warning && !player?.honorPayer && !player?.fourthPayer) return
     if (this.replayRound) this.pauseReplay()
     this.setData({sheet:'meldRisk', riskSeat:seat})
   },

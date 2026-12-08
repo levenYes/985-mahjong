@@ -79,4 +79,16 @@ function assignedHonorPayer(game, seat) {
   return {label, text}
 }
 
-module.exports = {newMeldWarnings, activeMeldWarning, assignedHonorPayer}
+function assignedFourthPayer(game, seat) {
+  const win = game.results.find(result => result.seat === seat && result.liability?.reason === 'fourthSet')
+  const payer = game.players[seat].fourthSetPayer ?? win?.liability.payer
+  if (!Number.isInteger(payer) || payer === seat || !game.names[payer]) return null
+  const supplier = game.names[payer], caller = game.names[seat]
+  const label = supplier + '已包' + caller
+  const detail = game.phase === 'ended'
+    ? (win ? (win.payers.length ? supplier + '已付三份' : '本局免付') : '本局未触发包付')
+    : caller + '自摸，' + supplier + '付三份'
+  return {label, detail}
+}
+
+module.exports = {newMeldWarnings, activeMeldWarning, assignedHonorPayer, assignedFourthPayer}

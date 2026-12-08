@@ -154,6 +154,9 @@ button.drawer-row {
 .risk-badge::after { content:""; position:absolute; inset:-2px -3px -5px; }
 .payer-badge { border-color:#ffb795; background:#752f24; color:#fff0d9; max-width:14vw; }
 .payer-badge > text { white-space:normal; overflow-wrap:anywhere; line-height:1.2; text-align:center; }
+.fourth-payer { flex-direction:column; align-items:flex-start; gap:1px; max-width:18vw; padding:2px 5px; border-color:#e2b269; }
+.fourth-payer > text { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.fourth-payer .payer-detail { font-size:clamp(9px,2.5vh,12px); font-weight:500; }
 .risk-symbol { color:#ffd47b; }
 .sheet.risk-sheet { width:min(78vw,405px); border-top:3px solid #bd8739; }
 .risk-sheet .rule > text { color:#704817; }

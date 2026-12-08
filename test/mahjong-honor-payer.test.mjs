@@ -55,3 +55,53 @@ test('第三种三元牌和风牌的供牌人随房间持久化，四家各自�
   assert.equal(warnings.assignedHonorPayer((await state(1)).game,0).label,supplier+'包三元')
 
 })
+test('第四副成立后才向四席点名，历史回放按当步还原且不透露对手单听', async t => {
+  let filename
+  const table = await localTable(t, file => { filename = file })
+  const devices = Array.from({length:4}, () => table.device())
+  await Promise.all(devices.map(d => d.boot()))
+  const call = (seat, action, body) => devices[seat].page.call(action, body)
+  const {room:{id, number}} = await call(0,'mjcreate',{})
+  for (let i=1;i<4;i++) await call(i,'mjjoin',{number})
+  for (let i=0;i<4;i++) await call(i,'mjready',{id})
+  const state = async i => (await call(i,'mjcurrent',{})).room
+  await call(0,'mjstart',{id,version:(await state(0)).version})
+  const db = new DatabaseSync(filename)
+  t.after(()=>db.close())
+  const room = JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(id).data)
+  const g = room.game
+  Object.assign(g,{phase:'turn',turn:1,drawn:'8m',indicators:['white','green','1s'],discards:12})
+  g.players[0].hand=['7m','8m','8m','east']
+  g.players[0].melds=[{kind:'addedKan',tile:'north'},{kind:'pon',tile:'3m'},{kind:'openKan',tile:'south'}]
+  g.players[1].hand=['5s','8m']
+  g.players[1].riichi=true
+  g.players[2].hand=['3s']
+  g.players[3].hand=['9s']
+  db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(room),id)
+  async function act(i, action, kind, tile) {
+    const r=await state(i)
+    await call(i,action,{id,version:r.version,kind,tile,index:tile && r.game.players[0].hand.indexOf(tile)})
+  }
+  await act(1,'mjturn','discard','8m')
+  await act(0,'mjrespond','pon')
+  assert.equal(warnings.assignedFourthPayer((await state(0)).game,0),null)
+  await act(0,'mjturn','discard','7m')
+  for (let i=0;i<4;i++){
+    const {game}=await state(i), caller=(4-i)%4, payer=(5-i)%4
+    assert.equal(game.players[caller].fourthSetPayer,payer)
+    assert.equal(warnings.assignedFourthPayer(game,caller).label,game.names[payer]+'已包'+game.names[caller])
+    if (i) assert.equal(game.players[caller].hand,undefined)
+  }
+  // Emulate old, settled archives without the new public field.
+  db.prepare(`UPDATE mahjong_frames SET frame=json_remove(frame,
+    '$.players[0].fourthSetPayer','$.players[1].fourthSetPayer','$.players[2].fourthSetPayer','$.players[3].fourthSetPayer')
+    WHERE room=?`).run(id)
+  db.prepare('UPDATE mahjong_frames SET finished=1 WHERE room=? AND version=(SELECT MAX(version) FROM mahjong_frames WHERE room=?)').run(id,id)
+  for (let i=0;i<4;i++){
+    const {frames}=await call(i,'mjreplay',{id,round:1})
+    const caller=(4-i)%4, payer=(5-i)%4
+    assert.equal(warnings.assignedFourthPayer(frames.at(-2),caller),null)
+    assert.equal(frames.at(-1).players[caller].fourthSetPayer,payer)
+    if (i) assert.equal(frames.at(-1).players[caller].hand,undefined)
+  }
+})

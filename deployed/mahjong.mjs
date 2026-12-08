@@ -1991,16 +1991,20 @@ var require_table = __commonJS({
       });
       g.dealerMa = { cards, delta, kongDelta, fresh };
     }
-    function recordFourthSetLiability(g, player, payer) {
-      const [wait] = player.hand;
+    function qualifiesFourthSet(handTiles, melds, indicators) {
+      if (handTiles.length !== 1 || melds.length !== 4) return false;
+      const [wait] = handTiles;
       const hand = scoreWinningHand({
         concealedTiles: [wait, wait],
-        melds: player.melds,
+        melds,
         winTile: wait,
-        doraIndicators: g.indicators,
+        doraIndicators: indicators,
         context: { winMethod: "tsumo" }
       });
-      if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer;
+      return hand.legal && hand.totalFan >= 6;
+    }
+    function recordFourthSetLiability(g, player, payer) {
+      if (qualifiesFourthSet(player.hand, player.melds, g.indicators)) player.fourthSetPayer = payer;
     }
     function recordHonorCall(player, tile, payer) {
       const family = windTiles.includes(tile) ? windTiles : dragonTiles.includes(tile) ? dragonTiles : null;
@@ -2264,6 +2268,7 @@ var require_table = __commonJS({
       return responding ? respond(g, action.kind, seat) : takeTurn(g, action);
     }
     module.exports = {
+      qualifiesFourthSet,
       endDraw,
       newRound,
       exchange,
@@ -2646,6 +2651,7 @@ function board(room, self, recording = false) {
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
+        ...p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
         ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
         score: p.score,
         river: p.river,
@@ -2670,6 +2676,36 @@ function board(room, self, recording = false) {
       ...r.payers ? { payers: r.payers.map(rel) } : {}
     }))
   };
+}
+function restoreFourthSetPayers(frames, versions, readHand) {
+  const pending = /* @__PURE__ */ new Map(), assigned = /* @__PURE__ */ new Map();
+  for (let index = 1; index < frames.length; index++) {
+    const frame = frames[index], before = frames[index - 1];
+    const event = frame.event, seat = event.seat;
+    const caller = frame.players[seat], previous = before.players[seat];
+    if (caller?.melds.length === 4 && caller.fourthSetPayer === void 0) {
+      const meld = caller.melds[3];
+      const discard = before.event;
+      if (previous?.melds.length === 3 && ["pon", "openKan"].includes(meld.kind) && discard.voice === meld.tile && discard.tile === meld.tile && discard.seat !== seat && event.tile === meld.tile && event.voice === (meld.kind === "pon" ? "pon" : "kong")) {
+        if (meld.kind === "pon") pending.set(seat, discard.seat);
+        else {
+          const hand = readHand(before, versions[index - 1], seat);
+          if (hand?.length === 4 && hand.filter((t) => t === meld.tile).length === 3 && import_table2.default.qualifiesFourthSet(hand.filter((t) => t !== meld.tile), caller.melds, before.indicators))
+            assigned.set(seat, discard.seat);
+        }
+      }
+      if (pending.has(seat) && event.tile && event.voice === event.tile) {
+        const hand = readHand(frame, versions[index], seat);
+        if (hand && import_table2.default.qualifiesFourthSet(hand, caller.melds, frame.indicators))
+          assigned.set(seat, pending.get(seat));
+        pending.delete(seat);
+      }
+    }
+    for (const [callerSeat, payer] of assigned) {
+      const player = frame.players[callerSeat];
+      if (player.fourthSetPayer === void 0) player.fourthSetPayer = payer;
+    }
+  }
 }
 function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
@@ -2779,7 +2815,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       if (typeof body.id !== "string" || !Number.isSafeInteger(body.round)) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
       if (!one("SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL", me.id, body.id, body.round))
         fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
-      const rows = all("SELECT frame FROM mahjong_frames WHERE room=? AND round=? AND person=? ORDER BY version", body.id, body.round, me.id);
+      const rows = all("SELECT version,frame FROM mahjong_frames WHERE room=? AND round=? AND person=? ORDER BY version", body.id, body.round, me.id);
       const frames = rows.map((row2) => JSON.parse(row2.frame));
       const finalPlayers = frames.at(-1)?.players;
       const declared = seats.map(() => null);
@@ -2796,6 +2832,19 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
           if (player.riichi) player.riichiRiverIndex = declared[i];
         }
       }
+      restoreFourthSetPayers(frames, rows.map((row2) => row2.version), (frame, version, seat) => {
+        if (seat === 0) return frame.players[0].hand;
+        const owner = (frame.viewSeat + seat) % 4;
+        const row2 = one(
+          `SELECT json_extract(frame,'$.players[0].hand') AS hand FROM mahjong_frames
+          WHERE room=? AND round=? AND version=? AND json_extract(frame,'$.viewSeat')=?`,
+          body.id,
+          body.round,
+          version,
+          owner
+        );
+        return row2?.hand && JSON.parse(row2.hand);
+      });
       return { frames };
     }
     const mine = one("SELECT room FROM mahjong_members WHERE person=?", me.id)?.room;

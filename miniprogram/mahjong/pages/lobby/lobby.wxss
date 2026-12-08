@@ -19,3 +19,8 @@
 .join-area input {margin:1.6vh 0 2vh;width:100%;}
 .pg .room-number {display:block;margin:1vh 0 4vh;font:600 clamp(36px,12vh,65px)/1 Georgia,serif;color:#294e3d;}
 .pg button.leave {margin:8px auto 0;padding:4px 10px;font-size:13px;background:transparent;color:#725746;}
+.lobby-loading { padding:clamp(18px,6vh,35px) 0; color:#345544; font-size:16px; }
+.lobby-track { margin-top:14px; height:3px; overflow:hidden; border-radius:2px; background:#d4ddcb; }
+.lobby-track view { width:32%; height:100%; background:#6f896b; animation:lobby-search 1.6s ease-in-out infinite alternate; }
+@keyframes lobby-search { from {transform:translateX(0);} to {transform:translateX(212%);} }
+@media (prefers-reduced-motion:reduce) { .lobby-track view {animation:none;} }

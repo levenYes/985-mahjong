@@ -37,10 +37,32 @@
     <text>下一局</text><text class="next-round-count">{{nextReadyCount}}/4 就绪</text>
   </button>
 </template>
+<template name="loading-table">
+  <view class="table-intro">
+    <image class="intro-cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
+    <view class="intro-layout">
+      <view class="intro-copy">
+        <view class="intro-brand" aria-label="985麻将"><text class="intro-number">985</text><text class="intro-name">麻将</text></view>
+        <view class="intro-status" aria-live="polite"><view wx:if="{{moving}}" class="intro-light" aria-hidden="true"></view><text>{{message}}</text></view>
+      </view>
+      <view class="intro-hand" aria-hidden="true">
+        <view class="intro-orbit"></view>
+        <image class="intro-tile intro-nine" src="/mahjong/assets/hand/9m.png" mode="scaleToFill"/>
+        <image class="intro-tile intro-eight" src="/mahjong/assets/hand/8m.png" mode="scaleToFill"/>
+        <image class="intro-tile intro-five" src="/mahjong/assets/hand/5m.png" mode="scaleToFill"/>
+      </view>
+    </view>
+    <view class="intro-actions">
+      <button wx:if="{{retry}}" class="intro-retry" bindtap="loadReplay">重试</button>
+      <button wx:if="{{spectating}}" bindtap="exitWatch">退出观战</button>
+      <button wx:else bindtap="returnToScore">返回</button>
+    </view>
+  </view>
+</template>
 <view class="room">
-  <view wx:if="{{watchMode && !watchVisible}}" class="watch-cover"><text>{{watchMessage || '正在连接观战牌桌…'}}</text><button class="secondary" bindtap="exitWatch">退出观战</button></view>
+  <template wx:if="{{watchMode && !watchVisible}}" is="loading-table" data="{{message:watchMessage || '正在连接观战牌桌…', moving:!watchMessage, spectating:true}}"/>
   <block wx:else>
-  <view wx:if="{{replayMode && !replayReady}}" class="shade"><view class="sheet"><view>{{syncError || '正在读取回放…'}}</view><view class="history-row"><view wx:if="{{syncError}}" bindtap="loadReplay">重试</view><view bindtap="returnToScore">返回</view></view></view></view>
+  <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
     <view style="--river-line:{{riverLineSize}}; {{endFieldStyle}}" class="felt {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
@@ -128,10 +150,7 @@
           <text class="wait-hint">{{syncError || ('已就绪 '+nextReadyCount+'/4')}}</text>
         </view>
       </block>
-      <view wx:elif="{{!phase && !replayMode}}" class="wait-center">
-        <text class="wait-hint">{{syncError || '正在进入牌桌…'}}</text>
-        <view class="tool" bindtap="returnToScore">返回</view>
-      </view>
+      <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
       <block wx:else>
       <view class="round-label">第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view class="table-counters">

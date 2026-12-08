@@ -34,7 +34,9 @@
             <view class="join-buttons"><button class="pg-primary" bindtap="join" disabled="{{busy || number.length!==2}}">加入房间</button><button class="pg-outline" bindtap="watch" disabled="{{busy || number.length!==2}}">申请观战</button></view>
           </view>
         </block>
-        <text wx:else class="pg-note">正在读取房间…</text>
+        <view wx:else class="lobby-loading" aria-live="polite">
+          <text>正在读取房间…</text><view class="lobby-track" aria-hidden="true"><view></view></view>
+        </view>
         <text wx:if="{{error}}" class="pg-error">{{error}}</text>
       </view>
     </view>

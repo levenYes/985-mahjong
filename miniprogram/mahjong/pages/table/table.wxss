@@ -9,6 +9,7 @@ page {
   --foot: calc(var(--controls-foot) + var(--ma-shelf-height, 0px));
   --standing-height: clamp(46px, 19.1vh, 119px);
   --hand-zone: calc(var(--foot) + var(--standing-height));
+  --far-meld-width: min(2.25vw,4.6vh);
   --menu-top: max(6px, 1.8vh, env(safe-area-inset-top));
   --menu-size: clamp(36px, 10vh, 48px);
   --safe-left: max(4.5vw, env(safe-area-inset-left));
@@ -226,6 +227,13 @@ button.drawer-row {
 .wall-row-0.near-rack .wall-stack { height:3.85vh; }
 .wall-row-2.near-rack { top:3.9%; }
 .wall-row-2.near-rack .wall-stack { height:4.3vh; }
+/* A kong extends a quarter tile below the far meld. Keep the wall below its raised edge. */
+.far-melds:not(.table-ended) {
+  --meld-wall-top: calc(.6vh + var(--far-meld-width) * 1.27 * 1.25 + 6px);
+  --meld-wall-height: 3.2vh;
+}
+.far-melds:not(.table-ended) .wall-row-2 { top: var(--meld-wall-top); }
+.far-melds:not(.table-ended) .wall-row-2 .wall-stack { height: var(--meld-wall-height); }
 .hub, .river { font-size: 1vh; }
 .hub { position: absolute; left:calc(50% + .9em); top:var(--dial-y,40.4%); transform:translate(-50%,-50%); width:26.5em; height:21.6em; filter: drop-shadow(0 3px 2px #033a36); }
 .hub-inner { position: absolute; inset: 32% 32% 35%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -264,6 +272,11 @@ button.drawer-row {
 .river-2 {
   --tile-w:5.75em; --tile-h:6.25em;
   right:calc(50% - 12.6em); bottom:calc(100% - var(--dial-y,40.4%) + 11.8em);
+}
+/* Fit a full three-row river between the wall and its usual edge beside the dial. */
+.far-melds:not(.table-ended) .river-2.river-deep {
+  --tile-h: min(6.25em,calc((40.4vh - 11.8em - var(--meld-wall-top) - var(--meld-wall-height) - .28em - 5px) / 3));
+  --tile-w: calc(var(--tile-h) * .92);
 }
 .river-2 .discard-art { transform:rotate(180deg); }
 .river-1,.river-3 {
@@ -356,7 +369,7 @@ button.drawer-row {
   margin-left: clamp(6px,1.4vw,20px); margin-bottom: .9vh;
 }
 .melds-2 {
-  --meld-w: min(2.25vw,4.6vh); --meld-h: calc(var(--meld-w) * 1.27);
+  --meld-w: var(--far-meld-width); --meld-h: calc(var(--meld-w) * 1.27);
   order: -1; margin-right: clamp(6px,1.25vw,18px); align-self: flex-start;
 }
 .melds-1, .melds-3 {

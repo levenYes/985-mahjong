@@ -878,6 +878,7 @@ button.wait-toggle {
   position:absolute; left:7%; top:18%; width:80%; height:73%; pointer-events:none;
   filter:drop-shadow(0 .5px .3px #fffdf8);
 }
+.standing-dot { top:20.3%; }
 .face,.table-piece:not(.covered),.arrival-face,.ma-face { background:linear-gradient(136deg,#fffef6 3%,#f7f3e5 55%,#e5e1ce 100%); }
 .face:not(.small),.table-piece:not(.covered) { border-radius:9% / 8%; box-shadow:inset 1px 1px 1px #fffefb,inset -1px -1px 1px #b1b7a3,0 1px #d6d6bf,0 2px #8c9c80,0 3px #295e49,0 4px 2px #12352d70; }
 .discard-art .standing-base,.discard-art .ceramic-standing { width:100%; }

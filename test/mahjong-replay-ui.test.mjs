@@ -620,11 +620,12 @@ test('四席牌河逢六换行，第十九张起保留所有早期弃牌且不�
     page.accept({...room,game:g})
     const felt=table.find(table.draw(),'class','frame').children[0]
     if(n===1) initialTableClass=felt.attr.class
-    assert.equal(felt.attr.class,initialTableClass,'第三排弃牌只调整牌河，不切换整桌布局')
+    if(n<=18)assert.equal(felt.attr.class,initialTableClass)
+    else assert.match(felt.attr.class,/wide-rivers/)
     // Measure from the anchored end on seats whose river grows up or to the left.
     const layout=page.data.players.map(p=>new Map(p.river.map(c=>[c.key,[
-      p.seat===2 ? c.row-p.riverGroups+3 : c.row,
-      p.seat===3 ? c.column-p.riverGroups+3 : c.column,
+      c.row,
+      p.seat===3 ? c.column-p.riverGroups+3 : p.seat===2 ? c.column-(p.riverBlocks-1)*7 : c.column,
     ]])))
     for(let i=0;i<4;i++){
       assert.equal(layout[i].size,n,'第 '+n+' 张落牌后应保留全部弃牌')
@@ -633,6 +634,7 @@ test('四席牌河逢六换行，第十九张起保留所有早期弃牌且不�
       for(const [key,cell] of layout[i]){
         if(prior[i]?.has(key))assert.deepEqual(cell,prior[i].get(key))
       }
+      if(n===19 && i===0)assert.deepEqual(Array.from(layout[i].get(18)),[1,8])
       if(n===1 || n===7)assert.deepEqual(Array.from(layout[i].get(n-1)),(n===1?start:next)[i])
     }
     assert.equal(page.data.players[3].river.at(-1).latest,true)

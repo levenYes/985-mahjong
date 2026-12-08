@@ -31,11 +31,13 @@ function signedScore(value) {
 function riverCell(seat, index, groups) {
   const group = Math.floor(index / 6)
   const slot = index % 6
+  // The end seats fill three rows of six, then start the next block alongside.
+  const block = Math.floor(group / 3)
   switch (seat) {
     case 1: return { row: 6 - slot, column: group + 1 }
-    case 2: return { row: groups - group, column: 6 - slot }
+    case 2: return { row: 3 - group % 3, column: (Math.ceil(groups / 3) - block) * 7 - 1 - slot }
     case 3: return { row: slot + 1, column: groups - group }
-    default: return { row: group + 1, column: slot + 1 }
+    default: return { row: group % 3 + 1, column: block * 7 + slot + 1 }
   }
 }
 function tiles(list) {
@@ -797,6 +799,7 @@ Page({
     const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / 6)))
     const players = g.players.map((player, i) => ({
       riverGroups: riverGroups[i],
+      riverBlocks: Math.ceil(riverGroups[i] / 3),
       seat: i,
       progress: !this.replayRound && progressLabels[player.progress] || '',
       progressKind: player.progress || '',
@@ -923,6 +926,7 @@ Page({
       players,
       activeSeat: publicSeat === null ? -1 : publicSeat,
       discardSeat,
+      wideRivers: riverGroups.some(groups => groups > 3),
       wallCount: Number.isInteger(g.wallCount) ? g.wallCount : null,
       wallRows,
       endFieldStyle: phase === 'ended' ? [0, 2].map(seat => {

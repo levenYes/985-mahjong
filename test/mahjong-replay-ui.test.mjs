@@ -523,6 +523,14 @@ test('轮内轮外点手牌均可查弃牌和碰牌，轮外查牌不会触发�
   g.players[3].river=['east']
   g.players[3].melds=[{kind:'pon',tile:'white'}]
   page.accept({...room,game:g})
+  const tree=table.draw()
+  for(const player of page.data.players){
+    const river=table.find(tree,'class','river river-'+player.seat+(player.river.length>2*page.data.riverLineSize?' river-deep':''))
+    assert.ok(river,'牌河已渲染')
+    assert.equal(table.find(river,'data-sheet','record'),undefined,'点牌河不能打开牌桌记录')
+    assert.equal(table.find(river,'bindtap','showSheet'),undefined)
+    assert.equal(table.find(river,'catchtap','showSheet'),undefined)
+  }
   const pick=index=>page.pick({currentTarget:{dataset:{index}}})
   function marked(node) {
     return Number((node?.attr?.class || '').split(' ').includes('river-match'))+

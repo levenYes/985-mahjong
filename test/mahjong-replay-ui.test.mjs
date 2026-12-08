@@ -941,10 +941,10 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   const rects=[{left:10,top:200},{left:450,top:100},{left:300,top:10},{left:10,top:100}]
     .map(point=>({...point,width:40,height:40}))
   const screens=devices.map(d=>{
-    const played=[]
+    const played=[], stored=new Map()
     const wx={createInnerAudioContext:()=>({
       onEnded(){},onError(){},destroy(){},play(){played.push(this.src)},
-    }), getStorageSync:()=>'', createSelectorQuery:()=>({
+    }), getStorageSync:key=>stored.get(key) || '', setStorageSync:(key,value)=>stored.set(key,value), createSelectorQuery:()=>({
       in(){return this},select(){return this},selectAll(){return this},
       boundingClientRect(cb){this.cb=cb;return this},exec(cb){this.cb?.(rects);cb?.([null,null])},
     })}
@@ -953,7 +953,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     screen.page.active=true
     screen.page.schedule=()=>{}
     t.after(()=>screen.page.onHide())
-    return {...screen,played}
+    return {...screen,played,stored}
   })
   const [a,b]=screens
   await Promise.all(screens.map(s=>s.page.refresh()))
@@ -1029,6 +1029,38 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     assert.ok(b.find(b.draw(),'class',decoration))
     assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
   }
+  // Guest mutes host while their expression is still on screen.
+  for (const {page} of screens) page.clearQuickPhrases()
+  await b.use('openEmotes',{match:{'data-seat':3}})
+  await b.use('togglePlayerMute')
+  assert.equal(b.page.data.emoteMuted,true)
+  assert.equal(b.page.data.emoteEffects.some(effect=>effect.sender===host.profile.id),false)
+  assert.equal(Array.from(b.page.socialAudio.values()).includes(host.profile.id),false)
+  assert.deepEqual(Array.from(b.stored.get('mahjong-muted-'+guest.profile.id)),[host.profile.id])
+  await b.use('closeSheet')
+  const before=b.played.length
+  for (const [kind,seat] of [['bomb',1],['inspect',0]]) {
+    h.advance(1600)
+    await a.use('openEmotes',{match:{'data-seat':seat}})
+    await a.use('sendEmote',{match:{'data-kind':kind}})
+    await b.page.refresh()
+  }
+  assert.equal(b.played.length,before)
+  assert.equal(b.page.data.quickBubble?.sender===host.profile.id,false)
+  assert.equal(a.page.data.quickBubble.sender,host.profile.id)
+  await b.use('openEmotes',{match:{'data-seat':3}})
+  await b.use('togglePlayerMute')
+  assert.equal(b.page.data.emoteMuted,false)
+  await b.use('closeSheet')
+  h.advance(1600)
+  await a.use('openEmotes',{match:{'data-seat':0}})
+  await a.use('sendEmote',{match:{'data-kind':'shine-shoes'}})
+  await b.page.refresh()
+  assert.equal(b.page.data.quickBubble.kind,'shine-shoes')
+  await b.use('openEmotes',{match:{'data-seat':3}})
+  await b.use('togglePlayerMute')
+  assert.equal(b.page.data.quickBubble,null)
+
 })
 
 test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指示牌使用相同的牌身和牌字', {skip:!existsSync(compiler)}, ()=>{

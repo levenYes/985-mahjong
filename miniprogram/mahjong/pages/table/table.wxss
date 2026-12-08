@@ -1513,3 +1513,5 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .intro-actions button::after { border:0; }
 .intro-actions button.intro-retry { color:#243e30; background:#ecd7a3; border-color:#ecd7a3; }
 @media (prefers-reduced-motion:reduce) { .intro-light { animation:none; } }
+
+.emote-sheet .player-mute { display:block; width:100%; margin:10px 0 0; padding:4px 8px; line-height:28px; font-size:13px; color:#553d29; background:#f0e5c9; border-radius:6px; }

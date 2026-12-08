@@ -373,7 +373,35 @@ Page({
     const target = Number(e.currentTarget.dataset.seat)
     if (!this.g?.names[target]) return
     this.setData({sheet:'emotes', emoteTab:target===0 ? 'phrases' : 'expressions', emoteTarget:target, emoteName:this.g.names[target],
+      emotePlayerId:target ? this.socialSeats?.[target] || '' : '',
+      emoteMuted:this.isMuted(this.socialSeats?.[target]),
       emoteOptions:target===0 ? expressions : interactions})
+  },
+  isMuted(playerId) {
+    return !!playerId && !!this.mutedPlayers?.has(playerId)
+  },
+  togglePlayerMute() {
+    const {sheet, emotePlayerId:id, emoteTarget:seat} = this.data
+    if (sheet!=='emotes' || !seat || !id || id!==this.socialSeats?.[seat] || !this.muteStorageKey) return
+    const muted = !this.isMuted(id)
+    const next = new Set(this.mutedPlayers)
+    if (muted) next.add(id)
+    else next.delete(id)
+    try { wx.setStorageSync(this.muteStorageKey,Array.from(next)) }
+    catch (_) { wx.showToast({title:'未能保存，请重试',icon:'none'}); return }
+    this.mutedPlayers = next
+    this.setData({emoteMuted:muted})
+    if (muted) {
+      this.stopSocialAudio(id)
+      this.setData({emoteEffects:this.data.emoteEffects.filter(effect=>effect.sender!==id)})
+      this.scheduleEmoteCleanup()
+      this.phraseQueue=(this.phraseQueue || []).filter(phrase=>phrase.sender!==id)
+      if (this.data.quickBubble?.sender===id) {
+        clearTimeout(this.phraseTimer)
+        this.setData({quickBubble:null})
+        this.nextQuickPhrase()
+      }
+    }
   },
   selectEmoteTab(e) {
     if (this.data.sheet==='emotes' && this.data.emoteTarget===0) this.setData({emoteTab:e.currentTarget.dataset.tab})
@@ -398,11 +426,13 @@ Page({
     if (!fresh.length || this.g.phase==='ended' || this.data.nextSeatWait) return
     const animated = []
     for (const event of fresh) {
+      const sender = this.socialSeats?.[event.from]
+      if (this.isMuted(sender)) continue
       const phrase = event.from===event.to && quickPhrases.find(item=>item.kind===event.kind)
       if (phrase) {
         if (!this.phraseQueue) this.phraseQueue=[]
-        this.phraseQueue.push({...phrase,seat:event.from,round:event.round,received:Date.now()})
-      } else animated.push(event)
+        this.phraseQueue.push({...phrase,sender,seat:event.from,round:event.round,received:Date.now()})
+      } else animated.push({...event,sender})
     }
     if (this.phraseQueue?.length && !this.phraseTimer) this.nextQuickPhrase()
     if (!animated.length) return
@@ -413,15 +443,15 @@ Page({
       for (const event of animated) {
         const option = (event.from===event.to ? expressions : interactions).find(o=>o.kind===event.kind)
         const from = rects[event.from], to = rects[event.to]
-        if (!option || !from || !to) continue
+        if (!option || !from || !to || this.isMuted(event.sender)) continue
         const duration=event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
-        effects.push({...option,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
+        effects.push({...option,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
           particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to)})
       }
       if (!effects.length) return
       this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
         if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
-        for (const effect of effects) this.playSocialAudio('/assets/emotes/'+effect.kind+'.mp3')
+        for (const effect of effects) this.playSocialAudio('/assets/emotes/'+effect.kind+'.mp3',effect.sender)
       })
       this.scheduleEmoteCleanup()
     }).exec()
@@ -447,7 +477,7 @@ Page({
     }
     this.setData({quickBubble:phrase},()=>{
       if (this.data.quickBubble?.kind===phrase.kind && this.data.quickBubble?.seat===phrase.seat)
-        this.playSocialAudio(phrase.recording || '/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3')
+        this.playSocialAudio(phrase.recording || '/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3',phrase.sender)
     })
     this.phraseTimer=setTimeout(()=>this.nextQuickPhrase(),3900)
   },
@@ -457,11 +487,11 @@ Page({
     this.phraseQueue=[]
     if (this.data.quickBubble) this.setData({quickBubble:null})
   },
-  playSocialAudio(src) {
-    if (!this.active || !this.data.sound || !this.data.effectsVolume) return
-    if (!this.socialAudio) this.socialAudio=new Set()
+  playSocialAudio(src, sender) {
+    if (!this.active || !this.data.sound || !this.data.effectsVolume || this.isMuted(sender)) return
+    if (!this.socialAudio) this.socialAudio=new Map()
     const audio=wx.createInnerAudioContext()
-    this.socialAudio.add(audio)
+    this.socialAudio.set(audio,sender)
     const finish=()=>{if (this.socialAudio.delete(audio)) audio.destroy()}
     audio.onEnded(finish)
     audio.onError(finish)
@@ -469,8 +499,9 @@ Page({
     audio.src=src
     audio.play()
   },
-  stopSocialAudio() {
-    for (const audio of this.socialAudio || []) {
+  stopSocialAudio(sender) {
+    for (const [audio, owner] of this.socialAudio || []) {
+      if (sender && owner!==sender) continue
       this.socialAudio.delete(audio)
       audio.destroy()
     }
@@ -514,6 +545,13 @@ Page({
     this.version=room.version
     const self=room.seats.findIndex(s=>s.self)
     this.viewSeat=self
+    this.socialSeats=room.seats.map((_,i)=>room.seats[(self+i)%4]?.playerId || '')
+    const owner=this.socialSeats[0]
+    if (owner && this.muteStorageKey!=='mahjong-muted-'+owner) {
+      this.muteStorageKey='mahjong-muted-'+owner
+      const stored=readSetting(this.muteStorageKey,[])
+      this.mutedPlayers=new Set(Array.isArray(stored) ? stored : [])
+    }
     this.setData({watchOwner:room.seats[self]?.name || ''})
     this.updateWatchInfo(room.watchInfo)
     this.seatSpeakers=room.seats.map((s,i)=>s.speaker || (i%2 ? 'dylan' : 'serena'))
@@ -1154,7 +1192,7 @@ Page({
     if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
     this.setData({[channel]:value})
     if (channel==='musicVolume') this.syncMusic()
-    else for (const audio of [this.audio,this.winShow?.audio,this.countAudio,this.diceAudio,...(this.socialAudio || [])]) {
+    else for (const audio of [this.audio,this.winShow?.audio,this.countAudio,this.diceAudio,...(this.socialAudio?.keys() || [])]) {
       if (audio) audio.volume=value/100
     }
     if (e.type==='change') {

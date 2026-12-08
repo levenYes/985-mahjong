@@ -428,6 +428,7 @@
           <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
         </button>
       </view>
+      <button wx:if="{{emotePlayerId}}" class="player-mute" bindtap="togglePlayerMute">{{emoteMuted?'取消屏蔽此人的表情和快捷语音':'屏蔽此人的表情和快捷语音'}}</button>
     </view>
   </view>
   <view wx:elif="{{sheet==='meldRisk' && (players[riskSeat].warning || players[riskSeat].honorPayer)}}" class="shade" bindtap="closeSheet">

@@ -400,7 +400,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         nextReadySeats:nextReadySeats(r),
       } : {}),
       selfReady:r.people[self].ready===true,allReady:allReady(r.people),
-      seats:r.people.map((p,i)=>({speaker:p?.speaker || (i%2 ? 'dylan' : 'serena'),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
+      seats:r.people.map((p,i)=>({playerId:p?.id || '',speaker:p?.speaker || (i%2 ? 'dylan' : 'serena'),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
       // The first discard waits for the exchange animation; later discards start at the last game step.
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
         ? Math.max(0,10000+r.due-(r.eventNumber===1 ? 0 : botDelay)-now) : null,

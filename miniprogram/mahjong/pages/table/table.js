@@ -1136,7 +1136,8 @@ Page({
     // Each viewer sees themselves at seat zero. Resolve the room seat before queueing a call.
     const viewer = this.g ? this.g.viewSeat || 0 : 0
     const roomSeat = (viewer + seat) % 4
-    return (this.seatSpeakers && this.seatSpeakers[roomSeat]) || (roomSeat % 2 ? 'dylan' : 'serena')
+    const speakers = this.replayRound ? this.g?.seatSpeakers : this.seatSpeakers
+    return speakers?.[roomSeat] || (roomSeat % 2 ? 'dylan' : 'serena')
   },
   playWin(summary) {
     this.winShow?.stop()

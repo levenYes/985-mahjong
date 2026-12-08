@@ -1,7 +1,7 @@
 const api=require('../../room')
 const messages={denied:'对方婉拒了申请',revoked:'对方已收回授权',left:'已退出观战',closed:'观战已结束'}
 Page({
-  data:{targets:[],target:'',status:'',message:'',busy:false},
+  data:{targets:[],target:'',status:'',message:'',busy:false,lookupFailed:false},
   onLoad(query) {
     this.id=query.id
     this.number=query.number
@@ -16,7 +16,10 @@ Page({
   },
   schedule() {
     clearTimeout(this.timer)
-    if (this.active && this.data.status==='pending') this.timer=setTimeout(()=>this.refresh(),900)
+    if (!this.active) return
+    if (this.data.lookupFailed) {
+      if (this.retryable) this.timer=setTimeout(()=>this.refresh(),3000)
+    } else if (this.data.status==='pending') this.timer=setTimeout(()=>this.refresh(),900)
   },
   async refresh() {
     if (this.loading || this.data.busy) return
@@ -24,6 +27,7 @@ Page({
     try {
       const r=await api.call('mjwatchfind',this.id ? {id:this.id} : {number:this.number})
       if (!this.active) return
+      this.setData({lookupFailed:false})
       if (r.status==='closed') { this.setData({status:'closed',message:'本场已结束',targets:[]}); return }
       this.id=r.id
       this.pendingRequest=r.status==='pending' ? r.request : null
@@ -31,7 +35,10 @@ Page({
       this.setData({number:r.number,targets:r.targets,target:r.targets.some(p=>p.id===target) ? target : '',status:r.status,
         message:messages[r.status] || ''})
       if (r.status==='active') this.enter()
-    } catch(e) { if(this.active) this.setData({message:e.message}) }
+    } catch(e) {
+      this.retryable=!e.status || e.status>=500 || e.status===408 || e.status===429
+      if(this.active) this.setData({message:e.message,lookupFailed:true})
+    }
     finally { this.loading=false; this.schedule() }
   },
   choose(e) { if (this.data.status!=='pending') this.setData({target:e.currentTarget.dataset.id,message:''}) },

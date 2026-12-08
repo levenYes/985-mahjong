@@ -1237,3 +1237,27 @@ test('回放双响响应帧只在真正出牌时播一次小鸡，倒回可重�
     assert.equal(page.data.replayCaption,discard?g.names[1]+'打出1索':'等待响应')
   }
 })
+
+test('观战首次断网后自动重查，离开页面停止重试，也可手动重试', {skip:!existsSync(compiler)},async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let calls=0
+  const {page,use,draw,find}=mounted('watch',{call:async()=>{
+    if(++calls<3) throw new Error('网络不可用')
+    return {id:'room',number:'42',status:'',targets:[{id:'friend',name:'牌友'}]}
+  }},{})
+  page.onLoad({number:'42'})
+  page.onShow()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(find(draw(),'bindtap','refresh'))
+  t.mock.timers.tick(10_000)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(calls,2)
+  page.onHide()
+  t.mock.timers.tick(10_000)
+  assert.equal(calls,2)
+  page.active=true
+  await use('refresh')
+  assert.ok(find(draw(),'bindtap','choose'))
+  assert.ok(!find(draw(),'bindtap','refresh'))
+  page.onUnload()
+})

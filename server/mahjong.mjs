@@ -166,12 +166,16 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     run('DELETE FROM mahjong_members WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)',before)
     run('DELETE FROM mahjong_rooms WHERE updated<=?',before)
   }
+  function seatSpeaker(p, i) {
+    return p?.speaker || (i%2 ? 'dylan' : 'serena')
+  }
   function record(room, id, version, now) {
     const ended = room.game.phase === 'ended'
     for (const seat of seats) {
       const person = room.people[seat]?.id
       if (!person) continue
       const frame = board(room, seat, true)
+      frame.seatSpeakers = room.people.map(seatSpeaker)
       const outcome = ended && frame.results.length
         ? frame.results.map(r => frame.names[r.seat] + (r.source === null ? '自摸' : '胡牌')).join('、')
         : '流局'
@@ -433,6 +437,11 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
         record(r,id,row.version,now)
       run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',JSON.stringify(r),now,row.version,id)
+    } else if (action === 'mjstate' || action === 'mjcurrent') {
+      // Round up so a quiet table gets a full idle hour, with at most one write per minute.
+      const lastSeenMinute = Math.ceil(now / 60000) * 60000
+      if (row.updated < lastSeenMinute)
+        run('UPDATE mahjong_rooms SET updated=? WHERE id=?', lastSeenMinute, id)
     }
     if (action==='mjleave') return {room:null}
     const watchInfo=body.watchInfo ? watch.info(id,r,self,now) : undefined
@@ -448,7 +457,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         nextReadySeats:nextReadySeats(r),
       } : {}),
       selfReady:r.people[self].ready===true,allReady:allReady(r.people),
-      seats:r.people.map((p,i)=>({avatar:p?.avatar || '',playerId:p?.id || '',speaker:p?.speaker || (i%2 ? 'dylan' : 'serena'),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
+      seats:r.people.map((p,i)=>({avatar:p?.avatar || '',playerId:p?.id || '',speaker: seatSpeaker(p,i),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
       // The first discard waits for the exchange animation; later discards start at the last game step.
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
         ? Math.max(0,10000+r.due-(r.eventNumber===1 ? 0 : botDelay)-now) : null,

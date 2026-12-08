@@ -8,6 +8,7 @@
       <view class="targets" wx:if="{{targets.length}}">
         <button wx:for="{{targets}}" wx:key="id" data-id="{{item.id}}" aria-label="{{item.name}}{{target===item.id?'，已选':''}}" bindtap="choose" class="target {{target===item.id?'selected':''}}">{{item.name}}</button>
       </view>
+      <button wx:if="{{lookupFailed}}" class="watch-action pg-outline" bindtap="refresh">重新查找牌友</button>
       <text class="pg-note" wx:if="{{message}}">{{message}}</text>
       <text class="pg-note" wx:if="{{status==='pending'}}">申请已发出，等牌友同意后进入牌桌</text>
       <text class="pg-note" wx:if="{{!targets.length && !message && status!=='pending'}}">{{number?'暂无可观战的牌友':'正在查找牌友…'}}</text>

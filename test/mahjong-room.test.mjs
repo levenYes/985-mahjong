@@ -292,3 +292,21 @@ test('升级前的房间默认8局，超过8局的旧桌可打完当前局',asyn
     await assert.rejects(call('mjnext',{id,version:final.version}),/已结束/)
   } finally {db.close()}
 })
+
+test('牌桌和大厅的成员轮询保持房间在线，停止轮询后照常回收',async t=>{
+  const h=await localTable(t),player=h.device()
+  await player.boot()
+  const call=(action,body)=>player.page.call(action,body)
+  const {room:{id,version}}=await call('mjsolo',{})
+  for(const action of ['mjstate','mjcurrent']) {
+    for(let i=0;i<13;i++) {
+      h.advance(5*60_000)
+      const result=await call(action,{id,version})
+      if(action==='mjstate') assert.equal(result.unchanged,true)
+      else assert.equal(result.room.version,version)
+    }
+    await h.restart()
+  }
+  h.advance(61*60_000)
+  assert.equal((await call('mjcurrent',{})).room,null)
+})

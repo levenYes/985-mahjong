@@ -979,8 +979,8 @@ button.wait-toggle {
 .table-ended .wall-row-1, .table-ended .wall-row-3 {
   top: calc((100% + var(--field-top) - var(--field-bottom)) / 2);
 }
-.table-ended .wall-row-1 { right: max(22%, calc(var(--safe-right) + 61px + 5.5vh)); }
-.table-ended .wall-row-3 { left: max(22%, calc(var(--safe-left) + 61px + 5.5vh)); }
+.table-ended .wall-row-1 { right:calc(var(--rack-right) + 6.5vh); }
+.table-ended .wall-row-3 { left:calc(var(--rack-left) + 6.5vh); }
 .table-ended .hand .stone { flex-basis:min(calc(var(--standing-height) * .65),calc((100% - 1vw) / 14)); }
 .table-ended .melds-0 { --meld-w:min(4.6vw,calc(var(--standing-height) * .53)); margin-bottom:2px; }
 .table-ended .tile-body { width: 100%; }
@@ -1114,8 +1114,18 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 }
 @media (prefers-reduced-motion:reduce) { .flying-face { animation:none; }.flying-face { transform:translate(-50%,-50%) rotate(var(--angle)); }.ma-turn { animation:none;transform:rotateY(180deg); } }
 
-.table-ended .rack-3.revealed-rack { left:max(16%,calc(var(--safe-left) + 55px)); }
-.table-ended .rack-1.revealed-rack { right:max(15%,calc(var(--safe-right) + 55px)); }
+/* Reserve an outer strip for scores. The near ends of the projected racks
+   lean out toward that strip, so their anchors need extra clearance. */
+.table-ended {
+  --score-width:clamp(52px,16vh,76px);
+  --rack-left:max(20vw,calc(var(--safe-left) + var(--score-width) + 5vw));
+  --rack-right:max(20vw,calc(var(--safe-right) + var(--score-width) + 5vw));
+}
+.table-ended .seat:not(.seat-2) { width:var(--score-width); }
+.table-ended .seat:not(.seat-2) .seat-id { box-sizing:border-box; max-width:100%; }
+.table-ended .seat-0 { bottom:calc(var(--controls-foot) + 4px); }
+.table-ended .rack-3.revealed-rack { left:var(--rack-left); }
+.table-ended .rack-1.revealed-rack { right:var(--rack-right); }
 .table-ended .seat-id { justify-content:center;max-width:10vw; }
 .table-ended .seat-id > text:first-child { max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden; }
 .table-ended .seat-net { flex:0 0 100%;text-align:center; }
@@ -1123,10 +1133,11 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 .discard-flash { animation:discard-fallback .1s step-end both; }
 @keyframes discard-fallback { from { opacity:0; } to { opacity:1; } }
 .table-ended .seat-1,.table-ended .seat-3 { top:31%; }
-.table-ended .seat-2 { left:70%; }
+.table-ended .seat-2 { left:auto; right:calc(var(--rack-right) + 5.5vh + .75vw); width:min(var(--score-width),8vw); }
+.table-ended .rack-2.revealed-rack { left:48%; }
 /* Put readiness below the score, clear of the round counter and exposed hands. */
-.table-ended .seat:not(.seat-2) .seat-identity { position:static; }
-.table-ended .seat:not(.seat-2) .seat-progress {
+.table-ended .seat .seat-identity { position:static; }
+.table-ended .seat .seat-progress {
   left:50%; right:auto; top:calc(100% + 2px); bottom:auto; transform:translateX(-50%);
 }
 
@@ -1141,10 +1152,6 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 .seat-1.seat-with-melds { align-items:flex-end; }
 .seat-with-melds.seat-1 .seat-id, .seat-with-melds.seat-3 .seat-id { box-sizing:border-box; max-width: 10vw; flex-wrap: wrap; }
 .seat-with-melds .seat-id > text:first-child { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width:600px) {
-  .table-ended .rack-3.with-melds.revealed-rack { left:17%; }
-  .table-ended .rack-1.with-melds.revealed-rack { right:14%; }
-}
 
 .seat-call {
   position:absolute; z-index:4; left:50%; top:50%; transform:translate(-50%,-50%);

@@ -29,10 +29,11 @@ function waitHint(g, selected, declaringRiichi) {
   for (const [index, tile] of TILE_IDS.entries()) {
     if (held[index] >= 4) continue
     const hand = {concealedTiles:base.concat(tile), winTile:tile, melds:self.melds, doraIndicators:g.indicators}
-    const context = {redDie:g.dice[0], whiteDie:g.dice[1], riichi:!!(self.riichi || declaringRiichi)}
+    const context = {riichi:!!(self.riichi || declaringRiichi)}
     const fanFor = winMethod => {
       const result = scoreWinningHand({...hand, context:{...context, winMethod}})
-      return result.legal ? result.totalFan : 0
+      if (!result.legal) return ''
+      return result.shape === 'kokushi' ? result.totalFan + '–' + (result.totalFan + 5) : String(result.totalFan)
     }
     const selfDraw = fanFor('tsumo'), ron = fanFor('ron')
     if (!selfDraw && !ron) continue

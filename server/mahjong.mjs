@@ -8,6 +8,7 @@ import match from '../miniprogram/mahjong/match.js'
 
 const seats = [0, 1, 2, 3]
 const botDelay = 600
+const kokushiRevealMs = 5000
 const allReady = people => people.every(person => !person || person.ready === true)
 
 // Incoming copies follow kept copies in the stable hand sort.
@@ -37,7 +38,7 @@ function step(room, now, apply, seat, index) {
   if (event !== g.event) room.eventNumber++
   room.marks = g.players.map((p, i) => moveMarks(hands[i], room.marks[i], p.hand,
     g.phase === 'turn' && g.turn === i && !!g.drawn, i === seat ? index : undefined))
-  room.due = now + botDelay
+  room.due = now + (g.phase === 'kokushiRoll' && game.actor(g) === null ? kokushiRevealMs : botDelay)
 }
 function finishExchange(room, now) {
   const g = room.game
@@ -79,6 +80,7 @@ function board(room, self, recording = false) {
   } else if (g.phase==='ended' && !matchFinished(room)) {
     progress=nextReadySeats(room).map(ready=>ready ? 'ready' : 'unready')
   }
+  const roll = g.kokushi?.rolls[g.kokushi.index]
   const canAnswer = acting === self && (g.phase === 'response' || g.phase === 'rob')
   return {
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
@@ -90,7 +92,8 @@ function board(room, self, recording = false) {
       delta:order.map(i=>g.dealerMa.delta[i]),
       kongDelta:g.dealerMa.kongDelta && order.map(i=>g.dealerMa.kongDelta[i]),
     } : null,
-    round:g.round, phase:g.phase, dealer:rel(g.dealer), turn:rel(g.turn), actor:g.phase === 'turn' || canAnswer ? rel(acting) : null,
+    round:g.round, phase:g.phase, dealer:rel(g.dealer), turn:rel(g.turn), actor:g.phase === 'turn' || roll || canAnswer ? rel(acting) : null,
+    ...(roll ? {kokushiRoll:{seat:rel(roll.seat), dice:roll.dice}} : {}),
     wallCount:g.wall.length, viewSeat:self, dice:g.dice, indicators:g.indicators,
     event:{...g.event, seat:rel(g.event.seat)}, eventNumber:room.eventNumber,
     names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
@@ -338,6 +341,11 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         finishExchange(r,now)
         changed = true
       }
+    } else if (action==='mjkokushiroll') {
+      if (g?.phase!=='kokushiRoll' || body.round!==g.round || body.version!==row.version) fail('牌桌已更新',409)
+      if (game.actor(g)!==self) fail('只能由本次胡牌的人摇骰子',403)
+      step(r,now,()=>game.rollKokushi(g))
+      changed = true
     } else if (action==='mjturn' || action==='mjrespond') {
       if (!g || body.version!==row.version) fail('牌桌已更新',409)
       if (game.actor(g)!==self) fail('还没轮到你',403)
@@ -350,6 +358,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         tile = p.hand[index]
       }
       try {
+        // Older clients have no roll button. Their confirmed win requests an automatic fresh roll.
+        if (kind==='win' && body.manualKokushiRoll!==true) {
+          g.autoRollSeats = [...(g.autoRollSeats || []), self]
+        }
         step(r,now,()=>action==='mjrespond' ? game.respond(g,kind) : game.takeTurn(g,{kind,tile}),self,index)
       } catch (error) { fail(error.message) }
       changed = true
@@ -357,7 +369,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     if (action==='mjstate' && g && now>=r.due) {
       const actor = game.actor(g)
       const obsoleteResponse=(g.phase==='response' || g.phase==='rob') && !game.responseOptions(g).length
-      if (actor!==null && (!r.people[actor] || obsoleteResponse)) {
+      const automaticRoll = g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
+      if (automaticRoll || (actor!==null && (!r.people[actor] || obsoleteResponse))) {
         step(r,now,()=>game.autoStep(g))
         changed = true
       } else if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {

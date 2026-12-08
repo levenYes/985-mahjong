@@ -60,3 +60,50 @@ test('结算文字按实付者列账，旧回放仍使用当时的付分规则',
   const tsumo={...ron,source:null,payers:[0,3]}
   assert.equal(bills.winPaymentLabel(tsumo,names),'甲、丁各付18 分，丙国士听牌免付')
 })
+
+test('国士宣胡后暂停付款，重掷两颗，恢复对局后仍用同一结果结算',t=>{
+  const g=ready()
+  g.drawn='east'
+  g.players[0].hand=required.concat('east')
+  g.dice=[6,6]
+  game.takeTurn(g,{kind:'win'})
+  assert.equal(g.phase,'kokushiRoll')
+  assert.equal(game.actor(g),0)
+  assert.deepEqual(g.results,[])
+  assert.ok(g.players.every(p=>p.score===0))
+  const rng=t.mock.method(Math,'random',()=>0.01)
+  rng.mock.mockImplementationOnce(()=>0.55,1)
+  game.rollKokushi(g)
+  assert.equal(rng.mock.callCount(),2)
+  assert.deepEqual(g.dice,[6,6])
+  assert.throws(()=>game.rollKokushi(g))
+  const saved=JSON.parse(JSON.stringify(g))
+  game.advanceKokushi(saved)
+  assert.equal(saved.phase,'ended')
+  const win=saved.results[0]
+  assert.deepEqual(win.kokushiDice,[1,4])
+  assert.equal(win.result.qualifications.find(q=>q.code==='kokushi').fan,17)
+  assert.throws(()=>game.advanceKokushi(saved))
+})
+
+test('抢暗杠两家国士按响应顺序各摇一次，保留抢杠加番和包牌人',t=>{
+  const g=ready()
+  g.phase='rob'
+  g.pending={source:3,tile:'east',kind:'concealedKan',seats:[0,1].map(seat=>({seat,options:['win']})),answers:[]}
+  g.players[3].hand=Array(4).fill('east')
+  for (const seat of [0,1]) g.players[seat].hand=required.filter(t=>t!=='east').concat('south')
+  game.respond(g,'win')
+  game.respond(g,'win')
+  assert.equal(game.actor(g),0)
+  t.mock.method(Math,'random',()=>0.5)
+  game.autoStep(g)
+  game.autoStep(g)
+  assert.equal(game.actor(g),1)
+  assert.deepEqual(g.results,[])
+  Math.random.mock.mockImplementation(()=>0)
+  game.rollKokushi(g)
+  game.advanceKokushi(g)
+  assert.deepEqual(g.results.map(w=>w.kokushiDice),[[4,4],[1,1]])
+  assert.deepEqual(g.results.map(w=>w.result.qualifications.find(q=>q.code==='kokushi').fan),[17,14])
+  assert.ok(g.results.every(w=>w.liability.payer===3 && w.result.bonuses.some(b=>b.code==='robbing-kan')))
+})

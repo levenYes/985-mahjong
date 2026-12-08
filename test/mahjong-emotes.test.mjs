@@ -32,10 +32,11 @@ test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作�
   const [impact] = (await read(host, a.emotes.at(-1).id)).emotes
   assert.deepEqual([impact.kind,impact.from,impact.to], ['bomb',1,0])
   table.advance(1600)
-  await assert.rejects(send(guest,'hurry',1), /表情/)
-  await send(guest,'hurry',0)
+  await assert.rejects(send(guest,'lucky-draw',0), /表情/)
+  await assert.rejects(send(guest,'heartburn',1), /表情/)
+  await send(guest,'heartburn',0)
   const [voice] = (await read(host,impact.id)).emotes
-  assert.deepEqual([voice.kind,voice.from,voice.to], ['hurry',1,1])
+  assert.deepEqual([voice.kind,voice.from,voice.to], ['heartburn',1,1])
   table.advance(5000)
   assert.deepEqual((await read(host)).emotes, [])
 })

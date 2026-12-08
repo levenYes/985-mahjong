@@ -41,22 +41,17 @@ var require_emotes = __commonJS({
       { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" }
     ];
     var quickPhrases = [
-      { kind: "hurry", label: "\u5FEB\u70B9\u554A\uFF01" },
-      { kind: "nice-hand", label: "\u724C\u6709\u8FD9\u4E48\u597D\u5417\uFF1F" },
-      { kind: "lucky-draw", label: "\u8BA9\u6211\u6478\u5F20\u597D\u724C\u561B\uFF01" },
-      { kind: "thinking", label: "\u522B\u6025\uFF0C\u6211\u518D\u60F3\u60F3\u3002" },
-      { kind: "thank-you", label: "\u8FD9\u5F20\u6211\u5C31\u7B11\u7EB3\u5566\uFF01" },
-      { kind: "one-away", label: "\u54CE\u5440\uFF0C\u5C31\u5DEE\u4E00\u5F20\uFF01" },
-      { kind: "cold-tea", label: "\u7B49\u4F60\u8FD9\u5F20\u724C\uFF0C\u8336\u90FD\u51C9\u5566\uFF01" },
-      { kind: "big-plan", label: "\u4F60\u8FD9\u662F\u618B\u7740\u5927\u62DB\u5462\uFF1F" },
-      { kind: "another-pong", label: "\u78B0\u5F97\u6F02\u4EAE\uFF01\u7ED9\u6211\u7559\u4E00\u5BF9\u5457\uFF01" },
-      { kind: "kong-luck", label: "\u8FD9\u4E00\u6760\uFF0C\u624B\u6C14\u6765\u4E86\uFF01" },
-      { kind: "draw-myself", label: "\u6C42\u4EBA\u4E0D\u5982\u6C42\u81EA\u6478\uFF01" },
-      { kind: "wrong-tile", label: "\u8FD9\u5F20\u600E\u4E48\u504F\u504F\u73B0\u5728\u6765\uFF1F" },
-      { kind: "poker-face", label: "\u522B\u770B\u6211\uFF0C\u6211\u8138\u4E0A\u6CA1\u5199\u724C\uFF01" },
-      { kind: "nice-move", label: "\u8FD9\u624B\u6F02\u4EAE\uFF0C\u5B66\u5230\u4E86\uFF01" },
-      { kind: "borrow-luck", label: "\u624B\u6C14\u501F\u6211\u7528\u4E00\u5708\u5457\uFF01" },
-      { kind: "comeback", label: "\u98CE\u6C34\u8F6E\u6D41\u8F6C\uFF0C\u8BE5\u6211\u5566\uFF01" }
+      { kind: "bad-swap", label: "\u6362\u7684\u5565\u724C\u554A\uFF0C\u6CA1\u6362\u5BF9\u8FC7\u4E00\u6B21" },
+      { kind: "bad-draw", label: "\u724C\u6765\u7684\u6709\u95EE\u9898\uFF0C\u6211\u6253\u7684\u6CA1\u95EE\u9898" },
+      { kind: "godfather", label: "\u4E49\u7236\u5728\u4E0A\uFF0C\u53D7\u6211\u4E00\u62DC" },
+      { kind: "regret", label: "\u540E\u6094\u5B66\u4F1A\u8FD9\u4E2A\u9EBB\u5C06\u4E86" },
+      { kind: "heartburn", label: "\u5FEB\u70B9\u513F\u5457\uFF0C\u6162\u5F97\u6211\u70E7\u5FC3" },
+      { kind: "mystery-code", label: "\u8FD9\u724C\u90A3\u4E48\u597D\uFF1F\u6211\u5199\u7684\u4EE3\u7801\u90FD\u4E0D\u77E5\u9053" },
+      { kind: "key-tile", label: "\u8FD9\u5F20\u5F88\u5173\u952E\uFF0C\u6211\u5F97\u60F3\u4E00\u60F3" },
+      { kind: "honor-warning", label: "\u522B\u51B2\u52A8\uFF0C\u4E09\u5143\u56DB\u559C\u8981\u5305\u7684" },
+      { kind: "going-home", label: "\u628A\u94B1\u8FD8\u6211\uFF0C\u6211\u8981\u56DE\u5BB6" },
+      { kind: "chocolate", label: "\u662F\u4EBA\u4F60\u5C31\u505A\u4E2A\u4EBA\uFF0C\u662F\u72D7\u4F60\u5C31\u5403\u5DE7\u514B\u529B" },
+      { kind: "reshuffle", label: "\u4E0B\u4E00\u628A\uFF0C\u91CD\u6D17\u5427\uFF0C\u8FD9\u600E\u4E48\u6253" }
     ];
     module.exports = { expressions, interactions, quickPhrases };
   }

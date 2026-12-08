@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
-import {existsSync} from 'node:fs'
+import {existsSync,readdirSync} from 'node:fs'
 import test from 'node:test'
 const require=createRequire(import.meta.url)
 const {TILE_IDS}=require('../miniprogram/mahjong/engine/tiles')
@@ -288,13 +288,30 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.ok(tracks.every(a=>a.destroyed))
 })
 
-test('九个音效和十六句双声线素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
+test('九个音效和十一句双声线素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
   for (const speaker of ['serena','dylan'])
     for (const p of quickPhrases) clips.push('/assets/quick-voice/'+speaker+'/'+p.kind+'.mp3')
-  assert.equal(new Set(quickPhrases.map(p=>p.kind)).size,16)
-  assert.equal(clips.length,41)
+  assert.deepEqual(quickPhrases.map(p=>p.label),[
+    '换的啥牌啊，没换对过一次',
+    '牌来的有问题，我打的没问题',
+    '义父在上，受我一拜',
+    '后悔学会这个麻将了',
+    '快点儿呗，慢得我烧心',
+    '这牌那么好？我写的代码都不知道',
+    '这张很关键，我得想一想',
+    '别冲动，三元四喜要包的',
+    '把钱还我，我要回家',
+    '是人你就做个人，是狗你就吃巧克力',
+    '下一把，重洗吧，这怎么打',
+  ])
+  const filenames=quickPhrases.map(p=>p.kind+'.mp3').sort()
+  for (const speaker of ['serena','dylan']) {
+    const dir=new URL('../miniprogram/assets/quick-voice/'+speaker+'/',import.meta.url)
+    assert.deepEqual(readdirSync(dir).sort(),filenames)
+  }
+  assert.equal(clips.length,31)
   for (const clip of clips) assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)),clip)
   const tracks=[]
   globalThis.wx={createInnerAudioContext(){

@@ -602,7 +602,7 @@ test('碰杠跟随四家牌架，暗杠各家都看见顶上一张，另三张�
   }
 })
 
-test('四席牌河逢六换行，第十九张起保留所有早期弃牌且不重复占格', {skip:!existsSync(compiler)},async t=>{
+test('四席牌河逢七换行，第二十二张起保留所有早期弃牌且不重复占格', {skip:!existsSync(compiler)},async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
   let {room}=await me.page.call('mjcreate')
@@ -613,19 +613,19 @@ test('四席牌河逢六换行，第十九张起保留所有早期弃牌且不�
   page.onLoad({id})
   page.data.sound=false
   const g={...room.game,phase:'turn',actor:0,event:{seat:3,tile:'east',voice:'east'}}
-  const start=[[1,1],[6,1],[3,6],[1,3]], next=[[2,1],[6,2],[2,6],[1,2]]
+  const start=[[1,1],[7,1],[3,7],[1,3]], next=[[2,1],[7,2],[2,7],[1,2]]
   let prior=[], initialTableClass
   for(let n=1;n<=31;n++){
     for(const p of g.players)p.river.push(n===1?'west':'east')
     page.accept({...room,game:g})
     const felt=table.find(table.draw(),'class','frame').children[0]
     if(n===1) initialTableClass=felt.attr.class
-    if(n<=18)assert.equal(felt.attr.class,initialTableClass)
+    if(n<=21)assert.equal(felt.attr.class,initialTableClass)
     else assert.match(felt.attr.class,/wide-rivers/)
     // Measure from the anchored end on seats whose river grows up or to the left.
     const layout=page.data.players.map(p=>new Map(p.river.map(c=>[c.key,[
       c.row,
-      p.seat===3 ? c.column-p.riverGroups+3 : p.seat===2 ? c.column-(p.riverBlocks-1)*7 : c.column,
+      p.seat===3 ? c.column-p.riverGroups+3 : p.seat===2 ? c.column-(p.riverBlocks-1)*8 : c.column,
     ]])))
     for(let i=0;i<4;i++){
       assert.equal(layout[i].size,n,'第 '+n+' 张落牌后应保留全部弃牌')
@@ -634,8 +634,8 @@ test('四席牌河逢六换行，第十九张起保留所有早期弃牌且不�
       for(const [key,cell] of layout[i]){
         if(prior[i]?.has(key))assert.deepEqual(cell,prior[i].get(key))
       }
-      if(n===19 && i===0)assert.deepEqual(Array.from(layout[i].get(18)),[1,8])
-      if(n===1 || n===7)assert.deepEqual(Array.from(layout[i].get(n-1)),(n===1?start:next)[i])
+      if(n===22 && i===0)assert.deepEqual(Array.from(layout[i].get(21)),[1,9])
+      if(n===1 || n===8)assert.deepEqual(Array.from(layout[i].get(n-1)),(n===1?start:next)[i])
     }
     assert.equal(page.data.players[3].river.at(-1).latest,true)
     prior=layout

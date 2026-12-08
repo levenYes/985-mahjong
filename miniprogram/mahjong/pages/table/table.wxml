@@ -42,7 +42,7 @@
   <block wx:else>
   <view wx:if="{{replayMode && !replayReady}}" class="shade"><view class="sheet"><view>{{syncError || '正在读取回放…'}}</view><view class="history-row"><view wx:if="{{syncError}}" bindtap="loadReplay">重试</view><view bindtap="returnToScore">返回</view></view></view></view>
   <view class="frame" wx:else>
-    <view style="{{endFieldStyle}}" class="felt {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{endFieldStyle}}" class="felt {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet">{{watchPending[0].name}} 申请看你的手牌 ›</button>
@@ -149,7 +149,7 @@
         </view>
       </view>
       <view class="table-plane">
-        <view class="wall-row wall-row-{{wallRow.seat}} {{players[wallRow.seat].river.length>6?'near-rack':''}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
+        <view class="wall-row wall-row-{{wallRow.seat}} {{players[wallRow.seat].river.length>riverLineSize?'near-rack':''}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
           <view wx:for="{{wallRow.stacks}}" wx:key="key" class="wall-stack"><image wx:if="{{item.layers}}" src="/mahjong/assets/table/{{wallRow.seat===1 || wallRow.seat===3?'side':'stack'}}-{{item.layers}}.png" mode="scaleToFill"/></view>
         </view>
         <view wx:if="{{phase!=='exchange' || replayMode || watchMode}}" class="hub"><image class="dial-metal" src="/mahjong/assets/table/dial-base.png" mode="scaleToFill"/>
@@ -165,7 +165,7 @@
           <view wx:elif="{{player.seat!==0}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}"><view class="back {{motionStage==='flight' && item>=5 && item<=7?'exchange-ghost':''}}" wx:for="{{player.backs}}" wx:key="*this"><image src="/mahjong/assets/table/{{player.seat===2?'opposite':'side-hand'}}.png" mode="scaleToFill"/></view>
             <template is="seat-melds" data="{{player}}"/>
           </view>
-          <view class="river river-{{player.seat}}{{player.river.length>12?' river-deep':''}}" style="--river-groups:{{player.riverGroups}}; --river-blocks:{{player.riverBlocks}};" data-sheet="record" bindtap="showSheet">
+          <view class="river river-{{player.seat}}{{player.river.length>2*riverLineSize?' river-deep':''}}" style="--river-groups:{{player.riverGroups}}; --river-blocks:{{player.riverBlocks}};" data-sheet="record" bindtap="showSheet">
             <view class="face small {{item.declaration?'declaration':''}} {{item.afterDeclaration?'after-declaration':''}} {{selectedRiverTile===item.tile?'river-match':''}} {{item.latest?'last-discard':''}} {{item.losing?'losing-piece':''}}" style="grid-row: {{item.row}}; grid-column: {{item.column}}; z-index: {{item.row}};" wx:for="{{player.river}}" wx:key="key"><view class="discard-art"><image class="river-symbol" src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/></view><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
           </view>
         </block>

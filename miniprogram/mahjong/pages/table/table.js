@@ -28,16 +28,17 @@ const winds = ['东', '南', '西', '北']
 function signedScore(value) {
   return value > 0 ? '+' + value : String(value)
 }
+const riverLineSize = 7
 function riverCell(seat, index, groups) {
-  const group = Math.floor(index / 6)
-  const slot = index % 6
-  // The end seats fill three rows of six, then start the next block alongside.
+  const group = Math.floor(index / riverLineSize)
+  const slot = index % riverLineSize
+  // The end seats fill three rows of seven, then start the next block alongside.
   const block = Math.floor(group / 3)
   switch (seat) {
-    case 1: return { row: 6 - slot, column: group + 1 }
-    case 2: return { row: 3 - group % 3, column: (Math.ceil(groups / 3) - block) * 7 - 1 - slot }
+    case 1: return { row: riverLineSize - slot, column: group + 1 }
+    case 2: return { row: 3 - group % 3, column: (Math.ceil(groups / 3) - block) * (riverLineSize + 1) - 1 - slot }
     case 3: return { row: slot + 1, column: groups - group }
-    default: return { row: group % 3 + 1, column: block * 7 + slot + 1 }
+    default: return { row: group % 3 + 1, column: block * (riverLineSize + 1) + slot + 1 }
   }
 }
 function tiles(list) {
@@ -796,7 +797,7 @@ Page({
       return cards
     }
     const reveals = g.players.map(finalTiles)
-    const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / 6)))
+    const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / riverLineSize)))
     const players = g.players.map((player, i) => ({
       riverGroups: riverGroups[i],
       riverBlocks: Math.ceil(riverGroups[i] / 3),
@@ -826,7 +827,7 @@ Page({
         ...card,
         declaration: index === player.riichiRiverIndex,
         afterDeclaration: Number.isInteger(player.riichiRiverIndex) &&
-          Math.floor(index / 6) === Math.floor(player.riichiRiverIndex / 6) && index > player.riichiRiverIndex,
+          Math.floor(index / riverLineSize) === Math.floor(player.riichiRiverIndex / riverLineSize) && index > player.riichiRiverIndex,
         ...riverCell(i, index, riverGroups[i]),
         losing: !!firstWin && firstWin.source === i && g.event.fromDiscard === true &&
           index === river.length - 1 && card.tile === firstWin.tile,
@@ -926,12 +927,13 @@ Page({
       players,
       activeSeat: publicSeat === null ? -1 : publicSeat,
       discardSeat,
+      riverLineSize,
       wideRivers: riverGroups.some(groups => groups > 3),
       wallCount: Number.isInteger(g.wallCount) ? g.wallCount : null,
       wallRows,
       endFieldStyle: phase === 'ended' ? [0, 2].map(seat => {
         const edge = seat === 0 ? 'near' : 'far'
-        const rows = Math.min(3, Math.ceil(g.players[seat].river.length / 6))
+        const rows = Math.min(3, Math.ceil(g.players[seat].river.length / riverLineSize))
         const occupied = wallRows.find(row => row.seat === seat)?.stacks.some(stack => stack.layers)
         return '--' + edge + '-rows:' + rows + ';--' + edge + '-wall:' + Number(!!occupied) + ';'
       }).join('') : '',

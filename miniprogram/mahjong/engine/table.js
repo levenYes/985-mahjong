@@ -382,8 +382,8 @@ function settle(g, winners, source, tile) {
   const winPayments = []
   for (const seat of winners) {
     const p = g.players[seat]
-    const extraCount =
-      Number(p.riichi) + Number(!self && g.players[source].riichi)
+    const extraForTable = self && g.players.every(player => player.riichi)
+    const extraCount = Number(p.riichi) + Number(extraForTable || (!self && g.players[source].riichi))
     const available = Math.min(extraCount, g.wall.length)
     const extra = g.wall.splice(g.wall.length - available, available).reverse()
     const result = score(g, seat, tile, source, extra, wallAfterDraw)

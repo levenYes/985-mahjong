@@ -869,6 +869,7 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
   const result=scoreWinningHand({concealedTiles:concealed,winTile:'east'})
   const win=(seat,source,extra)=>({seat,source,extra,result,concealed,tile:'east'})
   for(const [results,ready,expected,hasMa] of [
+    [[win(1,null,['9m','3m'])],[0,1,2,3],[[1,'9m','胡家立直',1],[1,'3m','四家立直自摸',1]],true],
     [[win(0,null,['9m'])],[0],[[0,'9m','胡家立直',0]],true],
     [[win(2,0,['3m'])],[0],[[2,'3m','放铳者立直',0]],false],
     [[win(3,2,['9m'])],[2,3],[[3,'9m','胡家立直',3]],true],

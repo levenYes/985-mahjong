@@ -72,11 +72,12 @@ function riichiIndicatorCards(g) {
   for (const win of g.results) {
     for (const [i, tile] of win.extra.entries()) {
       // The engine consumes the winner's draw first when both players declared.
+      const tableDraw = win.source === null && i === 1
       const winnerDraw = i === 0 && g.players[win.seat].riichi
       cards.push({
         key: cards.length, tile, label: tileLabel(tile), dora: tileLabel(nextDora(tile)),
-        reason: winnerDraw ? '胡家立直' : '放铳者立直',
-        player: g.names[winnerDraw ? win.seat : win.source],
+        reason: tableDraw ? '四家立直自摸' : winnerDraw ? '胡家立直' : '放铳者立直',
+        player: g.names[winnerDraw || tableDraw ? win.seat : win.source],
         winner: g.names[win.seat],
       })
     }

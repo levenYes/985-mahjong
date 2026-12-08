@@ -57,3 +57,16 @@ test('立直只横摆宣言位置，被碰走后由下一张弃牌补位', () =>
   assert.equal(me.riichiRiverIndex, 2)
   assert.equal(game.newRound(g).players[0].riichiRiverIndex, undefined)
 })
+
+test('四家立直自摸额外翻两张，按牌山余量截断；三家立直自摸仍翻一张', () => {
+  for (const [ready, left, expected] of [
+    [4, 3, ['red','green']], [4, 2, ['green','white']], [4, 1, ['white']], [4, 0, []], [3, 3, ['red']],
+  ]) {
+    const g = turn('222m 555p 888s EEE PP', ['south'])
+    g.players.forEach((p, seat) => { p.riichi = seat < ready })
+    g.discards = 20
+    g.wall = ['white','green','red'].slice(0, left)
+    game.takeTurn(g, {kind:'win'})
+    assert.deepEqual(g.results[0].extra, expected)
+  }
+})

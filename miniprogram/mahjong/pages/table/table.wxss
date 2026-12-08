@@ -202,8 +202,8 @@ button.drawer-row {
 .rack-2 .back { width: clamp(15px,2.65vw,35px); height: clamp(18px,7.0vh,46px); }
 .back image { width: 100%; height: 100%; display: block; }
 .rack-1, .rack-3, .wall-row-1, .wall-row-3 { flex-direction: column; top: 40.5%; transform: translateY(-50%); }
-.rack-1 { right: 12%; }
-.rack-3 { left: 12%; }
+.rack-1 { right: 13.5%; }
+.rack-3 { left: 14.5%; }
 .rack-3.rack-with-marker { left:max(16%,calc(var(--safe-left) + clamp(29px,10vh,62px) + clamp(18px,5.2vh,28px) + 15px + 2vw)); }
 .rack-1.rack-with-marker { right:max(12%,calc(var(--safe-right) + clamp(29px,10vh,62px) + clamp(18px,5.2vh,28px) + 15px)); }
 .rack-1, .rack-3 { filter: drop-shadow(1px 2px 1px #123e3799); }
@@ -235,7 +235,7 @@ button.drawer-row {
 
 .wall-row-0.near-rack { bottom:calc(var(--hand-zone) - 3.3vh); }
 .wall-row-0.near-rack .wall-stack { height:3.85vh; }
-.wall-row-2.near-rack { top:3.9%; }
+.felt:not(.table-ended):not(.far-melds) .wall-row-2 { top:8.2%; }
 .wall-row-2.near-rack .wall-stack { height:4.3vh; }
 /* A kong extends a quarter tile below the far meld. Keep the wall below its raised edge. */
 .far-melds:not(.table-ended) {

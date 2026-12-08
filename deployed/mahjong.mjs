@@ -2733,25 +2733,31 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     responses.expire(now);
     if (action.startsWith("mjwatch")) return watch.handle(action, me, body, now);
     if (action === "mjmatches") {
+      const byRound = body.byRound === true
       const rows=all(`SELECT f.room AS id,f.round,f.finished,
         json_extract(f.frame,'$.names') AS names,
+        ${byRound ? "json_extract(f.frame,'$.openingScores') AS opening, f.outcome," : ''}
         (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
         (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
           FROM mahjong_frames peer WHERE peer.room=f.room AND peer.round=f.round AND peer.version=f.version
           AND peer.finished IS NOT NULL) AS people
         FROM mahjong_frames f JOIN (
           SELECT room,MAX(version) AS version FROM mahjong_frames
-          WHERE person=? AND finished IS NOT NULL GROUP BY room
+          WHERE person=? AND finished IS NOT NULL GROUP BY room${byRound ? ',round' : ''}
         ) last ON f.room=last.room AND f.version=last.version
         WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`,me.id,me.id)
-      return {items:rows.map(row=>{
+      return {...(byRound ? {byRound:true} : {}),items:rows.map(row=>{
         const names=JSON.parse(row.names), scores=JSON.parse(row.scores), people=JSON.parse(row.people)
+        const opening = byRound ? JSON.parse(row.opening) : null
+        if (byRound && !Array.isArray(opening)) throw Error('该局缺少起始分数')
+        const points = byRound ? scores.map((score,i)=>score-opening[i]) : scores
         // Each human has a recording from their own seat. Relative dealer positions align those recordings.
         const participants=names.map((name,i)=>({
           key:people[i] || (/^机器人[1-4]$/.test(name) ? 'bot:'+name : 'seat:'+row.id+':'+i),
-          name,score:scores[i]
+          name,score:points[i]
         }))
-        return {id:row.id,round:row.round,finished:row.finished,names,total:scores[0],participants}
+        return {id:row.id,round:row.round,finished:row.finished,names,total:points[0],participants,
+          ...(byRound ? {humansOnly:Object.keys(people).length===4,outcome:row.outcome} : {})}
       })}
     }
     if (action === "mjmatchrounds") {

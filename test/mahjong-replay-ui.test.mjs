@@ -188,9 +188,16 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
   assert.equal(first.page.data.minDealerMa,9)
   assert.equal(first.page.data.waiting,false)
   assert.deepEqual(Array.from(first.page.data.exchangeSlots,s=>s.tile),['','',''])
-  await first.use('pick')
-  assert.equal(first.page.data.exchangeSlots[0].tile,first.page.data.hand[0].tile)
-  await first.use('pick')
+  const usable=first.page.data.hand.findIndex(t=>!t.dim)
+  const chooseUsable=()=>first.use('pick',{match:{'data-index':usable}})
+  await chooseUsable()
+  assert.equal(first.page.data.exchangeSlots[0].tile,first.page.data.hand[usable].tile)
+  const blocked=first.page.data.hand.findIndex(t=>t.dim)
+  if (blocked>=0) {
+    await first.use('pick',{match:{'data-index':blocked}})
+    assert.equal(first.page.data.picked,1)
+  }
+  await chooseUsable()
   assert.ok(first.page.data.exchangeSlots.every(s=>!s.tile))
   function chooseThree(screen) {
     const notice=screen.find(screen.draw(),'class','swap-notice')
@@ -1298,4 +1305,27 @@ test('时段内按玩家身份累计赢分、输分和净分，同名、改名�
   assert.equal(player('a').netLabel,'-3 分')
   h.page.applyRange('today')
   assert.equal(h.page.data.standings.length,0)
+})
+
+test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可展开对应分数和回放', {skip:!existsSync(compiler)},async()=>{
+  const round=(id,n,stamp,score,humansOnly)=>({
+    id,round:n,finished:new Date(stamp).getTime(),total:score,humansOnly,outcome:'流局',
+    names:['我','阿琪','东','北'],
+    participants:['me','peer','east',humansOnly?'north':'bot:4'].map((key,i)=>({
+      key,name:['我','阿琪','东','北'][i],score:[score,-score,0,0][i]
+    }))
+  })
+  const items=[round('practice',1,'2026-12-09T00:09:00',100,false),
+    round('human',2,'2026-12-09T00:02:59',-6,true),round('human',1,'2026-12-08T23:59:58',9,true)]
+  let url
+  const ui=mounted('history',{call:async()=>({byRound:true,items})},{navigateTo:o=>{url=o.url}})
+  await ui.page.onLoad({})
+  ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:00',endTime:'00:09'})
+  await ui.use('toggleHumans')
+  await ui.use('selectPlayer',{match:{'data-key':'peer'}})
+  assert.deepEqual([ui.page.data.net,ui.page.data.rounds,ui.page.data.items.length],['+6 分',1,1])
+  await ui.use('selectMatch',{match:{'data-id':'human'}})
+  assert.deepEqual(Array.from(ui.page.data.expandedRounds,r=>[r.round,r.amount]),[[2,'+6 分']])
+  await ui.use('replay',{match:{'data-round':2}})
+  assert.match(url,/id=human&replay=2$/)
 })

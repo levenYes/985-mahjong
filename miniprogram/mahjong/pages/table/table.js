@@ -167,6 +167,24 @@ function visibleWall(g) {
   })
 }
 
+function exchangeChoices(hand, picks) {
+  const selectable = new Set(picks)
+  if (picks.length === 3) return selectable
+  for (let a = 0; a < hand.length - 2; a++) {
+    for (let b = a + 1; b < hand.length - 1; b++) {
+      for (let c = b + 1; c < hand.length; c++) {
+        if (picks.every(i => i === a || i === b || i === c) &&
+            game.validExchange([hand[a], hand[b], hand[c]])) {
+          selectable.add(a)
+          selectable.add(b)
+          selectable.add(c)
+        }
+      }
+    }
+  }
+  return selectable
+}
+
 function readSetting(key, fallback) {
   try {
     const v = wx.getStorageSync(key)
@@ -939,6 +957,7 @@ Page({
     else if (own && p.riichi) hint = choices.length ? '请选择操作，或打出新摸的牌' : '已立直，自动打出新摸的牌'
     const stage = this.data.motionStage
     const oldHand = this.motion && (stage==='dice' || stage==='flight')
+    const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks) : null
     const shownHand = oldHand && this.motion.before.every(Boolean) ? this.motion.before : p.hand
     const received = g.received ? g.received.map(tileLabel).join('、') : ''
     const waitKey = [this.highlight, !!this.choosingRiichi].join('/')
@@ -1025,6 +1044,7 @@ Page({
             i === p.hand.length - 1 &&
             p.hand[i] === g.drawn,
           dim:
+            (selectable && !selectable.has(i)) ||
             (!isExchange && own && p.riichi && i !== p.hand.length-1) ||
             (this.choosingRiichi &&
               !options.some((o) => o.kind === 'riichi' && o.tile === t.tile)),
@@ -1278,6 +1298,7 @@ Page({
     if (this.watchMode || this.replayRound || this.winPrompt || !t || this.data.sheet || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
     if (g.phase === 'exchange') {
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
+      else if (this.data.hand[i].dim) return
       else if (this.picks.length < 3) this.picks.push(i)
       else return wx.showToast({ title: '先放回一张已选牌', icon: 'none' })
     } else if (g.phase === 'turn' && g.actor === 0) {

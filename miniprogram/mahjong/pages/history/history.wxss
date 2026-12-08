@@ -43,3 +43,9 @@ page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC
 .player-name { overflow-wrap:anywhere; }
 .self-label { margin-left:4px; font-size:11px; color:#526a55; }
 .net-score { font-weight:650; }
+
+.scope-options { display:flex; flex-wrap:wrap; gap:5px; margin-top:3px; }
+.scope-option { margin:0; padding:2px 8px; border:1px solid #c7c6af; border-radius:6px; background:transparent; color:#355640; font-size:12px; line-height:22px; }
+.scope-option::after { border:0; }
+.scope-option.on { background:#e1eada; border-color:#64856a; }
+.round-detail { padding-left:22px; background:#f0eddf; font-size:13px; }

@@ -39,6 +39,24 @@ function playerStandings(matches) {
   }).sort((a,b) => b.net - a.net)
 }
 
+function groupRounds(rows) {
+  const matches = new Map()
+  for (const row of rows) {
+    let match = matches.get(row.id)
+    if (!match) {
+      match = {id:row.id, names:row.names, finished:row.finished, round:0, total:0, players:new Map()}
+      matches.set(row.id,match)
+    }
+    match.round++
+    match.total += row.total
+    for (const p of row.participants) {
+      if (!match.players.has(p.key)) match.players.set(p.key,{...p,score:0})
+      match.players.get(p.key).score += p.score
+    }
+  }
+  return Array.from(matches.values(), ({players,...match}) => ({...match,participants:Array.from(players.values())}))
+}
+
 function entries(items, rounds) {
   let previousDay
   return items.map(row=>{
@@ -53,7 +71,7 @@ function entries(items, rounds) {
 }
 
 Page({
-  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', start:'', end:'', today:''},
+  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', humansOnly:false, playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
     return this.load()
@@ -68,7 +86,8 @@ Page({
         this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '',
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
-        const {items} = await api.call('mjmatches',{})
+        const {items,byRound} = await api.call('mjmatches',{byRound:true})
+        this.setData({byRound:byRound===true})
         this.matches = items
         this.applyRange(this.data.range)
       }
@@ -86,12 +105,19 @@ Page({
       end = today
     }
     const first = start + ' ' + startTime, last = end + ' ' + endTime
-    const rows = (this.matches || []).filter(row => {
+    const filtered = (this.matches || []).filter(row => {
+      if (this.data.humansOnly && !row.humansOnly) return false
       if (!start) return true
       const date = new Date(row.finished)
       const minute = dateKey(date) + ' ' + clockKey(date)
       return minute >= first && minute <= last
     })
+    const matches = this.data.byRound ? groupRounds(filtered) : filtered
+    const standings = playerStandings(matches.filter(row=>Array.isArray(row.participants)))
+    const key = this.data.playerKey
+    const rows = key ? matches.filter(row=>row.participants.some(p=>p.key===key))
+      .map(row=>({...row,total:row.participants.find(p=>p.key===key).score})) : matches
+    this.filteredRounds = this.data.byRound ? filtered : []
     let gained = 0, lost = 0, wins = 0, losses = 0, rounds = 0
     for (const row of rows) {
       rounds += row.round
@@ -99,10 +125,20 @@ Page({
       if (row.total < 0) { lost += row.total; losses++ }
     }
     this.setData({range, start, end, startTime, endTime, today, items:entries(rows,false),
-      standings:playerStandings(rows.filter(row=>Array.isArray(row.participants))),
+      standings, expandedId:'', expandedRounds:[],
       standingsIncomplete:rows.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:rows.length-wins-losses, rounds})
+  },
+  toggleHumans() {
+    this.setData({humansOnly:!this.data.humansOnly})
+    this.applyRange(this.data.range)
+  },
+  selectPlayer(e) {
+    const key=e.currentTarget.dataset.key
+    const player=this.data.standings.find(p=>p.key===key)
+    this.setData({playerKey:player?.key || '', playerName:player?.name || ''})
+    this.applyRange(this.data.range)
   },
   selectRange(e) { this.applyRange(e.currentTarget.dataset.range) },
   changeDate(e) {
@@ -120,9 +156,23 @@ Page({
     this.applyRange('custom',range)
   },
   selectMatch(e) {
-    wx.navigateTo({url:'/mahjong/pages/history/history?id='+e.currentTarget.dataset.id})
+    const id=e.currentTarget.dataset.id
+    const {byRound,playerKey,range,humansOnly,expandedId}=this.data
+    if (byRound && (playerKey || range!=='all' || humansOnly)) {
+      const rounds=[]
+      if (id!==expandedId) {
+        for (const row of this.filteredRounds) {
+          if (row.id!==id) continue
+          const player=playerKey ? row.participants.find(p=>p.key===playerKey) : row.participants[0]
+          if (player) rounds.push({round:row.round,finished:row.finished,outcome:row.outcome,delta:player.score})
+        }
+      }
+      this.setData({expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
+      return
+    }
+    wx.navigateTo({url:'/mahjong/pages/history/history?id='+id})
   },
   replay(e) {
-    wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.data.matchId+'&replay='+e.currentTarget.dataset.round})
+    wx.navigateTo({url:'/mahjong/pages/table/table?id='+(this.data.matchId || this.data.expandedId)+'&replay='+e.currentTarget.dataset.round})
   }
 })

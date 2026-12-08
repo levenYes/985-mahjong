@@ -166,7 +166,7 @@
           <button wx:if="{{!submitted}}" class="primary swap-confirm" disabled="{{!canExchange}}" bindtap="confirmExchange">确认换牌</button>
         </view>
       </view>
-      <view wx:else class="hub"><image class="dial-metal" src="/assets/mahjong-dial-base.png" mode="scaleToFill"/>
+      <view wx:else class="hub"><image class="dial-metal" src="/mahjong/assets/table/dial-base.png" mode="scaleToFill"/>
         <image wx:if="{{activeSeat>=0}}" class="dial-metal {{phase==='turn' && !motionStage && !replayMode?'turn-pulse':''}}" src="/mahjong/assets/table/dial-{{activeSeat}}.png" mode="scaleToFill"/>
         <text wx:for="{{players}}" wx:key="seat" class="dial-wind dial-{{item.seat}} {{item.active?'lit':''}} {{item.active && phase==='turn' && !motionStage && !replayMode?'turn-letter':''}}">{{item.wind}}</text>
         <view wx:if="{{phase==='turn' && !motionStage && !replayMode && turnSeconds!==null}}" class="hub-inner {{turnSeconds<=3?'clock-urgent':''}}" aria-label="出牌倒计时{{turnSeconds}}秒"><text class="turn-number">{{turnSeconds}}</text><text class="hub-foot">秒</text></view>

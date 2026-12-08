@@ -37,6 +37,6 @@ test('观战须本人同意，从授权时看单一视角，收回后断开', as
   await assert.rejects(fan.call('mjwatchask',{id,target:targets[0].id}))
   await fan.call('mjwatchask',{id,target})
   await assert.rejects(owner.call('mjwatchdecide',consent))
-  await owner.call('mjleave',{id})
-  assert.equal((await fan.call('mjwatchlive',{id})).status,'closed')
+  await assert.rejects(owner.call('mjleave',{id}),e=>e.status===409)
+  assert.equal((await fan.call('mjwatchlive',{id})).status,'pending')
 })

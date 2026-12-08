@@ -59,7 +59,9 @@ Page({
   },
   leave() {
     const r=this.data.room
-    wx.showModal({title:'退出麻将房间？',content:r.started?'退出后，你的座位将交给机器人。':'座位将留给其他牌友。',confirmText:'退出',
+    if (!r || r.leaveLocked) return
+    const content = !r.started ? '座位将留给其他牌友。' : r.game?.matchFinished ? '本场已结束。' : '退出后，本场对局将结束。'
+    wx.showModal({title:'退出麻将房间？',content,confirmText:'退出',
       success:res=>{if(res.confirm) this.send('mjleave',{id:r.id})}})
   },
   history() {

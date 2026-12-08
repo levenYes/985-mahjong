@@ -8,7 +8,7 @@
     </view>
     <view wx:if="{{room}}" class="room-actions">
       <view><text class="label">麻将房间号</text><text class="number">{{room.number}}</text></view>
-      <view class="room-buttons"><button class="primary" bindtap="enter">回到牌桌</button><button class="quiet" bindtap="leave">退出房间</button></view>
+      <view class="room-buttons"><button class="primary" bindtap="enter">回到牌桌</button><button wx:if="{{!room.leaveLocked}}" class="quiet" bindtap="leave">退出房间</button></view>
     </view>
     <view wx:elif="{{loaded}}" class="actions">
       <view class="create">

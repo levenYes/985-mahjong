@@ -139,9 +139,9 @@ test('真人只能设置自己的房间报牌声，重进保留，离桌后机�
   assert.equal(ctx.clip, '/mahjong/assets/voice/serena/pon.mp3')
   ctx.play('3m', 2)
   assert.equal(ctx.clip, '/mahjong/assets/voice/dylan/3m.mp3')
-  await guest.page.call('mjleave', {id})
+  await assert.rejects(guest.page.call('mjleave', {id}),e=>e.status===409)
   const next = (await host.page.call('mjstate', {id})).room
-  assert.equal(next.seats[1].speaker, 'dylan')
+  assert.equal(next.seats[1].speaker, 'serena')
 })
 
 test('同一微信换设备、换房和换座位都沿用最后一次主动选择，包括选中当前默认值', async t => {

@@ -104,6 +104,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
       assert.equal(state.selfNextReady,false)
       const confirm = i => call(i,'mjnext',{id,round:g.round,version:state.version})
       if(humans>1) {
+        await assert.rejects(call(0,'mjleave',{id}),e=>e.status===409)
         const first=(await confirm(0)).room
         assert.equal(first.game.phase,'ended')
         assert.equal(first.selfNextReady,true)
@@ -149,13 +150,22 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
     assert.ok(i<349)
   }
   assert.ok(played>0)
-  await call(0,'mjleave',{id})
-  assert.equal((await call(0,'mjcurrent')).room,null)
+  if(humans===1) {
+    await call(0,'mjleave',{id})
+    assert.equal((await call(0,'mjcurrent')).room,null)
+  } else {
+    const before=(await call(0,'mjcurrent')).room
+    for (let i=0;i<humans;i++)
+      await assert.rejects(call(i,'mjleave',{id}),e=>e.status===409 && /整场结束/.test(e.message))
+    const after=(await samePhone.page.call('mjcurrent')).room
+    assert.deepEqual(after,before)
+    assert.equal(after.leaveLocked,true)
+  }
   if(humans===1 || humans===4){
     await h.restart()
     assert.equal((await call(0,'mjreplay',{id,round:1})).frames.at(-1).phase,'ended')
   }
-  if(humans>1) assert.equal((await current(1)).host,true)
+  if(humans>1) assert.equal((await current(0)).host,true)
 })
 
 

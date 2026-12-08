@@ -51,7 +51,7 @@ test('第三种三元牌和风牌的供牌人随房间持久化，四家各自�
     assert.equal(warnings.assignedHonorPayer(unrelatedEnd,rel(1)),null)
   }
   const supplier = (await state(0)).game.names[0]
-  await call(0,'mjleave',{id})
+  await assert.rejects(call(0,'mjleave',{id}),e=>e.status===409)
   assert.equal(warnings.assignedHonorPayer((await state(1)).game,0).label,supplier+'包三元')
 
 })

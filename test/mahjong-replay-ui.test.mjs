@@ -185,6 +185,11 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
   assert.equal(first.page.data.allReady,true)
   await first.use('startRoom')
   await second.page.refresh()
+  const roomLobby=screens[0]
+  assert.ok(roomLobby.find(roomLobby.draw(),'bindtap','leave'))
+  roomLobby.page.setData({room:(await host.page.call('mjcurrent')).room})
+  assert.ok(!roomLobby.find(roomLobby.draw(),'bindtap','leave'))
+  assert.ok(roomLobby.find(roomLobby.draw(),'bindtap','enter'))
   assert.equal(first.page.data.phase,'exchange')
   assert.equal(second.page.data.phase,'exchange')
   assert.equal(second.page.data.dealerMaCount,9)

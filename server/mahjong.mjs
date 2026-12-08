@@ -255,6 +255,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     if (self<0) fail('请先加入房间',403)
     const g = r.game
+    const leaveLocked = !!g && !matchFinished(r) && r.people.filter(Boolean).length >= 2
     if (action==='mjemote') {
       if (!g || g.round!==body.round || g.phase==='ended') fail('这一局已结束',409)
       const {target,kind} = body
@@ -269,12 +270,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       return {sent:true}
     }
     if (action==='mjleave') {
+      if (leaveLocked) fail('多人对局已开局，请在整场结束后退出',409)
       watch.leaving(id,me.id)
       if (g) r.formerPlayers=[...new Set([...(r.formerPlayers || []),me.id])]
       run('DELETE FROM mahjong_members WHERE person=?',me.id)
       if (g && g.phase!=='ended') run('DELETE FROM mahjong_frames WHERE room=? AND round=? AND person=?',id,g.round,me.id)
       if (matchFinished(r) && !r.finalNames) r.finalNames=seats.map(i=>seatName(r,i))
-      // The bot takes over this seat. Keep the original supplier on existing honor calls.
+      // Keep the original supplier visible after a finished match.
       for (const player of g?.players || []) {
         const liability = player.honorLiability
         if (liability?.payer === self) liability.payerName = seatName(r,self)
@@ -285,8 +287,6 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         return {room:null}
       }
       if (self===r.host) r.host = r.people.findIndex(Boolean)
-      if (g?.phase==='exchange') finishExchange(r,now)
-      if (g?.phase==='ended' && !matchFinished(r) && nextReadyCount(r)===4) startRound(r)
       changed = true
     } else if (action==='mjvoice') {
       if (!['serena','dylan'].includes(body.speaker)) fail('请选择男声或女声')
@@ -374,7 +374,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
       : undefined
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes}
-    return {emotes,room:{watchInfo,id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,room:{watchInfo,id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,leaveLocked,
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

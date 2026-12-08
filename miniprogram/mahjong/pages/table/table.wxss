@@ -1522,7 +1522,7 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .intro-hand { position:relative; width:min(34vw,67vh); height:min(22vw,43vh); }
 .intro-orbit { position:absolute; inset:50% -7% -5%; border:1px solid #c9bc805e; border-radius:50%; transform:rotate(-7deg); }
 .intro-orbit::after { content:""; position:absolute; inset:5px -1px -5px; border:1px solid #c9bc802b; border-radius:50%; }
-.intro-tile { position:absolute; width:37%; height:83%; bottom:8%; transform-origin:50% 92%; }
+.intro-tile { position:absolute; width:37%; height:83%; bottom:8%; border-radius:9% / 6%; transform-origin:50% 92%; }
 .intro-nine { left:2%; transform:rotate(-16deg); }
 .intro-eight { left:32%; bottom:15%; transform:rotate(-3deg); }
 .intro-five { right:0; transform:rotate(12deg); }

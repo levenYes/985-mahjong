@@ -292,18 +292,23 @@
       </view>
       <view wx:elif="{{sheet!=='maReveal' && !replayMode && !watchMode && !motionStage && (phase!=='exchange' || syncError)}}" class="tray-head"><text wx:if="{{selectedRiverTile}}" class="river-count" aria-live="polite">{{riverMatchLabel}}</text><text wx:elif="{{phase!=='exchange'}}" class="tray-title">{{phase==='ended'?(drawnRound?'流局':multiWin?'一炮多响':'本局结束'):own?'轮到你了':'你的手牌'}}</text><text class="hint">{{phase==='ended'?(winReveal?(multiWin?'胡'+winReveal.tileName:winReveal.method+' · 胡'+winReveal.tileName):syncError):syncError || hint}}</text></view>
       <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
-        <button class="wait-toggle" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌提示'}}">听</button>
+        <button class="wait-toggle" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌提示'}}"><text>听</text><text class="wait-count">{{readyHint.total}}张</text></button>
         <block wx:if="{{sheet==='waits'}}">
           <view class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
           <view class="wait-panel" catchtap="noop">
-            <view class="wait-total"><text>{{readyHint.total}}</text><text>张未见</text></view>
+            <view class="wait-total">
+              <text class="wait-total-label">合计未见</text>
+              <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
+            </view>
             <view class="wait-details">
-              <text class="wait-heading">{{readyHint.discard?'打'+readyHint.discard+'后 · ':''}}常规听口</text>
+              <text wx:if="{{readyHint.discard}}" class="wait-heading">打{{readyHint.discard}}后</text>
               <scroll-view scroll-y class="wait-scroll">
-                <view class="wait-grid"><view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card">
-                  <view class="dora-inline-face"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit" aria-label="{{item.label}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
-                  <view><text>{{item.fan}}</text><text>{{item.remaining}} 张</text></view>
-                </view></view>
+                <view class="wait-grid">
+                  <view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card {{item.remaining===0?'wait-empty':''}}" aria-label="{{item.label}}，{{item.fan}}，未见{{item.remaining}}张">
+                    <view class="wait-face"><image src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit" aria-label="{{item.label}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
+                    <view class="wait-values"><text class="wait-fan">{{item.fan}}</text><text class="wait-remaining">{{item.remaining}} 张</text></view>
+                  </view>
+                </view>
               </scroll-view>
             </view>
           </view>

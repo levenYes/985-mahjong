@@ -4,7 +4,7 @@ import game from '../miniprogram/mahjong/engine/table.js'
 import bills from '../miniprogram/mahjong/pages/table/round-bills.js'
 import tiles from '../miniprogram/mahjong/engine/tiles.js'
 
-test('买码跟随整桌上一局：连庄加二，换庄减二，最低六', () => {
+test('买码跟随整桌上一局：连庄加二，换庄减二，默认最低二十', () => {
   let round = game.newRound()
   const counts = [round.dealerMaCount]
   const initial = round.dealer
@@ -13,7 +13,7 @@ test('买码跟随整桌上一局：连庄加二，换庄减二，最低六', ()
     round = game.newRound(round)
     counts.push(round.dealerMaCount)
   }
-  assert.deepEqual(counts, [6, 8, 10, 8, 10, 8, 6, 6])
+  assert.deepEqual(counts, [20, 22, 24, 22, 24, 22, 20, 20])
 })
 
 test('首把用房主选的最低码量，连庄加二，换庄减二并保底', () => {
@@ -30,14 +30,15 @@ test('首把用房主选的最低码量，连庄加二，换庄减二并保底',
 
 test('旧房的下一局从六码开始，新房之间独立', () => {
   const old = game.newRound()
+  delete old.minDealerMa
   delete old.dealerMaCount
   assert.equal(game.newRound(old).dealerMaCount, 6)
-  assert.equal(game.newRound().dealerMaCount, 6)
+  assert.equal(game.newRound().dealerMaCount, 20)
 })
 
 const {parseCompactTiles} = tiles
 function ready(wall) {
-  const g = game.newRound()
+  const g = game.newRound(null, 6)
   game.exchange(g, game.suggestExchange(g.players[0].hand))
   Object.assign(g, {dealer:3, nextDealer:3, turn:0, discards:8, firstDiscard:false, indicators:['9m'], wall:wall.slice(), drawn:'east'})
   g.players[0].hand = parseCompactTiles('1122m 3344p 5566s EE')

@@ -8,7 +8,7 @@ const required=tiles.TERMINAL_HONOR_INDICES.map(i=>tiles.TILE_IDS[i])
 const sevenPairs=tiles.parseCompactTiles('223344m 5566p 7788s')
 const mixed=tiles.parseCompactTiles('123456m 234p 589s E')
 function ready() {
-  const g=game.newRound()
+  const g=game.newRound(null,6)
   Object.assign(g,{phase:'turn',dealer:1,turn:0,drawn:'8s',discards:8,firstDiscard:false,dice:[2,4],indicators:['white'],
     wall:['2m','6s','south','green','2p','6m'],names:['甲','乙','丙','丁']})
   g.players.forEach((p,i)=>{p.hand=[sevenPairs,required,mixed,mixed][i].slice()})

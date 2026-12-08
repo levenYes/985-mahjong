@@ -1,4 +1,5 @@
-const defaultMinDealerMa = 6
+const defaultMinDealerMa = 20
+const legacyMinDealerMa = 6
 const maxInitialDealerMa = 136
 
 function validMinDealerMa(count) {
@@ -7,5 +8,5 @@ function validMinDealerMa(count) {
 
 module.exports = {
   roundLimits: [4, 8, 12, 16, 32], defaultRoundLimit: 8,
-  defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa,
+  defaultMinDealerMa, legacyMinDealerMa, maxInitialDealerMa, validMinDealerMa,
 }

@@ -1,4 +1,4 @@
-const { defaultMinDealerMa } = require('../match')
+const { defaultMinDealerMa, legacyMinDealerMa } = require('../match')
 const {
   TILE_IDS,
   tileIndex,
@@ -58,7 +58,7 @@ function dealerAfterRound(round) {
   return round.dealer
 }
 
-function newRound(previous, minDealerMa = defaultMinDealerMa) {
+function newRound(previous, minDealerMa = previous ? previous.minDealerMa ?? legacyMinDealerMa : defaultMinDealerMa) {
   clearShantenCache()
   const wall = shuffledWall()
   const dealer = previous ? dealerAfterRound(previous) : firstDealer()
@@ -80,6 +80,7 @@ function newRound(previous, minDealerMa = defaultMinDealerMa) {
     openingScores: players.map((p) => p.score),
     dealer,
     dealerMaCount,
+    minDealerMa,
     kongPayments: [],
     turn: dealer,
     wall,

@@ -1,5 +1,5 @@
 const {WinPresentation} = require('./win-presentation')
-const { defaultMinDealerMa } = require('../../match')
+const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel } = require('./round-bills')
 const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
@@ -529,7 +529,7 @@ Page({
           number:room.number,waitSeats,nextReadyCount:room.nextReadyCount,syncError:''})
         return
       }
-      this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? defaultMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
+      this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? legacyMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
         allReady:room.allReady,waitSeats,emptySeats:waitSeats.filter(seat=>!seat.name).length,syncError:''})
       return
     }
@@ -868,7 +868,7 @@ Page({
       ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer ? {sheet:''} : {}),
       round: g.round,
       roundLimit:g.roundLimit || 0,
-      minDealerMa:g.minDealerMa ?? defaultMinDealerMa,
+      minDealerMa:g.minDealerMa ?? legacyMinDealerMa,
       matchFinished:!!g.matchFinished,
       dealerMaCount: g.dealerMaCount || g.dealerMa?.cards.length || 0,
       hasKongs: !!(g.kongPayments && g.kongPayments.length),

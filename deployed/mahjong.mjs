@@ -72,7 +72,8 @@ var require_exchange_clock = __commonJS({
 // miniprogram/mahjong/match.js
 var require_match = __commonJS({
   "miniprogram/mahjong/match.js"(exports, module) {
-    var defaultMinDealerMa = 6;
+    var defaultMinDealerMa = 20;
+    var legacyMinDealerMa = 6;
     var maxInitialDealerMa = 136;
     function validMinDealerMa(count) {
       return Number.isInteger(count) && count >= 0 && count <= maxInitialDealerMa;
@@ -81,6 +82,7 @@ var require_match = __commonJS({
       roundLimits: [4, 8, 12, 16, 32],
       defaultRoundLimit: 8,
       defaultMinDealerMa,
+      legacyMinDealerMa,
       maxInitialDealerMa,
       validMinDealerMa
     };
@@ -1641,7 +1643,7 @@ var require_bot = __commonJS({
 // miniprogram/mahjong/engine/table.js
 var require_table = __commonJS({
   "miniprogram/mahjong/engine/table.js"(exports, module) {
-    var { defaultMinDealerMa } = require_match();
+    var { defaultMinDealerMa, legacyMinDealerMa } = require_match();
     var {
       TILE_IDS,
       tileIndex,
@@ -1695,7 +1697,7 @@ var require_table = __commonJS({
       if (wins.length === 2 && wins.every((win) => win.seat !== round.dealer)) return wins[0].source;
       return round.dealer;
     }
-    function newRound(previous, minDealerMa = defaultMinDealerMa) {
+    function newRound(previous, minDealerMa = previous ? previous.minDealerMa ?? legacyMinDealerMa : defaultMinDealerMa) {
       clearShantenCache();
       const wall = shuffledWall();
       const dealer = previous ? dealerAfterRound(previous) : firstDealer();
@@ -1715,6 +1717,7 @@ var require_table = __commonJS({
         openingScores: players.map((p) => p.score),
         dealer,
         dealerMaCount,
+        minDealerMa,
         kongPayments: [],
         turn: dealer,
         wall,
@@ -2587,7 +2590,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     if (!row) fail("\u623F\u95F4\u5DF2\u7ED3\u675F", 404);
     const r = JSON.parse(row.data);
     r.roundLimit ??= Math.max(import_match.default.defaultRoundLimit, r.game?.round || 0);
-    r.minDealerMa ??= import_match.default.defaultMinDealerMa;
+    r.minDealerMa ??= import_match.default.legacyMinDealerMa;
     let self = r.people.findIndex((p) => p?.id === me.id);
     if (action === "mjjoin" && self === -1) {
       if (r.game) fail("\u8FD9\u684C\u5DF2\u7ECF\u5F00\u5C40", 409);

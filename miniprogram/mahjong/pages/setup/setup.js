@@ -2,7 +2,8 @@ const api = require('../../room')
 const {roundLimits, defaultRoundLimit, defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa} = require('../../match')
 
 Page({
-  data: {roundLimits, roundLimit:defaultRoundLimit, minDealerMa:String(defaultMinDealerMa), maxInitialDealerMa, busy:false, created:false, error:''},
+  data: {roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maOptions:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i),
+    wheelOpen:false, wheelValue:[defaultMinDealerMa], wheelMoving:false, busy:false, created:false, error:''},
 
   onShow() {
     this.active=true
@@ -17,8 +18,22 @@ Page({
       this.setData({roundLimit:limit})
     }
   },
-  editMinDealerMa(e) {
-    if (!this.data.busy && !this.room) this.setData({minDealerMa:e.detail.value, error:''})
+  openMaWheel() {
+    if (this.data.busy || this.room) return
+    this.setData({wheelOpen:true, wheelMoving:false, wheelValue:[this.data.minDealerMa]})
+  },
+  changeMa(e) {
+    if (this.data.wheelOpen && validMinDealerMa(e.detail.value[0])) {
+      this.setData({wheelValue:e.detail.value})
+    }
+  },
+  startMaScroll() { this.setData({wheelMoving:true}) },
+  endMaScroll() { this.setData({wheelMoving:false}) },
+  cancelMa() { this.setData({wheelOpen:false}) },
+  confirmMa() {
+    if (this.data.wheelOpen && !this.data.wheelMoving) {
+      this.setData({minDealerMa:this.data.wheelValue[0], wheelOpen:false, error:''})
+    }
   },
   cancel() {
     if (!this.data.busy) wx.navigateBack()
@@ -26,12 +41,8 @@ Page({
   async confirmCreate() {
     if (this.data.busy) return
     if (this.room) return this.enterTable()
-    const raw = this.data.minDealerMa
-    const minDealerMa = Number(raw)
-    if (!/^\d+$/.test(raw) || !validMinDealerMa(minDealerMa)) {
-      this.setData({error:'请输入 0 至 '+maxInitialDealerMa+' 之间的整数'})
-      return
-    }
+    if (this.data.wheelOpen) return
+    const minDealerMa = this.data.minDealerMa
     this.setData({busy:true,error:''})
     try {
       const {room}=await api.call('mjcreate',{roundLimit:this.data.roundLimit,minDealerMa})

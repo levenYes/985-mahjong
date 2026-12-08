@@ -155,8 +155,19 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
       setup.page.getOpenerEventChannel=()=>({emit:(name,data)=>events[name](data)})
       setup.page.onShow()
       assert.equal(setup.page.data.roundLimit,8)
-      assert.equal(Number(setup.page.data.minDealerMa),6)
-      await setup.use('editMinDealerMa',{event:'bindinput',value:'9'})
+      assert.equal(setup.page.data.minDealerMa,20)
+      await setup.use('openMaWheel')
+      await setup.use('changeMa',{event:'bindchange',value:[136]})
+      await setup.use('cancelMa')
+      assert.equal(setup.page.data.minDealerMa,20)
+      await setup.use('openMaWheel')
+      assert.equal(setup.page.data.wheelValue[0],20)
+      for (const value of [0,136,9]) {
+        await setup.use('changeMa',{event:'bindchange',value:[value]})
+        await setup.use('confirmMa')
+        assert.equal(setup.page.data.minDealerMa,value)
+        if (value!==9) await setup.use('openMaWheel')
+      }
 
       await setup.use('chooseRoundLimit')
       assert.equal(setup.page.data.roundLimit,4)

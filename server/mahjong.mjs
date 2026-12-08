@@ -248,7 +248,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     const r = JSON.parse(row.data)
     // Pre-limit rooms already beyond the default can finish their current hand.
     r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
-    r.minDealerMa ??= match.defaultMinDealerMa
+    r.minDealerMa ??= match.legacyMinDealerMa
     let self = r.people.findIndex(p => p?.id===me.id)
     if (action==='mjjoin' && self===-1) {
       if (r.game) fail('这桌已经开局',409)

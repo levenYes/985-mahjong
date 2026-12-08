@@ -48,7 +48,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
   await assert.rejects(call(humans,'mjjoin',{number}),/已开局|已经开局/)
   const views=await Promise.all(Array.from({length:humans},(_,i)=>current(i)))
   for(const {game:g} of views){
-    assert.equal(g.dealerMaCount,6)
+    assert.equal(g.dealerMaCount,20)
     assert.ok(g.players[0].hand.length>=13)
     assert.ok(!('wall' in g) && !('receivedBySeat' in g))
     assert.ok(g.players.slice(1).every(p=>!('hand' in p) && p.handCount>=13))
@@ -83,7 +83,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
       const history=await call(0,'mjreplays',{})
       assert.equal(history.items[0].id,id)
       const items=(await call(0,'mjreplay',{id,round:1})).frames
-      assert.ok(items.every(frame=>frame.dealerMaCount===6))
+      assert.ok(items.every(frame=>frame.dealerMaCount===20))
       assert.equal(items[0].phase,'exchange')
       assert.equal(items.at(-1).phase,'ended')
       assert.deepEqual(items.at(-1).results,g.results)
@@ -137,7 +137,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
       await confirm(humans-1)
       const next=(await current(0)).game
       await assert.rejects(confirm(0),e=>e.status===409)
-      assert.equal(next.dealerMaCount,next.dealer===g.dealer ? 8 : 6)
+      assert.equal(next.dealerMaCount,next.dealer===g.dealer ? 22 : 20)
       assert.equal(next.round,2)
       assert.equal(next.phase,'exchange')
       break
@@ -215,7 +215,7 @@ test('开房局数固定，到局自动总结束，重进和回放保留四家�
   for (const limit of [8,12,16,32]) {
     const {room}=await call('mjcreate',limit===8?{}:{roundLimit:limit})
     assert.equal(room.roundLimit,limit)
-    assert.equal(room.minDealerMa,6)
+    assert.equal(room.minDealerMa,20)
     await call('mjleave',{id:room.id})
   }
   let {room}=await call('mjcreate',{roundLimit:8})

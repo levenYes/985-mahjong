@@ -1,4 +1,4 @@
-// Bind a tester's physical-device result to the exact WeChat project they previewed.
+// Bind the WeChat simulator or physical-device result to the exact WeChat project they previewed.
 import {createHash} from 'node:crypto'
 import {readdirSync, readFileSync, existsSync} from 'node:fs'
 import {join, resolve} from 'node:path'
@@ -18,7 +18,7 @@ function filesUnder(root, dir) {
 
 function check() {
   if (!folder || !['preview', 'upload'].includes(stage) || (stage === 'upload' && (!version || !receiptPath)))
-    throw Error('用法: preview <上传目录> 或 upload <上传目录> <版本号> <真机回执路径>')
+    throw Error('用法: preview <上传目录> 或 upload <上传目录> <版本号> <验收回执路径>')
   const root = resolve(folder)
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8'}).trim()
   const tracked = execFileSync('git', ['ls-tree','--full-tree','-r','-z',revision,'--','project.config.json','miniprogram'], {encoding:'utf8'})
@@ -51,10 +51,10 @@ function check() {
   }
   const r = JSON.parse(readFileSync(receiptPath, 'utf8'))
   if (r.revision !== revision || r.packageHash !== packageHash || r.version !== version)
-    throw Error('真机验收回执与待上传的提交、工程设置或版本不一致')
+    throw Error('预览包验收回执与待上传的提交、工程设置或版本不一致')
   if (typeof r.device !== 'string' || !r.device.trim() || !Number.isFinite(Date.parse(r.testedAt)) || Date.parse(r.testedAt)>Date.now())
-    throw Error('缺少有效的实测设备或实测时间')
-  for (const key of steps) if (r.steps?.[key] !== true) throw Error('真机步骤尚未通过 ' + key)
-  console.log('真机验收通过 ' + version + ' ' + revision + ' ' + packageHash)
+    throw Error('缺少有效的实测环境或实测时间')
+  for (const key of steps) if (r.steps?.[key] !== true) throw Error('预览包验收步骤尚未通过 ' + key)
+  console.log('预览包验收通过 ' + version + ' ' + revision + ' ' + packageHash)
 }
 try { check() } catch (error) { console.error(error.message); process.exitCode = 1 }

@@ -1201,7 +1201,7 @@ var require_call_rules = __commonJS({
     var windTiles = ["east", "south", "west", "north"];
     var dragonTiles = ["red", "green", "white"];
     var minWallForRiichiOrPon = 5;
-    var minWallForKan = 3;
+    var minWallForKan = 2;
     module.exports = { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan };
   }
 });

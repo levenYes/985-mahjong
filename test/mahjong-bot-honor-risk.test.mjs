@@ -45,6 +45,8 @@ test('余牌限制与可见张数决定能否碰或明杠', () => {
   g.players[2].river=[]
   assert.ok(cost(g,'white') > 0)
   g.wall={length:2}
+  assert.ok(cost(g,'white') > 0)
+  g.wall={length:1}
   assert.equal(cost(g,'white'),0)
   g.wall={length:25}
   g.players[2].river=['white','white']

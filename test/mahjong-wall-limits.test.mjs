@@ -21,8 +21,8 @@ for (const left of [5,4,3,2,1,0]) test('牌山剩 '+left+' 张时的立直、碰
   for (const kind of ['concealedKan','addedKan']) {
     const k=turn(left,kind==='concealedKan'?'1111m 234567p 678s E':'1m 234567p 678s E')
     if (kind==='addedKan') k.players[0].melds=[{kind:'pon',tile:'1m'}]
-    assert.equal(game.turnOptions(k).some(o=>o.kind===kind && o.tile==='1m'),left>2)
-    if (left>2) {
+    assert.equal(game.turnOptions(k).some(o=>o.kind===kind && o.tile==='1m'),left>=2)
+    if (left>=2) {
       game.takeTurn(k,{kind,tile:'1m'})
       assert.equal(k.players[0].melds.at(-1).kind,kind)
       assert.equal(k.wall.length,left-2)
@@ -34,7 +34,7 @@ for (const left of [5,4,3,2,1,0]) test('牌山剩 '+left+' 张时的立直、碰
   game.takeTurn(r,{kind:'discard',tile:'north'})
   const options=r.pending.seats.find(s=>s.seat===1)?.options || []
   assert.equal(options.includes('pon'),left>4)
-  assert.equal(options.includes('openKan'),left>2)
+  assert.equal(options.includes('openKan'),left>=2)
   if (game.actor(r)===1) game.respond(r,'pass')
   game.respond(r,'win')
   assert.equal(r.results[0].source,0)
@@ -51,9 +51,36 @@ test('升级前已排队的碰杠也按当前余牌重新检查',()=>{
   const g=turn(5,'123456m 345p 789s EN')
   g.players[1].hand=['north','north','north']
   game.takeTurn(g,{kind:'discard',tile:'north'})
-  g.wall=g.wall.slice(0,2)
+  g.wall=g.wall.slice(0,1)
   for (const kind of ['pon','openKan']) assert.throws(()=>game.respond(g,kind))
   game.autoStep(g)
   assert.deepEqual(g.players[1].melds,[])
   assert.equal(g.phase,'turn')
+})
+
+test('最后两张先翻杠指示牌再补摸，暗杠者仍可杠上开花',()=>{
+  const g=turn(2,'1111m 234567789m E')
+  game.takeTurn(g,{kind:'concealedKan',tile:'1m'})
+  assert.deepEqual(g.indicators,['south','west'])
+  assert.equal(g.drawn,'east')
+  assert.equal(g.wall.length,0)
+  assert.equal(game.actor(g),0)
+  game.takeTurn(g,{kind:'win'})
+  assert.equal(g.results[0].source,null)
+  assert.ok(g.results[0].result.bonuses.some(b=>b.code==='rinshan'))
+})
+
+test('剩两张可接弃牌明杠，补摸后正常打牌再流局',()=>{
+  const g=turn(2,'123456m 345p 789s EN')
+  g.players[1].hand=tiles.parseCompactTiles('123m 456p 789s WNNN')
+  game.takeTurn(g,{kind:'discard',tile:'north'})
+  assert.throws(()=>game.respond(g,'pon'))
+  game.respond(g,'openKan')
+  assert.deepEqual(g.players[1].melds,[{tile:'north',kind:'openKan'}])
+  assert.deepEqual(g.indicators,['south','west'])
+  assert.equal(g.drawn,'east')
+  assert.equal(game.actor(g),1)
+  game.takeTurn(g,{kind:'discard',tile:'east'})
+  assert.equal(g.phase,'ended')
+  assert.equal(g.event.text,'流局')
 })

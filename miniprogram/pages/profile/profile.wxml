@@ -1,0 +1,25 @@
+<view class="page">
+  <view class="bar"><navigator open-type="navigateBack">‹ 返回</navigator><text>个人信息</text></view>
+  <view wx:if="{{loaded}}" class="paper">
+    <view class="photo">
+      <text class="label">头像</text>
+      <image wx:if="{{preview}}" class="portrait" src="{{preview}}" mode="aspectFill"/>
+      <view wx:else class="portrait initial">{{name[0] || '友'}}</view>
+      <view class="sources">
+        <button open-type="chooseAvatar" bindchooseavatar="useWechat" disabled="{{busy}}">微信头像</button>
+        <button bindtap="album" disabled="{{busy}}">从相册选</button>
+      </view>
+      <view class="presets"><button wx:for="{{presets}}" wx:key="key" bindtap="preset" data-key="{{item.key}}" class="{{avatar===item.key?'selected':''}}" aria-label="预设头像{{index+1}}{{avatar===item.key?'，已选':''}}"><image src="{{item.url}}" mode="aspectFill"/></button></view>
+    </view>
+    <view class="details">
+      <label for="profile-name" class="label">名字</label>
+      <input id="profile-name" type="nickname" maxlength="16" value="{{name}}" bindinput="nameInput" placeholder="输入你的名字"/>
+      <text class="label">性别</text>
+      <view class="genders"><button wx:for="{{genders}}" wx:key="id" data-id="{{item.id}}" bindtap="selectGender" class="{{gender===item.id?'current':''}}" aria-label="{{item.name}}{{gender===item.id?'，已选':''}}">{{item.name}}</button></view>
+      <text wx:if="{{error}}" class="error">{{error}}</text>
+      <button class="save" bindtap="save" disabled="{{busy}}">保存</button>
+    </view>
+  </view>
+  <view wx:else class="state">{{error || '正在读取资料…'}}<button wx:if="{{error}}" bindtap="load">重试</button></view>
+  <canvas id="thumbnail" type="2d" class="canvas" aria-hidden="true"></canvas>
+</view>

@@ -125,8 +125,13 @@ Page({
       }
     }
     this.profile = profile
-    wx.setStorageSync(local.profile,profile)
+    this.applyPersonalProfile(profile)
+  },
+  applyPersonalProfile(profile) {
+    Object.assign(this.profile,profile)
+    wx.setStorageSync(local.profile,this.profile)
     this.showName(profile.name)
+    this.setData({avatarUrl:profile.avatar ? require('../../profile-avatar').avatarUrl(profile.avatar) : ''})
   },
   async call(action,body={}) {
     await this.ensureProfile()
@@ -212,7 +217,7 @@ Page({
   },
   showRoom(raw, unpaidOnly = this.data.unpaidOnly) {
     const seats = raw.seats.map((seat, index) => ({
-      ...seat, initial: Array.from(seat.name)[0], color: 'c' + index % 5,
+       ...seat, photo:!this.data.webClient && seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
     }))
@@ -314,6 +319,7 @@ Page({
   openSheet(e) {
     if(this.data.busy || this.data.pending) return
     const sheet=e.currentTarget.dataset.sheet
+    if(sheet==='profile') return wx.navigateTo({url:'/pages/profile/profile'})
     if(sheet==='invite') return this.act(()=>this.invitation())
     const patch={sheet,error:''}
     if(sheet==='history') patch.managingHistory=false

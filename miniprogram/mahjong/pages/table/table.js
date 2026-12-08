@@ -1,3 +1,4 @@
+const {avatarUrl}=require('../../../profile-avatar')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel } = require('./round-bills')
@@ -566,7 +567,7 @@ Page({
       const waitSeats=room.seats.map((_,position)=>{
         const seat=(self+position)%4
         const person=room.seats[seat]
-        return {...person, position, seatLabel:['一席','二席','三席','四席'][seat],
+        return {...person, photo:avatarUrl(person.avatar,position), position, seatLabel:['一席','二席','三席','四席'][seat],
           name:nextWait ? person.name || '机器人'+(seat+1) : person.name,
           ready:nextWait ? room.nextReadySeats[seat] : person.ready}
       })
@@ -835,6 +836,7 @@ Page({
     const reveals = g.players.map(finalTiles)
     const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / riverLineSize)))
     const players = g.players.map((player, i) => ({
+      photo:avatarUrl(player.avatar,i),
       riverGroups: riverGroups[i],
       seat: i,
       progress: !this.replayRound && progressLabels[player.progress] || '',

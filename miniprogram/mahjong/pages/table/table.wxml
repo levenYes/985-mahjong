@@ -74,6 +74,7 @@
                 <slider value="{{effectsVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
                   aria-label="音效音量" data-channel="effectsVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
               </view>
+              <navigator wx:if="{{!replayMode && !watchMode}}" class="drawer-row" url="/pages/profile/profile"><text>个人信息</text><text class="drawer-value">›</text></navigator>
               <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
             </block>
             <block wx:else>
@@ -102,7 +103,7 @@
             <view class="ready-seats">
               <view wx:for="{{waitSeats}}" wx:key="position" class="ready-seat {{item.name?'taken':'open-seat'}}">
                 <text class="ready-seat-label">{{item.seatLabel}}{{item.host?' · 房主':''}}</text>
-                <image wx:if="{{item.name}}" class="ready-photo" src="/mahjong/assets/portraits/{{item.position}}.jpg" mode="aspectFill"/>
+                <image wx:if="{{item.name}}" class="ready-photo" src="{{item.photo}}" mode="aspectFill"/>
                 <view wx:else class="ready-vacancy" aria-hidden="true">＋</view>
                 <text class="ready-name">{{item.name || '空位'}}{{item.self && !watchMode?' · 我':''}}</text>
                 <text wx:if="{{item.name}}" class="ready-state {{item.ready?'prepared':''}}">{{item.ready?'已准备':'未准备'}}</text>
@@ -125,7 +126,7 @@
       <block wx:elif="{{nextSeatWait}}">
         <view wx:for="{{waitSeats}}" wx:key="position" class="wait-seat wait-seat-{{item.position}} {{item.name?'occupied':'vacant'}}">
           <view class="wait-portrait">
-            <image wx:if="{{item.name}}" src="/mahjong/assets/portraits/{{item.position}}.jpg" mode="aspectFill"/>
+            <image wx:if="{{item.name}}" src="{{item.photo}}" mode="aspectFill"/>
             <text wx:else>{{item.seatLabel}}</text>
             <text wx:if="{{item.host}}" class="wait-host">房主</text>
           </view>
@@ -252,7 +253,7 @@
         <view class="seat {{player.hasMelds?'seat-with-melds':''}} {{sheet==='winReveal' && player.winner?'win-lit':''}} seat-{{player.seat}} {{player.active?'active':''}}">
           <view class="seat-identity">
             <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && phase!=='ended'?(player.seat===0?'，发表情':'，发互动'):''}}">
-              <image src="/mahjong/assets/portraits/{{player.seat}}.jpg"/>
+              <image src="{{player.photo}}"/>
               <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">
                 <view wx:if="{{hit.kind==='bomb' && hit.target===player.seat && hit.round===round && phase!=='ended'}}" class="bomb-soot" aria-hidden="true">
                   <view class="soot-eye soot-eye-left"></view><view class="soot-eye soot-eye-right"></view>
@@ -488,7 +489,7 @@
     <view class="result-bar sheet-head"><text>{{matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{multiWin?' · 一炮多响':''}}</text><view bindtap="closeSheet">看牌桌 ›</view></view>
     <view class="scoreboard">
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
-        <image src="/mahjong/assets/portraits/{{item.seat}}.jpg"/>
+        <image src="{{item.photo}}"/>
         <view class="score-info"><text>{{item.name}} · {{item.wind}}{{item.winner && multiWin?' ›':''}}</text><text>{{matchFinished?'本局 '+item.roundChange:'累计 '+item.score}}{{item.dealer && dealerMaCount ? ' · 庄买'+dealerMaCount+'码' : ''}}</text><template is="seat-progress" data="{{player:item}}"/></view>
         <text class="round-change">{{matchFinished?item.score:item.roundChange}}</text>
       </view>

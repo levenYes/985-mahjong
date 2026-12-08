@@ -1,6 +1,7 @@
 {
   "pages": [
-    "pages/table/table"
+    "pages/table/table",
+    "pages/profile/profile"
   ],
   "window": {
     "navigationBarTitleText": "985记分",

@@ -2298,7 +2298,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
       number: row.number,
       roundLimit: r.roundLimit,
       minDealerMa: r.minDealerMa,
-      seats: r.people.map((p, i) => ({ self: i === seat, name: p?.name || "", speaker: p?.speaker, ready: !!p?.ready, host: i === r.host })),
+      seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", self: i === seat, name: p?.name || "", speaker: p?.speaker, ready: !!p?.ready, host: i === r.host })),
       game: game2,
       exchangeAge: r.exchangedAt == null ? null : now - r.exchangedAt
     };
@@ -2529,6 +2529,7 @@ function board(room, self, recording = false) {
     players: order.map((i) => {
       const p = g.players[i];
       return {
+        avatar: room.people[i]?.avatar || "",
         ...progress ? { progress: progress[i] } : {},
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
@@ -2575,7 +2576,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
   const watch = mahjongWatch({ db, one, all, run, fail, board, matchFinished });
   function memberWithSpeaker(me) {
     const preference = one("SELECT speaker FROM mahjong_speaker_preferences WHERE person=?", me.id);
-    return preference ? { ...me, speaker: preference.speaker } : me;
+    const avatar = one("SELECT avatar FROM player_profiles WHERE person=?", me.id)?.avatar || "";
+    return { ...me, avatar, ...preference ? { speaker: preference.speaker } : {} };
   }
   function transferSpeaker(from, to) {
     run(`INSERT INTO mahjong_speaker_preferences(person,speaker,chosen_at)
@@ -2849,7 +2851,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       } : {},
       selfReady: r.people[self].ready === true,
       allReady: allReady(r.people),
-      seats: r.people.map((p, i) => ({ playerId: p?.id || "", speaker: p?.speaker || (i % 2 ? "dylan" : "serena"), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
+      seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", speaker: p?.speaker || (i % 2 ? "dylan" : "serena"), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
       game: r.game ? board(r, self) : null,
       turnRemainingMs: r.game?.phase === 'turn' && Number.isFinite(r.due)
         ? Math.max(0, 10000 + r.due - (r.eventNumber === 1 ? 0 : botDelay) - now) : null,

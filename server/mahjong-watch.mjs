@@ -26,7 +26,7 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
       for (const player of game.players.slice(1)) player.melds=player.melds.map(m=>m.kind==='concealedKan' ? {kind:m.kind} : m)
     }
     return {version:row.version,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,
-      seats:r.people.map((p,i)=>({self:i===seat,name:p?.name || '',speaker:p?.speaker,ready:!!p?.ready,host:i===r.host})),
+      seats:r.people.map((p,i)=>({avatar:p?.avatar || '',self:i===seat,name:p?.name || '',speaker:p?.speaker,ready:!!p?.ready,host:i===r.host})),
       game,exchangeAge:r.exchangedAt==null ? null : now-r.exchangedAt}
   }
   function save(row,r,seat,now,operation) {

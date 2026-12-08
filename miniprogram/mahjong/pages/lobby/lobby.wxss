@@ -25,3 +25,7 @@
 .lobby-track view { width:32%; height:100%; background:#6f896b; animation:lobby-search 1.6s ease-in-out infinite alternate; }
 @keyframes lobby-search { from {transform:translateX(0);} to {transform:translateX(212%);} }
 @media (prefers-reduced-motion:reduce) { .lobby-track view {animation:none;} }
+
+.pg-bar .profile-link{margin-left:auto}.pg-bar .profile-link + button{margin-left:0}.profile-link image{width:24px;height:24px;border-radius:50%}
+
+.profile-link text:first-of-type{max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

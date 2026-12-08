@@ -99,7 +99,7 @@ function board(room, self, recording = false) {
     names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
     players:order.map(i => {
       const p = g.players[i]
-      return {...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
+      return {avatar:room.people[i]?.avatar || '',...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
         ...(p.honorLiability ? {honorLiability:{...p.honorLiability,payer:rel(p.honorLiability.payer)}} : {}),
         score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}
@@ -136,7 +136,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
   function memberWithSpeaker(me) {
     const preference = one('SELECT speaker FROM mahjong_speaker_preferences WHERE person=?',me.id)
-    return preference ? {...me,speaker:preference.speaker} : me
+    const avatar = one('SELECT avatar FROM player_profiles WHERE person=?',me.id)?.avatar || ''
+    return {...me,avatar,...(preference ? {speaker:preference.speaker} : {})}
   }
   function transferSpeaker(from,to) {
     run(`INSERT INTO mahjong_speaker_preferences(person,speaker,chosen_at)
@@ -400,7 +401,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         nextReadySeats:nextReadySeats(r),
       } : {}),
       selfReady:r.people[self].ready===true,allReady:allReady(r.people),
-      seats:r.people.map((p,i)=>({playerId:p?.id || '',speaker:p?.speaker || (i%2 ? 'dylan' : 'serena'),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
+      seats:r.people.map((p,i)=>({avatar:p?.avatar || '',playerId:p?.id || '',speaker:p?.speaker || (i%2 ? 'dylan' : 'serena'),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
       // The first discard waits for the exchange animation; later discards start at the last game step.
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
         ? Math.max(0,10000+r.due-(r.eventNumber===1 ? 0 : botDelay)-now) : null,

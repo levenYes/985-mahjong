@@ -1,7 +1,10 @@
 const api = require('../../room')
 Page({
   data:{room:null, number:'', loaded:false, busy:false, error:''},
-  onShow() { this.active = true; this.refresh() },
+  onShow() {
+    const home=getCurrentPages().find(p=>p.route==='pages/table/table')
+    this.setData({profileName:home?.data.name || '',profilePhoto:home?.data.avatarUrl || ''})
+    this.active = true; this.refresh() },
   onHide() { this.active = false; clearTimeout(this.timer) },
   onUnload() { this.onHide() },
   input(e) { this.setData({number:e.detail.value}) },

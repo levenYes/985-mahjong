@@ -22,6 +22,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     CREATE TABLE IF NOT EXISTS wechat_sessions(digest TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people(id), expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS wechat_sessions_expiry ON wechat_sessions(expires);
     CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY, opener TEXT, creation TEXT, active_at INTEGER, closed INTEGER DEFAULT 0, locked INTEGER DEFAULT 0, capacity INTEGER DEFAULT 10, UNIQUE(opener,creation));
+    CREATE TABLE IF NOT EXISTS player_profiles(person TEXT PRIMARY KEY, gender TEXT NOT NULL, avatar TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS avatar_images(key TEXT PRIMARY KEY, image BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS seats(code TEXT, id TEXT, PRIMARY KEY(code,id));
     CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
     CREATE TABLE IF NOT EXISTS entries(code TEXT, key TEXT, sender TEXT, recipient TEXT, value INTEGER, stamp INTEGER, PRIMARY KEY(code,key));`)
@@ -68,6 +70,46 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return free[randomInt(free.length)]
   }
   const digest = token => createHash('sha256').update(token || '').digest('hex')
+  function personalProfile(person) {
+    return one('SELECT gender,avatar FROM player_profiles WHERE person=?',person) || {gender:'private',avatar:''}
+  }
+  function saveProfile(me,body) {
+    const name=nickname(body.name), gender=body.gender
+    if (!['private','female','male'].includes(gender)) fail('请选择有效的性别')
+    let avatar=body.avatar
+    if (body.photo !== undefined) {
+      if (typeof body.photo!=='string' || body.photo.length>48*1024) fail('头像图片过大')
+      const image=Buffer.from(body.photo,'base64')
+      // Only accept a small, square JPEG thumbnail. Ignore filenames and client MIME declarations.
+      if (image.length<12 || image.readUInt16BE(0)!==0xffd8 || image.readUInt16BE(image.length-2)!==0xffd9) fail('头像格式无效')
+      let size=0
+      for (let offset=2; offset+9<image.length && image[offset]===255;) {
+        const marker=image[offset+1], length=image.readUInt16BE(offset+2)
+        if (length<2 || offset+2+length>image.length || marker===0xda) break
+        if ([0xc0,0xc1,0xc2].includes(marker) && length>=8) {
+          const h=image.readUInt16BE(offset+5), w=image.readUInt16BE(offset+7)
+          if (w===h) size=w
+          break
+        }
+        offset+=2+length
+      }
+      if (!size || size>192) fail('请重新选择头像')
+      avatar=createHash('sha256').update(image).digest('hex')
+      run('INSERT OR IGNORE INTO avatar_images VALUES(?,?)',avatar,image)
+    } else if (typeof avatar!=='string' || (avatar!=='' && !/^p[0-3]$/.test(avatar) && avatar!==personalProfile(me.id).avatar)) fail('请选择有效的头像')
+    run('UPDATE people SET name=? WHERE id=?',name,me.id)
+    run('INSERT INTO player_profiles VALUES(?,?,?) ON CONFLICT(person) DO UPDATE SET gender=excluded.gender, avatar=excluded.avatar',me.id,gender,avatar)
+    updateRoomIdentity(me.id,name,avatar)
+    return {name,gender,avatar}
+  }
+  function updateRoomIdentity(person,name,avatar) {
+    const row=one('SELECT r.id,r.data FROM mahjong_rooms r JOIN mahjong_members m ON m.room=r.id WHERE m.person=?',person)
+    if (!row) return
+    const room=JSON.parse(row.data), member=room.people.find(p=>p?.id===person)
+    if (!member || (member.name===name && (member.avatar || '')===avatar)) return
+    Object.assign(member,{name,avatar})
+    run('UPDATE mahjong_rooms SET data=?,version=version+1 WHERE id=?',JSON.stringify(room),row.id)
+  }
   function login(openid, token, allowSwitch) {
     const guest = one('SELECT id,name FROM people WHERE token=?', token || '')
     let account = one('SELECT p.id,p.name FROM wechat_accounts w JOIN people p ON p.id=w.person WHERE w.openid=?', openid)
@@ -75,6 +117,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       if (!one('SELECT 1 FROM seats WHERE id=? LIMIT 1',account.id)) {
         // An earlier sign-in without any rooms must not strand the original device's ledger.
         mahjong.transferSpeaker(account.id,guest.id)
+        run('INSERT OR IGNORE INTO player_profiles SELECT ?,gender,avatar FROM player_profiles WHERE person=?',guest.id,account.id)
         run('DELETE FROM wechat_sessions WHERE person=?',account.id)
         run('UPDATE wechat_accounts SET person=? WHERE openid=?',guest.id,openid)
         run('UPDATE people SET token=NULL WHERE id=?',guest.id)
@@ -89,6 +132,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       else run('INSERT INTO people(id,token,name) VALUES(?,NULL,?)',account.id,account.name)
       run('INSERT INTO wechat_accounts(openid,person) VALUES(?,?)',openid,account.id)
     }
+    Object.assign(account,one('SELECT gender,avatar FROM player_profiles WHERE person=?',account.id))
     const expiry = now() + 30 * 24 * 60 * 60_000
     run('DELETE FROM wechat_sessions WHERE expires<=?',now())
     if (token && one('SELECT 1 FROM wechat_sessions WHERE digest=? AND person=?',digest(token),account.id)) {
@@ -100,7 +144,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return {...account,token:session}
   }
   function snapshot(room) {
-    const seats = all('SELECT p.id,p.name FROM seats s JOIN people p ON p.id=s.id WHERE code=? ORDER BY s.rowid',room.code)
+    const seats = all('SELECT p.id,p.name,pr.avatar FROM seats s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE code=? ORDER BY s.rowid',room.code)
     const entries = all('SELECT key AS id,sender,recipient,value,stamp FROM entries WHERE code=? ORDER BY rowid DESC',room.code)
     const scores = new Map(seats.map(p => [p.id,0]))
     scores.set('tea',0)
@@ -147,10 +191,13 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
     if(!me) fail('本机身份已失效，请重新打开小程序',401)
     expireRooms(stamp)
+    if(action==='myprofile') return {name:me.name,...personalProfile(me.id)}
+    if(action==='saveprofile') return saveProfile(me,body)
     if(action.startsWith('mj')) return mahjong.handle(action, me, body, stamp)
     if(action==='rename') {
       const name=nickname(body.name)
       run('UPDATE people SET name=? WHERE id=?',name,me.id)
+      updateRoomIdentity(me.id,name,personalProfile(me.id).avatar)
       return {name}
     }
     if(action==='history') return personalHistory(me.id)
@@ -224,12 +271,20 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     res.setHeader('Content-Type','application/json; charset=utf-8')
     res.setHeader('Cache-Control','no-store')
     try {
+      if(req.method==='GET' && /^\/api\/avatar\/[a-f0-9]{64}$/.test(req.url)) {
+        const row=one('SELECT image FROM avatar_images WHERE key=?',req.url.slice('/api/avatar/'.length))
+        if(!row) fail('头像不存在',404)
+        res.setHeader('Content-Type','image/jpeg')
+        res.setHeader('X-Content-Type-Options','nosniff')
+        res.setHeader('Cache-Control','public, max-age=31536000, immutable')
+        return res.end(row.image)
+      }
       if(req.url==='/api/health') return res.end('{"ok":true}')
       if(req.method!=='POST' || !/^\/api\/[a-z]+$/.test(req.url)) fail('没有这个操作',404)
       if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host) fail('请求来源无效',403)
       let raw='', size=0
       req.setEncoding('utf8')
-      for await(const part of req) { size+=Buffer.byteLength(part); if(size>4096) fail('内容太长',413); raw+=part }
+      for await(const part of req) { size+=Buffer.byteLength(part); if(size>(req.url==='/api/saveprofile' ? 50*1024 : 4096)) fail('内容太长',413); raw+=part }
       let body
       try { body=JSON.parse(raw) } catch { fail('请求格式无效') }
       if(!body || typeof body!=='object' || Array.isArray(body)) fail('请求格式无效')

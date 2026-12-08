@@ -1,0 +1,75 @@
+const {avatarUrl}=require('../../profile-avatar')
+const genders=[{id:'private',name:'不公开'},{id:'female',name:'女'},{id:'male',name:'男'}]
+function thumbnail(page,path) {
+  return new Promise((resolve,reject)=>{
+    wx.createSelectorQuery().in(page).select('#thumbnail').node(result=>{
+      const canvas=result?.node
+      if (!canvas) return reject(new Error('图片处理暂不可用'))
+      canvas.width=160
+      canvas.height=160
+      const image=canvas.createImage()
+      image.onerror=()=>reject(new Error('无法读取这张图片'))
+      image.onload=()=>{
+        const side=Math.min(image.width,image.height), ctx=canvas.getContext('2d')
+        ctx.fillStyle='#fff'
+        ctx.fillRect(0,0,160,160)
+        ctx.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,160,160)
+        wx.canvasToTempFilePath({canvas,fileType:'jpg',quality:.80,
+          success:({tempFilePath})=>wx.getFileSystemManager().readFile({filePath:tempFilePath,encoding:'base64',
+            success:({data})=>resolve({data,url:tempFilePath}),fail:reject}),fail:reject},page)
+      }
+      image.src=path
+    }).exec()
+  })
+}
+Page({
+  data:{name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
+  async onLoad() {
+    this.home=getCurrentPages().find(p=>p.route==='pages/table/table')
+    if (!this.home) return wx.reLaunch({url:'/pages/table/table'})
+    await this.load()
+  },
+  async load() {
+    this.setData({error:''})
+    try {
+      const {name,gender,avatar}=await this.home.call('myprofile')
+      this.setData({name,gender,avatar,preview:avatarUrl(avatar),loaded:true})
+    } catch(e) {this.setData({error:e.message || '无法读取资料'})}
+  },
+  nameInput(e) {this.setData({name:e.detail.value})},
+  selectGender(e) {this.setData({gender:e.currentTarget.dataset.id})},
+  preset(e) {
+    if (this.data.busy) return
+    const key=e.currentTarget.dataset.key
+    this.photo=null
+    this.setData({avatar:key,preview:avatarUrl(key),error:''})
+  },
+  useWechat(e) {if(e.detail.avatarUrl) return this.usePhoto(e.detail.avatarUrl)},
+  album() {
+    wx.chooseMedia({count:1,mediaType:['image'],sourceType:['album'],success:r=>this.usePhoto(r.tempFiles[0].tempFilePath),
+      fail:e=>{if(!/cancel/.test(e.errMsg || '')) this.setData({error:'无法打开相册，请检查相册权限'})}})
+  },
+  async usePhoto(path) {
+    if (this.data.busy) return
+    this.setData({busy:true,error:''})
+    try {
+      const photo=await thumbnail(this,path)
+      this.photo=photo.data
+      this.setData({avatar:'',preview:photo.url})
+    } catch(e) {this.setData({error:'无法处理这张图片，请重新选择'})}
+    finally {this.setData({busy:false})}
+  },
+  async save() {
+    if (!this.data.loaded || this.data.busy) return
+    const {name,gender,avatar}=this.data
+    if (!name.trim()) return this.setData({error:'请填写名字'})
+    this.setData({busy:true,error:''})
+    try {
+      const profile=await this.home.call('saveprofile',{name,gender,avatar,...(this.photo?{photo:this.photo}:{})})
+      this.home.applyPersonalProfile(profile)
+      wx.showToast({title:'个人信息已保存'})
+      wx.navigateBack()
+    } catch(e) {this.setData({error:e.message || '保存失败，请重试'})}
+    finally {this.setData({busy:false})}
+  }
+})

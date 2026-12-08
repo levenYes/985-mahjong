@@ -45,7 +45,7 @@
         <view wx:if="{{!matchId}}" class="standings">
           <text class="standings-heading">参与人得失分</text>
           <view wx:if="{{standings.length}}" class="player-line column-labels">
-            <text>参与人</text><text>赢分</text><text>输分</text><text>净得失</text>
+            <text class="player-name">参与人</text><text>赢分</text><text>输分</text><text>净得失</text>
           </view>
           <view wx:for="{{standings}}" wx:key="key" class="player-line" aria-label="{{item.name}}，赢分 {{item.gainLabel}}，输分 {{item.lossLabel}}，净得失 {{item.netLabel}}">
             <view class="player-name"><text>{{item.name}}</text><text wx:if="{{item.mine}}" class="self-label">我</text></view>

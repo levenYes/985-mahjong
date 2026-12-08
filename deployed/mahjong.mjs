@@ -46,7 +46,17 @@ var require_emotes = __commonJS({
       { kind: "lucky-draw", label: "\u8BA9\u6211\u6478\u5F20\u597D\u724C\u561B\uFF01" },
       { kind: "thinking", label: "\u522B\u6025\uFF0C\u6211\u518D\u60F3\u60F3\u3002" },
       { kind: "thank-you", label: "\u8FD9\u5F20\u6211\u5C31\u7B11\u7EB3\u5566\uFF01" },
-      { kind: "one-away", label: "\u54CE\u5440\uFF0C\u5C31\u5DEE\u4E00\u5F20\uFF01" }
+      { kind: "one-away", label: "\u54CE\u5440\uFF0C\u5C31\u5DEE\u4E00\u5F20\uFF01" },
+      { kind: "cold-tea", label: "\u7B49\u4F60\u8FD9\u5F20\u724C\uFF0C\u8336\u90FD\u51C9\u5566\uFF01" },
+      { kind: "big-plan", label: "\u4F60\u8FD9\u662F\u618B\u7740\u5927\u62DB\u5462\uFF1F" },
+      { kind: "another-pong", label: "\u78B0\u5F97\u6F02\u4EAE\uFF01\u7ED9\u6211\u7559\u4E00\u5BF9\u5457\uFF01" },
+      { kind: "kong-luck", label: "\u8FD9\u4E00\u6760\uFF0C\u624B\u6C14\u6765\u4E86\uFF01" },
+      { kind: "draw-myself", label: "\u6C42\u4EBA\u4E0D\u5982\u6C42\u81EA\u6478\uFF01" },
+      { kind: "wrong-tile", label: "\u8FD9\u5F20\u600E\u4E48\u504F\u504F\u73B0\u5728\u6765\uFF1F" },
+      { kind: "poker-face", label: "\u522B\u770B\u6211\uFF0C\u6211\u8138\u4E0A\u6CA1\u5199\u724C\uFF01" },
+      { kind: "nice-move", label: "\u8FD9\u624B\u6F02\u4EAE\uFF0C\u5B66\u5230\u4E86\uFF01" },
+      { kind: "borrow-luck", label: "\u624B\u6C14\u501F\u6211\u7528\u4E00\u5708\u5457\uFF01" },
+      { kind: "comeback", label: "\u98CE\u6C34\u8F6E\u6D41\u8F6C\uFF0C\u8BE5\u6211\u5566\uFF01" }
     ];
     module.exports = { expressions, interactions, quickPhrases };
   }

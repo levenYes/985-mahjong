@@ -431,7 +431,7 @@ Page({
       if (this.data.quickBubble?.kind===phrase.kind && this.data.quickBubble?.seat===phrase.seat)
         this.playSocialAudio('/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3')
     })
-    this.phraseTimer=setTimeout(()=>this.nextQuickPhrase(),2200)
+    this.phraseTimer=setTimeout(()=>this.nextQuickPhrase(),2800)
   },
   clearQuickPhrases() {
     clearTimeout(this.phraseTimer)

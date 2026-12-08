@@ -18,5 +18,15 @@ const quickPhrases = [
   {kind:'thinking', label:'别急，我再想想。'},
   {kind:'thank-you', label:'这张我就笑纳啦！'},
   {kind:'one-away', label:'哎呀，就差一张！'},
+  {kind:'cold-tea', label:'等你这张牌，茶都凉啦！'},
+  {kind:'big-plan', label:'你这是憋着大招呢？'},
+  {kind:'another-pong', label:'碰得漂亮！给我留一对呗！'},
+  {kind:'kong-luck', label:'这一杠，手气来了！'},
+  {kind:'draw-myself', label:'求人不如求自摸！'},
+  {kind:'wrong-tile', label:'这张怎么偏偏现在来？'},
+  {kind:'poker-face', label:'别看我，我脸上没写牌！'},
+  {kind:'nice-move', label:'这手漂亮，学到了！'},
+  {kind:'borrow-luck', label:'手气借我用一圈呗！'},
+  {kind:'comeback', label:'风水轮流转，该我啦！'},
 ]
 module.exports = {expressions, interactions, quickPhrases}

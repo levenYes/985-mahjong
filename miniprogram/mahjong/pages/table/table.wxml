@@ -340,9 +340,11 @@
         </view>
         <text wx:else>给{{emoteName}}发互动</text><view bindtap="closeSheet">关闭</view>
       </view>
-      <view wx:if="{{emoteTab==='phrases' && emoteTarget===0}}" class="phrase-options">
-        <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote">{{item.label}}</button>
-      </view>
+      <scroll-view wx:if="{{emoteTab==='phrases' && emoteTarget===0}}" class="phrase-scroll" scroll-y="true">
+        <view class="phrase-options">
+          <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote">{{item.label}}</button>
+        </view>
+      </scroll-view>
       <view wx:else class="emote-options">
         <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="sendEmote" aria-label="{{item.label}}">
           <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>

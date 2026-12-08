@@ -288,12 +288,16 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.ok(tracks.every(a=>a.destroyed))
 })
 
-test('九个音效和十一句双声线素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
+test('九个音效和十一句双声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
   for (const speaker of ['serena','dylan'])
-    for (const p of quickPhrases) clips.push('/assets/quick-voice/'+speaker+'/'+p.kind+'.mp3')
+    for (const p of quickPhrases.filter(p=>!p.recording)) clips.push('/assets/quick-voice/'+speaker+'/'+p.kind+'.mp3')
+  for (const p of quickPhrases.filter(p=>p.recording)) clips.push(p.recording)
   assert.deepEqual(quickPhrases.map(p=>p.label),[
+    '我要验牌',
+    '牌没有问题',
+    '给我擦皮鞋',
     '换的啥牌啊，没换对过一次',
     '牌来的有问题，我打的没问题',
     '义父在上，受我一拜',
@@ -306,12 +310,12 @@ test('九个音效和十一句双声线素材齐全，音效音量、静音和�
     '是人你就做个人，是狗你就吃巧克力',
     '下一把，重洗吧，这怎么打',
   ])
-  const filenames=quickPhrases.map(p=>p.kind+'.mp3').sort()
+  const filenames=quickPhrases.filter(p=>!p.recording).map(p=>p.kind+'.mp3').sort()
   for (const speaker of ['serena','dylan']) {
     const dir=new URL('../miniprogram/assets/quick-voice/'+speaker+'/',import.meta.url)
     assert.deepEqual(readdirSync(dir).sort(),filenames)
   }
-  assert.equal(clips.length,31)
+  assert.equal(clips.length,34)
   for (const clip of clips) assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)),clip)
   const tracks=[]
   globalThis.wx={createInnerAudioContext(){

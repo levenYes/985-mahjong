@@ -12,6 +12,9 @@ const interactions = [
   {kind:'bomb', label:'扔炸弹', icon:'💣'},
 ]
 const quickPhrases = [
+  {kind:'inspect', label:'我要验牌', recording:'/assets/quick-voice/movie/inspect.mp3'},
+  {kind:'all-clear', label:'牌没有问题', recording:'/assets/quick-voice/movie/all-clear.mp3'},
+  {kind:'shine-shoes', label:'给我擦皮鞋', recording:'/assets/quick-voice/movie/shine-shoes.mp3'},
   {kind:'bad-swap', label:'换的啥牌啊，没换对过一次'},
   {kind:'bad-draw', label:'牌来的有问题，我打的没问题'},
   {kind:'godfather', label:'义父在上，受我一拜'},

@@ -430,7 +430,7 @@ Page({
     }
     this.setData({quickBubble:phrase},()=>{
       if (this.data.quickBubble?.kind===phrase.kind && this.data.quickBubble?.seat===phrase.seat)
-        this.playSocialAudio('/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3')
+        this.playSocialAudio(phrase.recording || '/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3')
     })
     this.phraseTimer=setTimeout(()=>this.nextQuickPhrase(),3900)
   },

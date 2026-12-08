@@ -41,6 +41,9 @@ var require_emotes = __commonJS({
       { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" }
     ];
     var quickPhrases = [
+      { kind: "inspect", label: "\u6211\u8981\u9A8C\u724C", recording: "/assets/quick-voice/movie/inspect.mp3" },
+      { kind: "all-clear", label: "\u724C\u6CA1\u6709\u95EE\u9898", recording: "/assets/quick-voice/movie/all-clear.mp3" },
+      { kind: "shine-shoes", label: "\u7ED9\u6211\u64E6\u76AE\u978B", recording: "/assets/quick-voice/movie/shine-shoes.mp3" },
       { kind: "bad-swap", label: "\u6362\u7684\u5565\u724C\u554A\uFF0C\u6CA1\u6362\u5BF9\u8FC7\u4E00\u6B21" },
       { kind: "bad-draw", label: "\u724C\u6765\u7684\u6709\u95EE\u9898\uFF0C\u6211\u6253\u7684\u6CA1\u95EE\u9898" },
       { kind: "godfather", label: "\u4E49\u7236\u5728\u4E0A\uFF0C\u53D7\u6211\u4E00\u62DC" },

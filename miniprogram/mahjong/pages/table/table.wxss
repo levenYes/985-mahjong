@@ -236,16 +236,13 @@ button.drawer-row {
 .wall-row-1 { right: 19%; }
 .wall-row-3 { left: 19%; }
 .wall-stack { position: relative; width: 2.43vw; height: 7vh; }
-.wall-row-0 .wall-stack { width: 3.05vw; }
+.wall-row-0 .wall-stack { width: 3.05vw; height: 5.6vh; }
 .wall-stack image { display: block; width: 100%; height: 100%; }
 .wall-row-1 .wall-stack, .wall-row-3 .wall-stack { width: 3.55vw; height: 3.22vh; }
 .wall-row-1 .wall-stack image, .wall-row-3 .wall-stack image { position: absolute; width: 100%; height: 195%; top: -44%; }
 .wall-row-1 .wall-stack image { transform: scaleX(-1); }
 
-.wall-row-0.near-rack { bottom:calc(var(--hand-zone) - 3.3vh); }
-.wall-row-0.near-rack .wall-stack { height:3.85vh; }
 .felt:not(.table-ended):not(.far-melds) .wall-row-2 { top:8.2%; }
-.wall-row-2.near-rack .wall-stack { height:4.3vh; }
 /* A kong extends a quarter tile below the far meld. Keep the wall below its raised edge. */
 .far-melds:not(.table-ended) {
   --meld-wall-top: calc(.6vh + var(--far-meld-width) * 1.27 * 1.25 + 6px);
@@ -286,7 +283,7 @@ button.drawer-row {
 /* Keep three rows above even a selected hand tile, including the river tiles' raised edges. */
 .live-rack .river-0 { --tile-h:8.1em; --tile-w:7.1em; }
 .felt:not(.table-ended):not(.wide-rivers) .river-0.river-deep {
-  --tile-h: min(8.1em, calc((47vh - var(--hand-zone) - 8px) / 3));
+  --tile-h: min(8.1em, calc((45.8vh - var(--hand-zone) - var(--near-wall) * 5.6vh - 8px) / 3));
   --tile-w: calc(var(--tile-h) * .88);
 }
 .river-2 {
@@ -302,6 +299,10 @@ button.drawer-row {
   --tile-h: min(6.25em,calc((44vh - 11.8em - var(--meld-wall-top) - var(--meld-wall-height) - .28em - 5px) / 3));
   --tile-w: calc(var(--tile-h) * .92);
 }
+.felt:not(.table-ended):not(.far-melds):not(.wide-rivers) .river-2.river-deep {
+  --tile-h:min(6.25em,calc((32.2vh - var(--far-wall) * 13.8vh - .28em - 5px) / 3));
+  --tile-w:calc(var(--tile-h) * .92);
+}
 .river-2 .discard-art { transform:rotate(180deg); }
 .river-1,.river-3 {
   --tile-w:7.95em; --tile-h:4.9em;
@@ -316,7 +317,7 @@ button.drawer-row {
   --center-height:44vh;
   --river-span:calc(26vw - 13.6em);
   --far-limit:13.8vh;
-  --near-limit:calc(var(--hand-zone) + 2.5vh);
+  --near-limit:calc(var(--hand-zone) + max(2.5vh, var(--near-wall) * 5.6vh + 4px));
 }
 .wide-rivers.far-melds { --far-limit:calc(var(--meld-wall-top) + var(--meld-wall-height) + 5px); }
 .table-ended.wide-rivers {

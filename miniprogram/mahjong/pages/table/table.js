@@ -151,16 +151,20 @@ function visibleWall(g) {
   const extra = g.results.reduce((n, win) => n + win.extra.length, 0)
   const end = 136 - g.indicators.length - supplements - extra
   const start = end - g.wallCount
-  return [1, 0, 3, 2].map((seat, side) => ({
-    seat: (seat + 4 - g.viewSeat) % 4,
-    stacks: Array.from({ length: 17 }, (_, key) => {
-      const first = side * 34 + key * 2
+  return [1, 0, 3, 2].map((absoluteSeat, side) => {
+    const seat = (absoluteSeat + 4 - g.viewSeat) % 4
+    // Slots are painted left-to-right or top-to-bottom. The near and left walls
+    // are traversed in the opposite direction when following the head of the wall.
+    const stacks = Array.from({ length: 17 }, (_, key) => {
+      const offset = seat === 0 || seat === 3 ? 16 - key : key
+      const first = side * 34 + offset * 2
       return {
         key,
         layers: Math.max(0, Math.min(end, first + 2) - Math.max(start, first)),
       }
-    }),
-  }))
+    })
+    return { seat, stacks }
+  })
 }
 
 function readSetting(key, fallback) {
@@ -968,12 +972,12 @@ Page({
       wideRivers: riverGroups.some(groups => groups > 3),
       wallCount: Number.isInteger(g.wallCount) ? g.wallCount : null,
       wallRows,
-      endFieldStyle: phase === 'ended' ? [0, 2].map(seat => {
+      fieldStyle: [0, 2].map(seat => {
         const edge = seat === 0 ? 'near' : 'far'
         const rows = Math.min(3, Math.ceil(g.players[seat].river.length / riverLineSize))
         const occupied = wallRows.find(row => row.seat === seat)?.stacks.some(stack => stack.layers)
         return '--' + edge + '-rows:' + rows + ';--' + edge + '-wall:' + Number(!!occupied) + ';'
-      }).join('') : '',
+      }).join(''),
       wind: winds[(4 - g.dealer) % 4],
       event: g.event,
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>

@@ -1154,3 +1154,46 @@ test('场次筛选按本地自然日含首尾，按同一批场次统计净分�
   assert.deepEqual([d.net,d.rounds,d.items.length],['0 分',0,0])
   await range('all');await range('custom');assert.equal(d.end,'2001-04-02')
 })
+
+test('四个视角都从相邻桌角续摸，杠从尾取，第八张弃牌不移动牌山', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  let {room}=await me.page.call('mjcreate')
+  const id=room.id
+  ;({room}=await me.page.call('mjready',{id}))
+  ;({room}=await me.page.call('mjstart',{id,version:room.version}))
+  const table=mounted('table',{},{}), page=table.page
+  page.onLoad({id})
+  // Screen order is left-to-right for horizontal walls and top-to-bottom for vertical ones.
+  const entry=[16,0,0,16], exit=[0,16,16,0]
+  function snapshot(viewSeat,wallCount,changes={}) {
+    page.accept({...room,game:{...room.game,indicators:['1m'],viewSeat,wallCount,...changes}})
+    const rows=[]
+    for(const row of page.data.wallRows) rows[row.seat]=Array.from(row.stacks,stack=>stack.layers)
+    assert.equal(rows.flat().reduce((a,b)=>a+b),wallCount)
+    return rows
+  }
+  for(let viewer=0;viewer<4;viewer++){
+    const before=(4-viewer)%4, after=(before+3)%4
+    assert.equal(snapshot(viewer,68)[before][exit[before]],1)
+    assert.equal(snapshot(viewer,67)[before][exit[before]],0)
+    assert.equal(snapshot(viewer,67)[after][entry[after]],2)
+    assert.equal(snapshot(viewer,66)[after][entry[after]],1)
+    const tail=(2-viewer+4)%4
+    const players=room.game.players.map((p,i)=>i===0?{...p,melds:[{kind:'openKan',tile:'2m',from:1}]}:p)
+    const old=snapshot(viewer,68)
+    const changed=snapshot(viewer,66,{indicators:['1m','3m'],players})
+    const next=exit[tail]===0?1:15
+    assert.equal(old[tail][exit[tail]],1)
+    assert.equal(changed[tail][exit[tail]],0)
+    assert.equal(changed[tail][next],1)
+    assert.equal(changed[before][exit[before]],1)
+    assert.ok(snapshot(viewer,0).flat().every(n=>n===0))
+  }
+  for(const riverLength of [7,8]){
+    const players=room.game.players.map(p=>({...p,river:Array(riverLength).fill('1m')}))
+    snapshot(0,48,{players})
+    const tree=table.draw()
+    for(let seat=0;seat<4;seat++) assert.ok(table.find(tree,'class','wall-row wall-row-'+seat))
+  }
+})

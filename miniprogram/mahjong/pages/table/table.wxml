@@ -9,7 +9,7 @@
   </view>
 </template>
 <template name="seat-melds">
-  <view wx:if="{{player.hasMelds}}" class="melds melds-{{player.seat}}" data-sheet="record" catchtap="showSheet">
+  <view wx:if="{{player.hasMelds}}" class="melds melds-{{player.seat}}" data-sheet="record" catchtap="{{player.seat===0 ? 'noop' : 'showSheet'}}">
     <view class="meld-set meld-{{set.tile}}" wx:for="{{player.melds}}" wx:key="key" wx:for-item="set" aria-label="{{set.label}}">
       <view class="table-piece {{set.match?'river-match':''}} {{set.tile && (!set.concealed || item===3)?'':'covered'}} {{item===3?'stacked-piece':''}}" wx:for="{{set.pieces}}" wx:key="*this"><template wx:if="{{set.tile && (!set.concealed || item===3)}}" is="tile-face" data="{{tile:set.tile}}"/><text wx:if="{{set.tile && (!set.concealed || item===3) && player.dora[set.tile]}}" class="dora-badge">宝</text></view>
     </view>

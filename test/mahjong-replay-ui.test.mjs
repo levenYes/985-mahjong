@@ -588,7 +588,12 @@ test('碰杠跟随四家牌架，暗杠各家都看见顶上一张，另三张�
       assert.ok(table.find(kong[3],'src','/mahjong/assets/hand/9p.png'))
       assert.ok(table.find(kong[3],'src','/mahjong/assets/tiles/9p.png'))
       assert.equal(melds.children[0].children.some(c=>c.attr.class.includes('covered')),false)
-      assert.equal(melds.attr.catchtap,'showSheet')
+      if (seat===0) {
+        assert.equal(table.find(rack,'catchtap','showSheet'),undefined,'下沿副露不能打开桌面记录')
+        assert.equal(table.find(rack,'bindtap','showSheet'),undefined)
+      } else {
+        assert.equal(melds.attr.catchtap,'showSheet')
+      }
     }
   }
 })

@@ -266,7 +266,7 @@ button.drawer-row {
 .river {
   position:absolute; display:grid;
   grid-template-columns:repeat(var(--river-line),var(--tile-w));
-  grid-template-rows:repeat(3,var(--tile-h));
+  grid-template-rows:repeat(var(--river-groups),var(--tile-h));
   transform-origin: top left;
   gap:.14em .1em;
 }
@@ -276,7 +276,7 @@ button.drawer-row {
 }
 /* Keep three rows above even a selected hand tile, including the river tiles' raised edges. */
 .live-rack .river-0 { --tile-h:8.1em; --tile-w:7.1em; }
-.felt:not(.table-ended) .river-0.river-deep {
+.felt:not(.table-ended):not(.wide-rivers) .river-0.river-deep {
   --tile-h: min(8.1em, calc((47vh - var(--hand-zone) - 8px) / 3));
   --tile-w: calc(var(--tile-h) * .88);
 }
@@ -289,7 +289,7 @@ button.drawer-row {
   --tile-w:6.85em; --tile-h:7.5em;
 }
 /* Fit a full three-row river between the wall and its usual edge beside the dial. */
-.far-melds:not(.table-ended) .river-2.river-deep {
+.far-melds:not(.table-ended):not(.wide-rivers) .river-2.river-deep {
   --tile-h: min(6.25em,calc((44vh - 11.8em - var(--meld-wall-top) - var(--meld-wall-height) - .28em - 5px) / 3));
   --tile-w: calc(var(--tile-h) * .92);
 }
@@ -301,37 +301,47 @@ button.drawer-row {
 }
 .river-1 { transform-origin: bottom left; left:calc(50% + 14.6em); bottom:calc(100% - var(--dial-y,40.4%) - 7.35em); }
 .river-3 { transform-origin: top right; right:calc(50% + 12.55em); top:calc(var(--dial-y,40.4%) - 9.75em); }
-/* Late rivers use the width of the felt. Keep the two end rivers in
-   three-row blocks and fit the side rivers between the dial and side walls. */
+/* On a crowded table, the four rivers share the open felt on either side
+   of the dial. Each seat still grows from a single seven-tile edge. */
+.wide-rivers {
+  --center-height:44vh;
+  --river-span:calc(26vw - 13.6em);
+  --far-limit:13.8vh;
+  --near-limit:calc(var(--hand-zone) + 2.5vh);
+}
+.wide-rivers.far-melds { --far-limit:calc(var(--meld-wall-top) + var(--meld-wall-height) + 5px); }
+.table-ended.wide-rivers {
+  --center-height:var(--dial-y);
+  --river-span:calc(22vw - 13.6em);
+  --far-limit:var(--field-top);
+  --near-limit:var(--field-bottom);
+}
 .wide-rivers .river-0,.wide-rivers .river-2 {
-  --seven-tiles:var(--tile-w) var(--tile-w) var(--tile-w) var(--tile-w) var(--tile-w) var(--tile-w) var(--tile-w);
-  grid-template-columns:repeat(var(--river-blocks),var(--seven-tiles) calc(var(--tile-w) * .45));
-  left:50%; right:auto; transform:translateX(-50%);
-  --column-limit:calc(50vw / var(--river-blocks) / (var(--river-line) + .45) - .18em);
+  --width-limit:calc(var(--river-span) / 7.4 - .14em);
+  --tile-w:min(7.1em,var(--width-limit),calc(var(--tile-h) * .94));
 }
-.felt.wide-rivers:not(.table-ended) .river-0.river-deep {
-  top:calc(var(--dial-y,40.4%) + 11.7em);
-  --tile-h:min(8.1em,calc((45.5em - var(--hand-zone) - 8px) / 3),calc(var(--column-limit) / .88));
-  --tile-w:calc(var(--tile-h) * .88);
+.felt.wide-rivers .river-0 {
+  --tile-h:min(8.1em,calc((100vh - var(--center-height) - 1.6em - var(--near-limit)) / var(--river-groups) - .24em));
+  left:calc(50% + 15em); top:calc(var(--dial-y) + 1.6em);
 }
-.wide-rivers .river-2.river-deep {
-  --tile-h:min(6.25em,calc(var(--column-limit) / .92));
-  --tile-w:calc(var(--tile-h) * .92);
-}
-.wide-rivers.far-melds:not(.table-ended) .river-2.river-deep {
-  --tile-h:min(6.25em,calc((44vh - 11.8em - var(--meld-wall-top) - var(--meld-wall-height) - .28em - 5px) / 3),calc(var(--column-limit) / .92));
+.felt.wide-rivers .river-2 {
+  --tile-h:min(7.5em,calc((var(--center-height) - 2em - var(--far-limit)) / var(--river-groups) - .24em));
+  right:calc(50% + 13.4em); bottom:calc(100% - var(--dial-y) + 2em);
 }
 .wide-rivers .river-1,.wide-rivers .river-3 {
-  --side-span:calc(26vw - 14.6em);
-  --tile-w:min(7.95em,calc(var(--side-span) / var(--river-groups) - .16em));
-  --tile-h:min(2.98em,calc(var(--tile-w) * .72));
+  --tile-w:min(7.95em,calc(var(--river-span) / var(--river-groups) - .16em));
+  --tile-h:min(4.7em,calc(var(--tile-w) * .68),calc((var(--lane-height) - 2em) / 7.4 - .15em));
 }
-.wide-rivers .river-1 { bottom:calc(100% - var(--dial-y,40.4%) - 11em); }
-.wide-rivers .river-3 { top:calc(var(--dial-y,40.4%) - 11.2em); }
-.table-ended.wide-rivers .river-0.river-deep {
-  --tile-h:min(7.35em,calc(var(--column-limit) / .88));
+.wide-rivers .river-1 {
+  --river-span:calc(23vw - 15em);
+  --lane-height:calc(var(--center-height) - var(--far-limit));
+  left:calc(50% + 15em); bottom:calc(100% - var(--dial-y) + 1.6em);
 }
-.table-ended.wide-rivers .river-1,.table-ended.wide-rivers .river-3 { --side-span:calc(22vw - 14.6em); }
+.table-ended.wide-rivers .river-1 { --river-span:calc(19vw - 15em); }
+.wide-rivers .river-3 {
+  --lane-height:calc(100vh - var(--center-height) - var(--near-limit));
+  right:calc(50% + 13.4em); top:calc(var(--dial-y) + 1.6em);
+}
 .face, .table-piece {
   position: relative;
   display: flex;

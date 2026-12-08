@@ -624,8 +624,8 @@ test('四席牌河逢七换行，第二十二张起保留所有早期弃牌且�
     else assert.match(felt.attr.class,/wide-rivers/)
     // Measure from the anchored end on seats whose river grows up or to the left.
     const layout=page.data.players.map(p=>new Map(p.river.map(c=>[c.key,[
-      c.row,
-      p.seat===3 ? c.column-p.riverGroups+3 : p.seat===2 ? c.column-(p.riverBlocks-1)*8 : c.column,
+      p.seat===2 ? c.row-p.riverGroups+3 : c.row,
+      p.seat===3 ? c.column-p.riverGroups+3 : c.column,
     ]])))
     for(let i=0;i<4;i++){
       assert.equal(layout[i].size,n,'第 '+n+' 张落牌后应保留全部弃牌')
@@ -634,7 +634,9 @@ test('四席牌河逢七换行，第二十二张起保留所有早期弃牌且�
       for(const [key,cell] of layout[i]){
         if(prior[i]?.has(key))assert.deepEqual(cell,prior[i].get(key))
       }
-      if(n===22 && i===0)assert.deepEqual(Array.from(layout[i].get(21)),[1,9])
+      const group=Math.floor((n-1)/7), slot=(n-1)%7
+      const expected=[[group+1,slot+1],[7-slot,group+1],[3-group,7-slot],[slot+1,3-group]]
+      assert.deepEqual(Array.from(layout[i].get(n-1)),expected[i])
       if(n===1 || n===8)assert.deepEqual(Array.from(layout[i].get(n-1)),(n===1?start:next)[i])
     }
     assert.equal(page.data.players[3].river.at(-1).latest,true)

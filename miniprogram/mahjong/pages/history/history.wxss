@@ -34,3 +34,12 @@ page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC
 .dates { flex-wrap:wrap; justify-content:center; margin-top:4px; gap:8px; font-size:12px; color:#586754; }
 .date { white-space:nowrap; padding:4px 5px; border:1px solid #c7c6af; border-radius:5px; color:#284d38; font-variant-numeric:tabular-nums; }
 .score-detail { color:#f0e9d1; font-size:clamp(11px,1.5vw,15px); line-height:1.5; }
+
+.standings { padding:10px clamp(12px,2vw,25px); border-bottom:1px solid #cec5af; }
+.standings-heading { font-size:16px; font-weight:650; }
+.player-line { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)); gap:4px; align-items:center; padding:5px 0; font-size:13px; text-align:right; font-variant-numeric:tabular-nums; }
+.player-line > :first-child { text-align:left; }
+.column-labels { color:#5c695e; font-size:12px; border-bottom:1px solid #ded8c8; }
+.player-name { overflow-wrap:anywhere; }
+.self-label { margin-left:4px; font-size:11px; color:#526a55; }
+.net-score { font-weight:650; }

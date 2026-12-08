@@ -20,6 +20,25 @@ function timeLabel(timestamp) {
 }
 const scoreLabel = score => (score > 0 ? '+' : '') + score + ' 分'
 
+function playerStandings(matches) {
+  const players = new Map()
+  for (const match of matches) {
+    for (const [seat, participant] of match.participants.entries()) {
+      const {key, name, score} = participant
+      // Matches arrive newest first, so a renamed player keeps their most recent name.
+      if (!players.has(key)) players.set(key, {key, name, mine:seat === 0, gain:0, loss:0})
+      const player = players.get(key)
+      player.gain += Math.max(0, score)
+      player.loss += Math.min(0, score)
+    }
+  }
+  return Array.from(players.values(), player => {
+    const net = player.gain + player.loss
+    return {...player, net, gainLabel:scoreLabel(player.gain), lossLabel:scoreLabel(player.loss),
+      netLabel:scoreLabel(net), tone:net > 0 ? 'gain' : net < 0 ? 'loss' : ''}
+  }).sort((a,b) => b.net - a.net)
+}
+
 function entries(items, rounds) {
   let previousDay
   return items.map(row=>{
@@ -80,6 +99,8 @@ Page({
       if (row.total < 0) { lost += row.total; losses++ }
     }
     this.setData({range, start, end, startTime, endTime, today, items:entries(rows,false),
+      standings:playerStandings(rows.filter(row=>Array.isArray(row.participants))),
+      standingsIncomplete:rows.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:rows.length-wins-losses, rounds})
   },

@@ -99,6 +99,14 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房�
       } else assert.equal(g.dealerMa,null)
       assert.ok(items.every(frame=>frame.players.slice(1).every(p=>!('hand' in p))))
       await assert.rejects(call(humans,'mjreplay',{id,round:1}),e=>e.status===404)
+      for(let viewer=0;viewer<humans;viewer++){
+        const [match]=(await call(viewer,'mjmatches')).items
+        assert.deepEqual(match.participants.map(p=>p.key),[0,1,2,3].map(relative=>{
+          const seat=(viewer+relative)%4
+          return state.seats[seat].playerId || 'bot:'+g.names[seat]
+        }))
+        assert.deepEqual(match.participants.map(p=>p.score),[0,1,2,3].map(i=>g.players[(viewer+i)%4].score))
+      }
       if(humans===4){
         const other=(await call(2,'mjreplay',{id,round:1})).frames
         assert.equal(other.length,items.length)
@@ -254,6 +262,9 @@ test('开房局数固定，到局自动总结束，重进和回放保留四家�
   assert.equal(summary[0].id,id)
   assert.equal(summary[0].round,8)
   assert.equal(summary[0].total,last.players[0].score)
+  assert.deepEqual(summary[0].participants.map(p=>p.score),last.players.map(p=>p.score))
+  assert.deepEqual(summary[0].participants.map(p=>p.name),last.names)
+  assert.equal(new Set(summary[0].participants.map(p=>p.key)).size,4)
   const details=(await call('mjmatchrounds',{id})).items
   assert.deepEqual(details.map(r=>r.round),[1,2,3,4,5,6,7,8])
   assert.equal(details.reduce((sum,r)=>sum+r.delta,0),summary[0].total)

@@ -1280,3 +1280,22 @@ test('自选时间跨午夜，包含结束分钟的最后一毫秒，切换快�
   assert.equal(h.page.data.startTime,'00:00')
   assert.equal(h.page.data.net,'+3 分')
 })
+
+test('时段内按玩家身份累计赢分、输分和净分，同名、改名、零分及空时段', {skip:!existsSync(compiler)},async ()=>{
+  const match=(id,day,people)=>({id,round:2,finished:new Date(2020,0,day,12).getTime(),
+    names:people.map(p=>p[1]),total:people[0][2],participants:people.map(([key,name,score])=>({key,name,score}))})
+  const items=[match('b',2,[['me','自己',-2],['a','新名',5],['c','同名',0],['r','机器人4',-3]]),
+    match('a',1,[['me','自己',10],['d','同名',-9],['r','机器人4',2],['a','旧名',-3]])]
+  const h=mounted('history',{call:async()=>({items})},{})
+  await h.page.onLoad({})
+  const player=key=>h.page.data.standings.find(p=>p.key===key)
+  assert.equal(h.page.data.standings.length,5)
+  assert.deepEqual([player('a').name,player('a').gainLabel,player('a').lossLabel,player('a').netLabel],['新名','+5 分','-3 分','+2 分'])
+  assert.equal(player('c').netLabel,'0 分')
+  assert.ok(h.find(h.draw(),'ariaLabel','新名，赢分 +5 分，输分 -3 分，净得失 +2 分'))
+  h.page.applyRange('custom',{start:'2020-01-01',end:'2020-01-01',startTime:'12:00',endTime:'12:00'})
+  assert.equal(h.page.data.standings.length,4)
+  assert.equal(player('a').netLabel,'-3 分')
+  h.page.applyRange('today')
+  assert.equal(h.page.data.standings.length,0)
+})

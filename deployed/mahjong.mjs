@@ -2678,6 +2678,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     CREATE TABLE IF NOT EXISTS mahjong_frames (
       room TEXT, round INTEGER, person TEXT, version INTEGER, frame TEXT NOT NULL,
       finished INTEGER, outcome TEXT, PRIMARY KEY(room,round,person,version));
+    CREATE INDEX IF NOT EXISTS mahjong_settled_seats ON mahjong_frames(room,round,version) WHERE finished IS NOT NULL;
     CREATE INDEX IF NOT EXISTS mahjong_finished ON mahjong_frames(person,finished DESC) WHERE finished IS NOT NULL;`);
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_speaker_preferences(
       person TEXT PRIMARY KEY, speaker TEXT NOT NULL CHECK(speaker IN ('serena','dylan')), chosen_at INTEGER NOT NULL);
@@ -2732,14 +2733,26 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     responses.expire(now);
     if (action.startsWith("mjwatch")) return watch.handle(action, me, body, now);
     if (action === "mjmatches") {
-      const items = all(`SELECT f.room AS id,f.round,f.finished,
-        json_extract(f.frame,'$.players[0].score') AS total,json_extract(f.frame,'$.names') AS names
+      const rows=all(`SELECT f.room AS id,f.round,f.finished,
+        json_extract(f.frame,'$.names') AS names,
+        (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
+        (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
+          FROM mahjong_frames peer WHERE peer.room=f.room AND peer.round=f.round AND peer.version=f.version
+          AND peer.finished IS NOT NULL) AS people
         FROM mahjong_frames f JOIN (
           SELECT room,MAX(version) AS version FROM mahjong_frames
           WHERE person=? AND finished IS NOT NULL GROUP BY room
         ) last ON f.room=last.room AND f.version=last.version
-        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`, me.id, me.id);
-      return { items: items.map((r2) => ({ ...r2, names: JSON.parse(r2.names) })) };
+        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`,me.id,me.id)
+      return {items:rows.map(row=>{
+        const names=JSON.parse(row.names), scores=JSON.parse(row.scores), people=JSON.parse(row.people)
+        // Each human has a recording from their own seat. Relative dealer positions align those recordings.
+        const participants=names.map((name,i)=>({
+          key:people[i] || (/^机器人[1-4]$/.test(name) ? 'bot:'+name : 'seat:'+row.id+':'+i),
+          name,score:scores[i]
+        }))
+        return {id:row.id,round:row.round,finished:row.finished,names,total:scores[0],participants}
+      })}
     }
     if (action === "mjmatchrounds") {
       if (typeof body.id !== "string") fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);

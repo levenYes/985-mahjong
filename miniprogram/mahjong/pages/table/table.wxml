@@ -1,3 +1,13 @@
+<wxs module="handArt">
+  function painted(tile) {
+    return tile.charAt(1) === 'm' || tile === '9p' || tile === '9s' || tile === 'white'
+  }
+  module.exports = {painted:painted}
+</wxs>
+<template name="standing-face">
+  <image class="ceramic-standing" webp="{{true}}" src="/mahjong/assets/hand/{{handArt.painted(tile) ? tile : 'blank'}}.webp" mode="scaleToFill"/>
+  <image wx:if="{{!handArt.painted(tile)}}" class="standing-symbol" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
+</template>
 <template name="opened-ma-face">
   <view class="ma-card-face" aria-label="{{card.label}}，中{{card.wind}}，{{card.scoreLabel}}">
     <image src="/mahjong/assets/tiles/{{card.tile}}.png" mode="aspectFit"/>
@@ -174,7 +184,7 @@
           <view wx:for="{{arrivals}}" wx:key="key" class="arrival-tile arrival-{{motionStage}}" style="{{item.style}}">
             <view wx:if="{{motionStage==='flip'}}" class="tile-back arrival-back"></view>
             <view class="arrival-face"><image class="arrival-ink" src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
-            <view wx:if="{{motionStage==='land'}}" class="landing-body"><view class="ceramic-standing"><view class="ceramic-front"></view></view><image class="landing-ink" src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
+            <view wx:if="{{motionStage==='land'}}" class="landing-body"><template is="standing-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
           </view>
           <text wx:if="{{motionStage==='hold'}}" class="arrival-caption">从{{direction}}换入</text>
         </block>
@@ -318,8 +328,7 @@
         <view wx:for="{{hand}}" wx:key="key" class="stone {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?'drawn':''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" aria-label="{{item.label}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
-            <view class="ceramic-standing"><view class="ceramic-front"></view></view>
-            <image class="ink" src="/mahjong/assets/tiles/{{item.tile}}.png" mode="aspectFit"/>
+            <template is="standing-face" data="{{tile:item.tile}}"/>
             <text wx:if="{{handDora[item.tile]}}" class="dora-badge">宝</text>
           </view>
         </view>

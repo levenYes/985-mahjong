@@ -436,13 +436,6 @@ button.drawer-row {
   height: 100%;
   transition: transform .13s;
 }
-.stone .ink {
-  position: absolute;
-  left: 3.2%;
-  top: 17%;
-  width: 87%;
-  height: 77%;
-}
 .stone.drawn { margin-left: 1vw; }
 .stone.picked .tile-body {
   transform: translateY(-8px);
@@ -812,7 +805,6 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 }
 .arrival-land { animation:settle-hand 620ms cubic-bezier(.38,.02,.23,1) var(--delay) both; }
 .landing-body { position:absolute;inset:0;animation:stand-up 620ms ease var(--delay) both; }
-.landing-ink { position:absolute;left:3.2%;top:17%;width:87%;height:77%; }
 @keyframes stand-up { 0%,35% { opacity:0; } 89%,100% { opacity:1; } }
 @keyframes settle-hand {
   from { left:var(--cx);top:var(--cy);transform:translate(-50%,-50%) scale(2.15); }
@@ -885,14 +877,16 @@ button.wait-toggle {
 .ma-face { transform:rotateY(180deg); border:1px solid #c9b788; background:linear-gradient(145deg,#fffef3,#efdfc0); box-shadow:0 3px #bda578,0 4px 5px #09292688; }
 .next-wait { align-self: center; color: #eacd91; font-size: 13px; }
 
-/* Light falls from the upper left onto a polished ivory face and a jade backing. */
-.ceramic-standing { position:absolute; inset:0 3% 0 0; overflow:hidden; border-radius:13% 12% 10% 9% / 9% 8% 8% 7%;
-  background:linear-gradient(180deg,#507b60 0%,#86a185 2%,transparent 4%,transparent 91%,#d2ccb5 96%,#989c87 99%),linear-gradient(100deg,#ced4bf,#ebeada 8%,#f3f1de 54%,#bfc3ae 91%,#899580 100%);
-  box-shadow:inset 0 2px #275a43,inset -1px 0 1px #526855,0 1px 2px #092e28; }
-.ceramic-front { position:absolute; inset:8% 5% 3.8% 1.5%; border-radius:9% / 7%;
-  background:radial-gradient(ellipse at 26% 14%,#fffef7 0%,#faf7e9 50%,#eeecd9 88%,#dedbc6 100%);
-  box-shadow:inset 1px 1px 2px #fffefc,inset -1px -1px 1.5px #b3b6a3,1px 0 2px #999d8960; }
-.stone .ink,.landing-ink { left:5%; top:14%; width:85%; height:79%; filter:drop-shadow(0 .5px .25px #fffcf0); }
+/* The foreground rack and the final frame of its exchange animation share one tile face. */
+.ceramic-standing {
+  position:absolute; left:0; top:0; width:94%; height:100%;
+  border-radius:8% / 6%;
+  filter:drop-shadow(1px 2px 1px #052b2b94);
+}
+.standing-symbol {
+  position:absolute; left:7%; top:18%; width:80%; height:73%; pointer-events:none;
+  filter:drop-shadow(0 .5px .3px #fffdf8);
+}
 .face,.table-piece:not(.covered),.arrival-face,.ma-face { background:linear-gradient(136deg,#fffef6 3%,#f7f3e5 55%,#e5e1ce 100%); }
 .face:not(.small),.table-piece:not(.covered) { border-radius:9% / 8%; box-shadow:inset 1px 1px 1px #fffefb,inset -1px -1px 1px #b1b7a3,0 1px #d6d6bf,0 2px #8c9c80,0 3px #295e49,0 4px 2px #12352d70; }
 .river .small { border-radius:6% / 5%; background:linear-gradient(145deg,#e1e4df 0%,#d7dbd8 55%,#cbd0cf 100%);

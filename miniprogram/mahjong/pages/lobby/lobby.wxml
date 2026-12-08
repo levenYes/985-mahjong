@@ -23,8 +23,10 @@
         </block>
         <block wx:elif="{{loaded}}">
           <view class="mode-buttons">
-            <button class="pg-primary" bindtap="create" disabled="{{busy}}">和朋友组桌</button>
-            <button class="pg-secondary" bindtap="solo" disabled="{{busy}}">单人练习</button>
+            <button class="friends-cta" bindtap="create" disabled="{{busy}}" hover-class="friends-pressed" aria-label="和朋友组桌">
+              <text>和朋友组桌</text><view class="friends-arrow" aria-hidden="true"></view>
+            </button>
+            <button class="solo-link" bindtap="solo" disabled="{{busy}}">单人练习</button>
           </view>
           <view class="join-area">
             <label for="room-number" class="pg-label">已有房间号</label>

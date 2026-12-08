@@ -288,7 +288,7 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.ok(tracks.every(a=>a.destroyed))
 })
 
-test('九个音效和十一句双声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
+test('九个音效和十二句双声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
   for (const speaker of ['serena','dylan'])
@@ -309,13 +309,14 @@ test('九个音效和十一句双声线及三句电影原声素材齐全，音�
     '把钱还我，我要回家',
     '是人你就做个人，是狗你就吃巧克力',
     '下一把，重洗吧，这怎么打',
+    '我弃胡了，我弃胡了还不行吗',
   ])
   const filenames=quickPhrases.filter(p=>!p.recording).map(p=>p.kind+'.mp3').sort()
   for (const speaker of ['serena','dylan']) {
     const dir=new URL('../miniprogram/assets/quick-voice/'+speaker+'/',import.meta.url)
     assert.deepEqual(readdirSync(dir).sort(),filenames)
   }
-  assert.equal(clips.length,34)
+  assert.equal(clips.length,36)
   for (const clip of clips) assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)),clip)
   const tracks=[]
   globalThis.wx={createInnerAudioContext(){

@@ -26,5 +26,6 @@ const quickPhrases = [
   {kind:'going-home', label:'把钱还我，我要回家'},
   {kind:'chocolate', label:'是人你就做个人，是狗你就吃巧克力'},
   {kind:'reshuffle', label:'下一把，重洗吧，这怎么打'},
+  {kind:'pass-hu', label:'我弃胡了，我弃胡了还不行吗'},
 ]
 module.exports = {expressions, interactions, quickPhrases}

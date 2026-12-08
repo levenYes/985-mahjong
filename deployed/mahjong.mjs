@@ -54,7 +54,8 @@ var require_emotes = __commonJS({
       { kind: "honor-warning", label: "\u522B\u51B2\u52A8\uFF0C\u4E09\u5143\u56DB\u559C\u8981\u5305\u7684" },
       { kind: "going-home", label: "\u628A\u94B1\u8FD8\u6211\uFF0C\u6211\u8981\u56DE\u5BB6" },
       { kind: "chocolate", label: "\u662F\u4EBA\u4F60\u5C31\u505A\u4E2A\u4EBA\uFF0C\u662F\u72D7\u4F60\u5C31\u5403\u5DE7\u514B\u529B" },
-      { kind: "reshuffle", label: "\u4E0B\u4E00\u628A\uFF0C\u91CD\u6D17\u5427\uFF0C\u8FD9\u600E\u4E48\u6253" }
+      { kind: "reshuffle", label: "\u4E0B\u4E00\u628A\uFF0C\u91CD\u6D17\u5427\uFF0C\u8FD9\u600E\u4E48\u6253" },
+      { kind: "pass-hu", label: "\u6211\u5F03\u80E1\u4E86\uFF0C\u6211\u5F03\u80E1\u4E86\u8FD8\u4E0D\u884C\u5417" }
     ];
     module.exports = { expressions, interactions, quickPhrases };
   }

@@ -1,3 +1,4 @@
+@import "../tiles/face.wxss";
 @import "../pregame/base.wxss";
 .lobby-brand { display:flex; align-items:baseline; gap:clamp(7px,1.4vw,20px); margin:0 0 2vh 2%; color:#fcf0cf; }
 .brand-digits { font:italic 600 clamp(48px,18.4vh,104px)/.96 Georgia,serif; letter-spacing:-.065em; }

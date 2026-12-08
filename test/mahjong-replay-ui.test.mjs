@@ -14,7 +14,7 @@ function mounted(name,api,wx) {
   const file=new URL('mahjong/pages/'+name+'/'+name+'.js',mini)
   const relative='mahjong/pages/'+name+'/'+name+'.wxml'
   const context={window:{},console}
-  vm.runInNewContext(execFileSync(compiler,[relative],{cwd:fileURLToPath(mini),encoding:'utf8'}),context)
+  vm.runInNewContext(execFileSync(compiler,[relative,'mahjong/pages/tiles/face.wxml'],{cwd:fileURLToPath(mini),encoding:'utf8'}),context)
   const draw=context.$gwx(relative)
   let page
   vm.runInNewContext(readFileSync(file,'utf8'),{wx,getCurrentPages:()=>[{},{}],Page:p=>{page=p},require:p=>p==='../../room'?api:createRequire(file)(p),clearTimeout,setTimeout})
@@ -595,6 +595,8 @@ test('碰杠跟随四家牌架，暗杠各家都看见顶上一张，另三张�
       assert.match(melds.children[1].children[3].attr.class,/stacked-piece/)
       const kong=melds.children[1].children
       assert.deepEqual(Array.from(kong,c=>c.attr.class.includes('covered')),[true,true,true,false])
+      for(const cover of kong.slice(0,3)) assert.equal(table.find(cover,'class','tile-art'),undefined)
+      assert.ok(table.find(kong[3],'src','/mahjong/assets/hand/9p.png'))
       assert.ok(table.find(kong[3],'src','/mahjong/assets/tiles/9p.png'))
       assert.equal(melds.children[0].children.some(c=>c.attr.class.includes('covered')),false)
       assert.equal(melds.attr.catchtap,'showSheet')
@@ -1033,7 +1035,8 @@ test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指
       ui.page.setData({phase,players:[{seat:0,melds:[],river:[card]}],indicators:[card],hand:[card],handDora:{},publicDora:{}})
       const board=ui.draw(), rack=ui.find(board,'class','hand')
       const body=ui.find(rack,'class','ceramic-standing')
-      assert.match(body.attr.src,/\.png$/)
+      const painted=tile.endsWith('m') || ['9s','9p','white'].includes(tile)
+      assert.equal(body.attr.src,'/mahjong/assets/hand/'+(painted?tile:'blank')+'.png')
       assert.equal(readFileSync(new URL(body.attr.src.slice(1),mini)).subarray(0,8).toString('hex'),'89504e470d0a1a0a')
       assert.ok(ui.find(rack,'class','standing-base'),tile)
       assert.ok(ui.find(rack,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
@@ -1046,4 +1049,33 @@ test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指
       }
     }
   }
+})
+
+test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身与牌字', {skip:!existsSync(compiler)}, ()=>{
+  const ui=mounted('table',{},{}), lobby=mounted('lobby',{},{}), tile='9s'
+  const card={tile,label:'九索',key:0}
+  const face=(node,code=tile)=>{
+    assert.ok(node)
+    assert.ok(ui.find(node,'src','/mahjong/assets/tiles/'+code+'.png'))
+    assert.ok(ui.find(node,'src','/mahjong/assets/hand/'+(['5p','8s'].includes(code)?'blank':code)+'.png'))
+  }
+  for(const [seat,code] of [['nine','9m'],['eight','8s'],['five','5p']])
+    face(lobby.find(lobby.draw(),'class','display-tile tile-'+seat),code)
+  ui.page.setData({phase:'exchange',exchangeSlots:[card],hand:[card],motionStage:'flight',flightTiles:[{face:tile}]})
+  const verify=cls=>face(ui.find(ui.draw(),'class',cls))
+  verify('swap-tile')
+  verify('sent-face')
+  ui.page.setData({motionStage:'flip',arrivals:[card]})
+  verify('arrival-face')
+  ui.page.setData({replayMode:true,replayReady:true,exchangeFaces:[card]})
+  verify('face exchange-face')
+  ui.page.setData({replayMode:false,phase:'turn',motionStage:'',sheet:'waits',readyHint:{cards:[card]}})
+  verify('wait-face')
+  ui.page.setData({phase:'ended',sheet:'winReveal',winStage:'claim',winFlights:[card],winReveal:card})
+  verify('face win-flight-face')
+  ui.page.setData({winStage:''})
+  verify('face win-call-tile')
+  ui.page.setData({sheet:'result',results:[{tile,groups:[{cards:[card]}]}],dealerMa:{groups:[{cards:[card]}]}})
+  verify('face win-face')
+  for(const cls of ['group-cards','ma-cards']) verify(cls)
 })

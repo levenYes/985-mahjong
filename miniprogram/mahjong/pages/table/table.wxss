@@ -1,3 +1,4 @@
+@import "../tiles/face.wxss";
 page {
   background: #063c40;
   color: #fff5db;
@@ -359,7 +360,6 @@ button.drawer-row {
   border-radius: 2.5px;
   box-shadow: inset 0 0 1px #6c786f,0 2px #d8d9d2,0 3.5px #9fa69d,0 5px #2d6537,1px 6px 2px #0b403a99;
 }
-.face > image { width: 94%; height: 94%; }
 /* Rotate the shared tile artwork toward its seat. Cast the side shadow toward the viewer. */
 .river .small {
   width:var(--tile-w); height:var(--tile-h);
@@ -431,7 +431,6 @@ button.drawer-row {
 .meld-set, .record-meld { display: flex; align-items: center; }
 .meld-set { position: relative; flex: none; }
 .table-piece { flex: none; width: var(--meld-w); height: var(--meld-h); }
-.table-piece image { width: 94%; height: 94%; }
 .table-piece.covered { background: linear-gradient(120deg,#47863f,#22642e); }
 .melds-0 {
   --meld-w: min(4.6vw,8.8vh); --meld-h: calc(var(--meld-w) * 1.26);
@@ -449,18 +448,18 @@ button.drawer-row {
 .melds-1 { margin-bottom: clamp(5px,1.5vh,10px); }
 .rack-1:not(.revealed-rack) .melds-1 { order: -1; }
 .melds-3 { margin-top: clamp(5px,1.5vh,10px); }
-.melds-1 .table-piece image, .melds-3 .table-piece image {
-  flex: none; width: calc(var(--meld-h) * .94); height: calc(var(--meld-w) * .94);
+.melds-1 .table-piece .tile-art, .melds-3 .table-piece .tile-art {
+  flex: none; width: var(--meld-h); height: var(--meld-w);
 }
-.melds-1 .table-piece image { transform: rotate(-90deg); }
-.melds-3 .table-piece image { transform: rotate(90deg); }
+.melds-1 .table-piece .tile-art { transform: rotate(-90deg); }
+.melds-3 .table-piece .tile-art { transform: rotate(90deg); }
 /* A kong occupies the same three places as a pung, with its fourth tile raised over the middle. */
 .meld-set .stacked-piece { position: absolute; z-index: 1; left: var(--meld-w); bottom: 26%; }
 .melds-2 .stacked-piece { bottom: auto; top: 25%; }
 .melds-1 .stacked-piece, .melds-3 .stacked-piece { top: var(--meld-h); bottom: auto; }
 .melds-1 .stacked-piece { left: -23%; }
 .melds-3 .stacked-piece { left: 23%; }
-.record-meld image { width: 12px; height: 16px; }
+.record-meld .dora-inline-face { width: 12px; height: 16px; }
 .revealed-rack { z-index: 2; flex-wrap: nowrap; gap: 1px; }
 .rack-face { flex: none; width: 14px; height: 18px; }
 .rack-1.revealed-rack, .rack-3.revealed-rack {
@@ -477,9 +476,9 @@ button.drawer-row {
   width: 5.5vh; height: var(--face-height); border-radius: 2px;
   box-shadow: inset 0 0 0 .14vh #b8b5a5, inset 0 -1px #9da693;
 }
-.rack-1 .rack-face image, .rack-3 .rack-face image { flex: none; width: calc(var(--face-height) * .96); height: 5.1vh; }
-.rack-1 .rack-face image { transform: rotate(-90deg); }
-.rack-3 .rack-face image { transform: rotate(90deg); }
+.rack-1 .rack-face .tile-art, .rack-3 .rack-face .tile-art { flex: none; width: var(--face-height); height: 5.5vh; }
+.rack-1 .rack-face .tile-art { transform: rotate(-90deg); }
+.rack-3 .rack-face .tile-art { transform: rotate(90deg); }
 .hand { position: absolute; bottom: var(--foot); left: max(6vw,env(safe-area-inset-left)); right: max(6vw,env(safe-area-inset-right)); display: flex; align-items: flex-end; justify-content: center; height: var(--standing-height); }
 .stone {
   position: relative;
@@ -914,7 +913,6 @@ button.wait-toggle {
   display:flex; align-items:center; justify-content:center; background:linear-gradient(#fffefa,#f6f1df);
   border:1px solid #baa988; border-radius:4px; box-shadow:0 2px 0 #b7a584;
 }
-.wait-face image { width:90%; height:92%; }
 .wait-values { min-width:0; display:flex; flex-direction:column; gap:3px; font-family:sans-serif; }
 .wait-fan { font-size:clamp(15px,4.3vh,22px); font-weight:700; line-height:1.12; color:#78351c; }
 .wait-remaining { font-size:clamp(13px,3.8vh,19px); font-weight:600; line-height:1.1; }
@@ -936,7 +934,6 @@ button.wait-toggle {
 .flash-face, .exchange-face { --dora-size: clamp(12px, 3.4vh, 22px); }
 .table-piece, .record-meld, .rack-face { --dora-size: clamp(6px, 1.55vh, 9px); }
 .dora-inline-face { position: relative; display: inline-flex; flex: none; }
-.arrival-ink { width: 100%; height: 100%; }
 
 @keyframes maTurnOver { from { transform:rotateY(0); } to { transform:rotateY(180deg); } }
 .ma-back,.ma-face { position:absolute; inset:0; box-sizing:border-box; display:flex; align-items:center; justify-content:center; border-radius:9%; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
@@ -945,22 +942,6 @@ button.wait-toggle {
 .ma-face { transform:rotateY(180deg); border:1px solid #c9b788; background:linear-gradient(145deg,#fffef3,#efdfc0); box-shadow:0 3px #bda578,0 4px 5px #09292688; }
 .next-wait { align-self: center; color: #eacd91; font-size: 13px; }
 
-/* The foreground rack and the final frame of its exchange animation share one tile face. */
-.standing-base,.ceramic-standing {
-  position:absolute; left:0; top:0; width:94%; height:100%;
-  border-radius:8% / 6%;
-}
-.standing-base {
-  background:linear-gradient(#508251 0%,#386242 5%,#faf8ee 6%,#e8e4d8 100%);
-}
-.ceramic-standing {
-  filter:drop-shadow(1px 2px 1px #052b2b94);
-}
-.standing-symbol {
-  position:absolute; left:7%; top:18%; width:80%; height:73%; pointer-events:none;
-  filter:drop-shadow(0 .5px .3px #fffdf8);
-}
-.standing-dot { top:20.3%; }
 .face,.table-piece:not(.covered),.arrival-face,.ma-face { background:linear-gradient(136deg,#fffef6 3%,#f7f3e5 55%,#e5e1ce 100%); }
 .face:not(.small),.table-piece:not(.covered) { border-radius:9% / 8%; box-shadow:inset 1px 1px 1px #fffefb,inset -1px -1px 1px #b1b7a3,0 1px #d6d6bf,0 2px #8c9c80,0 3px #295e49,0 4px 2px #12352d70; }
 .discard-art .standing-base,.discard-art .ceramic-standing { width:100%; }
@@ -1090,7 +1071,7 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 .ma-turn { position:relative; width:100%; height:100%; transform-style:preserve-3d; animation:maTurnOver .4s ease-out both; }
 .ma-card-face { display:flex; flex-direction:column; align-items:center; box-sizing:border-box; width:100%; height:100%; padding:5% 4% 4%; overflow:hidden;
   border-radius:inherit; color:#243b32; background:linear-gradient(135deg,#fffef5,#f2ead5 75%,#e9dcbb); }
-.ma-card-face image { display:block; flex:1; min-height:0; width:94%; height:0; }
+.ma-card-face .tile-art { flex:1; min-height:0; }
 .ma-score {
   flex:none; box-sizing:border-box; width:92%; text-align:center; white-space:nowrap; border-top:1px solid #b8ad8e80;
   font:700 clamp(14px,4.6vh,25px)/1.2 -apple-system,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums;
@@ -1422,7 +1403,7 @@ button.watch-prompt {top:var(--menu-top);left:calc(var(--safe-left) + var(--menu
 }
 .win-flight-face { width:100%; height:100%; box-sizing:border-box; border:2px solid #ffd77a;
   box-shadow:0 3px 0 #958357,0 5px 9px #142719a1,0 0 7px #ffdaad; }
-.win-flight-face image { width:94%; height:94%; transform:rotate(var(--to-angle)); }
+.win-flight-face .tile-art { width:calc(var(--art-width) - 4px); height:calc(var(--art-height) - 4px); transform:rotate(var(--to-angle)); }
 @keyframes win-tile-claim {
   0% { transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) rotate(calc(var(--from-angle) - var(--to-angle))) scale(var(--start-scale)); animation-timing-function:ease-out; }
   48% { transform:translate(-50%,-50%) translate(var(--mx),var(--my)) scale(1.38); animation-timing-function:ease-in; }

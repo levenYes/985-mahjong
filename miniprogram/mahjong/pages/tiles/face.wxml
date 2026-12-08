@@ -1,0 +1,16 @@
+<wxs module="handArt">
+  function painted(tile) {
+    return tile.charAt(1) === 'm' || tile === '9p' || tile === '9s' || tile === 'white'
+  }
+  function isDot(tile) { return tile.charAt(1) === 'p' }
+  module.exports = {painted:painted, isDot:isDot}
+</wxs>
+<template name="standing-face">
+  <view class="standing-base"></view>
+  <image wx:if="{{!handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/blank.png" mode="scaleToFill"/>
+  <image class="standing-symbol {{handArt.isDot(tile) ? 'standing-dot' : ''}}" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
+  <image wx:if="{{handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/{{tile}}.png" mode="scaleToFill"/>
+</template>
+<template name="tile-face">
+  <view class="tile-art" aria-label="{{label}}"><template is="standing-face" data="{{tile:tile}}"/></view>
+</template>

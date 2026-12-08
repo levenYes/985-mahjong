@@ -1,3 +1,4 @@
+<import src="../tiles/face.wxml"/>
 <view class="pg lobby">
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
@@ -10,9 +11,9 @@
         <view class="lobby-brand" aria-label="985麻将"><text class="brand-digits">985</text><text class="brand-name">麻将</text></view>
         <view class="tile-still" aria-hidden="true">
           <view class="tile-orbit"></view>
-          <view class="display-tile tile-nine"><image src="/mahjong/assets/tiles/9m.png" mode="aspectFit"/></view>
-          <view class="display-tile tile-eight"><image src="/mahjong/assets/tiles/8s.png" mode="aspectFit"/></view>
-          <view class="display-tile tile-five"><image src="/mahjong/assets/tiles/5p.png" mode="aspectFit"/></view>
+          <view class="display-tile tile-nine"><template is="tile-face" data="{{tile:'9m'}}"/></view>
+          <view class="display-tile tile-eight"><template is="tile-face" data="{{tile:'8s'}}"/></view>
+          <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
       </view>
       <view class="pg-surface pg-card">

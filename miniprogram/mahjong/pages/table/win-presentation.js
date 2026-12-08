@@ -37,7 +37,9 @@ class WinPresentation {
         const my = dy*.48 + (source===null ? dir[1]*lift : -lift)
         const fromAngle = source===null ? angle[w.seat] : [0,-90,180,90][source]
         const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
+        const side = w.seat===1 || w.seat===3
         const style = 'left:'+end.x+'px;top:'+end.y+'px;width:'+box.width+'px;height:'+box.height+'px;'+
+          '--art-width:'+(side ? box.height : box.width)+'px;--art-height:'+(side ? box.width : box.height)+'px;'+
           '--dx:'+dx+'px;--dy:'+dy+'px;--mx:'+Math.round(mx)+'px;--my:'+Math.round(my)+'px;'+
           '--start-scale:'+startScale+';--from-angle:'+fromAngle+'deg;--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,style})

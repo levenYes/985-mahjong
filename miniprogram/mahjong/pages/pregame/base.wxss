@@ -34,7 +34,6 @@ page { background:#0c332f; color:#f9f0d9; font-family:-apple-system,"PingFang SC
 .tile-orbit {position:absolute; left:-3%; right:0; height:59%; bottom:0; border:1px solid #c6ba8263; border-radius:50%; transform:rotate(-7deg);}
 .tile-orbit::after {content:"";position:absolute;inset:5px -3px -4px 7px;border:1px solid #a8b6983b;border-radius:50%;}
 .display-tile { position:absolute; width:26%; height:82%; box-sizing:border-box; bottom:12%; border-radius:11% / 8%; border:1px solid #e2d8b9; background:linear-gradient(130deg,#fffdf0,#f9f1d9 76%,#d5caad); box-shadow:inset 2px 2px 1px #fffdf8,inset -2px -2px 2px #c4b897,1px 3px #c2b692,2px 5px #809a77,3px 7px #547963,4px 9px #315c4c,7px 14px 10px #09292199; }
-.display-tile image { position:absolute; inset:9% 8%; width:84%; height:82%; }
 .tile-nine { left:9%; transform:rotate(-15deg); }
 .tile-eight { left:36%; bottom:18%; transform:rotate(-4deg); }
 .tile-five { left:62%; bottom:12%; transform:rotate(10deg); }

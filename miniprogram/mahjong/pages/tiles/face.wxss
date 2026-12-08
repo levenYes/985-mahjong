@@ -1,0 +1,17 @@
+.standing-base,.ceramic-standing {
+  position:absolute; left:0; top:0; width:94%; height:100%;
+  border-radius:8% / 6%;
+}
+.standing-base {
+  background:linear-gradient(#508251 0%,#386242 5%,#faf8ee 6%,#e8e4d8 100%);
+}
+.ceramic-standing {
+  filter:drop-shadow(1px 2px 1px #052b2b94);
+}
+.standing-symbol {
+  position:absolute; left:7%; top:18%; width:80%; height:73%; pointer-events:none;
+  filter:drop-shadow(0 .5px .3px #fffdf8);
+}
+.standing-dot { top:20.3%; }
+.tile-art { position:relative; flex:none; width:100%; height:100%; pointer-events:none; }
+.tile-art .standing-base,.tile-art .ceramic-standing { width:100%; }

@@ -38,9 +38,13 @@ for (const left of [5,4,3,2,1,0]) test('牌山剩 '+left+' 张时的立直、碰
   if (game.actor(r)===1) game.respond(r,'pass')
   game.respond(r,'win')
   assert.equal(r.results[0].source,0)
+  assert.deepEqual(r.results[0].result.bonuses.filter(b=>b.code==='haitei'),[])
   const w=turn(left,'1122m 3344p 5566s EE')
+  w.players[0].riichi=true  // 翻额外宝牌会消耗余牌，海捞须按摸牌时判定。
   game.takeTurn(w,{kind:'win'})
   assert.equal(w.results[0].source,null)
+  const seaBonus=w.results[0].result.bonuses.filter(b=>b.code==='haitei').map(b=>b.fan)
+  assert.deepEqual(seaBonus,left<4 ? [2] : [])
 })
 
 test('升级前已排队的碰杠也按当前余牌重新检查',()=>{

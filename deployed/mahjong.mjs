@@ -1764,7 +1764,7 @@ var require_table = __commonJS({
       g.drawn = g.players[g.dealer].hand[g.players[g.dealer].hand.length - 1];
       g.event = { seat: g.dealer, text: "\u6362\u724C\u5B8C\u6210" };
     }
-    function score(g, seat, tile, source, extra = [], lastDraw = !g.wall.length) {
+    function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length) {
       const p = g.players[seat];
       const self = source === null;
       return scoreWinningHand({
@@ -1784,7 +1784,7 @@ var require_table = __commonJS({
           heavenly: self && !g.discards && !g.rinshan && !p.melds.length && seat === g.dealer,
           earthly: !self && g.firstDiscard && g.phase !== "rob" && seat !== g.dealer,
           rinshan: self && g.rinshan,
-          haitei: self && lastDraw,
+          haitei: self && wallAfterDraw < 4,
           robbingKan: !self && g.phase === "rob"
         }
       });
@@ -1958,14 +1958,14 @@ var require_table = __commonJS({
     }
     function settle(g, winners, source, tile) {
       const self = source === null;
-      const lastDraw = !g.wall.length;
+      const wallAfterDraw = g.wall.length;
       const winPayments = [];
       for (const seat of winners) {
         const p = g.players[seat];
         const extraCount = Number(p.riichi) + Number(!self && g.players[source].riichi);
         const available = Math.min(extraCount, g.wall.length);
         const extra = g.wall.splice(g.wall.length - available, available).reverse();
-        const result = score(g, seat, tile, source, extra, lastDraw);
+        const result = score(g, seat, tile, source, extra, wallAfterDraw);
         if (!result.legal) throw Error("\u80E1\u724C\u8D44\u683C\u65E0\u6548");
         const liability = winLiability(g, p, source, result);
         const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer);

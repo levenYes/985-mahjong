@@ -140,7 +140,7 @@ function exchangeAll(g, chosen) {
   g.event = { seat: g.dealer, text: '换牌完成' }
 }
 
-function score(g, seat, tile, source, extra = [], lastDraw = !g.wall.length) {
+function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length) {
   const p = g.players[seat]
   const self = source === null
   return scoreWinningHand({
@@ -166,7 +166,7 @@ function score(g, seat, tile, source, extra = [], lastDraw = !g.wall.length) {
       earthly:
         !self && g.firstDiscard && g.phase !== 'rob' && seat !== g.dealer,
       rinshan: self && g.rinshan,
-      haitei: self && lastDraw,
+      haitei: self && wallAfterDraw < 4,
       robbingKan: !self && g.phase === 'rob',
     },
   })
@@ -366,7 +366,7 @@ function winLiability(g, player, source, result) {
 
 function settle(g, winners, source, tile) {
   const self = source === null
-  const lastDraw = !g.wall.length
+  const wallAfterDraw = g.wall.length
   const winPayments = []
   for (const seat of winners) {
     const p = g.players[seat]
@@ -374,7 +374,7 @@ function settle(g, winners, source, tile) {
       Number(p.riichi) + Number(!self && g.players[source].riichi)
     const available = Math.min(extraCount, g.wall.length)
     const extra = g.wall.splice(g.wall.length - available, available).reverse()
-    const result = score(g, seat, tile, source, extra, lastDraw)
+    const result = score(g, seat, tile, source, extra, wallAfterDraw)
     if (!result.legal) throw Error('胡牌资格无效')
     const liability = winLiability(g, p, source, result)
     const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer)

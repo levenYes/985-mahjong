@@ -1023,18 +1023,24 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   }
 })
 
-test('换三张和出牌时的34种手牌均有本地PNG牌身，并始终保留原始牌字', {skip:!existsSync(compiler)}, ()=>{
+test('换牌和出牌时的34种手牌都有本地PNG牌身，落入牌河时保留同一套牌身和牌字', {skip:!existsSync(compiler)}, ()=>{
   const ui=mounted('table',{},{}), codes=['m','p','s'].flatMap(s=>Array.from({length:9},(_,i)=>(i+1)+s))
   codes.push('east','south','west','north','white','green','red')
   for(const phase of ['exchange','turn']){
     for(const tile of codes){
-      ui.page.setData({phase,players:[{melds:[]}],hand:[{key:0,tile,label:tile}],handDora:{}})
-      const rack=ui.find(ui.draw(),'class','hand')
+      const card={key:0,tile,label:tile}
+      ui.page.setData({phase,players:[{seat:0,melds:[],river:[card]}],hand:[card],handDora:{},publicDora:{}})
+      const board=ui.draw(), rack=ui.find(board,'class','hand')
       const body=ui.find(rack,'class','ceramic-standing')
       assert.match(body.attr.src,/\.png$/)
       assert.equal(readFileSync(new URL(body.attr.src.slice(1),mini)).subarray(0,8).toString('hex'),'89504e470d0a1a0a')
       assert.ok(ui.find(rack,'class','standing-base'),tile)
       assert.ok(ui.find(rack,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+      const river=ui.find(board,'class','river river-0')
+      const face=ui.find(river,'class','discard-art')
+      assert.ok(face,tile)
+      assert.equal(ui.find(face,'class','ceramic-standing')?.attr.src,body.attr.src,tile)
+      assert.ok(ui.find(face,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
     }
   }
 })

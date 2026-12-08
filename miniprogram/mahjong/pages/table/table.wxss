@@ -352,7 +352,7 @@ button.drawer-row {
   box-shadow: inset 0 0 1px #6c786f,0 2px #d8d9d2,0 3.5px #9fa69d,0 5px #2d6537,1px 6px 2px #0b403a99;
 }
 .face > image { width: 94%; height: 94%; }
-/* The ink follows the seat; the ceramic and green base face the viewer. */
+/* Rotate the shared tile artwork toward its seat. Cast the side shadow toward the viewer. */
 .river .small {
   width:var(--tile-w); height:var(--tile-h);
   --lip:clamp(2px,.83em,5px);
@@ -363,8 +363,7 @@ button.drawer-row {
     0 var(--lip) #bcb8a8,0 calc(var(--lip) + var(--jade)) #316547,
     0 calc(var(--lip) + var(--jade) + 1px) 2px #123c34ad;
 }
-.river .river-symbol { display:block; width:92%; height:90%; margin:auto; }
-.river .discard-art { display:flex; align-items:center; }
+.river .ceramic-standing { filter:none; }
 .discard-art { position:relative; flex:none; width:100%; height:100%; pointer-events:none; }
 .river-1 .discard-art,.river-3 .discard-art { width:var(--tile-h); height:var(--tile-w); }
 .river-1 .discard-art { transform:rotate(-90deg); }

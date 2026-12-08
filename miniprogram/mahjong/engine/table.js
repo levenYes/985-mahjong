@@ -14,8 +14,7 @@ const { decomposeStandard, isKokushi, isSevenPairs } = require('./decompose')
 const { forEachMaTransfer } = require('./ma-payments')
 const { chooseAction, exchangeValue } = require('./bot')
 
-const minWallForRiichiOrPon = 5
-const minWallForKan = 3
+const { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require('./call-rules')
 const SEATS = [0, 1, 2, 3]
 const names = ['你', '下家', '对家', '上家']
 const count = (hand, tile) => hand.filter((t) => t === tile).length
@@ -357,9 +356,6 @@ function recordFourthSetLiability(g, player, payer) {
   })
   if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer
 }
-
-const windTiles = ['east', 'south', 'west', 'north']
-const dragonTiles = ['red', 'green', 'white']
 
 function recordHonorCall(player, tile, payer) {
   const family = windTiles.includes(tile) ? windTiles : dragonTiles.includes(tile) ? dragonTiles : null

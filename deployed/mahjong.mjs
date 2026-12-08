@@ -1192,11 +1192,42 @@ var require_risk_features = __commonJS({
   }
 });
 
+// miniprogram/mahjong/engine/call-rules.js
+var require_call_rules = __commonJS({
+  "miniprogram/mahjong/engine/call-rules.js"(exports, module) {
+    var windTiles = ["east", "south", "west", "north"];
+    var dragonTiles = ["red", "green", "white"];
+    var minWallForRiichiOrPon = 5;
+    var minWallForKan = 3;
+    module.exports = { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan };
+  }
+});
+
 // miniprogram/mahjong/engine/bot-defense.js
 var require_bot_defense = __commonJS({
   "miniprogram/mahjong/engine/bot-defense.js"(exports, module) {
     var { TILE_IDS, tileIndex } = require_tiles();
     var { opponentView, tileShape, ronChance } = require_risk_features();
+    var { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require_call_rules();
+    function addHonorCosts(costs, player, exposed, remaining, wallSize) {
+      if (player.riichi || exposed.length < 2 || player.melds.length === 4 || wallSize < minWallForKan) return;
+      for (const family of [windTiles, dragonTiles]) {
+        const called = exposed.filter((m) => family.includes(m.tile));
+        if (called.length !== 2) continue;
+        const missing = family.filter((tile) => !called.some((m) => m.tile === tile));
+        for (const tile of missing) {
+          const i = tileIndex(tile);
+          const copies = remaining[i];
+          const kanOnly = wallSize < minWallForRiichiOrPon;
+          if (copies < (kanOnly ? 3 : 2)) continue;
+          const fourthWind = missing.find((other) => other !== tile);
+          if (fourthWind && remaining[tileIndex(fourthWind)] < 2 && !player.melds.some((m) => m.tile === fourthWind)) continue;
+          const pairWeight = kanOnly ? 0.25 : copies * (copies - 1) / 6;
+          const draws = Math.min(1, wallSize / 24);
+          costs[i] += 2 * pairWeight * draws * (fourthWind ? 0.7 : 1);
+        }
+      }
+    }
     function discardDanger(g, seat, seen, dora) {
       const remaining = seen.map((n) => Math.max(0, 4 - n));
       const shapeRisk = TILE_IDS.map((_, i) => {
@@ -1213,6 +1244,7 @@ var require_bot_defense = __commonJS({
       });
       const held = [...new Set(g.players[seat].hand)].map(tileIndex);
       const shapes = held.map((i) => tileShape(i, seen));
+      const honorCosts = Array(34).fill(0);
       const forecast = Array(34).fill(0);
       const costs = Array(34).fill(0);
       let pressure = 0;
@@ -1222,6 +1254,7 @@ var require_bot_defense = __commonJS({
         const p = g.players[other];
         const sets = p.melds.length;
         const exposed = p.melds.filter((m) => m.kind !== "concealedKan");
+        addHonorCosts(honorCosts, p, exposed, remaining, g.wall.length);
         const suits = /* @__PURE__ */ new Set();
         let publicDora = 0;
         for (const m of exposed) {
@@ -1261,7 +1294,7 @@ var require_bot_defense = __commonJS({
           costs[i] = 0.15 * costs[i] + 0.85 * declaredCosts[i] + 4 * forecast[i];
         }
       }
-      return { costs, pressure, forecast };
+      return { costs, pressure, forecast, honorCosts };
     }
     module.exports = { discardDanger };
   }
@@ -1603,7 +1636,7 @@ var require_bot = __commonJS({
         let risk = 0;
         if (plan.kind === "discard" || plan.kind === "riichi" || plan.kind === "pon") {
           const i = tileIndex(plan.cut || plan.tile);
-          risk = danger.costs[i] + safetyPremium * danger.forecast[i];
+          risk = danger.costs[i] + danger.honorCosts[i] + safetyPremium * danger.forecast[i];
         }
         if (plan.kind === "addedKan") {
           const i = tileIndex(plan.tile);
@@ -1667,8 +1700,7 @@ var require_table = __commonJS({
     var { decomposeStandard, isKokushi, isSevenPairs } = require_decompose();
     var { forEachMaTransfer } = require_ma_payments();
     var { chooseAction, exchangeValue } = require_bot();
-    var minWallForRiichiOrPon = 5;
-    var minWallForKan = 3;
+    var { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require_call_rules();
     var SEATS = [0, 1, 2, 3];
     var names = ["\u4F60", "\u4E0B\u5BB6", "\u5BF9\u5BB6", "\u4E0A\u5BB6"];
     var count = (hand, tile) => hand.filter((t) => t === tile).length;
@@ -1968,8 +2000,6 @@ var require_table = __commonJS({
       });
       if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer;
     }
-    var windTiles = ["east", "south", "west", "north"];
-    var dragonTiles = ["red", "green", "white"];
     function recordHonorCall(player, tile, payer) {
       const family = windTiles.includes(tile) ? windTiles : dragonTiles.includes(tile) ? dragonTiles : null;
       if (!family) return;

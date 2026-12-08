@@ -1,6 +1,33 @@
 const { TILE_IDS, tileIndex } = require('./tiles')
 const { opponentView, tileShape, ronChance } = require('./risk-features')
 
+const { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require('./call-rules')
+
+// The extra exposure is the two other shares if this player later self-draws
+// the qualifying hand. Add it only to a tile that can actually be called.
+function addHonorCosts(costs, player, exposed, remaining, wallSize) {
+  if (player.riichi || exposed.length < 2 || player.melds.length === 4 || wallSize < minWallForKan) return
+  for (const family of [windTiles, dragonTiles]) {
+    const called = exposed.filter(m => family.includes(m.tile))
+    if (called.length !== 2) continue
+    const missing = family.filter(tile => !called.some(m => m.tile === tile))
+    for (const tile of missing) {
+      const i = tileIndex(tile)
+      const copies = remaining[i]
+      const kanOnly = wallSize < minWallForRiichiOrPon
+      if (copies < (kanOnly ? 3 : 2)) continue
+      const fourthWind = missing.find(other => other !== tile)
+      if (fourthWind && remaining[tileIndex(fourthWind)] < 2 &&
+          !player.melds.some(m => m.tile === fourthWind)) continue
+      // Three unseen copies contain three possible pairs. Short walls leave
+      // fewer self-draws, though an open kan still gets a supplement.
+      const pairWeight = kanOnly ? 0.25 : copies * (copies - 1) / 6
+      const draws = Math.min(1, wallSize / 24)
+      costs[i] += 2 * pairWeight * draws * (fourthWind ? 0.7 : 1)
+    }
+  }
+}
+
 // Relative danger, not a calibrated probability. A discard can complete a
 // pair/triplet, any of three sequences, or a special hand such as kokushi.
 function discardDanger(g, seat, seen, dora) {
@@ -23,6 +50,7 @@ function discardDanger(g, seat, seen, dora) {
   })
   const held = [...new Set(g.players[seat].hand)].map(tileIndex)
   const shapes = held.map((i) => tileShape(i, seen))
+  const honorCosts = Array(34).fill(0)
   const forecast = Array(34).fill(0)
   const costs = Array(34).fill(0)
   let pressure = 0
@@ -32,6 +60,7 @@ function discardDanger(g, seat, seen, dora) {
     const p = g.players[other]
     const sets = p.melds.length
     const exposed = p.melds.filter((m) => m.kind !== 'concealedKan')
+    addHonorCosts(honorCosts, p, exposed, remaining, g.wall.length)
     const suits = new Set()
     let publicDora = 0
     for (const m of exposed) {
@@ -85,7 +114,7 @@ function discardDanger(g, seat, seen, dora) {
       costs[i] = 0.15 * costs[i] + 0.85 * declaredCosts[i] + 4 * forecast[i]
     }
   }
-  return { costs, pressure, forecast }
+  return { costs, pressure, forecast, honorCosts }
 }
 
 module.exports = { discardDanger }

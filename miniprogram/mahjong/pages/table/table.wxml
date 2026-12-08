@@ -261,9 +261,8 @@
         <view wx:elif="{{player.seat!==0}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}"><view class="back {{motionStage==='flight' && item>=5 && item<=7?'exchange-ghost':''}}" wx:for="{{player.backs}}" wx:key="*this"><image src="/mahjong/assets/table/{{player.seat===2?'opposite':'side-hand'}}.png" mode="scaleToFill"/></view>
           <template is="seat-melds" data="{{player}}"/>
         </view>
-        <view class="river river-{{player.seat}}{{player.river.length>12?' river-deep':''}}" data-sheet="record" bindtap="showSheet">
-          <view class="face small {{item.declaration?'declaration':''}} {{item.afterDeclaration?'after-declaration':''}} {{selectedRiverTile===item.tile?'river-match':''}} {{item.latest?'last-discard':''}} {{item.losing?'losing-piece':''}}" style="grid-row: {{item.row}}; grid-column: {{item.column}}; z-index: {{item.row}};" wx:for="{{player.visibleRiver}}" wx:key="key"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
-          <text wx:if="{{player.earlierMatches}}" class="earlier-match">早先 ×{{player.earlierMatches}}</text>
+        <view class="river river-{{player.seat}}{{player.river.length>12?' river-deep':''}}" style="--river-groups:{{player.riverGroups}}; transform:{{player.riverGroups>3?'scale(' + (3 / player.riverGroups) + ')':'none'}};" data-sheet="record" bindtap="showSheet">
+          <view class="face small {{item.declaration?'declaration':''}} {{item.afterDeclaration?'after-declaration':''}} {{selectedRiverTile===item.tile?'river-match':''}} {{item.latest?'last-discard':''}} {{item.losing?'losing-piece':''}}" style="grid-row: {{item.row}}; grid-column: {{item.column}}; z-index: {{item.row}};" wx:for="{{player.river}}" wx:key="key"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
         </view>
       </block>
       <view wx:for="{{meldNotice ? [meldNotice] : []}}" wx:key="key" class="meld-warning" aria-live="polite">

@@ -28,13 +28,13 @@ const winds = ['东', '南', '西', '北']
 function signedScore(value) {
   return value > 0 ? '+' + value : String(value)
 }
-function riverCell(seat, index) {
+function riverCell(seat, index, groups) {
   const group = Math.floor(index / 6)
   const slot = index % 6
   switch (seat) {
     case 1: return { row: 6 - slot, column: group + 1 }
-    case 2: return { row: 3 - group, column: 6 - slot }
-    case 3: return { row: slot + 1, column: 3 - group }
+    case 2: return { row: groups - group, column: 6 - slot }
+    case 3: return { row: slot + 1, column: groups - group }
     default: return { row: group + 1, column: slot + 1 }
   }
 }
@@ -794,8 +794,9 @@ Page({
       return cards
     }
     const reveals = g.players.map(finalTiles)
+    const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / 6)))
     const players = g.players.map((player, i) => ({
-      earlierMatches: selectedRiverTile ? player.river.slice(0,-18).filter(tile=>tile===selectedRiverTile).length : 0,
+      riverGroups: riverGroups[i],
       seat: i,
       progress: !this.replayRound && progressLabels[player.progress] || '',
       progressKind: player.progress || '',
@@ -818,15 +819,12 @@ Page({
       gain: player.score > g.openingScores[i],
       loss: player.score < g.openingScores[i],
       backs: Array.from({ length: player.handCount }, (_, i) => i),
-      river: tiles(player.river).map(card => ({...card, declaration:card.key === player.riichiRiverIndex})),
-      visibleRiver: tiles(player.river.slice(-18)).map((card, index, river) => ({
+      river: tiles(player.river).map((card, index, river) => ({
         ...card,
-        key: player.river.length - river.length + index,
-        declaration: player.riichiRiverIndex === player.river.length - river.length + index,
+        declaration: index === player.riichiRiverIndex,
         afterDeclaration: Number.isInteger(player.riichiRiverIndex) &&
-          Math.floor((player.river.length - river.length + index) / 6) === Math.floor(player.riichiRiverIndex / 6) &&
-          player.river.length - river.length + index > player.riichiRiverIndex,
-        ...riverCell(i, (player.river.length - river.length + index) % 18),
+          Math.floor(index / 6) === Math.floor(player.riichiRiverIndex / 6) && index > player.riichiRiverIndex,
+        ...riverCell(i, index, riverGroups[i]),
         losing: !!firstWin && firstWin.source === i && g.event.fromDiscard === true &&
           index === river.length - 1 && card.tile === firstWin.tile,
         latest: i === discardSeat && index === river.length - 1,

@@ -312,7 +312,7 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
     assert.ok(table.find(table.draw(),'data-sheet','result'))
     for (const p of table.page.data.players) {
       assert.equal(p.reveal.filter(c=>c.winning).length,seats.includes(p.seat)?1:0)
-      assert.equal(p.visibleRiver.filter(c=>c.losing).length,p.seat===source?1:0)
+      assert.equal(p.river.filter(c=>c.losing).length,p.seat===source?1:0)
     }
     if (!seats.length) continue
     assert.equal(table.page.data.winReveal.tileName,'东')
@@ -321,7 +321,7 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
     table.page.accept({...room,game:g})
     assert.equal(table.page.data.sheet,'winReveal')
     table.page.accept({...room,game:{...g,event:{...g.event,fromDiscard:false}}})
-    assert.ok(table.page.data.players.every(p=>p.visibleRiver.every(c=>!c.losing)))
+    assert.ok(table.page.data.players.every(p=>p.river.every(c=>!c.losing)))
     if(source!==null)assert.equal(table.page.data.winReveal.sourceAction,'被抢杠')
     table.page.showSheet({currentTarget:{dataset:{sheet:'result'}}})
     assert.equal(table.page.data.sheet,'result')
@@ -523,15 +523,14 @@ test('轮内轮外点手牌均可查弃牌和碰牌，轮外查牌不会触发�
     return Number((node?.attr?.class || '').split(' ').includes('river-match'))+
       (node?.children||[]).reduce((n,c)=>n+marked(c),0)
   }
-  for(const [index,count,pon,visible] of [[0,3,0,2],[1,1,0,1],[2,2,0,2],[3,0,3,3]]){
+  for(const [index,count,pon,visible] of [[0,3,0,3],[1,1,0,1],[2,2,0,2],[3,0,3,3]]){
     pick(index)
     assert.ok(page.data.riverMatchLabel.endsWith('牌河 '+count+' 张 · 碰牌 '+pon+' 张'))
     assert.equal(marked(table.draw()),visible)
-    assert.equal(page.data.players[1].earlierMatches,index===0?1:0)
   }
   pick(0)
   page.showSheet({currentTarget:{dataset:{sheet:'record'}}})
-  assert.equal(marked(table.draw()),5)
+  assert.equal(marked(table.draw()),6)
   page.closeSheet()
   page.accept({...room,game:{...g,actor:1}})
   assert.equal(marked(table.draw()),0)
@@ -541,7 +540,7 @@ test('轮内轮外点手牌均可查弃牌和碰牌，轮外查牌不会触发�
   for(const phase of ['turn','response','rob']){
     page.accept({...room,game:{...g,phase,pending:{source:2,tile:'south'},actor:phase==='turn'?1:0}})
     pick(0)
-    assert.equal(marked(table.draw()),2)
+    assert.equal(marked(table.draw()),3)
     pick(3)
     pick(3)
     assert.equal(marked(table.draw()),3)
@@ -603,7 +602,7 @@ test('碰杠跟随四家牌架，暗杠各家都看见顶上一张，另三张�
   }
 })
 
-test('四席牌河逢六换行，超过十八张后其余弃牌保持原位，末张仍可定位', {skip:!existsSync(compiler)},async t=>{
+test('四席牌河逢六换行，第十九张起保留所有早期弃牌且不重复占格', {skip:!existsSync(compiler)},async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
   let {room}=await me.page.call('mjcreate')
@@ -616,21 +615,27 @@ test('四席牌河逢六换行，超过十八张后其余弃牌保持原位，�
   const g={...room.game,phase:'turn',actor:0,event:{seat:3,tile:'east',voice:'east'}}
   const start=[[1,1],[6,1],[3,6],[1,3]], next=[[2,1],[6,2],[2,6],[1,2]]
   let prior=[], initialTableClass
-  for(let n=1;n<=21;n++){
-    for(const p of g.players)p.river.push('east')
+  for(let n=1;n<=31;n++){
+    for(const p of g.players)p.river.push(n===1?'west':'east')
     page.accept({...room,game:g})
     const felt=table.find(table.draw(),'class','frame').children[0]
     if(n===1) initialTableClass=felt.attr.class
     assert.equal(felt.attr.class,initialTableClass,'第三排弃牌只调整牌河，不切换整桌布局')
-    const layout=page.data.players.map(p=>new Map(p.visibleRiver.map(c=>[c.key,[c.row,c.column]])))
+    // Measure from the anchored end on seats whose river grows up or to the left.
+    const layout=page.data.players.map(p=>new Map(p.river.map(c=>[c.key,[
+      p.seat===2 ? c.row-p.riverGroups+3 : c.row,
+      p.seat===3 ? c.column-p.riverGroups+3 : c.column,
+    ]])))
     for(let i=0;i<4;i++){
-      assert.equal(layout[i].size,Math.min(n,18))
+      assert.equal(layout[i].size,n,'第 '+n+' 张落牌后应保留全部弃牌')
+      assert.equal(page.data.players[i].river[0].tile,'west')
+      assert.equal(new Set([...layout[i].values()].map(cell=>cell.join(','))).size,n)
       for(const [key,cell] of layout[i]){
         if(prior[i]?.has(key))assert.deepEqual(cell,prior[i].get(key))
       }
       if(n===1 || n===7)assert.deepEqual(Array.from(layout[i].get(n-1)),(n===1?start:next)[i])
     }
-    assert.equal(page.data.players[3].visibleRiver.at(-1).latest,true)
+    assert.equal(page.data.players[3].river.at(-1).latest,true)
     prior=layout
   }
 })

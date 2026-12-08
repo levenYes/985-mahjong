@@ -1,0 +1,73 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {localTable} from './local-room.mjs'
+import game from '../miniprogram/mahjong/engine/table.js'
+
+test('流局须所有真人同意，拒绝、重连和重复投票不改变牌局',async t=>{
+  const h=await localTable(t)
+  const clients=Array.from({length:5},()=>h.device())
+  await Promise.all(clients.map(c=>c.boot()))
+  const call=(i,action,args)=>clients[i].page.call(action,args)
+  const {room:{id,number}}=await call(0,'mjcreate')
+  for(const i of [1,2,3]) await call(i,'mjjoin',{number})
+  for(const i of [0,1,2,3]) await call(i,'mjready',{id})
+  const current=async i=>(await call(i,'mjstate',{id})).room
+  const before=(await call(0,'mjstart',{id,version:(await current(0)).version})).room
+  const open=(i,revision)=>call(i,'mjdrawrequest',{id,round:1,revision})
+  const vote=(i,proposal,agree)=>call(i,'mjdrawvote',{id,round:1,proposal,agree})
+  await assert.rejects(open(4,0),e=>e.status===403)
+  const first=(await open(1,0)).room.drawConsent
+  assert.equal(first.agreed,1)
+  assert.equal(first.mine,true)
+  assert.equal((await current(0)).version,before.version)
+  await vote(0,first.proposal,false)
+  await assert.rejects(vote(2,first.proposal,true),e=>e.status===409)
+  await assert.rejects(open(1,0),e=>e.status===409)
+  const declined=(await current(0)).drawConsent
+  assert.equal(declined.rejected,true)
+  const next=(await open(3,declined.revision)).room.drawConsent
+  await assert.rejects(vote(0,first.proposal,true),e=>e.status===409)
+  await Promise.all([vote(1,next.proposal,true),vote(2,next.proposal,true)])
+  await vote(1,next.proposal,true)
+  await h.restart()
+  const waiting=await current(0)
+  assert.equal(waiting.game.phase,'exchange')
+  assert.equal(waiting.drawConsent.agreed,3)
+  assert.equal(waiting.drawConsent.mine,false)
+  const poll=await call(0,'mjstate',{id,version:waiting.version,drawConsent:true})
+  assert.equal(poll.unchanged,true)
+  assert.equal(poll.drawConsent.proposal,next.proposal)
+  const ended=(await vote(0,next.proposal,true)).room
+  assert.equal(ended.game.phase,'ended')
+  assert.deepEqual(ended.game.results,[])
+  assert.deepEqual(ended.game.players.map(p=>p.score),ended.game.openingScores)
+  assert.equal(ended.drawConsent,null)
+  assert.equal((await call(2,'mjreplays')).items[0].outcome,'流局')
+  assert.equal((await call(2,'mjreplay',{id,round:1})).frames.length,2)
+  for(const i of [0,1,2,3]) await call(i,'mjnext',{id,round:1})
+  assert.equal((await current(0)).game.dealer,before.game.dealer)
+  assert.equal((await current(0)).game.round,2)
+  await assert.rejects(vote(0,next.proposal,true),e=>e.status===409)
+})
+
+test('单人练习确认申请即流局，补位机器人全数同意',async t=>{
+  const h=await localTable(t),d=h.device()
+  await d.boot()
+  const {room:{id}}=await d.page.call('mjsolo')
+  const {room}=await d.page.call('mjdrawrequest',{id,round:1,revision:0})
+  assert.equal(room.game.matchFinished,true)
+  assert.equal(room.game.event.text,'流局')
+})
+
+test('协商流局退回已记的杠分并清空待响应动作',()=>{
+  const g=game.newRound()
+  g.kongPayments=[{kind:'concealedKan',to:1,payers:[0,2,3],amount:2}]
+  g.players.forEach((p,i)=>{p.score=i===1?6:-2})
+  g.phase='rob'
+  g.pending={answers:[]}
+  game.endDraw(g,1)
+  assert.equal(g.phase,'ended')
+  assert.equal(g.pending,null)
+  assert.deepEqual(g.kongPayments,[])
+  assert.deepEqual(g.players.map(p=>p.score),g.openingScores)
+})

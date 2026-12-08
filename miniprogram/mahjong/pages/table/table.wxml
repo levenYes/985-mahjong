@@ -56,6 +56,13 @@
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet">{{watchPending[0].name}} 申请看你的手牌 ›</button>
+      <view wx:if="{{drawConsent.proposal && !watchMode && !replayMode && !waiting && !sheet}}" class="draw-vote">
+        <view class="draw-vote-status"><text>{{drawConsent.requester}}申请流局</text><text>{{drawConsent.agreed}}/4 已同意</text></view>
+        <block wx:if="{{!drawConsent.mine}}">
+          <button bindtap="voteDraw" data-proposal="{{drawConsent.proposal}}" data-decision="reject">拒绝</button>
+          <button class="draw-agree" bindtap="voteDraw" data-proposal="{{drawConsent.proposal}}" data-decision="agree">同意</button>
+        </block>
+      </view>
       <block wx:if="{{waiting || phase || replayReady}}">
         <block wx:if="{{sheet==='menu' || sheet==='settings'}}">
           <view class="menu-scrim" catchtap="closeSheet" catchtouchmove="noop"></view>
@@ -80,6 +87,7 @@
             <block wx:else>
               <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet"><text class="drawer-icon">◎</text>观战管理</button>
               <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings"><text class="drawer-icon">⚙</text>设置</button>
+              <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw"><text class="drawer-icon">◇</text>申请流局</button>
               <button class="drawer-row" bindtap="showSheet" data-sheet="rules"><text class="drawer-icon">≡</text>规则</button>
               <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch"><text class="drawer-icon">‹</text>退出观战</button>
               <button wx:elif="{{waiting}}" class="drawer-row" bindtap="leaveWaitingRoom"><text class="drawer-icon">‹</text>退出房间</button>

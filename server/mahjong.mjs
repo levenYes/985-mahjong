@@ -59,6 +59,7 @@ function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length
 }
 function startRound(room) {
+  delete room.drawVote
   room.game = game.newRound(room.game, room.minDealerMa)
   room.emotes = []
   room.recordReplay = true
@@ -69,6 +70,20 @@ function startRound(room) {
   room.exchangedAt = null
 }
 const seatName = (room,i) => room.people[i]?.name || '机器人' + (i+1)
+
+function canRequestDraw(g) {
+  return !!g && ['exchange','turn','response','rob'].includes(g.phase) &&
+    !g.pending?.answers.some(answer=>answer.choice==='win')
+}
+function drawConsent(room, self) {
+  if (!canRequestDraw(room.game)) return null
+  const vote = room.drawVote
+  const state = {round:room.game.round,revision:vote?.revision || 0}
+  if (!vote) return state
+  if (vote.rejected) return {...state,rejected:true}
+  return {...state,proposal:vote.id,requester:seatName(room,vote.seat),
+    agreed:vote.yes.filter(Boolean).length,mine:vote.yes[self]}
+}
 
 function board(room, self, recording = false) {
   const g = room.game, acting = game.actor(g)
@@ -279,8 +294,33 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
       return {sent:true}
     }
-    if (action==='mjleave') {
+    if (action==='mjdrawrequest' || action==='mjdrawvote') {
+      if (!canRequestDraw(g) || body.round!==g.round) fail('本局已结束或已有玩家确认胡牌',409)
+      let vote=r.drawVote
+      if (action==='mjdrawrequest') {
+        if (body.revision!==(vote?.revision || 0) || (vote && !vote.rejected)) fail('流局申请已更新',409)
+        vote=r.drawVote={id:randomUUID(),seat:self,revision:(vote?.revision || 0)+1,
+          yes:r.people.map((person,i)=>!person || i===self)}
+      } else {
+        if (!vote || vote.rejected || body.proposal!==vote.id) fail('这次流局申请已结束',409)
+        if (typeof body.agree!=='boolean') fail('请选择同意或拒绝')
+        if (!vote.yes[self]) {
+          if (body.agree) vote.yes[self]=true
+          else vote.rejected=true
+          vote.revision++
+        }
+      }
+      if (vote.yes.every(Boolean)) {
+        step(r,now,()=>game.endDraw(g,vote.seat))
+        delete r.drawVote
+        changed=true
+      } else {
+        // Ballot updates do not invalidate a discard or create extra replay frames.
+        run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
+      }
+    } else if (action==='mjleave') {
       if (leaveLocked) fail('多人对局已开局，请在整场结束后退出',409)
+      if (r.drawVote && !r.drawVote.rejected) { r.drawVote.rejected=true; r.drawVote.revision++ }
       watch.leaving(id,me.id)
       if (g) r.formerPlayers=[...new Set([...(r.formerPlayers || []),me.id])]
       run('DELETE FROM mahjong_members WHERE person=?',me.id)
@@ -400,8 +440,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       ? (r.emotes || []).filter(e=>e.id>body.emoteAfter && now-e.at<4000 && r.game?.phase!=='ended')
         .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
       : undefined
-    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes}
-    return {emotes,room:{watchInfo,id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,leaveLocked,
+    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
+    return {emotes,room:{watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,leaveLocked,
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

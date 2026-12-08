@@ -1516,3 +1516,10 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 @media (prefers-reduced-motion:reduce) { .intro-light { animation:none; } }
 
 .emote-sheet .player-mute { display:block; width:100%; margin:10px 0 0; padding:4px 8px; line-height:28px; font-size:13px; color:#553d29; background:#f0e5c9; border-radius:6px; }
+
+.draw-vote { position:absolute; z-index:6; top:var(--menu-top); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:6px; max-width:64%; padding:4px 8px; border:1px solid #ac986b; border-radius:8px; background:#193d36; color:#fff4df; }
+.draw-vote-status { display:flex; flex-direction:column; min-width:0; font-size:12px; line-height:1.35; }
+.draw-vote-status text:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.draw-vote-status text:last-child { color:#e5c885; font-size:11px; }
+.draw-vote button { flex:none; margin:0; padding:0 10px; line-height:30px; border-radius:5px; background:#31564e; color:#fff4df; font-size:13px; }
+.draw-vote button.draw-agree { background:#e5c885; color:#203932; }

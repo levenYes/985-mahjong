@@ -266,17 +266,19 @@ function turnOptions(g) {
   }
   return opts
 }
+function endDraw(g, seat) {
+  for (const bill of g.kongPayments || []) {
+    pay(g, { ...bill, amount: -bill.amount })
+  }
+  g.kongPayments = []
+  g.pending = null
+  g.drawn = null
+  g.phase = 'ended'
+  g.event = { seat, text: '流局' }
+}
 function draw(g, seat, supplement = false) {
   g.firstDiscard = false
-  if (!g.wall.length) {
-    for (const bill of g.kongPayments || []) {
-      pay(g, { ...bill, amount: -bill.amount })
-    }
-    g.kongPayments = []
-    g.phase = 'ended'
-    g.event = { seat, text: '流局' }
-    return
-  }
+  if (!g.wall.length) return endDraw(g, seat)
   const p = g.players[seat]
   p.missedFan = -1
   p.missedPon = []
@@ -654,6 +656,7 @@ function autoStep(g, seat = actor(g)) {
   return responding ? respond(g, action.kind, seat) : takeTurn(g, action)
 }
 module.exports = {
+  endDraw,
   newRound,
   exchange,
   exchangeAll,

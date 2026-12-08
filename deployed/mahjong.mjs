@@ -1915,17 +1915,19 @@ var require_table = __commonJS({
       }
       return opts;
     }
+    function endDraw(g, seat) {
+      for (const bill of g.kongPayments || []) {
+        pay(g, { ...bill, amount: -bill.amount });
+      }
+      g.kongPayments = [];
+      g.pending = null;
+      g.drawn = null;
+      g.phase = "ended";
+      g.event = { seat, text: "\u6D41\u5C40" };
+    }
     function draw(g, seat, supplement = false) {
       g.firstDiscard = false;
-      if (!g.wall.length) {
-        for (const bill of g.kongPayments || []) {
-          pay(g, { ...bill, amount: -bill.amount });
-        }
-        g.kongPayments = [];
-        g.phase = "ended";
-        g.event = { seat, text: "\u6D41\u5C40" };
-        return;
-      }
+      if (!g.wall.length) return endDraw(g, seat);
       const p = g.players[seat];
       p.missedFan = -1;
       p.missedPon = [];
@@ -2261,6 +2263,7 @@ var require_table = __commonJS({
       return responding ? respond(g, action.kind, seat) : takeTurn(g, action);
     }
     module.exports = {
+      endDraw,
       newRound,
       exchange,
       exchangeAll,
@@ -2497,6 +2500,7 @@ function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length;
 }
 function startRound(room) {
+  delete room.drawVote;
   room.game = import_table.default.newRound(room.game, room.minDealerMa);
   room.emotes = [];
   room.recordReplay = true;
@@ -2507,6 +2511,23 @@ function startRound(room) {
   room.exchangedAt = null;
 }
 var seatName = (room, i) => room.people[i]?.name || "\u673A\u5668\u4EBA" + (i + 1);
+function canRequestDraw(g) {
+  return !!g && ["exchange", "turn", "response", "rob"].includes(g.phase) && !g.pending?.answers.some((answer) => answer.choice === "win");
+}
+function drawConsent(room, self) {
+  if (!canRequestDraw(room.game)) return null;
+  const vote = room.drawVote;
+  const state = { round: room.game.round, revision: vote?.revision || 0 };
+  if (!vote) return state;
+  if (vote.rejected) return { ...state, rejected: true };
+  return {
+    ...state,
+    proposal: vote.id,
+    requester: seatName(room, vote.seat),
+    agreed: vote.yes.filter(Boolean).length,
+    mine: vote.yes[self]
+  };
+}
 function board(room, self, recording = false) {
   const g = room.game, acting = import_table.default.actor(g);
   const rel = (i) => i === null ? null : (i + 4 - self) % 4;
@@ -2738,7 +2759,38 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
       return { sent: true };
     }
-    if (action === "mjleave") {
+    if (action === "mjdrawrequest" || action === "mjdrawvote") {
+      if (!canRequestDraw(g) || body.round !== g.round) fail("\u672C\u5C40\u5DF2\u7ED3\u675F\u6216\u5DF2\u6709\u73A9\u5BB6\u786E\u8BA4\u80E1\u724C", 409);
+      let vote = r.drawVote;
+      if (action === "mjdrawrequest") {
+        if (body.revision !== (vote?.revision || 0) || vote && !vote.rejected) fail("\u6D41\u5C40\u7533\u8BF7\u5DF2\u66F4\u65B0", 409);
+        vote = r.drawVote = {
+          id: randomUUID2(),
+          seat: self,
+          revision: (vote?.revision || 0) + 1,
+          yes: r.people.map((person, i) => !person || i === self)
+        };
+      } else {
+        if (!vote || vote.rejected || body.proposal !== vote.id) fail("\u8FD9\u6B21\u6D41\u5C40\u7533\u8BF7\u5DF2\u7ED3\u675F", 409);
+        if (typeof body.agree !== "boolean") fail("\u8BF7\u9009\u62E9\u540C\u610F\u6216\u62D2\u7EDD");
+        if (!vote.yes[self]) {
+          if (body.agree) vote.yes[self] = true;
+          else vote.rejected = true;
+          vote.revision++;
+        }
+      }
+      if (vote.yes.every(Boolean)) {
+        step(r, now, () => import_table.default.endDraw(g, vote.seat));
+        delete r.drawVote;
+        changed = true;
+      } else {
+        run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
+      }
+    } else if (action === "mjleave") {
+      if (r.drawVote && !r.drawVote.rejected) {
+        r.drawVote.rejected = true;
+        r.drawVote.revision++;
+      }
       watch.leaving(id, me.id);
       if (g) r.formerPlayers = [.../* @__PURE__ */ new Set([...r.formerPlayers || [], me.id])];
       run("DELETE FROM mahjong_members WHERE person=?", me.id);
@@ -2857,9 +2909,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     if (action === "mjleave") return { room: null };
     const watchInfo = body.watchInfo ? watch.info(id, r, self, now) : void 0;
     const emotes = action === "mjstate" && Number.isSafeInteger(body.emoteAfter) ? (r.emotes || []).filter((e) => e.id > body.emoteAfter && now - e.at < 4e3 && r.game?.phase !== "ended").map((e) => ({ id: e.id, round: r.game.round, kind: e.kind, from: (e.from - self + 4) % 4, to: (e.to - self + 4) % 4 })) : void 0;
-    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes };
+    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes, drawConsent: body.drawConsent ? drawConsent(r, self) : void 0 };
     return { emotes, room: {
       watchInfo,
+      drawConsent: drawConsent(r, self),
       id,
       number: row.number,
       roundLimit: r.roundLimit,

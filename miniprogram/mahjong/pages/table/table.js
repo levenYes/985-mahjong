@@ -362,10 +362,12 @@ Page({
     this.reading = true
     try {
       if (this.watchMode) return await this.readWatch()
-      const result = await api.call('mjstate',{id:this.id,version:this.needsSnapshot ? 0 : this.version,watchInfo:true,emoteAfter:this.emoteAfter})
+      const version=this.needsSnapshot ? 0 : this.version
+      const result = await api.call('mjstate',{id:this.id,version,drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom) return
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
       if (this.active) {
+        if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
         this.updateWatchInfo(result.watchInfo)
         this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes)})
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
@@ -524,6 +526,29 @@ Page({
     }
     this.setData({syncError:error.message})
   },
+  updateDrawConsent(consent) {
+    const before=this.data.drawConsent
+    if (consent && before?.round===consent.round && before.revision>=consent.revision) return
+    if (consent?.rejected && before?.proposal && before.round===consent.round)
+      wx.showToast({title:'有玩家拒绝，本局继续',icon:'none'})
+    if (before || consent) this.setData({drawConsent:consent || null})
+  },
+  requestDraw() {
+    const consent=this.data.drawConsent
+    if (!consent || consent.proposal || this.watchMode || this.replayRound) return
+    wx.showModal({title:'申请本局流局？',content:'你申请即表示同意，补位机器人自动同意。全桌同意后本局立即流局，已记杠分退回。',confirmText:'申请流局',
+      success:res=>{
+        if (!res.confirm || !this.active || !this.data.drawConsent ||
+            this.g?.round!==consent.round || this.data.drawConsent.revision!==consent.revision) return
+        this.setData({sheet:''})
+        this.send('mjdrawrequest',{revision:consent.revision})
+      }})
+  },
+  voteDraw(e) {
+    const {proposal,decision}=e.currentTarget.dataset
+    if (!proposal || proposal!==this.data.drawConsent?.proposal || this.data.drawConsent.mine) return
+    this.send('mjdrawvote',{proposal,agree:decision==='agree'})
+  },
   async send(action, body) {
     if (this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
     this.sending=true
@@ -548,6 +573,7 @@ Page({
   accept(room) {
     if (room.version<this.version) return
     this.version=room.version
+    this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     this.viewSeat=self
     this.socialSeats=room.seats.map((_,i)=>room.seats[(self+i)%4]?.playerId || '')

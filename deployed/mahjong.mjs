@@ -1446,7 +1446,7 @@ var require_bot = __commonJS({
           function fan(winMethod) {
             const r = scoreWinningHand({
               ...input,
-              context: { winMethod, redDie: g.dice[0], whiteDie: g.dice[1] }
+              context: { winMethod }
             });
             return r.legal ? r.totalFan : 0;
           }
@@ -1830,7 +1830,7 @@ var require_table = __commonJS({
       g.drawn = g.players[g.dealer].hand[g.players[g.dealer].hand.length - 1];
       g.event = { seat: g.dealer, text: "\u6362\u724C\u5B8C\u6210" };
     }
-    function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length) {
+    function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length, kokushiDice) {
       const p = g.players[seat];
       const self = source === null;
       return scoreWinningHand({
@@ -1842,8 +1842,7 @@ var require_table = __commonJS({
           winMethod: self ? "tsumo" : "ron",
           riichiDiscarder: !self && g.players[source].riichi,
           kanDiscard: !self && g.phase === "response" && g.rinshan,
-          redDie: g.dice[0],
-          whiteDie: g.dice[1],
+          ...kokushiDice ? { redDie: kokushiDice[0], whiteDie: kokushiDice[1] } : {},
           riichi: p.riichi,
           firstRon: !self && p.riichi && p.sinceRiichi === 0,
           firstTsumo: self && p.riichi && p.sinceRiichi === 1,
@@ -1895,7 +1894,7 @@ var require_table = __commonJS({
           melds,
           winTile,
           doraIndicators: g.indicators,
-          context: { winMethod, riichi: true, redDie: g.dice[0], whiteDie: g.dice[1] }
+          context: { winMethod, riichi: true }
         }).legal);
       });
     }
@@ -1999,7 +1998,7 @@ var require_table = __commonJS({
         melds: player.melds,
         winTile: wait,
         doraIndicators: g.indicators,
-        context: { winMethod: "tsumo", redDie: g.dice[0], whiteDie: g.dice[1] }
+        context: { winMethod: "tsumo" }
       });
       if (hand.legal && hand.totalFan >= 6) player.fourthSetPayer = payer;
     }
@@ -2020,7 +2019,37 @@ var require_table = __commonJS({
       if (Number.isInteger(player.fourthSetPayer)) return { payer: player.fourthSetPayer, reason: "fourthSet" };
       return null;
     }
-    function settle(g, winners, source, tile) {
+    function declareWins(g, winners, source, tile) {
+      const rolls = [];
+      for (const seat of winners) {
+        const { hand, melds } = g.players[seat];
+        const complete = source === null ? hand : hand.concat(tile);
+        if (!melds.length && isKokushi(countsFromTiles(complete))) rolls.push({ seat, dice: null });
+      }
+      if (!rolls.length) return settle(g, winners, source, tile);
+      g.kokushi = { winners, source, tile, winPhase: g.phase, rolls, index: 0 };
+      g.phase = "kokushiRoll";
+      g.event = { seat: rolls[0].seat, text: "\u56FD\u58EB\u65E0\u53CC\uFF0C\u7B49\u5F85\u6447\u9AB0" };
+    }
+    function rollKokushi(g) {
+      if (g.phase !== "kokushiRoll" || actor(g) === null) throw Error("\u5F53\u524D\u4E0D\u80FD\u6447\u9AB0\u5B50");
+      const roll = g.kokushi.rolls[g.kokushi.index];
+      roll.dice = [die(), die()];
+      g.event = { seat: roll.seat, text: "\u56FD\u58EB\u65E0\u53CC\uFF0C\u6447\u5F97 " + roll.dice.join("\u3001") + " \u70B9" };
+    }
+    function advanceKokushi(g) {
+      if (g.phase !== "kokushiRoll" || actor(g) !== null) throw Error("\u5C1A\u65E0\u5F85\u7ED3\u7B97\u7684\u9AB0\u70B9");
+      const pending = g.kokushi;
+      pending.index++;
+      if (pending.index < pending.rolls.length) {
+        g.event = { seat: pending.rolls[pending.index].seat, text: "\u56FD\u58EB\u65E0\u53CC\uFF0C\u7B49\u5F85\u6447\u9AB0" };
+        return;
+      }
+      g.phase = pending.winPhase;
+      delete g.kokushi;
+      settle(g, pending.winners, pending.source, pending.tile, pending.rolls);
+    }
+    function settle(g, winners, source, tile, rolls = []) {
       const self = source === null;
       const wallAfterDraw = g.wall.length;
       const winPayments = [];
@@ -2030,7 +2059,8 @@ var require_table = __commonJS({
         const extraCount = Number(p.riichi) + Number(extraForTable || !self && g.players[source].riichi);
         const available = Math.min(extraCount, g.wall.length);
         const extra = g.wall.splice(g.wall.length - available, available).reverse();
-        const result = score(g, seat, tile, source, extra, wallAfterDraw);
+        const dice = rolls.find((roll) => roll.seat === seat)?.dice;
+        const result = score(g, seat, tile, source, extra, wallAfterDraw, dice);
         if (!result.legal) throw Error("\u80E1\u724C\u8D44\u683C\u65E0\u6548");
         const liability = winLiability(g, p, source, result);
         const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer);
@@ -2045,7 +2075,7 @@ var require_table = __commonJS({
         winPayments.push(bill);
         pay(g, { ...bill, amount });
         const concealed = sorted(self ? p.hand : p.hand.concat(tile));
-        g.results.push({ seat, source, tile, concealed, extra, result, ...liability ? { liability } : {}, payers: bill.payers });
+        g.results.push({ seat, source, tile, concealed, extra, result, ...dice ? { kokushiDice: dice } : {}, ...liability ? { liability } : {}, payers: bill.payers });
       }
       settleDealerMa(g, winPayments);
       g.nextDealer = dealerAfterRound(g);
@@ -2078,7 +2108,7 @@ var require_table = __commonJS({
       const seat = g.turn, p = g.players[seat], { kind, tile } = action;
       if (kind !== "discard" && !turnOptions(g).some((o) => o.kind === kind && o.tile === tile))
         throw Error("\u5F53\u524D\u4E0D\u53EF\u6267\u884C\u8BE5\u64CD\u4F5C");
-      if (kind === "win") return settle(g, [seat], null, g.drawn);
+      if (kind === "win") return declareWins(g, [seat], null, g.drawn);
       if (kind === "addedKan" || kind === "concealedKan") {
         g.phase = "rob";
         return responses(g, seat, tile, kind);
@@ -2132,7 +2162,7 @@ var require_table = __commonJS({
       if (winners.length) {
         if (kind !== "discard")
           g.players[source].hand = without(g.players[source].hand, tile);
-        settle(g, winners, source, tile);
+        declareWins(g, winners, source, tile);
       } else if (kind === "discard") {
         for (const seat of SEATS) {
           const player = g.players[seat];
@@ -2195,12 +2225,17 @@ var require_table = __commonJS({
       g.pending = null;
     }
     function actor(g) {
+      if (g.phase === "kokushiRoll") {
+        const roll = g.kokushi.rolls[g.kokushi.index];
+        return roll.dice ? null : roll.seat;
+      }
       if (g.phase === "turn") return g.turn;
       if (g.phase === "response" || g.phase === "rob")
         return g.pending.seats[g.pending.answers.length].seat;
       return null;
     }
     function autoStep(g) {
+      if (g.phase === "kokushiRoll") return actor(g) === null ? advanceKokushi(g) : rollKokushi(g);
       const seat = actor(g);
       if (seat === null) return;
       const responding = g.phase !== "turn";
@@ -2220,6 +2255,8 @@ var require_table = __commonJS({
       respond,
       actor,
       autoStep,
+      rollKokushi,
+      advanceKokushi,
       names,
       sorted
     };
@@ -2385,6 +2422,7 @@ var import_match = __toESM(require_match(), 1);
 import { randomUUID as randomUUID2 } from "node:crypto";
 var seats = [0, 1, 2, 3];
 var botDelay = 600;
+var kokushiRevealMs = 5e3;
 var allReady = (people) => people.every((person) => !person || person.ready === true);
 function receivedIndices(hand, incoming) {
   const wanted = incoming.slice(), indices = [];
@@ -2420,7 +2458,7 @@ function step(room, now, apply, seat, index) {
     g.phase === "turn" && g.turn === i && !!g.drawn,
     i === seat ? index : void 0
   ));
-  room.due = now + botDelay;
+  room.due = now + (g.phase === "kokushiRoll" && import_table.default.actor(g) === null ? kokushiRevealMs : botDelay);
 }
 function finishExchange(room, now) {
   const g = room.game;
@@ -2461,6 +2499,7 @@ function board(room, self, recording = false) {
   } else if (g.phase === "ended" && !matchFinished(room)) {
     progress = nextReadySeats(room).map((ready) => ready ? "ready" : "unready");
   }
+  const roll = g.kokushi?.rolls[g.kokushi.index];
   const canAnswer = acting === self && (g.phase === "response" || g.phase === "rob");
   return {
     roundLimit: room.roundLimit,
@@ -2478,7 +2517,8 @@ function board(room, self, recording = false) {
     phase: g.phase,
     dealer: rel(g.dealer),
     turn: rel(g.turn),
-    actor: g.phase === "turn" || canAnswer ? rel(acting) : null,
+    actor: g.phase === "turn" || roll || canAnswer ? rel(acting) : null,
+    ...roll ? { kokushiRoll: { seat: rel(roll.seat), dice: roll.dice } } : {},
     wallCount: g.wall.length,
     viewSeat: self,
     dice: g.dice,
@@ -2742,6 +2782,11 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
         finishExchange(r, now);
         changed = true;
       }
+    } else if (action === "mjkokushiroll") {
+      if (g?.phase !== "kokushiRoll" || body.round !== g.round || body.version !== row.version) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
+      if (import_table.default.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
+      step(r, now, () => import_table.default.rollKokushi(g));
+      changed = true;
     } else if (action === "mjturn" || action === "mjrespond") {
       if (!g || body.version !== row.version) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       if (import_table.default.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
@@ -2754,6 +2799,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
         tile = p.hand[index];
       }
       try {
+        if (kind === "win" && body.manualKokushiRoll !== true) {
+          g.autoRollSeats = [...g.autoRollSeats || [], self];
+        }
         step(r, now, () => action === "mjrespond" ? import_table.default.respond(g, kind) : import_table.default.takeTurn(g, { kind, tile }), self, index);
       } catch (error) {
         fail(error.message);
@@ -2763,7 +2811,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     if (action === "mjstate" && g && now >= r.due) {
       const actor = import_table.default.actor(g);
       const obsoleteResponse = (g.phase === "response" || g.phase === "rob") && !import_table.default.responseOptions(g).length;
-      if (actor !== null && (!r.people[actor] || obsoleteResponse)) {
+      const automaticRoll = g.phase === "kokushiRoll" && (actor === null || g.autoRollSeats?.includes(actor));
+      if (automaticRoll || actor !== null && (!r.people[actor] || obsoleteResponse)) {
         step(r, now, () => import_table.default.autoStep(g));
         changed = true;
       } else if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !import_table.default.turnOptions(g).length) {

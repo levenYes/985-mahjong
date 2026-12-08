@@ -638,7 +638,7 @@ Page({
     const notice = this.meldQueue.shift()
     if (!notice) return this.clearMeldWarnings()
     this.setData({meldNotice:{...notice, key:notice.seat + notice.kind, position:seatPositions[notice.seat]}})
-    this.playSocialAudio('/assets/meld-warnings/'+notice.kind+'.mp3')
+    if (this.data.sound && this.data.effectsVolume) this.playClip('/assets/meld-warnings/'+notice.kind+'.mp3')
     this.meldTimer = setTimeout(() => this.showNextMeldWarning(), 1800)
   },
   clearMeldWarnings() {
@@ -1066,7 +1066,7 @@ Page({
   playClip(clip) {
     if (this.audio) {
       // Keep the end of the current call audible. After a burst, report the latest play.
-      if (clip.endsWith('/riichi.mp3')) {
+      if (clip.endsWith('/riichi.mp3') || clip.startsWith('/assets/meld-warnings/')) {
         if (!this.queuedAnnouncements) this.queuedAnnouncements = []
         this.queuedAnnouncements.push(clip)
       } else this.nextVoice = clip

@@ -878,9 +878,14 @@ button.wait-toggle {
 .next-wait { align-self: center; color: #eacd91; font-size: 13px; }
 
 /* The foreground rack and the final frame of its exchange animation share one tile face. */
-.ceramic-standing {
+.standing-base,.ceramic-standing {
   position:absolute; left:0; top:0; width:94%; height:100%;
   border-radius:8% / 6%;
+}
+.standing-base {
+  background:linear-gradient(#508251 0%,#386242 5%,#faf8ee 6%,#e8e4d8 100%);
+}
+.ceramic-standing {
   filter:drop-shadow(1px 2px 1px #052b2b94);
 }
 .standing-symbol {

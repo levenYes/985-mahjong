@@ -998,3 +998,19 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
   }
 })
+
+test('换三张和出牌时的34种手牌均有本地PNG牌身，并始终保留原始牌字', {skip:!existsSync(compiler)}, ()=>{
+  const ui=mounted('table',{},{}), codes=['m','p','s'].flatMap(s=>Array.from({length:9},(_,i)=>(i+1)+s))
+  codes.push('east','south','west','north','white','green','red')
+  for(const phase of ['exchange','turn']){
+    for(const tile of codes){
+      ui.page.setData({phase,players:[{melds:[]}],hand:[{key:0,tile,label:tile}],handDora:{}})
+      const rack=ui.find(ui.draw(),'class','hand')
+      const body=ui.find(rack,'class','ceramic-standing')
+      assert.match(body.attr.src,/\.png$/)
+      assert.equal(readFileSync(new URL(body.attr.src.slice(1),mini)).subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+      assert.ok(ui.find(rack,'class','standing-base'),tile)
+      assert.ok(ui.find(rack,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+    }
+  }
+})

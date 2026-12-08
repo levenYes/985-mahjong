@@ -5,8 +5,10 @@
   module.exports = {painted:painted}
 </wxs>
 <template name="standing-face">
-  <image class="ceramic-standing" webp="{{true}}" src="/mahjong/assets/hand/{{handArt.painted(tile) ? tile : 'blank'}}.webp" mode="scaleToFill"/>
-  <image wx:if="{{!handArt.painted(tile)}}" class="standing-symbol" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
+  <view class="standing-base"></view>
+  <image wx:if="{{!handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/blank.png" mode="scaleToFill"/>
+  <image class="standing-symbol" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
+  <image wx:if="{{handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/{{tile}}.png" mode="scaleToFill"/>
 </template>
 <template name="opened-ma-face">
   <view class="ma-card-face" aria-label="{{card.label}}，中{{card.wind}}，{{card.scoreLabel}}">

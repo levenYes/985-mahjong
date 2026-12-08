@@ -2,14 +2,19 @@
 const racks = [[50,80],[87,41],[50,4],[13,41]]
 const angles = [0,-90,180,90]
 
+// Match .felt --standing-height and .stone in table.wxss.
+function standingHeight(screenHeight) {
+  return Math.min(119, Math.max(46, screenHeight * .191))
+}
+
 function handLayout(count, drawn, screen) {
   const {windowWidth:w,windowHeight:h} = screen
   const safe = screen.safeArea || {left:0,right:w,bottom:h}
   const left = Math.max(w*.06,safe.left)
   const right = Math.max(w*.06,w-safe.right)
   const gap = drawn ? .01*w : 0
-  const width = Math.min(w*.0625,h*.15,(w-left-right-w*.01)/14)
-  const height = Math.min(126,Math.max(49,h*.203))
+  const width = Math.min(w*.0585,h*.141,(w-left-right-w*.01)/14)
+  const height = standingHeight(h)
   const bottom = Math.max(35,h*.096,h-safe.bottom)
   const start = (w+left-right-count*width-gap)/2
   return Array.from({length:count},(_,i)=>[
@@ -97,6 +102,7 @@ function buildMotion(g, previousHand, picks, screen) {
   const oldPositions=handLayout(hand.length,false,screen)
   const newPositions=handLayout(hand.length,g.turn===0 && !!g.drawn,screen)
   const offset=Math.ceil(g.dice[0]/2)
+  const handScale = standingHeight(screen.windowHeight)/(screen.windowHeight*.075)
   const packets=[], arrivals=[]
   for(let from=0;from<4;from++) {
     const to=(from+4-offset)%4
@@ -104,7 +110,6 @@ function buildMotion(g, previousHand, picks, screen) {
       const start=from===0 && oldPositions[indices[slot]] ? oldPositions[indices[slot]].slice() : spread(racks[from],from,slot,screen)
       if(from===0) start[1]-=800/screen.windowHeight
       const end=spread(to===0?[50,60]:racks[to],to,slot,screen)
-      const handScale = Math.min(126,Math.max(49,screen.windowHeight*.203))/(screen.windowHeight*.075)
       const style=packetPath(from,to,slot,start,screen,handScale)
       packets.push({key:from*3+slot,from,to,face:from===0 ? outgoing[slot] : '',style})
       if(to===0) {

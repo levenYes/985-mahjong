@@ -7,7 +7,7 @@ page {
 .felt {
   --controls-foot: max(35px, 9.6vh, env(safe-area-inset-bottom));
   --foot: calc(var(--controls-foot) + var(--ma-shelf-height, 0px));
-  --standing-height: clamp(49px, 20.3vh, 126px);
+  --standing-height: clamp(46px, 19.1vh, 119px);
   --hand-zone: calc(var(--foot) + var(--standing-height));
   --menu-top: max(6px, 1.8vh, env(safe-area-inset-top));
   --menu-size: clamp(36px, 10vh, 48px);
@@ -17,8 +17,8 @@ page {
 }
 .cloth, .dial-metal, .ivory { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .round-label, .seat-id, .tray-title {
-  font-family: "Songti SC", "STSong", serif;
-  font-weight: bold;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 600;
 }
 .round-label { position: absolute; top: calc(var(--menu-top) + var(--menu-size) + 3px); left: var(--safe-left); font-size: clamp(13px,3.8vh,20px); color: #ffe3a0; text-shadow: 0 1px 3px #102720; }
 .table-counters {
@@ -405,7 +405,7 @@ button.drawer-row {
 .hand { position: absolute; bottom: var(--foot); left: max(6vw,env(safe-area-inset-left)); right: max(6vw,env(safe-area-inset-right)); display: flex; align-items: flex-end; justify-content: center; height: var(--standing-height); }
 .stone {
   position: relative;
-  flex: 0 0 min(6.25vw,15vh,calc((100% - 1vw) / 14));
+  flex: 0 0 min(5.85vw,14.1vh,calc((100% - 1vw) / 14));
   height: 100%;
   min-width: 0;
 }

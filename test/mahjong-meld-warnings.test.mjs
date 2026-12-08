@@ -45,7 +45,7 @@ test('真实牌桌接收快照后依次显示告警，静音保留文字', t => 
   t.mock.timers.enable({apis:['setTimeout']})
   const tracks = []
   globalThis.wx = {createInnerAudioContext() {
-    const audio = {onEnded(){},onError(){},play(){tracks.push(this)},destroy(){}}
+    const audio = {onEnded(fn){this.finish=fn},onStop(){},onError(){},play(){tracks.push(this)},destroy(){}}
     return audio
   }}
   t.after(()=>{delete globalThis.wx})
@@ -94,4 +94,22 @@ test('重进即可看到当前包牌风险，第三种字牌和第四副落地�
   assert.equal(badge(winds,{phase:'ended'}),null)
   const g = game(winds,0)
   assert.equal(activeMeldWarning(g,0),null)
+})
+
+test('告警播报排在正在播放的语音后，两种告警连续出现时逐条读完', t => {
+  const played = []
+  globalThis.wx = {createInnerAudioContext() {
+    return {onEnded(fn){this.finish=fn},onError(){},onStop(){},play(){played.push(this)},destroy(){}}
+  }}
+  t.after(()=>{delete globalThis.wx})
+  const p = {...page,active:true,data:{...page.data}}
+  const clips = ['/mahjong/assets/voice/serena/pon.mp3','/assets/meld-warnings/dragons.mp3',
+    '/assets/meld-warnings/nine.mp3','/mahjong/assets/voice/dylan/white.mp3']
+  for (const clip of clips) p.playClip(clip)
+  assert.equal(played.length,1)
+  for (let i=0;i<clips.length;i++) {
+    assert.equal(played[i].src,clips[i])
+    played[i].finish()
+  }
+  assert.equal(p.audio,null)
 })

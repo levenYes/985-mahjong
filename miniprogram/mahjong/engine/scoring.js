@@ -156,10 +156,10 @@ function evaluateStandard(counts, decomposition, concealedCounts, winTile, melds
         qualifications.push(qualification("eighteen-arhats", "十八罗汉", 18));
         removeQualification(qualifications, "all-triplets", absorbed);
     }
-    if (hasQualification(qualifications, "all-honors")) {
+    if (!bigFour && hasQualification(qualifications, "all-honors")) {
         removeQualification(qualifications, "all-triplets", absorbed);
     }
-    if (hasQualification(qualifications, "mixed-terminals")) {
+    if (!bigFour && hasQualification(qualifications, "mixed-terminals")) {
         removeQualification(qualifications, "all-triplets", absorbed);
         removeQualification(qualifications, "mixed-outside", absorbed);
     }
@@ -172,9 +172,6 @@ function evaluateStandard(counts, decomposition, concealedCounts, winTile, melds
         removeQualification(qualifications, "half-flush", absorbed);
         removeQualification(qualifications, "mixed-terminals", absorbed);
         removeQualification(qualifications, "mixed-outside", absorbed);
-        if (!hasQualification(qualifications, "all-triplets")) {
-            qualifications.push(qualification("all-triplets", "对对胡", 3));
-        }
     }
     return {
         shape: "standard",

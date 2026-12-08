@@ -1,4 +1,4 @@
-const { TILE_IDS, countsFromTiles, knownPhysicalCounts, tileLabel } = require('./tiles')
+const { TILE_IDS, tileIndex, countsFromTiles, knownPhysicalCounts, tileLabel } = require('./tiles')
 const { calculateShanten } = require('./shanten')
 const { scoreWinningHand } = require('./scoring')
 
@@ -22,8 +22,9 @@ function waitHint(g, selected, declaringRiichi) {
     concealedTiles:self.hand, melds:self.melds, doraIndicators:g.indicators,
     opponentDiscards:g.players.flatMap(p => p.river),
     opponentMelds:others.flatMap(p => p.melds.filter(m => m.tile)),
-    publicTiles:g.phase === 'rob' && g.pending ? [g.pending.tile] : [],
   })
+  // A rob offer identifies all four copies, whether the kong was concealed or added.
+  if (g.phase === 'rob' && g.pending) seen[tileIndex(g.pending.tile)] = 4
   const cards = []
   let total = 0
   for (const [index, tile] of TILE_IDS.entries()) {

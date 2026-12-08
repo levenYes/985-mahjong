@@ -1059,7 +1059,9 @@ Page({
       })),
     }
     if (this.replayRound) {
-      this.setData({...output, flashTile:discarded ? g.event.tile : null}, () => this.animateDiscard(g))
+      const previous = this.frames?.[this.data.replayIndex - 1]
+      const flashTile = discarded && previous?.eventNumber !== g.eventNumber ? g.event.tile : null
+      this.setData({...output, flashTile}, () => { if (flashTile) this.animateDiscard(g) })
       return
     }
     if (g.eventNumber !== this.lastEvent) {
@@ -1275,8 +1277,10 @@ Page({
       this.choosingRiichi=!this.choosingRiichi
       return this.render()
     }
-    return this.send(this.g.phase==='turn' ? 'mjturn' : 'mjrespond',
+    const submit = () => this.send(this.g.phase==='turn' ? 'mjturn' : 'mjrespond',
       {kind:option.kind,...(option.kind==='win' ? {manualKokushiRoll:true} : {}),...(option.tile ? {tile:option.tile} : {})})
+    if (option.kind==='concealedKan' || option.kind==='addedKan') return this.confirmPassWin(submit)
+    return submit()
   },
   openReplay() {
     if (this.replayRound || !this.data.canReplayRound) return
@@ -1308,6 +1312,7 @@ Page({
     else if (exchanged) caption = '换入 ' + g.received.map(tileLabel).join('、')
     else if (g.phase==='ended') caption = winSummary(g)?.headline || '流局'
     else if (previous && previous.wallCount>g.wallCount && previous.eventNumber===g.eventNumber) caption = g.names[g.turn]+'摸牌'
+    else if (previous && previous.eventNumber===g.eventNumber && (g.phase==='response' || g.phase==='rob')) caption = '等待响应'
     else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(e.text==='立直'?'立直，打出':'打出')+tileLabel(e.tile)
     const marks = this.landmarks || []
     this.g = g

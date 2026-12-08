@@ -799,6 +799,22 @@ test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生�
     answer(true)
     assert.deepEqual(sent.at(-1),self?['mjturn','discard',1]:['mjrespond','pass',undefined])
   }
+  for (const kind of ['concealedKan','addedKan']) {
+    show('turn',['win',kind])
+    sent.length=0
+    action(kind)
+    assert.deepEqual(sent,[])
+    answer(false)
+    assert.deepEqual(sent,[])
+    action(kind)
+    answer(true)
+    assert.deepEqual(sent,[['mjturn',kind,undefined]])
+    show('turn',[kind])
+    sent.length=0
+    action(kind)
+    assert.equal(prompts.length,0)
+    assert.equal(sent.length,1)
+  }
   show('response',['pon','pass'])
   action('pass')
   assert.equal(prompts.length,0)
@@ -1195,5 +1211,21 @@ test('四个视角都从相邻桌角续摸，杠从尾取，第八张弃牌不�
     snapshot(0,48,{players})
     const tree=table.draw()
     for(let seat=0;seat<4;seat++) assert.ok(table.find(tree,'class','wall-row wall-row-'+seat))
+  }
+})
+
+test('回放双响响应帧只在真正出牌时播一次小鸡，倒回可重播', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const {page}=mounted('table',{}, {})
+  page.onLoad({id:room.id,replay:'1'})
+  const event={seat:1,tile:'1s',voice:'1s',text:'1索'}
+  const g={...room.game,phase:'response',actor:null,turn:1,eventNumber:8,event}
+  page.frames=[{...g,eventNumber:7},g,{...g}]
+  for (const [frame,discard] of [[1,true],[2,false],[1,true]]) {
+    page.showReplayFrame(frame)
+    assert.equal(page.data.flashTile,discard?'1s':null)
+    assert.equal(page.data.replayCaption,discard?g.names[1]+'打出1索':'等待响应')
   }
 })

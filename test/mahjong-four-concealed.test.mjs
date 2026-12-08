@@ -35,3 +35,18 @@ test('碰、明杠、公杠或顺子均不算四暗刻', () => {
   }
   assert.equal(isFourConcealed(score({concealedTiles: ['1m','2m','3m', ...hand.slice(3)]})), false)
 })
+
+test('大四喜遇四暗刻只收三十番，明碰大四喜仍计对对胡', () => {
+  const winds = ['east', 'south', 'west', 'north'].flatMap(tile => Array(3).fill(tile))
+  const hand = [...winds, '5m', '5m']
+  for (const [concealedTiles, melds, fan] of [
+    [hand, [], 30],
+    [hand.slice(3), [{kind:'pon', tile:'east'}], 23],
+  ]) {
+    const result = scoring.scoreWinningHand({concealedTiles, melds, winTile:'5m', context:{winMethod:'tsumo'}})
+    assert.equal(result.totalFan, fan)
+    assert.equal(result.pointsPerPayer, fan * 2)
+    assert.equal(result.totalIncome, fan * 6)
+    assert.ok(result.qualifications.every(q => !result.absorbed.includes(q.label)))
+  }
+})

@@ -46,3 +46,14 @@ test('两面听只显示有胡牌资格的一端，碰牌按三张计入已见',
   assert.deepEqual(h.cards.map(c=>[c.tile,c.remaining]),[['1s',1]])
   assert.equal(h.total,1)
 })
+
+test('国士抢暗杠和加杠时，四张都已见，胡牌听口仍可见', () => {
+  const g = board('19m 19p 19s SS W N C F P')
+  Object.assign(g, {phase:'rob', actor:0, pending:{source:1, tile:'east'}})
+  for (const melds of [[], [{kind:'pon', tile:'east'}]]) {
+    g.players[1].melds = melds
+    const hint = waitHint(g, -1, false)
+    assert.deepEqual(hint.cards.map(c => [c.tile, c.remaining]), [['east', 0]])
+    assert.equal(hint.total, 0)
+  }
+})

@@ -631,10 +631,10 @@ var require_scoring = __commonJS({
         qualifications.push(qualification("eighteen-arhats", "\u5341\u516B\u7F57\u6C49", 18));
         removeQualification(qualifications, "all-triplets", absorbed);
       }
-      if (hasQualification(qualifications, "all-honors")) {
+      if (!bigFour && hasQualification(qualifications, "all-honors")) {
         removeQualification(qualifications, "all-triplets", absorbed);
       }
-      if (hasQualification(qualifications, "mixed-terminals")) {
+      if (!bigFour && hasQualification(qualifications, "mixed-terminals")) {
         removeQualification(qualifications, "all-triplets", absorbed);
         removeQualification(qualifications, "mixed-outside", absorbed);
       }
@@ -647,9 +647,6 @@ var require_scoring = __commonJS({
         removeQualification(qualifications, "half-flush", absorbed);
         removeQualification(qualifications, "mixed-terminals", absorbed);
         removeQualification(qualifications, "mixed-outside", absorbed);
-        if (!hasQualification(qualifications, "all-triplets")) {
-          qualifications.push(qualification("all-triplets", "\u5BF9\u5BF9\u80E1", 3));
-        }
       }
       return {
         shape: "standard",

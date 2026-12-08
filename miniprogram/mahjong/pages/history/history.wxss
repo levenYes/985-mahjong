@@ -1,13 +1,28 @@
-@import "../pregame/base.wxss";
-.my-total { font-size:14px; white-space:nowrap; color:#345742; }
-.columns,.pg button.entry { display:flex; align-items:center; }
-.columns {justify-content:space-between; padding:6px 20px 7px 0; border-bottom:1px solid #bcc9b8; color:#566a5d; font-size:12px;}
-.entries {height:min(51vh,310px);}
-.pg button.entry {width:100%;min-height:46px;gap:12px;border-bottom:1px solid #d8ddce;background:transparent;color:#234939;text-align:left;line-height:1.4;}
-.identity {flex:1;min-width:0;display:flex;flex-direction:column;font-size:15px;}
-.sub,.partial {color:#566a5d;font-size:12px;}
-.partial {display:block;margin:7px 0;}
-.amount {font-size:17px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.gain {color:#206548;}.loss {color:#994b39;}.arrow {color:#718779;font-size:19px;}
-.history-empty {padding:9vh 0;color:#566a5d;text-align:center;}
-.pg button.retry {margin:8px auto;background:transparent;text-decoration:underline;color:#245943;font-size:14px;}
+@import "../tiles/face.wxss";
+page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC",sans-serif; }
+.archive { position:relative; box-sizing:border-box; height:100vh; overflow:hidden; background:radial-gradient(ellipse at 16% 45%,#306347,#193f35 60%,#0c322b); }
+.cloth { position:absolute; inset:0; width:100%; height:100%; opacity:.12; pointer-events:none; }
+.back { position:absolute; top:max(7px,env(safe-area-inset-top)); left:max(5vw,env(safe-area-inset-left)); height:38px; display:flex; align-items:center; gap:8px; font-size:14px; color:#e8e8d5; }
+.chevron,.next { width:7px; height:7px; border-top:1.5px solid; border-right:1.5px solid; transform:rotate(-135deg); }
+.layout { position:absolute; top:max(46px,12vh); bottom:max(5vh,env(safe-area-inset-bottom)); left:max(5vw,env(safe-area-inset-left)); right:max(5vw,env(safe-area-inset-right)); display:flex; gap:4vw; align-items:stretch; max-width:1100px; margin:auto; }
+.cover { flex:0 0 27%; min-width:0; align-self:center; }
+.title { display:block; font:700 clamp(26px,4.9vw,56px)/1.2 "Songti SC",STSong,serif; letter-spacing:.04em; white-space:nowrap; }
+.cover-tiles { position:relative; height:min(24vh,110px); width:85%; margin-top:5vh; }
+.illustration-tile { position:absolute; width:34%; height:95%; max-width:65px; filter:drop-shadow(2px 5px 3px #092c24aa); }
+.tile-a { left:3%; transform:rotate(-15deg); }.tile-b { left:32%; top:-6%; transform:rotate(-3deg); }.tile-c { left:61%; transform:rotate(11deg); }
+.cover-score { margin-top:4vh; border-top:1px solid #d2bd805c; padding-top:3vh; display:flex; flex-direction:column; gap:4px; }
+.label { color:#dbdabe; font-size:13px; }.total { font:600 clamp(24px,4vw,48px)/1.2 Georgia,"Songti SC",serif; color:#ffe4a6; }.finished { margin-top:5px; color:#c8d2c4; font-size:12px; }
+.ledger { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; color:#213a2e; border:1px solid #cebd92; border-radius:12px; background:#f8f3e7; box-shadow:0 6px 20px #062b2475; }
+.ledger-head { flex:none; display:flex; justify-content:space-between; align-items:center; padding:0 clamp(12px,2vw,25px); height:clamp(39px,10.5vh,58px); border-bottom:1px solid #cec5af; background:#f0e8d6; font:700 clamp(17px,2.4vw,24px)/1.3 "Songti SC",serif; }
+.count,.sub,.partial,.hint { color:#5c695e; font:400 12px/1.45 -apple-system,"PingFang SC",sans-serif; }
+.entries { height:0; flex:1; min-height:0; }
+.day,.partial { display:block; padding:7px 16px 4px; }.day { color:#506653; font-size:12px; font-weight:650; }
+.entry { width:100%; display:flex; align-items:center; gap:clamp(8px,1.4vw,16px); padding:7px clamp(12px,2vw,25px); min-height:clamp(49px,14vh,70px); margin:0; border:0; border-bottom:1px solid #ded8c8; border-radius:0; background:transparent; color:inherit; text-align:left; line-height:1.25; box-sizing:border-box; }
+.entry::after,.retry::after { border:0; }.pressed { background:#e9e6d5; }
+.identity { flex:1; display:flex; min-width:0; flex-direction:column; gap:3px; }.main-line,.names { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.main-line { font-size:16px; font-weight:650; }.match-title {display:flex;align-items:center;gap:8px;}.clock {font:600 21px/1.1 Georgia,serif;}.round-count {font-size:12px;color:#56634f;}.money { display:flex;flex:none; flex-direction:column;align-items:flex-end; }.amount { font:600 clamp(17px,2.6vw,26px)/1.12 Georgia,"Songti SC",serif; white-space:nowrap; }.gain {color:#206449;}.loss {color:#964232;}
+.round-no { flex:none; width:37px; height:38px; display:flex; justify-content:center; align-items:baseline; gap:2px; line-height:38px; background:#e7e7d7; border-radius:5px; color:#355640; font-size:10px; }.round-no text:first-child {font:600 21px/38px Georgia,serif;}
+.next { flex:none;transform:rotate(45deg);color:#8a927d; }.play-icon { flex:none; width:0; height:0; border-left:8px solid #637e62; border-top:5px solid transparent; border-bottom:5px solid transparent; }
+.state { flex:1; padding:12px; display:flex;align-items:center;justify-content:center; flex-direction:column; gap:9px; text-align:center; font-size:16px; }
+.retry { margin:0; border:1px solid #bcc5b4; border-radius:16px; padding:3px 14px; background:transparent; font-size:14px; line-height:26px; color:#2e5a40; }
+.spinner { width:14px;height:14px;border:2px solid #c7d1bd;border-top-color:#52785e;border-radius:50%;animation:turn 1s linear infinite; }@keyframes turn {to {transform:rotate(360deg);}}@media (prefers-reduced-motion:reduce) {.spinner {animation:none;}}

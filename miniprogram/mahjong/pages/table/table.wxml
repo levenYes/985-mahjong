@@ -52,7 +52,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{endFieldStyle}}" class="felt {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{endFieldStyle}}" class="felt {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet">{{watchPending[0].name}} 申请看你的手牌 ›</button>
@@ -381,15 +381,15 @@
         </block>
       </view>
       <view class="replay-controls" wx:if="{{replayMode}}">
-        <text class="replay-caption">{{replayCaption}}</text>
-        <button class="replay-jump" bindtap="jumpReplay" data-delta="-1" disabled="{{!canJumpBack}}" aria-label="上一个关键动作">‹ 关键</button>
-        <view class="secondary" bindtap="stepReplay" data-delta="-1" aria-label="上一步">上一步</view>
-        <view class="primary" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</view>
-        <view class="secondary" bindtap="stepReplay" data-delta="1" aria-label="下一步">下一步</view>
-        <button class="replay-jump" bindtap="jumpReplay" data-delta="1" disabled="{{!canJumpForward}}" aria-label="下一个关键动作">关键 ›</button>
-        <slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="14" activeColor="#eccc82"/>
-        <text>{{replayIndex+1}}/{{replayLast+1}}</text>
-        <view wx:if="{{phase==='ended'}}" class="secondary" bindtap="showSheet" data-sheet="result">结算</view>
+        <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>
+          <view class="replay-progress"><slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="12" activeColor="#e8ca87" backgroundColor="#547263" aria-label="回放进度"/><text>{{replayIndex+1}} / {{replayLast+1}}</text></view>
+        </view>
+        <button class="replay-key" bindtap="jumpReplay" data-delta="-1" disabled="{{!canJumpBack}}" aria-label="上一个关键动作">‹ 关键</button>
+        <button class="replay-step" bindtap="stepReplay" data-delta="-1" disabled="{{replayIndex===0}}" aria-label="上一步">上一步</button>
+        <button class="replay-play" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>
+        <button class="replay-step" bindtap="stepReplay" data-delta="1" disabled="{{replayIndex===replayLast}}" aria-label="下一步">下一步</button>
+        <button class="replay-key" bindtap="jumpReplay" data-delta="1" disabled="{{!canJumpForward}}" aria-label="下一个关键动作">关键 ›</button>
+        <button wx:if="{{phase==='ended'}}" class="replay-key" bindtap="showSheet" data-sheet="result">结算</button>
       </view>
       <view wx:elif="{{watchMode}}"></view>
       <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">

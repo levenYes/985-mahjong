@@ -1,29 +1,40 @@
-<view class="pg"><image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
-  <view class="pg-inner">
-  <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">{{matchId?'返回场次':'返回大厅'}}</navigator></view>
-  <view class="pg-surface pg-list">
-    <view class="pg-list-head"><text class="pg-list-title">{{matchId?'本场牌局':'历史回放'}}</text><text class="my-total" wx:if="{{matchId && !loading && !error}}">我的场总盈亏 {{total}}</text></view>
-    <view wx:if="{{loading}}" class="history-empty">正在读取…</view>
-    <view wx:elif="{{error}}" class="history-empty">{{error}} <button class="retry" bindtap="load">重试</button></view>
-    <view wx:elif="{{!items.length}}" class="history-empty">还没有已结算的牌局</view>
-    <block wx:else>
-      <view class="columns"><text>{{matchId?'最近结算 '+time:'牌局场次'}}</text><text>{{matchId?'我的本局盈亏':'我的场总盈亏'}}</text></view>
-      <scroll-view class="entries" scroll-y>
-        <block wx:if="{{matchId}}">
-          <text wx:if="{{partial}}" class="partial">早期部分牌局未保留回放</text>
-          <button wx:for="{{items}}" wx:key="round" class="entry" bindtap="replay" data-round="{{item.round}}">
-            <view class="identity"><text>第 {{item.round}} 局</text><text class="sub">{{item.outcome}}</text></view>
-            <text class="amount {{item.delta>0?'gain':item.delta<0?'loss':''}}">{{item.amount}}</text><text class="arrow">›</text>
+<import src="../tiles/face.wxml"/>
+<view class="archive">
+  <image class="cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
+  <navigator class="back" open-type="navigateBack" aria-label="{{matchId?'返回场次':'返回大厅'}}"><text class="chevron"></text>{{matchId?'返回场次':'返回大厅'}}</navigator>
+  <view class="layout">
+    <view class="cover">
+      <text class="title">{{matchId?'本场牌局':'历史回放'}}</text>
+      <view wx:if="{{matchId && !loading && !error && items.length}}" class="cover-score">
+        <text class="label">我的场总盈亏</text><text class="total">{{total}}</text>
+        <text class="finished">最近结算 {{time}}</text>
+      </view>
+      <view wx:else class="cover-tiles" aria-hidden="true">
+        <view class="illustration-tile tile-a"><template is="tile-face" data="{{tile:'9m'}}"/></view>
+        <view class="illustration-tile tile-b"><template is="tile-face" data="{{tile:'8s'}}"/></view>
+        <view class="illustration-tile tile-c"><template is="tile-face" data="{{tile:'5p'}}"/></view>
+      </view>
+    </view>
+    <view class="ledger">
+      <view class="ledger-head"><text>{{matchId?'逐局回放':'我的牌局'}}</text><text wx:if="{{!loading && !error}}" class="count">{{items.length}} {{matchId?'局可回看':'场'}}</text></view>
+      <view wx:if="{{loading}}" class="state"><view class="spinner"></view><text>正在读取牌谱…</text></view>
+      <view wx:elif="{{error}}" class="state"><text>{{error}}</text><button class="retry" bindtap="load">重新读取</button></view>
+      <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':'历史牌局'}}</text><text class="hint">牌局结算后可在这里回看</text></view>
+      <scroll-view wx:else scroll-y class="entries">
+        <text wx:if="{{matchId && partial}}" class="partial">早期部分牌局未保留回放</text>
+        <block wx:for="{{items}}" wx:key="entryKey">
+          <view wx:if="{{item.dayHeading}}" class="day">{{item.dayHeading}}</view>
+          <button wx:if="{{matchId}}" class="entry" hover-class="pressed" bindtap="replay" data-round="{{item.round}}" aria-label="回放第{{item.round}}局，{{item.outcome}}，我的本局盈亏 {{item.amount}}">
+            <view class="round-no"><text>{{item.round}}</text><text>局</text></view>
+            <view class="identity"><text class="main-line">{{item.outcome}}</text><text class="sub">{{item.clock}} 结算</text></view>
+            <view class="money"><text class="sub">本局盈亏</text><text class="amount {{item.tone}}">{{item.amount}}</text></view><view class="play-icon"></view>
           </button>
-        </block>
-        <block wx:else>
-          <button wx:for="{{items}}" wx:key="id" class="entry" bindtap="selectMatch" data-id="{{item.id}}">
-            <view class="identity"><text>{{item.time}} · 已打 {{item.round}} 局</text><text class="sub">同桌 {{item.others}}</text></view>
-            <text class="amount {{item.total>0?'gain':item.total<0?'loss':''}}">{{item.amount}}</text><text class="arrow">›</text>
+          <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，已打{{item.round}}局，同桌{{item.others}}，我的场总盈亏 {{item.amount}}">
+            <view class="identity"><view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">已打 {{item.round}} 局</text></view><text class="sub names">同桌 {{item.others}}</text></view>
+            <view class="money"><text class="sub">场总盈亏</text><text class="amount {{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
           </button>
         </block>
       </scroll-view>
-    </block>
+    </view>
   </view>
-</view>
 </view>

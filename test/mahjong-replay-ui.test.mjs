@@ -1083,3 +1083,19 @@ test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身�
   verify('face win-face')
   for(const cls of ['group-cards','ma-cards']) verify(cls)
 })
+
+test('回放场次按日期归组，零分可见，空的逐局列表可正常打开', {skip:!existsSync(compiler)}, async ()=>{
+  const at=(day,hour)=>new Date(2026,11,day,hour).getTime()
+  const rows=[at(8,20),at(8,18),at(7,19)].map((finished,i)=>({
+    id:'room-'+i,finished,round:1,total:[-2,0,2][i],names:['我','东','南','西']
+  }))
+  const list=mounted('history',{call:async()=>({items:rows})},{})
+  await list.page.onLoad({})
+  assert.deepEqual(Array.from(list.page.data.items,i=>i.dayHeading),['2026/12/08','','2026/12/07'])
+  assert.deepEqual(Array.from(list.page.data.items,i=>i.amount),['-2 分','0 分','+2 分'])
+  const empty=mounted('history',{call:async()=>({items:[]})},{})
+  await empty.page.onLoad({id:'empty'})
+  assert.equal(empty.page.data.error,'')
+  assert.equal(empty.page.data.loading,false)
+  assert.ok(JSON.stringify(empty.draw()).includes('暂无可回放的牌局'))
+})

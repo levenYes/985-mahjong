@@ -8,6 +8,19 @@ function timeLabel(timestamp) {
 }
 const scoreLabel = score => (score > 0 ? '+' : '') + score + ' 分'
 
+function entries(items, rounds) {
+  let previousDay
+  return items.map(row=>{
+    const time=timeLabel(row.finished), [day,clock]=time.split(' ')
+    const score=rounds ? row.delta : row.total
+    const dayHeading=day===previousDay ? '' : day
+    previousDay=day
+    return {...row, entryKey:rounds ? row.round : row.id, time, clock, dayHeading,
+      others:rounds ? '' : row.names.slice(1).join('、'), amount:scoreLabel(score),
+      tone:score>0?'gain':score<0?'loss':''}
+  })
+}
+
 Page({
   data: {matchId:'', items:[], loading:true, error:'', partial:false},
   onLoad(query) {
@@ -21,12 +34,11 @@ Page({
       if (id) {
         const {items} = await api.call('mjmatchrounds',{id})
         const last = items[items.length-1]
-        this.setData({items:items.map(r=>({...r,amount:scoreLabel(r.delta)})),
-          total:scoreLabel(last.total), time:timeLabel(last.finished), partial:items.length<last.round})
+        this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '',
+          time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
         const {items} = await api.call('mjmatches',{})
-        this.setData({items:items.map(r=>({...r,time:timeLabel(r.finished),
-          others:r.names.slice(1).join('、'), amount:scoreLabel(r.total)}))})
+        this.setData({items:entries(items,false)})
       }
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
     finally { this.setData({loading:false}) }

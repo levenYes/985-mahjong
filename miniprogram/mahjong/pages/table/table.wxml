@@ -28,7 +28,7 @@
   <view class="frame" wx:else>
     <view style="{{endFieldStyle}}" class="felt {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
-      <view wx:if="{{watchMode}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
+      <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet">{{watchPending[0].name}} 申请看你的手牌 ›</button>
       <block wx:if="{{waiting || phase || replayReady}}">
         <block wx:if="{{sheet==='menu' || sheet==='settings'}}">
@@ -64,7 +64,39 @@
           <view class="menu-lines"><view></view><view></view><view></view></view>
         </button>
       </block>
-      <block wx:if="{{waiting || nextSeatWait}}">
+      <view wx:if="{{waiting}}" class="ready-screen">
+        <view class="ready-inner">
+          <view class="ready-heading"><text>组桌准备</text><text class="ready-format">{{roundLimit ? roundLimit+'局 · ' : ''}}{{minDealerMa}}码起</text></view>
+          <view class="ready-body">
+            <view class="ready-info">
+              <text class="ready-label">房间号</text>
+              <button class="ready-number" bindtap="copyRoom" aria-label="复制房间号 {{number}}"><text>{{number}}</text><text class="ready-copy">复制</text></button>
+              <text class="ready-note">{{4-emptySeats}} / 4 人入座</text>
+            </view>
+            <view class="ready-seats">
+              <view wx:for="{{waitSeats}}" wx:key="position" class="ready-seat {{item.name?'taken':'open-seat'}}">
+                <text class="ready-seat-label">{{item.seatLabel}}{{item.host?' · 房主':''}}</text>
+                <image wx:if="{{item.name}}" class="ready-photo" src="/mahjong/assets/portraits/{{item.position}}.jpg" mode="aspectFill"/>
+                <view wx:else class="ready-vacancy" aria-hidden="true">＋</view>
+                <text class="ready-name">{{item.name || '空位'}}{{item.self && !watchMode?' · 我':''}}</text>
+                <text wx:if="{{item.name}}" class="ready-state {{item.ready?'prepared':''}}">{{item.ready?'已准备':'未准备'}}</text>
+                <text wx:if="{{watchCounts[item.position]}}" class="ready-observers">{{watchCounts[item.position]}}人观战</text>
+              </view>
+            </view>
+          </view>
+          <view class="ready-foot">
+            <view class="ready-messages">
+              <text wx:if="{{syncError}}" class="ready-error">{{syncError}}</text>
+              <text wx:elif="{{watchMode}}">正在观战 · {{watchName}}，等待牌手准备</text>
+              <text wx:elif="{{selfReady}}">{{allReady ? (host?'全员已准备':'等待房主开局') : '等待牌友准备'}}</text>
+              <text wx:if="{{emptySeats && host && !syncError}}">开局时机器人补齐 {{emptySeats}} 席</text>
+            </view>
+            <button wx:if="{{!watchMode && !selfReady}}" class="ready-action" disabled="{{roomBusy}}" bindtap="prepare">准备</button>
+            <button wx:elif="{{!watchMode && host}}" class="ready-action" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">开始对局</button>
+          </view>
+        </view>
+      </view>
+      <block wx:elif="{{nextSeatWait}}">
         <view wx:for="{{waitSeats}}" wx:key="position" class="wait-seat wait-seat-{{item.position}} {{item.name?'occupied':'vacant'}}">
           <view class="wait-portrait">
             <image wx:if="{{item.name}}" src="/mahjong/assets/portraits/{{item.position}}.jpg" mode="aspectFill"/>
@@ -73,19 +105,11 @@
           </view>
           <text class="wait-name">{{item.name || '空位'}}{{item.self && !watchMode?' · 我':''}}</text>
           <text wx:if="{{watchCounts[item.position]}}" class="watch-count">◉ {{watchCounts[item.position]}}人观战</text>
-          <text wx:if="{{item.name}}" class="wait-status {{item.ready?'is-ready':''}}">{{nextSeatWait ? (item.ready?'已就绪':'未就绪') : (item.ready?'已准备':'未准备')}}</text>
+          <text wx:if="{{item.name}}" class="wait-status {{item.ready?'is-ready':''}}">{{item.ready?'已就绪':'未就绪'}}</text>
         </view>
-        <view wx:if="{{nextSeatWait}}" class="wait-center">
+        <view class="wait-center">
           <text>等待第 {{round+1}} 局</text>
           <text class="wait-hint">{{syncError || ('已就绪 '+nextReadyCount+'/4')}}</text>
-        </view>
-        <view wx:else class="wait-center">
-          <button class="wait-number" bindtap="copyRoom" aria-label="复制房间号 {{number}}">房间 {{number}}{{roundLimit ? ' · '+roundLimit+'局' : ''}} · {{minDealerMa}}码起 <text>复制</text></button>
-          <text wx:if="{{watchMode}}" class="wait-hint">等待牌手准备</text>
-          <button wx:elif="{{!selfReady}}" class="wait-cta primary" disabled="{{roomBusy}}" bindtap="prepare">准备</button>
-          <button wx:elif="{{host}}" class="wait-cta primary" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">开始对局</button>
-          <text wx:if="{{emptySeats && host && !syncError}}" class="wait-hint">开局时机器人补齐 {{emptySeats}} 席</text>
-          <text wx:if="{{syncError || selfReady}}" class="wait-hint">{{syncError || (allReady ? (host?'全员已准备':'等待房主开局') : '等待牌友准备')}}</text>
         </view>
       </block>
       <view wx:elif="{{!phase && !replayMode}}" class="wait-center">

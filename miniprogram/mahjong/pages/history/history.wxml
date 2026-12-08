@@ -1,14 +1,11 @@
-<view class="lobby">
-  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
-  <view class="panel">
-    <view class="heading">
-      <navigator class="back" open-type="navigateBack">{{matchId?'‹ 场次':'‹ 大厅'}}</navigator>
-      <text class="title">{{matchId?'本场牌局':'历史回放'}}</text>
-      <text class="my-total" wx:if="{{matchId && !loading && !error}}">我的场总盈亏 {{total}}</text>
-    </view>
-    <view wx:if="{{loading}}" class="empty">正在读取…</view>
-    <view wx:elif="{{error}}" class="empty">{{error}} <button class="retry" bindtap="load">重试</button></view>
-    <view wx:elif="{{!items.length}}" class="empty">还没有已结算的牌局</view>
+<view class="pg"><image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
+  <view class="pg-inner">
+  <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">{{matchId?'返回场次':'返回大厅'}}</navigator></view>
+  <view class="pg-surface pg-list">
+    <view class="pg-list-head"><text class="pg-list-title">{{matchId?'本场牌局':'历史回放'}}</text><text class="my-total" wx:if="{{matchId && !loading && !error}}">我的场总盈亏 {{total}}</text></view>
+    <view wx:if="{{loading}}" class="history-empty">正在读取…</view>
+    <view wx:elif="{{error}}" class="history-empty">{{error}} <button class="retry" bindtap="load">重试</button></view>
+    <view wx:elif="{{!items.length}}" class="history-empty">还没有已结算的牌局</view>
     <block wx:else>
       <view class="columns"><text>{{matchId?'最近结算 '+time:'牌局场次'}}</text><text>{{matchId?'我的本局盈亏':'我的场总盈亏'}}</text></view>
       <scroll-view class="entries" scroll-y>
@@ -28,4 +25,5 @@
       </scroll-view>
     </block>
   </view>
+</view>
 </view>

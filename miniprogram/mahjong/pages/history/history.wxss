@@ -1,13 +1,13 @@
-@import "../lobby/lobby.wxss";
-.my-total { margin-left:auto; font-size:14px; font-weight:600; }
-.columns,.entry { display:flex; align-items:center; }
-.columns { justify-content:space-between; margin:0 5%; padding:8px 23px 6px 0; border-bottom:1px solid #dfc79f; color:#796849; font-size:12px; }
-.entries { height:min(51vh,310px); }
-.entry { width:90%; margin:0 auto; min-height:46px; gap:12px; border-bottom:1px solid #e2cba9; border-radius:0; background:transparent; color:inherit; text-align:left; line-height:1.4; }
-.identity { flex:1; min-width:0; display:flex; flex-direction:column; font-size:15px; }
-.sub,.partial { color:#796849; font-size:12px; }
-.partial { display:block; margin:7px 5%; }
-.amount { font-size:16px; font-weight:bold; white-space:nowrap; }
-.gain { color:#236044; } .loss { color:#9b4435; }
-.arrow { color:#8d7352; font-size:19px; }
-.retry { display:inline-block; margin-left:8px; font-size:14px; }
+@import "../pregame/base.wxss";
+.my-total { font-size:14px; white-space:nowrap; color:#345742; }
+.columns,.pg button.entry { display:flex; align-items:center; }
+.columns {justify-content:space-between; padding:6px 20px 7px 0; border-bottom:1px solid #bcc9b8; color:#566a5d; font-size:12px;}
+.entries {height:min(51vh,310px);}
+.pg button.entry {width:100%;min-height:46px;gap:12px;border-bottom:1px solid #d8ddce;background:transparent;color:#234939;text-align:left;line-height:1.4;}
+.identity {flex:1;min-width:0;display:flex;flex-direction:column;font-size:15px;}
+.sub,.partial {color:#566a5d;font-size:12px;}
+.partial {display:block;margin:7px 0;}
+.amount {font-size:17px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.gain {color:#206548;}.loss {color:#994b39;}.arrow {color:#718779;font-size:19px;}
+.history-empty {padding:9vh 0;color:#566a5d;text-align:center;}
+.pg button.retry {margin:8px auto;background:transparent;text-decoration:underline;color:#245943;font-size:14px;}

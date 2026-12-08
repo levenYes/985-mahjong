@@ -1,29 +1,27 @@
-<view class="setup">
-  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
-  <view class="panel">
-    <view class="heading">
-      <button class="back" bindtap="cancel" disabled="{{busy}}" aria-label="返回大厅">‹ 返回</button>
-      <text class="title">开房设置</text>
-    </view>
-    <view class="settings">
-      <text class="caption">每场局数</text>
-      <view class="options">
-        <button wx:for="{{roundLimits}}" wx:key="*this" data-limit="{{item}}"
-          class="option {{item===roundLimit?'selected':''}}" disabled="{{busy || created}}"
-          aria-label="{{item}}局{{item===roundLimit?'，已选':''}}" bindtap="chooseRoundLimit">
-          <text class="radio"></text><text>{{item}}局</text>
-        </button>
+<view class="pg setup">
+  <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
+  <view class="pg-inner">
+    <view class="pg-bar"><button class="pg-back" bindtap="cancel" disabled="{{busy}}" aria-label="返回大厅">返回大厅</button></view>
+    <view class="pg-grid">
+      <view class="pg-hero">
+        <text class="pg-title">开房设置</text>
+        <view class="setup-ticket">
+          <view><text class="ticket-value">{{roundLimit}}</text><text>局</text></view>
+          <view><text class="ticket-value">{{minDealerMa || '—'}}</text><text>码起</text></view>
+        </view>
       </view>
-      <view class="ma-setting">
-        <text class="caption">初始最低码量</text>
-        <input class="ma-input" type="number" maxlength="3" value="{{minDealerMa}}" placeholder="0–{{maxInitialDealerMa}}"
-          disabled="{{busy || created}}" bindinput="editMinDealerMa" aria-label="初始最低码量"/>
-        <text class="unit">码</text>
+      <view class="pg-card pg-surface">
+        <text class="pg-label">每场局数</text>
+        <view class="options">
+          <button wx:for="{{roundLimits}}" wx:key="*this" data-limit="{{item}}" class="option {{item===roundLimit?'selected':''}}" disabled="{{busy || created}}" aria-label="{{item}}局{{item===roundLimit?'，已选':''}}" bindtap="chooseRoundLimit">{{item}}</button>
+        </view>
+        <view class="ma-setting">
+          <label class="pg-label" for="ma-count">初始最低码量</label>
+          <input id="ma-count" class="pg-input" type="number" maxlength="3" value="{{minDealerMa}}" placeholder="0–{{maxInitialDealerMa}}" disabled="{{busy || created}}" bindinput="editMinDealerMa" aria-label="初始最低码量"/><text class="unit">码</text>
+        </view>
+        <text wx:if="{{error}}" class="pg-error">{{error}}</text>
+        <button class="pg-primary confirm" disabled="{{busy}}" bindtap="confirmCreate">{{busy?'正在进入…':created?'进入牌桌':'确认创建'}}</button>
       </view>
-    </view>
-    <view class="footer">
-      <text wx:if="{{error}}" class="error">{{error}}</text>
-      <button class="confirm" disabled="{{busy}}" bindtap="confirmCreate">{{busy?'正在进入…':created?'进入牌桌':'确认创建'}}</button>
     </view>
   </view>
 </view>

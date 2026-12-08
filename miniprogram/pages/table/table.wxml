@@ -1,12 +1,15 @@
-<view wx:if="{{screen==='home'}}" class="home">
+<view wx:if="{{screen==='home'}}" class="home {{webClient?'':'home-wechat'}}">
   <view class="profile">
     <button class="identity" data-sheet="rename" bindtap="openSheet"><text class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
     <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">战绩</text><text>近 {{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
-    <button class="primary open" bindtap="create" disabled="{{busy}}">开房间</button>
-    <navigator wx:if="{{!webClient}}" class="practiceEntry" url="/mahjong/pages/lobby/lobby">985麻将</navigator>
+    <navigator wx:if="{{!webClient}}" class="practiceEntry" url="/mahjong/pages/lobby/lobby" aria-label="进入985麻将大厅">
+      <view class="practiceCopy"><text class="practiceTitle">985麻将</text><text class="practiceLink">进入大厅 ›</text></view>
+      <view class="practiceMark" aria-hidden="true">中</view>
+    </navigator>
+    <button class="primary open" bindtap="create" disabled="{{busy}}">{{webClient?'开房间':'开记分房'}}</button>
     <button wx:if="{{resume}}" class="textBtn" bindtap="resume">回到房间 {{resume}}</button>
   </view>
-  <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">加入房间</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
+  <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">{{webClient?'加入房间':'加入记分房'}}</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
 </view>
 <view wx:elif="{{room}}" class="room">
   <view class="roomTop">

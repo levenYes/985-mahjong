@@ -1,7 +1,5 @@
-@import "../lobby/lobby.wxss";
-.body { padding:3vh 6%; display:flex; flex-direction:column; align-items:flex-start; gap:2vh; }
-.targets { display:flex; flex-wrap:wrap; gap:10px; }
-button.target { padding:0 14px; line-height:36px; background:#fffaf1; color:#634b35; border:1px solid #dbc6a1; border-radius:8px; }
-button.target.selected { background:#31694e; color:white; border-color:#31694e; }
-.body .primary { padding:0 18px; }
-.watch-number { margin-left:auto; color:#73532d; }.message {font-size:14px;}
+@import "../pregame/base.wxss";
+.targets {display:flex;flex-wrap:wrap;gap:7px;margin:2vh 0;}
+.pg button.target {box-sizing:border-box;max-width:100%;min-width:36%;min-height:34px;padding:4px 12px;border:1px solid #a8b5a5;border-radius:7px;background:transparent;color:#355546;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pg button.target.selected {color:#fff8df;background:#285c49;border-color:#285c49;}
+.pg button.watch-action {width:100%;margin-top:3vh;}

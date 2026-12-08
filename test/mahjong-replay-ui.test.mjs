@@ -891,7 +891,7 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
       players:room.game.players.map((v,i)=>({...v,riichi:ready.includes(i)})),
       dealerMa:hasMa?{cards:[{tile:'8s',seat:0}],delta:[0,0,0,0]}:null}
     p.accept({...room,game:g})
-    const cornerTiles=()=>Array.from(ui.find(ui.draw(),'class','indicator').children,face=>face.children[0].attr.src.split('/').pop().replace('.png',''))
+    const cornerTiles=()=>Array.from(ui.find(ui.draw(),'class','indicator').children,face=>face.children.find(n=>n.attr?.class?.includes('standing-symbol')).attr.src.split('/').pop().replace('.png',''))
     const revealed=['south']
     assert.deepEqual(cornerTiles(),revealed)
     assert.equal(p.data.sheet,'winReveal')
@@ -900,6 +900,7 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
       assert.equal(p.data.sheet,'indicatorReveal')
       const stage=ui.find(ui.draw(),'class','indicator-stage')
       assert.ok(ui.find(stage,'src','/mahjong/assets/tiles/'+tile+'.png'))
+      assert.ok(ui.find(stage,'src','/mahjong/assets/hand/'+tile+'.png'))
       const shown=JSON.stringify(stage.children)
       for(const label of [reason,g.names[actor],tile==='9m'?'1万':'4万'])assert.ok(shown.includes(label),shown)
       if(results.length>1)assert.ok(shown.includes(g.names[winner]))
@@ -1023,13 +1024,13 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   }
 })
 
-test('换牌和出牌时的34种手牌都有本地PNG牌身，落入牌河时保留同一套牌身和牌字', {skip:!existsSync(compiler)}, ()=>{
+test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指示牌使用相同的牌身和牌字', {skip:!existsSync(compiler)}, ()=>{
   const ui=mounted('table',{},{}), codes=['m','p','s'].flatMap(s=>Array.from({length:9},(_,i)=>(i+1)+s))
   codes.push('east','south','west','north','white','green','red')
   for(const phase of ['exchange','turn']){
     for(const tile of codes){
       const card={key:0,tile,label:tile}
-      ui.page.setData({phase,players:[{seat:0,melds:[],river:[card]}],hand:[card],handDora:{},publicDora:{}})
+      ui.page.setData({phase,players:[{seat:0,melds:[],river:[card]}],indicators:[card],hand:[card],handDora:{},publicDora:{}})
       const board=ui.draw(), rack=ui.find(board,'class','hand')
       const body=ui.find(rack,'class','ceramic-standing')
       assert.match(body.attr.src,/\.png$/)
@@ -1039,8 +1040,10 @@ test('换牌和出牌时的34种手牌都有本地PNG牌身，落入牌河时保
       const river=ui.find(board,'class','river river-0')
       const face=ui.find(river,'class','discard-art')
       assert.ok(face,tile)
-      assert.equal(ui.find(face,'class','ceramic-standing')?.attr.src,body.attr.src,tile)
-      assert.ok(ui.find(face,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+      for(const surface of [face,ui.find(board,'class','tiny')]){
+        assert.equal(ui.find(surface,'class','ceramic-standing')?.attr.src,body.attr.src,tile)
+        assert.ok(ui.find(surface,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+      }
     }
   }
 })

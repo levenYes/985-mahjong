@@ -98,6 +98,7 @@ button.drawer-row {
 .indicator .tiny, .indicator .single {
   width: calc(var(--counter-height) * .72); height: var(--counter-height); box-sizing: border-box;
 }
+.indicator .tiny { position:relative; border-radius:8% / 6%; }
 .indicator .extra-indicator { outline:1px solid #edd18a; outline-offset:-1px; }
 .indicator .single { background: linear-gradient(#efeede 12%,#4c995a 18%,#216938); border-radius: 3px; }
 .seat { position: absolute; display: flex; flex-direction: column; align-items: center; z-index: 2; }
@@ -1049,7 +1050,7 @@ button.next-round-pressed { transform: translateY(1px); background: #f5bd58; }
 .indicator-progress { font:500 13px/1.2 sans-serif; color:#d6c9a8; }
 .indicator-content { display:flex; align-items:center; gap:clamp(12px,2.6vw,25px); margin-top:clamp(10px,3.2vh,20px); }
 .indicator-slot { flex:none; width:clamp(44px,15vh,86px); height:clamp(62px,21vh,120px); perspective:450px; }
-.indicator-slot image { width:90%; height:90%; }
+.indicator-slot .ma-face { border:0; background:transparent; box-shadow:none; }
 .indicator-slot .ma-turn { animation-delay:.12s; }
 .indicator-caption { min-width:0; display:flex; flex-direction:column; gap:3px; }
 .indicator-reason { font-weight:650; font-size:clamp(16px,4.7vh,25px); color:#ffe3a1; }

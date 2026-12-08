@@ -95,13 +95,27 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `8b80af631adeab654c1e55851175d5fa90717e5b637daf55f8e1353ec18949a0`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`settlement.mjs` 和 `wechat.mjs` 四个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `6282cffd78ea47775b41b4c234e0e16d6187f57f50ef873c52990fde5b7b5dcf`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`settlement.mjs` 和 `wechat.mjs` 四个文件与部署文件逐字节一致。
 
 用仓库锁定的 esbuild 将开发源码重新打包后，仍有历史差异，包括换牌动画高亮时长（线上 23 秒，开发源码 3 秒）、中途离桌处理及出牌倒计时字段。洗牌、发牌和结算部分相同。核对此次线上版本的行为，请以线上打包文件为准。
 
 ## 音乐署名
 
 牌桌使用 Kevin MacLeod（incompetech.com）的《Shenyang》，ISRC USUAN1600066。小程序保留全曲，已调整音量并转为单声道 AAC。[录音来源](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600066) · [CC BY 3.0 许可](https://creativecommons.org/licenses/by/3.0/)
+
+## 排查同一张牌的胡、碰、杠
+
+收到反馈时记下房间号、局号、打出的牌以及大致时间。服务端按固定座位 0–3 记录每次出牌和可抢杠的响应机会。记录含出牌序号、服务器时间、当时可选的座位与操作、已接受的选择和裁决。多人同时可胡时，各次选择共用同一个 `offer_version`。房号重复使用时，以输出里的房间 UUID 区分。
+
+在服务器用只读工具查询，最后一个参数是本局第几次出牌，可省略。抢杠沿用最近一次出牌序号，用 `kind` 和 `offer_version` 区分。每条记录的 `candidates` 是开启时的候选操作，`offers` 是这一刻之后四个座位各自可以选的按钮，`decision` 是刚刚接受的选择，`outcome` 是最终裁决。两条记录的服务器时间差包括轮询和网络耗时。客户端实际是否画出按钮仍需页面证据。记录从本版开始积累，保留约 30 天，独立于玩家回放。
+
+```sh
+node tools/read_mahjong_responses.mjs /var/lib/score985/rooms.sqlite 23 1 9
+node --test test/mahjong-response-priority.test.mjs
+node tools/check_mahjong_selfplay.mjs 98500 128
+```
+
+自对局参数依次为起始种子和局数。每一步检查分数收支、136 张实体牌、响应优先级及胡牌裁决；失败时输出单局重跑命令和操作序列。日常测试包含短种子集。涉及按钮、动画或布局的变更沿用微信预览包验收流程。
 
 ## 本地运行与测试
 

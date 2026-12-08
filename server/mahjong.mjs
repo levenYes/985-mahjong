@@ -5,6 +5,7 @@ import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import game from '../miniprogram/mahjong/engine/table.js'
 
 import match from '../miniprogram/mahjong/match.js'
+import {responseHistory} from './mahjong-responses.mjs'
 
 const seats = [0, 1, 2, 3]
 const botDelay = 600
@@ -147,6 +148,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       SELECT m.person, json_extract(p.value,'$.speaker'), 0 FROM mahjong_members m
       JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
       WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`)
+  const responses = responseHistory(db)
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
   function memberWithSpeaker(me) {
     const preference = one('SELECT speaker FROM mahjong_speaker_preferences WHERE person=?',me.id)
@@ -184,6 +186,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
   }
   function handle(action, me, body, now) {
+    responses.expire(now)
     if (action.startsWith('mjwatch')) return watch.handle(action,me,body,now)
     if (action==='mjmatches') {
       const items=all(`SELECT f.room AS id,f.round,f.finished,
@@ -298,6 +301,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
       return {sent:true}
     }
+    const before = {pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
+    let respondingSeat
     if (action==='mjdrawrequest' || action==='mjdrawvote') {
       if (!canRequestDraw(g) || body.round!==g.round) fail('本局已结束或已有玩家确认胡牌',409)
       let vote=r.drawVote
@@ -412,6 +417,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         if (kind==='win' && body.manualKokushiRoll!==true) {
           g.autoRollSeats = [...(g.autoRollSeats || []), self]
         }
+        if (responding) respondingSeat = self
         step(r,now,()=>action==='mjrespond' ? game.respond(g,kind,self) : game.takeTurn(g,{kind,tile}),self,index)
       } catch (error) { fail(error.message) }
       changed = true
@@ -422,6 +428,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       const automaticRoll = g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
       const completedResponse = g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
       if (automaticRoll || completedResponse || autoResponse || (actor!==null && !r.people[actor])) {
+        respondingSeat = autoResponse?.seat
         step(r,now,()=>game.autoStep(g,autoResponse?.seat ?? actor))
         changed = true
       } else if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
@@ -433,6 +440,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     if (changed) {
       row.version++
       if (g?.pending) g.pending.sinceVersion ??= row.version
+      responses.record(row,r,now,before,respondingSeat,action)
       watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
       if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
         record(r,id,row.version,now)

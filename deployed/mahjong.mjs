@@ -2310,9 +2310,9 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
     };
   }
   function snapshot(row, r, seat, now) {
-    const game2 = r.game ? board2(r, seat, true) : null;
-    if (game2 && game2.phase !== "ended") {
-      for (const player of game2.players.slice(1)) player.melds = player.melds.map((m) => m.kind === "concealedKan" ? { kind: m.kind } : m);
+    const game3 = r.game ? board2(r, seat, true) : null;
+    if (game3 && game3.phase !== "ended") {
+      for (const player of game3.players.slice(1)) player.melds = player.melds.map((m) => m.kind === "concealedKan" ? { kind: m.kind } : m);
     }
     return {
       version: row.version,
@@ -2320,7 +2320,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
       roundLimit: r.roundLimit,
       minDealerMa: r.minDealerMa,
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", self: i === seat, name: p?.name || "", speaker: p?.speaker, ready: !!p?.ready, host: i === r.host })),
-      game: game2,
+      game: game3,
       exchangeAge: r.exchangedAt == null ? null : now - r.exchangedAt
     };
   }
@@ -2438,9 +2438,75 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 // server/mahjong.mjs
 var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
-var import_table = __toESM(require_table(), 1);
+var import_table2 = __toESM(require_table(), 1);
 var import_match = __toESM(require_match(), 1);
 import { randomUUID as randomUUID2 } from "node:crypto";
+
+// server/mahjong-responses.mjs
+var import_table = __toESM(require_table(), 1);
+function optionsBySeat(entries, includePass) {
+  return [0, 1, 2, 3].map((seat) => {
+    const entry = entries.find((item) => item.seat === seat);
+    return entry && includePass ? [...entry.options, "pass"] : entry?.options || [];
+  });
+}
+function resolution(g, pending, agreedDraw) {
+  if (agreedDraw) return { kind: "agreedDraw", seats: [] };
+  const winners = g.kokushi?.winners || g.results.map((result) => result.seat);
+  if (winners.length) return { kind: "win", seats: winners };
+  const claim = pending?.answers.find((a) => a.choice === "pon" || a.choice === "openKan");
+  if (claim) return { kind: claim.choice, seats: [claim.seat] };
+  if (pending && pending.kind !== "discard") return { kind: pending.kind, seats: [pending.source] };
+  return { kind: g.phase === "ended" ? "wallDraw" : "nextTurn", seats: [] };
+}
+function responseHistory(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_responses(
+    room TEXT NOT NULL, number TEXT NOT NULL, round INTEGER NOT NULL, discard INTEGER NOT NULL,
+    version INTEGER NOT NULL, offer_version INTEGER NOT NULL, at INTEGER NOT NULL, detail TEXT NOT NULL,
+    PRIMARY KEY(room,round,version));
+    CREATE INDEX IF NOT EXISTS mahjong_response_number ON mahjong_responses(number,round,discard);
+    CREATE INDEX IF NOT EXISTS mahjong_response_time ON mahjong_responses(at)`);
+  const insert = db.prepare("INSERT INTO mahjong_responses(room,number,round,discard,version,offer_version,at,detail) VALUES(?,?,?,?,?,?,?,?)");
+  const prune = db.prepare("DELETE FROM mahjong_responses WHERE at < ?");
+  let nextPrune = 0;
+  return {
+    expire(now) {
+      if (now < nextPrune) return;
+      prune.run(now - 30 * 864e5);
+      nextPrune = now + 36e5;
+    },
+    record(row, room, now, before, respondingSeat, action) {
+      const g = room.game;
+      if (!g || g.round !== before.round) return;
+      const prior = before.pending;
+      const opened = g.pending && g.pending !== prior;
+      const closed = prior && g.pending !== prior;
+      const discarded = g.discards > before.discards;
+      if (!opened && !closed && !discarded && respondingSeat == null) return;
+      const pending = prior || g.pending;
+      const source = pending?.source ?? before.turn;
+      const detail = {
+        source,
+        kind: pending?.kind || "discard",
+        tile: pending?.tile || g.players[source].river.at(-1),
+        offers: optionsBySeat(import_table.default.activeResponses(g), true)
+      };
+      if (opened || discarded) detail.candidates = optionsBySeat(g.pending?.seats || [], false);
+      if (respondingSeat != null) {
+        const answer = prior.answers.find((a) => a.seat === respondingSeat);
+        detail.decision = {
+          seat: respondingSeat,
+          kind: answer?.choice || "pass",
+          by: action === "mjrespond" ? "human" : room.people[respondingSeat] ? "automaticPass" : "robot"
+        };
+      }
+      if (!g.pending) detail.outcome = resolution(g, prior, action === "mjdrawrequest" || action === "mjdrawvote");
+      insert.run(row.id, row.number, g.round, g.discards, row.version, pending?.sinceVersion ?? row.version, now, JSON.stringify(detail));
+    }
+  };
+}
+
+// server/mahjong.mjs
 var seats = [0, 1, 2, 3];
 var botDelay = 600;
 var kokushiRevealMs = 5e3;
@@ -2479,12 +2545,12 @@ function step(room, now, apply, seat, index) {
     g.phase === "turn" && g.turn === i && !!g.drawn,
     i === seat ? index : void 0
   ));
-  room.due = now + (g.phase === "kokushiRoll" && import_table.default.actor(g) === null ? kokushiRevealMs : botDelay);
+  room.due = now + (g.phase === "kokushiRoll" && import_table2.default.actor(g) === null ? kokushiRevealMs : botDelay);
 }
 function finishExchange(room, now) {
   const g = room.game;
   if (room.people.some((person, i) => person && !room.picks[i])) return;
-  import_table.default.exchangeAll(g, g.players.map((p, i) => room.picks[i] || import_table.default.suggestExchange(p.hand)));
+  import_table2.default.exchangeAll(g, g.players.map((p, i) => room.picks[i] || import_table2.default.suggestExchange(p.hand)));
   room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]));
   room.exchangedAt = now;
   room.due = now + import_exchange_clock.default.landed;
@@ -2501,7 +2567,7 @@ function nextReadyCount(room) {
 }
 function startRound(room) {
   delete room.drawVote;
-  room.game = import_table.default.newRound(room.game, room.minDealerMa);
+  room.game = import_table2.default.newRound(room.game, room.minDealerMa);
   room.emotes = [];
   room.recordReplay = true;
   room.pickIndices = seats.map(() => null);
@@ -2529,7 +2595,7 @@ function drawConsent(room, self) {
   };
 }
 function board(room, self, recording = false) {
-  const g = room.game, acting = import_table.default.actor(g);
+  const g = room.game, acting = import_table2.default.actor(g);
   const rel = (i) => i === null ? null : (i + 4 - self) % 4;
   const order = seats.map((i) => (self + i) % 4);
   let progress;
@@ -2539,7 +2605,7 @@ function board(room, self, recording = false) {
     progress = nextReadySeats(room).map((ready) => ready ? "ready" : "unready");
   }
   const roll = g.kokushi?.rolls[g.kokushi.index];
-  const response = import_table.default.activeResponses(g).find((entry) => entry.seat === self);
+  const response = import_table2.default.activeResponses(g).find((entry) => entry.seat === self);
   return {
     roundLimit: room.roundLimit,
     minDealerMa: room.minDealerMa,
@@ -2584,7 +2650,7 @@ function board(room, self, recording = false) {
     openingScores: order.map((i) => g.openingScores[i]),
     drawn: acting === self && g.phase === "turn" ? g.drawn : null,
     pending: response ? { source: rel(g.pending.source), tile: g.pending.tile, sinceVersion: g.pending.sinceVersion } : null,
-    options: recording ? [] : response ? [...response.options, "pass"].map((kind) => ({ kind })) : acting === self ? import_table.default.turnOptions(g) : [],
+    options: recording ? [] : response ? [...response.options, "pass"].map((kind) => ({ kind })) : acting === self ? import_table2.default.turnOptions(g) : [],
     submitted: g.phase === "exchange" && !!room.picks[self],
     exchangeSelection: !recording && room.pickIndices?.[self] && (g.phase === "exchange" || room.eventNumber === 1) ? { indices: room.pickIndices[self], tiles: room.picks[self] } : null,
     received: g.receivedBySeat?.[self] || [],
@@ -2612,6 +2678,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       SELECT m.person, json_extract(p.value,'$.speaker'), 0 FROM mahjong_members m
       JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
       WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`);
+  const responses = responseHistory(db);
   const watch = mahjongWatch({ db, one, all, run, fail, board, matchFinished });
   function memberWithSpeaker(me) {
     const preference = one("SELECT speaker FROM mahjong_speaker_preferences WHERE person=?", me.id);
@@ -2655,6 +2722,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     }
   }
   function handle(action, me, body, now) {
+    responses.expire(now);
     if (action.startsWith("mjwatch")) return watch.handle(action, me, body, now);
     if (action === "mjmatches") {
       const items = all(`SELECT f.room AS id,f.round,f.finished,
@@ -2763,6 +2831,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
       return { sent: true };
     }
+    const before = { pending: g?.pending, round: g?.round, turn: g?.turn, discards: g?.discards };
+    let respondingSeat;
     if (action === "mjdrawrequest" || action === "mjdrawvote") {
       if (!canRequestDraw(g) || body.round !== g.round) fail("\u672C\u5C40\u5DF2\u7ED3\u675F\u6216\u5DF2\u6709\u73A9\u5BB6\u786E\u8BA4\u80E1\u724C", 409);
       let vote = r.drawVote;
@@ -2784,7 +2854,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
         }
       }
       if (vote.yes.every(Boolean)) {
-        step(r, now, () => import_table.default.endDraw(g, vote.seat));
+        step(r, now, () => import_table2.default.endDraw(g, vote.seat));
         delete r.drawVote;
         changed = true;
       } else {
@@ -2851,7 +2921,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     } else if (action === "mjexchange") {
       if (g?.round !== body.round || g.phase !== "exchange") fail("\u6362\u724C\u5DF2\u7ED3\u675F", 409);
       const indices = body.indices, hand = g.players[self].hand;
-      if (!Array.isArray(indices) || indices.length !== 3 || new Set(indices).size !== 3 || !indices.every((i) => Number.isInteger(i) && i >= 0 && i < hand.length) || !import_table.default.validExchange(indices.map((i) => hand[i]))) fail("\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20\u6216\u4E09\u5F20\u5E7A\u4E5D\u5B57\u724C");
+      if (!Array.isArray(indices) || indices.length !== 3 || new Set(indices).size !== 3 || !indices.every((i) => Number.isInteger(i) && i >= 0 && i < hand.length) || !import_table2.default.validExchange(indices.map((i) => hand[i]))) fail("\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20\u6216\u4E09\u5F20\u5E7A\u4E5D\u5B57\u724C");
       if (!r.picks[self]) {
         if (!r.pickIndices) r.pickIndices = seats.map(() => null);
         r.pickIndices[self] = indices.slice();
@@ -2861,15 +2931,15 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       }
     } else if (action === "mjkokushiroll") {
       if (g?.phase !== "kokushiRoll" || body.round !== g.round || body.version !== row.version) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
-      if (import_table.default.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
-      step(r, now, () => import_table.default.rollKokushi(g));
+      if (import_table2.default.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
+      step(r, now, () => import_table2.default.rollKokushi(g));
       changed = true;
     } else if (action === "mjturn" || action === "mjrespond") {
       const responding = action === "mjrespond";
-      const response = responding && g && import_table.default.activeResponses(g).find((entry) => entry.seat === self);
+      const response = responding && g && import_table2.default.activeResponses(g).find((entry) => entry.seat === self);
       const sameWinOffer = response && response.options.includes("win") && Number.isSafeInteger(body.version) && body.version >= g.pending.sinceVersion && body.version < row.version;
       if (!g || body.version !== row.version && !sameWinOffer) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
-      if (responding ? !response : import_table.default.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
+      if (responding ? !response : import_table2.default.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
       if (action === "mjturn" && g.phase !== "turn" || action === "mjrespond" && !["response", "rob"].includes(g.phase)) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const kind = body.kind, index = body.index;
       let tile = body.tile;
@@ -2882,29 +2952,32 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
         if (kind === "win" && body.manualKokushiRoll !== true) {
           g.autoRollSeats = [...g.autoRollSeats || [], self];
         }
-        step(r, now, () => action === "mjrespond" ? import_table.default.respond(g, kind, self) : import_table.default.takeTurn(g, { kind, tile }), self, index);
+        if (responding) respondingSeat = self;
+        step(r, now, () => action === "mjrespond" ? import_table2.default.respond(g, kind, self) : import_table2.default.takeTurn(g, { kind, tile }), self, index);
       } catch (error) {
         fail(error.message);
       }
       changed = true;
     } else if (!creating && !["mjjoin", "mjstate", "mjcurrent"].includes(action)) fail("\u6CA1\u6709\u8FD9\u4E2A\u64CD\u4F5C", 404);
     if (action === "mjstate" && g && now >= r.due) {
-      const actor = import_table.default.actor(g);
-      const autoResponse = import_table.default.activeResponses(g).find((entry) => !r.people[entry.seat] || !entry.options.length);
+      const actor = import_table2.default.actor(g);
+      const autoResponse = import_table2.default.activeResponses(g).find((entry) => !r.people[entry.seat] || !entry.options.length);
       const automaticRoll = g.phase === "kokushiRoll" && (actor === null || g.autoRollSeats?.includes(actor));
       const completedResponse = g.pending && actor === null && (g.phase === "response" || g.phase === "rob");
       if (automaticRoll || completedResponse || autoResponse || actor !== null && !r.people[actor]) {
-        step(r, now, () => import_table.default.autoStep(g, autoResponse?.seat ?? actor));
+        respondingSeat = autoResponse?.seat;
+        step(r, now, () => import_table2.default.autoStep(g, autoResponse?.seat ?? actor));
         changed = true;
-      } else if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !import_table.default.turnOptions(g).length) {
+      } else if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !import_table2.default.turnOptions(g).length) {
         const index = g.players[g.turn].hand.length - 1;
-        step(r, now, () => import_table.default.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, index);
+        step(r, now, () => import_table2.default.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, index);
         changed = true;
       }
     }
     if (changed) {
       row.version++;
       if (g?.pending) g.pending.sinceVersion ??= row.version;
+      responses.record(row, r, now, before, respondingSeat, action);
       watch.record(row, r, now, self, action === "mjrespond" || action === "mjturn" ? body.kind : action === "mjexchange" ? "exchange" : null);
       if (r.recordReplay && r.game && action !== "mjvoice" && !(["mjleave", "mjnext"].includes(action) && r.game.phase === "ended"))
         record(r, id, row.version, now);

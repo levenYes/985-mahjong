@@ -15,7 +15,7 @@ function handLayout(count, drawn, screen) {
   const gap = drawn ? .01*w : 0
   const width = Math.min(w*.0585,h*.141,(w-left-right-w*.01)/14)
   const height = standingHeight(h)
-  const bottom = Math.max(35,h*.096,h-safe.bottom)
+  const bottom = h-safe.bottom
   const start = (w+left-right-count*width-gap)/2
   return Array.from({length:count},(_,i)=>[
     100*(start+(i+.52)*width+(drawn && i===count-1 ? gap : 0))/w,

@@ -71,6 +71,8 @@ test('骰子六个点数对应四家真实流向，只有自己发出的牌有�
     assert.deepEqual(motion.packets.filter(t=>t.face).map(t=>t.face),selection.tiles)
     assert.deepEqual(motion.arrivals.map(t=>t.tile),g.received)
     const targetX=motion.arrivals.map(t=>Number(/--hx:([\d.]+)/.exec(t.style)[1]))
+    const targetY=Number(/--hy:([\d.]+)/.exec(motion.arrivals[0].style)[1])
+    assert.ok(Math.abs(targetY-(100-19.1/2))<.001)
     assert.equal(new Set(targetX).size,3)
     assert.ok(targetX[0]<targetX[2] && targetX[2]<targetX[1])
   }

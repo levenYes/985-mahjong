@@ -1320,6 +1320,15 @@ test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可�
   let url
   const ui=mounted('history',{call:async()=>({byRound:true,items})},{navigateTo:o=>{url=o.url}})
   await ui.page.onLoad({})
+  await ui.use('toggleHumans')
+  await ui.use('selectPlayer',{match:{'data-key':'peer'}})
+  const data=ui.page.data
+  assert.deepEqual([data.gained,data.lost,data.net,data.wins,data.losses,data.ties,data.rounds],
+    ['+6 分','-9 分','-3 分',1,1,0,2])
+  assert.deepEqual(Array.from(data.items,row=>row.amount),['-3 分'])
+  assert.equal(data.standings.find(p=>p.key==='me').lossLabel,'-6 分')
+  await ui.use('selectPlayer',{match:{'data-key':'me'}})
+  await ui.use('toggleHumans')
   ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:00',endTime:'00:09'})
   await ui.use('toggleHumans')
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})

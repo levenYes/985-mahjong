@@ -20,12 +20,12 @@ function timeLabel(timestamp) {
 }
 const scoreLabel = score => (score > 0 ? '+' : '') + score + ' 分'
 
-function playerStandings(matches) {
+function playerStandings(rows) {
   const players = new Map()
-  for (const match of matches) {
-    for (const [seat, participant] of match.participants.entries()) {
+  for (const row of rows) {
+    for (const [seat, participant] of row.participants.entries()) {
       const {key, name, score} = participant
-      // Matches arrive newest first, so a renamed player keeps their most recent name.
+      // Records arrive newest first, so a renamed player keeps their most recent name.
       if (!players.has(key)) players.set(key, {key, name, mine:seat === 0, gain:0, loss:0})
       const player = players.get(key)
       player.gain += Math.max(0, score)
@@ -44,17 +44,13 @@ function groupRounds(rows) {
   for (const row of rows) {
     let match = matches.get(row.id)
     if (!match) {
-      match = {id:row.id, names:row.names, finished:row.finished, round:0, total:0, players:new Map()}
+      match = {id:row.id, names:row.names, finished:row.finished, round:0, total:0}
       matches.set(row.id,match)
     }
     match.round++
     match.total += row.total
-    for (const p of row.participants) {
-      if (!match.players.has(p.key)) match.players.set(p.key,{...p,score:0})
-      match.players.get(p.key).score += p.score
-    }
   }
-  return Array.from(matches.values(), ({players,...match}) => ({...match,participants:Array.from(players.values())}))
+  return Array.from(matches.values())
 }
 
 function entries(items, rounds) {
@@ -112,19 +108,21 @@ Page({
       const minute = dateKey(date) + ' ' + clockKey(date)
       return minute >= first && minute <= last
     })
-    const matches = this.data.byRound ? groupRounds(filtered) : filtered
-    const standings = playerStandings(matches.filter(row=>Array.isArray(row.participants)))
+    const standings = playerStandings(filtered.filter(row=>Array.isArray(row.participants)))
     const key = this.data.playerKey
-    const rows = key ? matches.filter(row=>row.participants.some(p=>p.key===key))
-      .map(row=>({...row,total:row.participants.find(p=>p.key===key).score})) : matches
+    const rows = key ? filtered.flatMap(row=>{
+      const participant = row.participants?.find(p=>p.key===key)
+      return participant ? [{...row,total:participant.score}] : []
+    }) : filtered
+    const matches = this.data.byRound ? groupRounds(rows) : rows
     this.filteredRounds = this.data.byRound ? filtered : []
     let gained = 0, lost = 0, wins = 0, losses = 0, rounds = 0
     for (const row of rows) {
-      rounds += row.round
+      rounds += this.data.byRound ? 1 : row.round
       if (row.total > 0) { gained += row.total; wins++ }
       if (row.total < 0) { lost += row.total; losses++ }
     }
-    this.setData({range, start, end, startTime, endTime, today, items:entries(rows,false),
+    this.setData({range, start, end, startTime, endTime, today, items:entries(matches,false),
       standings, expandedId:'', expandedRounds:[],
       standingsIncomplete:rows.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), gained:scoreLabel(gained), lost:scoreLabel(lost),

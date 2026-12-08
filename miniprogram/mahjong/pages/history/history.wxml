@@ -12,7 +12,7 @@
       <view wx:elif="{{!matchId && !loading && !error}}" class="cover-score range-score">
         <text class="label">{{playerName?playerName+'的':'我的'}}净得失分</text><text class="total">{{net}}</text>
         <text class="score-detail">赢分 {{gained}} · 输分 {{lost}}</text>
-        <text class="score-detail">{{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text>
+        <text class="score-detail">{{byRound?'按局':'按场'}} · {{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text>
         <text class="finished">{{byRound?'按每局结算时间统计':'按每场最近结算时间统计'}}</text>
       </view>
       <view wx:else class="cover-tiles" aria-hidden="true">

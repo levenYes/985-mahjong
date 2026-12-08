@@ -1993,6 +1993,7 @@ var require_table = __commonJS({
     }
     function recordFourthSetLiability(g, player, payer) {
       const [wait] = player.hand;
+      if (!shapes(player.hand, player.melds, wait).length) return;
       const hand = scoreWinningHand({
         concealedTiles: [wait, wait],
         melds: player.melds,

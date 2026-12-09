@@ -84,7 +84,12 @@ test('第四副成立后才向四席点名，历史回放按当步还原且不�
   }
   await act(1,'mjturn','discard','8m')
   await act(0,'mjrespond','pon')
-  assert.equal(warnings.assignedFourthPayer((await state(0)).game,0),null)
+  for (let i=0;i<4;i++) {
+    const {game}=await state(i), caller=(4-i)%4, payer=(5-i)%4
+    assert.equal(game.players[caller].fourthSetPayer,payer)
+    assert.equal(game.players[caller].fourthSetWaits,undefined)
+    assert.match(warnings.assignedFourthPayer(game,caller).detail,/成副时达标/)
+  }
   await act(0,'mjturn','discard','7m')
   for (let i=0;i<4;i++){
     const {game}=await state(i), caller=(4-i)%4, payer=(5-i)%4
@@ -94,6 +99,7 @@ test('第四副成立后才向四席点名，历史回放按当步还原且不�
   }
   // Emulate old, settled archives without the new public field.
   db.prepare(`UPDATE mahjong_frames SET frame=json_remove(frame,
+    '$.players[0].fourthSetByWait','$.players[1].fourthSetByWait','$.players[2].fourthSetByWait','$.players[3].fourthSetByWait',
     '$.players[0].fourthSetPayer','$.players[1].fourthSetPayer','$.players[2].fourthSetPayer','$.players[3].fourthSetPayer')
     WHERE room=?`).run(id)
   db.prepare('UPDATE mahjong_frames SET finished=1 WHERE room=? AND version=(SELECT MAX(version) FROM mahjong_frames WHERE room=?)').run(id,id)

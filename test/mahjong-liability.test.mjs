@@ -68,6 +68,29 @@ test('第四副满六番且一筒用尽，换听六筒仍包，换听七条不�
     }
   }
 })
+for (const kind of ['pon','openKan']) {
+  test('第四副冻结每种听口，只计算成副时四副中的宝牌：'+kind,()=>{
+    const g=board(), p=g.players[0]
+    g.indicators=['2s','2s']
+    p.melds=['1p','2p','5p'].map(tile=>({kind:'pon',tile}))
+    p.hand=kind==='pon'?['8p','8p','3s','west']:['8p','8p','8p','3s']
+    g.players[1].hand=['8p','9s'];g.drawn='8p'
+    // 明杠新翻七筒，使八筒刻子增番。冻结时这张指示牌尚未翻开。
+    g.wall.push('west','7p')
+    game.takeTurn(g,{kind:'discard',tile:'8p'});answer(g,0,kind)
+    assert.equal(p.fourthSetPayer,1)
+    assert.ok(p.fourthSetWaits.includes('east'))
+    assert.ok(p.fourthSetWaits.includes('6p'))
+    assert.ok(!p.fourthSetWaits.includes('3s'))
+    game.takeTurn(g,{kind:'discard',tile:'west'});answer(g,-1,'pass')
+    if(kind==='pon')g.indicators.push('7p')
+    for(const [tile,payers] of [['6p',[1]],['east',[1]],['3s',[1,2,3]]]){
+      const w=finishHonorWin(JSON.parse(JSON.stringify(g)),[tile,tile],tile)
+      assert.ok(w.result.totalFan>=6)
+      assert.deepEqual(w.payers,payers)
+    }
+  })
+}
 test('包牌三份与逐张码：八分一份，胡家收56、码主收24、包家付80',()=>{
   const gameView={dealer:2,names:['胡家','包家','码主','另一家'],openingScores:[0,0,0,0],
     players:[56,-80,24,0].map(score=>({score})),kongPayments:[],

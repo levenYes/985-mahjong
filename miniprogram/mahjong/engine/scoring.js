@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.validateWinContext = validateWinContext;
 exports.scoreWinningHand = scoreWinningHand;
+exports.qualifiedFourthSetWaits = qualifiedFourthSetWaits;
 exports.describeFullHand = describeFullHand;
 const decompose_js_1 = require("./decompose.js");
 const tiles_js_1 = require("./tiles.js");
@@ -27,6 +28,18 @@ function allPhysicalTiles(concealedTiles, melds) {
 function doraCount(tiles, indicators) {
     const doraTargets = indicators.map(tiles_js_1.nextDora);
     return tiles.reduce((total, tile) => total + doraTargets.filter((target) => target === tile).length, 0);
+}
+function qualifiedFourthSetWaits(melds, indicators) {
+    const fixedTiles = melds.flatMap(tiles_js_1.physicalTilesForMeld);
+    const fixedDora = doraCount(fixedTiles, indicators);
+    return tiles_js_1.TILE_IDS.filter(wait => {
+        // Each fixed set already uses at least three copies of its tile.
+        if (fixedTiles.includes(wait)) return false;
+        const score = scoreWinningHand({
+            concealedTiles: [wait, wait], melds, winTile: wait, context: { winMethod: "tsumo" }
+        });
+        return score.legal && score.totalFan + fixedDora >= 6;
+    });
 }
 function suitFacts(counts) {
     const suits = new Set();

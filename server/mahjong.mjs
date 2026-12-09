@@ -123,6 +123,7 @@ function board(room, self, recording = false) {
       const p = g.players[i]
       return {avatar:room.people[i]?.avatar || '',...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
+        ...(Array.isArray(p.fourthSetWaits) ? {fourthSetByWait:true} : {}),
         ...(p.melds.length === 4 ? {fourthSetPayer:Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null} : {}),
         ...(p.honorLiability ? {honorLiability:{...p.honorLiability,payer:rel(p.honorLiability.payer)}} : {}),
         score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}

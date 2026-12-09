@@ -55,7 +55,7 @@ function activeMeldWarning(game, seat) {
   }
   if (player.melds.length === 3) {
     details.push({label:'9张落地', text:'已落地三副。' + supplier + '供牌让' + caller + claim +
-      '成第四副，若当时单听的牌型满六番，' + caller + '之后自摸也满六番，由' + payer + '包三份。'})
+      '成第四副时逐张判定六番听口。' + caller + '之后自摸当时达标的牌且满六番，由' + payer + '包三份。'})
   }
   return details.length ? {label:details.map(row => row.label).join(' · '), details} : null
 }
@@ -87,7 +87,7 @@ function assignedFourthPayer(game, seat) {
   const label = game.phase === 'ended' && !win ? '本局未包' : supplier + '已包' + caller
   const detail = game.phase === 'ended'
     ? (win ? (win.payers.length ? supplier + '已付三份' : '本局免付') : '本局未触发包付')
-    : caller + '自摸满六番，' + supplier + '付三份'
+    : caller + (game.players[seat].fourthSetByWait ? '自摸成副时达标的牌且满六番，' : '自摸满六番，') + supplier + '付三份'
   return {label, detail}
 }
 

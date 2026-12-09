@@ -495,6 +495,7 @@ var require_scoring = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateWinContext = validateWinContext;
     exports.scoreWinningHand = scoreWinningHand;
+    exports.qualifiedFourthSetWaits = qualifiedFourthSetWaits;
     exports.describeFullHand = describeFullHand;
     var decompose_js_1 = require_decompose();
     var tiles_js_1 = require_tiles();
@@ -520,6 +521,20 @@ var require_scoring = __commonJS({
     function doraCount(tiles, indicators) {
       const doraTargets = indicators.map(tiles_js_1.nextDora);
       return tiles.reduce((total, tile) => total + doraTargets.filter((target) => target === tile).length, 0);
+    }
+    function qualifiedFourthSetWaits(melds, indicators) {
+      const fixedTiles = melds.flatMap(tiles_js_1.physicalTilesForMeld);
+      const fixedDora = doraCount(fixedTiles, indicators);
+      return tiles_js_1.TILE_IDS.filter((wait) => {
+        if (fixedTiles.includes(wait)) return false;
+        const score = scoreWinningHand({
+          concealedTiles: [wait, wait],
+          melds,
+          winTile: wait,
+          context: { winMethod: "tsumo" }
+        });
+        return score.legal && score.totalFan + fixedDora >= 6;
+      });
     }
     function suitFacts(counts) {
       const suits = /* @__PURE__ */ new Set();
@@ -1696,7 +1711,7 @@ var require_table = __commonJS({
       isTerminalOrHonorIndex,
       tileLabel
     } = require_tiles();
-    var { scoreWinningHand } = require_scoring();
+    var { scoreWinningHand, qualifiedFourthSetWaits } = require_scoring();
     var { calculateShanten, clearShantenCache, kokushiShanten } = require_shanten();
     var { decomposeStandard, isKokushi, isSevenPairs } = require_decompose();
     var { forEachMaTransfer } = require_ma_payments();
@@ -2003,16 +2018,13 @@ var require_table = __commonJS({
       });
       return hand.legal && hand.totalFan >= 6;
     }
-    function recordFourthSetLiability(g, player, payer) {
-      if (qualifiesFourthSet(player.hand, player.melds, g.indicators)) player.fourthSetPayer = payer;
-    }
     function recordHonorCall(player, tile, payer) {
       const family = windTiles.includes(tile) ? windTiles : dragonTiles.includes(tile) ? dragonTiles : null;
       if (!family) return;
       const called = player.melds.filter((m) => m.kind !== "concealedKan" && family.includes(m.tile));
       if (called.length === 3) player.honorLiability = { payer, reason: family === windTiles ? "fourWinds" : "threeDragons" };
     }
-    function winLiability(g, player, source, result) {
+    function winLiability(g, player, source, result, tile) {
       if (source !== null) return g.phase === "rob" ? { payer: source, reason: "rob" } : null;
       const honor = player.honorLiability;
       if (honor) {
@@ -2020,7 +2032,9 @@ var require_table = __commonJS({
         if (result.qualifications.some((q) => codes.includes(q.code))) return honor;
       }
       if (g.rinshan && Number.isInteger(g.openKanPayer)) return { payer: g.openKanPayer, reason: "rinshan" };
-      if (Number.isInteger(player.fourthSetPayer) && result.totalFan >= 6) return { payer: player.fourthSetPayer, reason: "fourthSet" };
+      if (Number.isInteger(player.fourthSetPayer) && result.totalFan >= 6 && (!player.fourthSetWaits || player.fourthSetWaits.includes(tile))) {
+        return { payer: player.fourthSetPayer, reason: "fourthSet" };
+      }
       return null;
     }
     function declareWins(g, winners, source, tile) {
@@ -2066,7 +2080,7 @@ var require_table = __commonJS({
         const dice = rolls.find((roll) => roll.seat === seat)?.dice;
         const result = score(g, seat, tile, source, extra, wallAfterDraw, dice);
         if (!result.legal) throw Error("\u80E1\u724C\u8D44\u683C\u65E0\u6548");
-        const liability = winLiability(g, p, source, result);
+        const liability = winLiability(g, p, source, result, tile);
         const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer);
         if (liability) bill.liability = liability;
         bill.payers = bill.payers.filter((from) => {
@@ -2133,7 +2147,7 @@ var require_table = __commonJS({
         throw Error("\u53EA\u80FD\u6253\u51FA\u5408\u6CD5\u624B\u724C");
       p.hand = sorted(without(p.hand, tile));
       if (Number.isInteger(p.fourthPonSource)) {
-        recordFourthSetLiability(g, p, p.fourthPonSource);
+        if (qualifiesFourthSet(p.hand, p.melds, g.indicators)) p.fourthSetPayer = p.fourthPonSource;
         delete p.fourthPonSource;
       }
       delete g.openKanPayer;
@@ -2210,8 +2224,8 @@ var require_table = __commonJS({
           g.rinshan = false;
           g.drawn = null;
           if (fourthSet) {
-            if (pon) p.fourthPonSource = source;
-            else recordFourthSetLiability(g, p, source);
+            p.fourthSetWaits = qualifiedFourthSetWaits(p.melds, g.indicators);
+            if (p.fourthSetWaits.length) p.fourthSetPayer = source;
           }
           if (!pon) {
             g.openKanPayer = source;
@@ -2652,6 +2666,7 @@ function board(room, self, recording = false) {
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
+        ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
         ...p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
         ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
         score: p.score,

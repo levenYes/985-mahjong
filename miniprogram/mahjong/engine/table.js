@@ -7,7 +7,7 @@ const {
   isTerminalOrHonorIndex,
   tileLabel,
 } = require('./tiles')
-const { scoreWinningHand } = require('./scoring')
+const { scoreWinningHand, qualifiedFourthSetWaits } = require('./scoring')
 const { calculateShanten, clearShantenCache, kokushiShanten } = require('./shanten')
 const { decomposeStandard, isKokushi, isSevenPairs } = require('./decompose')
 
@@ -347,7 +347,7 @@ function settleDealerMa(g, winPayments) {
   g.dealerMa = { cards, delta, kongDelta, fresh }
 }
 
-// After the fourth called set, the remaining singleton is the pair wait.
+// Legacy rooms and archived frames used the singleton left after discarding.
 function qualifiesFourthSet(handTiles, melds, indicators) {
   if (handTiles.length !== 1 || melds.length !== 4) return false
   const [wait] = handTiles
@@ -358,9 +358,6 @@ function qualifiesFourthSet(handTiles, melds, indicators) {
   })
   return hand.legal && hand.totalFan >= 6
 }
-function recordFourthSetLiability(g, player, payer) {
-  if (qualifiesFourthSet(player.hand, player.melds, g.indicators)) player.fourthSetPayer = payer
-}
 
 function recordHonorCall(player, tile, payer) {
   const family = windTiles.includes(tile) ? windTiles : dragonTiles.includes(tile) ? dragonTiles : null
@@ -369,7 +366,7 @@ function recordHonorCall(player, tile, payer) {
   if (called.length === 3) player.honorLiability = {payer, reason:family === windTiles ? 'fourWinds' : 'threeDragons'}
 }
 
-function winLiability(g, player, source, result) {
+function winLiability(g, player, source, result, tile) {
   if (source !== null) return g.phase === 'rob' ? {payer:source, reason:'rob'} : null
   const honor = player.honorLiability
   if (honor) {
@@ -377,7 +374,10 @@ function winLiability(g, player, source, result) {
     if (result.qualifications.some(q => codes.includes(q.code))) return honor
   }
   if (g.rinshan && Number.isInteger(g.openKanPayer)) return {payer:g.openKanPayer, reason:'rinshan'}
-  if (Number.isInteger(player.fourthSetPayer) && result.totalFan >= 6) return {payer:player.fourthSetPayer, reason:'fourthSet'}
+  if (Number.isInteger(player.fourthSetPayer) && result.totalFan >= 6 &&
+      (!player.fourthSetWaits || player.fourthSetWaits.includes(tile))) {
+    return {payer:player.fourthSetPayer, reason:'fourthSet'}
+  }
   return null
 }
 
@@ -427,7 +427,7 @@ function settle(g, winners, source, tile, rolls = []) {
     const dice = rolls.find(roll => roll.seat === seat)?.dice
     const result = score(g, seat, tile, source, extra, wallAfterDraw, dice)
     if (!result.legal) throw Error('胡牌资格无效')
-    const liability = winLiability(g, p, source, result)
+    const liability = winLiability(g, p, source, result, tile)
     const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer)
     if (liability) bill.liability = liability
     bill.payers = bill.payers.filter(from => {
@@ -513,7 +513,7 @@ function takeTurn(g, action) {
     throw Error('只能打出合法手牌')
   p.hand = sorted(without(p.hand, tile))
   if (Number.isInteger(p.fourthPonSource)) {
-    recordFourthSetLiability(g, p, p.fourthPonSource)
+    if (qualifiesFourthSet(p.hand, p.melds, g.indicators)) p.fourthSetPayer = p.fourthPonSource
     delete p.fourthPonSource
   }
   delete g.openKanPayer
@@ -598,8 +598,8 @@ function resolve(g) {
       g.rinshan = false
       g.drawn = null
       if (fourthSet) {
-        if (pon) p.fourthPonSource = source
-        else recordFourthSetLiability(g, p, source)
+        p.fourthSetWaits = qualifiedFourthSetWaits(p.melds, g.indicators)
+        if (p.fourthSetWaits.length) p.fourthSetPayer = source
       }
       if (!pon) {
         g.openKanPayer = source

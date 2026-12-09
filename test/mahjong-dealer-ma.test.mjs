@@ -260,3 +260,26 @@ test('立直放炮在和牌与过胡比较中加两番，买码跟随实际胡�
     assert.deepEqual(g.players.map(p => p.score), declared ? [-20,40,-20,0] : [-12,24,-12,0])
   }
 })
+
+test('第5局八番自摸：仅立直付款者加两番，庄码按对应付款者的份额结算', () => {
+  // 座次为本人、下家（庄）、对家、上家。22 张码分别中四席 4、6、3、9 次。
+  const wall = parseCompactTiles('4444m 111m 111p 222p 333m 333p 333s')
+  for (const twoDeclared of [false,true]) {
+    const g = ready(wall)
+    Object.assign(g,{turn:3,dealer:1,dealerMaCount:22,indicators:['south'],drawn:'west'})
+    g.players[3].hand = parseCompactTiles('555999p WW')
+    g.players[3].melds = [{kind:'pon',tile:'3p'},{kind:'pon',tile:'green'}]
+    g.players[1].riichi = true
+    g.players[2].riichi = twoDeclared
+    game.takeTurn(g,{kind:'win'})
+    const w = g.results[0]
+    assert.equal(w.result.totalFan,8)
+    assert.equal(w.result.totalIncome,twoDeclared ? 56 : 52)
+    assert.deepEqual(g.dealerMa.delta,twoDeclared ? [-144,80,-180,244] : [-144,56,-144,232])
+    assert.deepEqual(g.players.map(p=>p.score),twoDeclared ? [-160,60,-200,300] : [-160,36,-160,284])
+    const names=['甲','乙','丙','丁']
+    assert.match(bills.winPaymentLabel(w,names),/乙.*20 分/)
+    assert.ok(bills.roundBills({...g,names}).every(b=>b.peers && !b.summary.includes('其他已记分')))
+    checkMaLabels(g)
+  }
+})

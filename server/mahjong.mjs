@@ -142,6 +142,7 @@ function board(room, self, recording = false) {
     received:g.receivedBySeat?.[self] || [], marks:room.marks[self],
     results:g.results.map(r => ({...r,seat:rel(r.seat),source:rel(r.source),
       ...(r.liability ? {liability:{...r.liability,payer:rel(r.liability.payer)}} : {}),
+      ...(r.riichiPayment ? {riichiPayment:{...r.riichiPayment,payers:r.riichiPayment.payers.map(rel)}} : {}),
       ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
   }
 }

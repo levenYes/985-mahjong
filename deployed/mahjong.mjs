@@ -2110,8 +2110,17 @@ var require_table = __commonJS({
         result.totalIncome = amount * bill.payers.length;
         winPayments.push(bill);
         pay(g, { ...bill, amount });
+        const riichiPayers = self ? bill.payers.filter((from) => g.players[from].riichi) : [];
+        let riichiPayment;
+        if (riichiPayers.length) {
+          riichiPayment = { payers: riichiPayers, amount: 4 };
+          const extraBill = { to: seat, ...riichiPayment };
+          pay(g, extraBill);
+          winPayments.push(extraBill);
+          result.totalIncome += extraBill.amount * riichiPayers.length;
+        }
         const concealed = sorted(self ? p.hand : p.hand.concat(tile));
-        g.results.push({ seat, source, tile, concealed, extra, result, ...dice ? { kokushiDice: dice } : {}, ...liability ? { liability } : {}, payers: bill.payers });
+        g.results.push({ seat, source, tile, concealed, extra, result, ...dice ? { kokushiDice: dice } : {}, ...liability ? { liability } : {}, payers: bill.payers, ...riichiPayment ? { riichiPayment } : {} });
       }
       settleDealerMa(g, winPayments);
       g.nextDealer = dealerAfterRound(g);
@@ -2710,6 +2719,7 @@ function board(room, self, recording = false) {
       seat: rel(r.seat),
       source: rel(r.source),
       ...r.liability ? { liability: { ...r.liability, payer: rel(r.liability.payer) } } : {},
+      ...r.riichiPayment ? { riichiPayment: { ...r.riichiPayment, payers: r.riichiPayment.payers.map(rel) } } : {},
       ...r.payers ? { payers: r.payers.map(rel) } : {}
     }))
   };

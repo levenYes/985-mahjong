@@ -6,15 +6,22 @@ function nominalWinPayers(win) {
 }
 
 function winPaymentLabel(win, names) {
+  const supplement = win.riichiPayment
   if (win.liability) {
     const who = win.liability.payerName || names[win.liability.payer]
     const reason = liabilityNames[win.liability.reason]
-    return win.payers.length ? reason+'，'+who+'包付三份，共 '+win.result.totalIncome+' 分'
+    return win.payers.length ? reason+'，'+who+ '包付三份' + (supplement ? '，本人立直另付 '+supplement.amount+' 分' : '') + '，共 '+win.result.totalIncome+' 分'
       : reason+'，'+who+'国士听牌，免胡分和包牌码'
   }
   const nominal = nominalWinPayers(win)
   const payers = win.payers || nominal
   const exempt = nominal.filter(seat => !payers.includes(seat))
+  if (supplement) {
+    const amounts = payers.map(seat => supplement.payers.includes(seat)
+      ? names[seat]+'立直加2番，付'+(win.result.pointsPerPayer+supplement.amount)+' 分'
+      : names[seat]+'付'+win.result.pointsPerPayer+' 分')
+    return amounts.concat(exempt.map(seat => names[seat]+'国士听牌免付')).join('；')
+  }
   if (!exempt.length) return (win.source === null ? '其余三家各付' : names[win.source]+'付') + win.result.pointsPerPayer + ' 分'
   const note = exempt.map(seat => names[seat]).join('、') + '国士听牌免付'
   if (!payers.length) return note + '，胡牌实收 0 分'
@@ -49,6 +56,7 @@ function roundBills(game) {
   for (const win of game.results) {
     payment('win', {to:win.seat, payers:win.payers || nominalWinPayers(win),
       amount:win.result.pointsPerPayer, liability:win.liability})
+    if (win.riichiPayment) payment('win', {to:win.seat, ...win.riichiPayment})
   }
   for (const kong of game.kongPayments || []) payment('kong', kong)
   const signed = value => value > 0 ? '+' + value : String(value)

@@ -21,6 +21,23 @@ function timeLabel(timestamp) {
 }
 const scoreLabel = score => (score > 0 ? '+' : '') + score + ' 分'
 
+const rangeLabels = {start:'开始日期', end:'结束日期', startTime:'开始时间', endTime:'结束时间'}
+const firstYear = 1970
+const numbers = (start, length) => Array.from({length}, (_, i) => start + i)
+
+function dateWheel(today, indices) {
+  const [lastYear,lastMonth,lastDay] = today.split('-').map(Number)
+  const year = firstYear + indices[0]
+  const monthCount = year === lastYear ? lastMonth : 12
+  const month = Math.min(indices[1] + 1, monthCount)
+  const dayCount = year === lastYear && month === lastMonth ? lastDay : new Date(year,month,0).getDate()
+  const day = Math.min(indices[2] + 1, dayCount)
+  return {indices:[year-firstYear,month-1,day-1], columns:[
+    {unit:'年',values:numbers(firstYear,lastYear-firstYear+1)},
+    {unit:'月',values:numbers(1,monthCount)}, {unit:'日',values:numbers(1,dayCount)}
+  ]}
+}
+
 function playerStandings(rows) {
   const players = new Map()
   for (const row of rows) {
@@ -141,9 +158,35 @@ Page({
     this.applyRange(this.data.range)
   },
   selectRange(e) { this.applyRange(e.currentTarget.dataset.range) },
-  changeDate(e) {
+  openRangeWheel(e) {
     const edge = e.currentTarget.dataset.edge
-    const range = {...this.customRange, [edge]:e.detail.value}
+    if (this.data.range !== 'custom' || !rangeLabels[edge]) return
+    const isTime = edge.endsWith('Time')
+    const parts = this.data[edge].split(isTime ? ':' : '-').map(Number)
+    const wheel = isTime ? {indices:parts, columns:[
+      {unit:'时',values:numbers(0,24).map(pad)}, {unit:'分',values:numbers(0,60).map(pad)}
+    ]} : dateWheel(this.data.today,[parts[0]-firstYear,parts[1]-1,parts[2]-1])
+    this.setData({rangeWheel:{edge,isTime,title:rangeLabels[edge],...wheel},wheelMoving:false})
+  },
+  changeRangeWheel(e) {
+    const wheel = this.data.rangeWheel
+    if (!wheel) return
+    const indices = e.detail.value
+    const update = wheel.isTime ? {indices} : dateWheel(this.data.today,indices)
+    this.setData({rangeWheel:{...wheel,...update}})
+  },
+  startRangeScroll() { this.setData({wheelMoving:true}) },
+  endRangeScroll() { this.setData({wheelMoving:false}) },
+  cancelRangeWheel() { this.setData({rangeWheel:null,wheelMoving:false}) },
+  onHide() { if (this.data.rangeWheel) this.cancelRangeWheel() },
+  confirmRangeWheel() {
+    const wheel = this.data.rangeWheel
+    if (!wheel || this.data.wheelMoving) return
+    const {edge,indices} = wheel
+    const value = wheel.isTime ? indices.map(pad).join(':') :
+      [firstYear+indices[0],pad(indices[1]+1),pad(indices[2]+1)].join('-')
+    this.cancelRangeWheel()
+    const range = {...this.customRange, [edge]:value}
     if (range.start + ' ' + range.startTime > range.end + ' ' + range.endTime) {
       if (edge === 'start' || edge === 'startTime') {
         range.end = range.start

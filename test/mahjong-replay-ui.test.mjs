@@ -754,6 +754,46 @@ test('碰杠胡响应期间，箭头和头像停在打牌人，等候提示不�
   }
 })
 
+test('牌桌确认只提交一次，过期流局申请失效，两处退房取消后留在原房间', {skip:!existsSync(compiler)}, async () => {
+  const table=mounted('table',{},{}), page=table.page, sent=[]
+  page.active=true
+  page.g={round:3}
+  page.setData({waiting:true,canDissolve:true,mySpeaker:'serena',drawConsent:{round:3,revision:4}})
+  page.send=(...args)=>sent.push(args)
+  page.chooseSpeaker()
+  assert.match(table.find(table.draw(),'data-value','serena').attr.class,/choice-selected/)
+  await table.use('submitChoice',{match:{'data-value':'dylan'}})
+  page.requestDraw()
+  const stale=page.data.choiceCard.id
+  page.setData({drawConsent:{round:3,revision:6}})
+  await table.use('submitChoice')
+  page.requestDraw()
+  page.submitChoice({currentTarget:{dataset:{id:stale}}})
+  assert.ok(page.data.choiceCard)
+  await table.use('submitChoice')
+  page.leaveWaitingRoom()
+  await table.use('closeChoice')
+  page.dissolveRoom()
+  assert.equal(table.find(table.draw(),'bindtap','submitChoice').attr.class,'choice-danger')
+  await table.use('submitChoice')
+  page.leaveWaitingRoom()
+  await table.use('submitChoice')
+  assert.deepEqual(sent.map(([action,body])=>[action,{...body}]),[
+    ['mjvoice',{speaker:'dylan'}],['mjdrawrequest',{revision:6}],['mjdissolve',{}],['mjleave',{}]])
+  const lobby=mounted('lobby',{},{}), l=lobby.page, left=[]
+  l.active=true
+  l.send=(action,body)=>left.push([action,body.id])
+  l.setData({room:{id:'old'}})
+  l.leave()
+  await lobby.use('closeChoice')
+  l.leave()
+  l.setData({room:{id:'new'}})
+  await lobby.use('submitChoice')
+  l.leave()
+  await lobby.use('submitChoice')
+  assert.deepEqual(left,[['mjleave','new']])
+})
+
 test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生效', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
@@ -1179,6 +1219,30 @@ test('回放场次按日期归组，零分可见，空的逐局列表可正常�
   assert.ok(JSON.stringify(empty.draw()).includes('暂无可回放的牌局'))
 })
 
+async function pickHistoryRange(screen, edge, value) {
+  await screen.use('openRangeWheel',{match:{'data-edge':edge}})
+  const wheel=screen.page.data.rangeWheel
+  const parts=value.split(wheel.isTime?':':'-').map(Number)
+  const indices=wheel.isTime?parts:[parts[0]-Number(wheel.columns[0].values[0]),parts[1]-1,parts[2]-1]
+  await screen.use('changeRangeWheel',{event:'bindchange',value:indices})
+  await screen.use('confirmRangeWheel')
+}
+
+test('战绩滚轮切换闰月会夹紧日期，取消保留原选，今天之后不可选', {skip:!existsSync(compiler)}, async () => {
+  const h=mounted('history',{call:async()=>({items:[]})},{})
+  await h.page.onLoad({})
+  h.page.applyRange('custom',{start:'2024-02-29',end:'2024-03-01',startTime:'00:00',endTime:'23:59'})
+  await h.use('openRangeWheel',{match:{'data-edge':'start'}})
+  await h.use('changeRangeWheel',{event:'bindchange',value:[2025-1970,1,28]})
+  assert.equal(h.page.data.rangeWheel.indices[2],27)
+  await h.use('cancelRangeWheel')
+  assert.equal(h.page.data.start,'2024-02-29')
+  await h.use('openRangeWheel',{match:{'data-edge':'end'}})
+  const [y,m,d]=h.page.data.today.split('-').map(Number)
+  await h.use('changeRangeWheel',{event:'bindchange',value:[y-1970,11,30]})
+  assert.deepEqual(Array.from(h.page.data.rangeWheel.indices),[y-1970,m-1,d-1])
+})
+
 test('场次筛选按本地自然日含首尾，按同一批场次统计净分和胜负平', {skip:!existsSync(compiler)}, async ()=>{
   const now = new Date()
   const stamp = (offset,hour) => new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset,hour).getTime()
@@ -1189,7 +1253,7 @@ test('场次筛选按本地自然日含首尾，按同一批场次统计净分�
   await h.page.onLoad({})
   const d=h.page.data
   const range=key=>h.use('selectRange',{match:{'data-range':key}})
-  const date=(edge,value)=>h.use('changeDate',{event:'bindchange',value,match:{'data-edge':edge}})
+  const date=(edge,value)=>pickHistoryRange(h,edge,value)
   assert.deepEqual([d.net,d.rounds,d.wins,d.losses,d.ties],['+13 分',15,2,2,1])
   await range('today');assert.equal(d.net,'+12 分')
   await range('week');assert.deepEqual([d.net,d.gained,d.lost,d.items.length],['+7 分','+12 分','-5 分',2])
@@ -1294,7 +1358,7 @@ test('自选时间跨午夜，包含结束分钟的最后一毫秒，切换快�
   const h=mounted('history',{call:async()=>({items})},{})
   await h.page.onLoad({})
   const range=key=>h.use('selectRange',{match:{'data-range':key}})
-  const pick=(edge,value)=>h.use('changeDate',{event:'bindchange',value,match:{'data-edge':edge}})
+  const pick=(edge,value)=>pickHistoryRange(h,edge,value)
   await range('custom')
   await pick('start','2020-01-01')
   await pick('end','2020-01-02')

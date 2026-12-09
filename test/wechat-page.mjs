@@ -11,7 +11,7 @@ export function mounted(name,api,wx) {
   const file=new URL('mahjong/pages/'+name+'/'+name+'.js',mini)
   const relative='mahjong/pages/'+name+'/'+name+'.wxml'
   const context={window:{},console}
-  vm.runInNewContext(execFileSync(compiler,[relative,'mahjong/pages/tiles/face.wxml'],{cwd:fileURLToPath(mini),encoding:'utf8'}),context)
+  vm.runInNewContext(execFileSync(compiler,[relative,'mahjong/pages/tiles/face.wxml','mahjong/pages/choice/cards.wxml'],{cwd:fileURLToPath(mini),encoding:'utf8'}),context)
   const draw=context.$gwx(relative)
   let page
   vm.runInNewContext(readFileSync(file,'utf8'),{wx,getCurrentPages:()=>[{},{}],Page:p=>{page=p},require:p=>p==='../../room'?api:createRequire(file)(p),clearTimeout,setTimeout})

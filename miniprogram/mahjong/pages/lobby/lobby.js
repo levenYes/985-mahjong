@@ -1,11 +1,12 @@
 const api = require('../../room')
 Page({
+  ...require('../choice/cards'),
   data:{room:null, number:'', loaded:false, busy:false, error:''},
   onShow() {
     const home=getCurrentPages().find(p=>p.route==='pages/table/table')
     this.setData({profileName:home?.data.name || '',profilePhoto:home?.data.avatarUrl || ''})
     this.active = true; this.refresh() },
-  onHide() { this.active = false; clearTimeout(this.timer) },
+  onHide() { this.active = false; this.closeChoice(); clearTimeout(this.timer) },
   onUnload() { this.onHide() },
   input(e) { this.setData({number:e.detail.value}) },
   async refresh() {
@@ -64,8 +65,11 @@ Page({
     const r=this.data.room
     if (!r || r.leaveLocked) return
     const content = !r.started ? '座位将留给其他牌友。' : r.game?.matchFinished ? '本场已结束。' : '退出后，本场对局将结束。'
-    wx.showModal({title:'退出麻将房间？',content,confirmText:'退出',
-      success:res=>{if(res.confirm) this.send('mjleave',{id:r.id})}})
+    this.openChoice({title:'退出麻将房间？',content,confirmText:'退出房间'}, () => {
+      const current=this.data.room
+      if (this.active && current?.id===r.id && !current.leaveLocked && current.started===r.started &&
+          !!current.game?.matchFinished===!!r.game?.matchFinished) return this.send('mjleave',{id:r.id})
+    })
   },
   history() {
     wx.navigateTo({url:'/mahjong/pages/history/history'})

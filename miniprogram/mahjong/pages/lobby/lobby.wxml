@@ -1,3 +1,4 @@
+<import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
 <view class="pg lobby">
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
@@ -44,4 +45,5 @@
       </view>
     </view>
   </view>
+  <template is="room-choice" data="{{card:choiceCard, selected:mySpeaker}}"/>
 </view>

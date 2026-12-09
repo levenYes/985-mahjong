@@ -1,3 +1,4 @@
+@import "../choice/cards.wxss";
 @import "../tiles/face.wxss";
 @import "../pregame/base.wxss";
 .lobby-brand { display:flex; align-items:baseline; gap:clamp(7px,1.4vw,20px); margin:0 0 2vh 2%; color:#fcf0cf; }

@@ -1,3 +1,4 @@
+<import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
 <view class="archive">
   <image class="cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
@@ -31,13 +32,13 @@
         </view>
         <view wx:if="{{range==='custom'}}" class="dates">
           <view class="endpoint">
-            <picker mode="date" value="{{start}}" end="{{today}}" data-edge="start" bindchange="changeDate" aria-label="开始日期"><view class="date">{{start}} ▾</view></picker>
-            <picker mode="time" value="{{startTime}}" data-edge="startTime" bindchange="changeDate" aria-label="开始时分"><view class="date">{{startTime}} ▾</view></picker>
+            <button class="date" data-edge="start" bindtap="openRangeWheel" aria-label="开始日期 {{start}}">{{start}} ▾</button>
+            <button class="date" data-edge="startTime" bindtap="openRangeWheel" aria-label="开始时分 {{startTime}}">{{startTime}} ▾</button>
           </view>
           <text>至</text>
           <view class="endpoint">
-            <picker mode="date" value="{{end}}" end="{{today}}" data-edge="end" bindchange="changeDate" aria-label="结束日期"><view class="date">{{end}} ▾</view></picker>
-            <picker mode="time" value="{{endTime}}" data-edge="endTime" bindchange="changeDate" aria-label="结束时分"><view class="date">{{endTime}} ▾</view></picker>
+            <button class="date" data-edge="end" bindtap="openRangeWheel" aria-label="结束日期 {{end}}">{{end}} ▾</button>
+            <button class="date" data-edge="endTime" bindtap="openRangeWheel" aria-label="结束时分 {{endTime}}">{{endTime}} ▾</button>
           </view>
         </view>
       </view>
@@ -78,4 +79,5 @@
       </scroll-view>
     </view>
   </view>
+  <template wx:if="{{rangeWheel}}" is="choice-wheel" data="{{title:rangeWheel.title, columns:rangeWheel.columns, indices:rangeWheel.indices, moving:wheelMoving, change:'changeRangeWheel', start:'startRangeScroll', end:'endRangeScroll', cancel:'cancelRangeWheel', confirm:'confirmRangeWheel'}}"/>
 </view>

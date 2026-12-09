@@ -1,3 +1,4 @@
+<import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
 <template name="discard-face">
   <view class="discard-art"><template is="standing-face" data="{{tile:tile}}"/></view>
@@ -592,19 +593,20 @@
     </scroll-view>
   </view></view>
   </block>
-  <view wx:if="{{passWinDialog}}" class="pass-win-shade" catchtap="closePassWin" catchtouchmove="noop">
-    <view class="pass-win-card" catchtap="noop">
-      <view class="pass-win-info">
-        <view wx:if="{{passWinDialog.tile}}" class="pass-win-tile"><template is="tile-face" data="{{tile:passWinDialog.tile}}"/></view>
-        <view class="pass-win-copy">
-          <text class="pass-win-title">{{passWinDialog.title}}</text>
-          <text wx:if="{{passWinDialog.context}}" class="pass-win-context">{{passWinDialog.context}}</text>
+  <view wx:if="{{passWinDialog}}" class="choice-shade" catchtap="closePassWin" catchtouchmove="noop">
+    <view class="choice-card" catchtap="noop" aria-role="dialog" aria-label="{{passWinDialog.title}}">
+      <view class="choice-info">
+        <view wx:if="{{passWinDialog.tile}}" class="choice-tile"><template is="tile-face" data="{{tile:passWinDialog.tile}}"/></view>
+        <view class="choice-copy">
+          <text class="choice-title">{{passWinDialog.title}}</text>
+          <text wx:if="{{passWinDialog.context}}" class="choice-context">{{passWinDialog.context}}</text>
         </view>
       </view>
-      <view class="pass-win-actions">
-        <button bindtap="closePassWin" class="pass-win-back" hover-class="pass-win-pressed">返回选择</button>
-        <button bindtap="submitPassWin" data-id="{{passWinDialog.id}}" class="pass-win-confirm" hover-class="pass-win-pressed">{{passWinDialog.confirmText}}</button>
+      <view class="choice-actions">
+        <button bindtap="closePassWin" class="choice-back" hover-class="choice-pressed">返回选择</button>
+        <button bindtap="submitPassWin" data-id="{{passWinDialog.id}}" class="choice-confirm" hover-class="choice-pressed">{{passWinDialog.confirmText}}</button>
       </view>
     </view>
   </view>
+  <template is="room-choice" data="{{card:choiceCard, selected:mySpeaker}}"/>
 </view>

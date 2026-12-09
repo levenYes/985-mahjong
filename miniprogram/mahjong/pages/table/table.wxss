@@ -1,3 +1,4 @@
+@import "../choice/cards.wxss";
 @import "../tiles/face.wxss";
 @import "../../score-tone.wxss";
 page {
@@ -1602,24 +1603,3 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .draw-vote button.draw-agree { background:#e5c885; color:#203932; }
 
 .seat-invite{margin:4px 0;padding:0 14px;font-size:13px;line-height:30px;color:#173e35;background:#f2dbab;border-radius:6px}
-
-.pass-win-shade {
-  position:fixed; inset:0; z-index:999; display:flex; align-items:center; justify-content:center;
-  background:rgba(3,17,14,.60);
-}
-.pass-win-card {
-  box-sizing:border-box; width:300px; max-width:90vw; padding:22px 22px 17px; border-radius:13px;
-  border:1px solid #ba995c; background:linear-gradient(145deg,#264b40,#142f29);
-  box-shadow:inset 0 0 0 3px #19392f,inset 0 0 0 4px #77907855,0 10px 32px #05161488;
-}
-.pass-win-info { display:flex; gap:17px; align-items:center; justify-content:center; min-height:61px; }
-.pass-win-tile { width:42px; height:59px; flex:none; transform:rotate(-4deg); filter:drop-shadow(1px 4px 2px #071e1a88); }
-.pass-win-copy { display:flex; flex-direction:column; gap:6px; }
-.pass-win-title { color:#fff0cc; font:600 23px/1.25 "Songti SC","STSong",serif; }
-.pass-win-context { color:#d2c9ae; font-size:14px; line-height:20px; }
-.pass-win-actions { display:flex; gap:10px; margin-top:18px; }
-.pass-win-actions button { flex:1; padding:0 3px; margin:0; border-radius:7px; font-size:15px; line-height:40px; }
-.pass-win-back { color:#f1e8d1; background:#25493f; border:1px solid #708574; }
-.pass-win-confirm { color:#372913; background:linear-gradient(#f6dfa6,#d6b477); border:1px solid #edcd8d; font-weight:600; }
-.pass-win-actions button::after { border:0; }
-.pass-win-pressed { opacity:.82; }

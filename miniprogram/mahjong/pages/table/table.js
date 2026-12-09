@@ -200,6 +200,7 @@ function readSetting(key, fallback) {
 }
 
 Page({
+  ...require('../choice/cards'),
   data: {
     minDealerMa:defaultMinDealerMa,
     round: 1,
@@ -366,6 +367,7 @@ Page({
     this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
     this.cancelWinShow()
     this.closePassWin()
+    this.closeChoice()
     this.clearMeldWarnings()
     clearTimeout(this.emoteTimer)
     this.clearQuickPhrases()
@@ -593,13 +595,12 @@ Page({
   requestDraw() {
     const consent=this.data.drawConsent
     if (!consent || consent.proposal || this.watchMode || this.replayRound) return
-    wx.showModal({title:'申请本局流局？',content:'你申请即表示同意，补位机器人自动同意。全桌同意后本局立即流局，已记杠分退回。',confirmText:'申请流局',
-      success:res=>{
-        if (!res.confirm || !this.active || !this.data.drawConsent ||
+    this.openChoice({title:'申请本局流局？',content:'你申请即表示同意，补位机器人自动同意。全桌同意后本局立即流局，已记杠分退回。',confirmText:'申请流局'}, () => {
+        if (!this.active || !this.data.drawConsent ||
             this.g?.round!==consent.round || this.data.drawConsent.revision!==consent.revision) return
         this.setData({sheet:''})
-        this.send('mjdrawrequest',{revision:consent.revision})
-      }})
+        return this.send('mjdrawrequest',{revision:consent.revision})
+      })
   },
   voteDraw(e) {
     const {proposal,decision}=e.currentTarget.dataset
@@ -833,14 +834,9 @@ Page({
   },
   chooseSpeaker() {
     if (this.replayRound || this.sending) return
-    const choices = ['serena', 'dylan']
-    wx.showActionSheet({
-      alertText: '我的报牌声（下次进房沿用）',
-      itemList: ['女声', '男声'].map((label,i)=>label + (choices[i] === this.data.mySpeaker ? '（当前）' : '')),
-      success: ({tapIndex}) => {
-        const speaker = choices[tapIndex]
-        if (this.active && speaker) this.send('mjvoice',{speaker})
-      },
+    this.openChoice({title:'我的报牌声', content:'下次进房沿用这个声音。',
+      options:[{value:'serena',label:'女声'},{value:'dylan',label:'男声'}]}, speaker => {
+      if (this.active) return this.send('mjvoice',{speaker})
     })
   },
   prepare() {
@@ -852,15 +848,16 @@ Page({
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
   dissolveRoom() {
     if (!this.data.canDissolve || this.sending || this.watchMode || this.replayRound) return
-    wx.showModal({title:'强制解散房间？',content:'所有玩家将立即离桌。已结算的战绩保留，进行中的一局不计分。',confirmText:'解散房间',
-      success:res=>{
-        if (res.confirm && this.active && this.data.canDissolve) this.send('mjdissolve',{})
-      }})
+    this.openChoice({title:'解散这个房间？',content:'所有玩家将立即离桌。已结算的战绩保留，进行中的一局不计分。',
+      confirmText:'解散房间',danger:true}, () => {
+      if (this.active && this.data.canDissolve) return this.send('mjdissolve',{})
+    })
   },
   leaveWaitingRoom() {
-    wx.showModal({title:'退出麻将房间？',confirmText:'退出',success:res=>{
-      if (res.confirm && this.data.waiting) this.send('mjleave',{})
-    }})
+    if (!this.data.waiting) return
+    this.openChoice({title:'退出麻将房间？',content:'座位将留给其他牌友。',confirmText:'退出房间'}, () => {
+      if (this.active && this.data.waiting) return this.send('mjleave',{})
+    })
   },
   exchangeFeedback(age) {
     clearTimeout(this.exchangeTimer)
@@ -1640,7 +1637,7 @@ Page({
     if (this.data.autoDiscardOn) this.render()
     this.schedule()
   },
-  noop() {},
+
   finishMatch() {
     if (this.g?.matchFinished) return this.send('mjleave',{})
   },

@@ -1,3 +1,4 @@
+@import "../choice/cards.wxss";
 @import "../pregame/base.wxss";
 .setup-ticket { display:flex; align-items:center; align-self:flex-start; gap:2.8vw; min-width:60%; border-top:1px solid #bdc29d7a; margin-top:5vh; padding:3vh 0 0; color:#d6ddc9; font-size:clamp(13px,3.6vh,18px); }
 .setup-ticket view { display:flex; align-items:baseline; gap:6px; }
@@ -9,13 +10,4 @@
 .ma-setting .pg-label { flex:1; }
 .ma-current { padding:5px 9px; border-radius:6px; background:#e6eadb; color:#224c39; font-weight:650; }
 .ma-chevron { width:6px; height:6px; border-bottom:2px solid #526e58; border-right:2px solid #526e58; transform:rotate(45deg); }
-.ma-overlay,.ma-backdrop { position:fixed; inset:0; }
-.ma-overlay { z-index:10; display:flex; justify-content:center; align-items:center; }
-.ma-backdrop { background:#06291fc2; }
-.ma-dialog { position:relative; box-sizing:border-box; width:min(78vw,380px); overflow:hidden; border-radius:12px; background:#fffdf5; color:#234e3d; }
-.ma-toolbar { display:flex; justify-content:space-between; align-items:center; height:44px; border-bottom:1px solid #d4ddcf; font-size:16px; font-weight:650; }
-.pg .ma-toolbar button { min-height:44px; padding:0 15px; font-size:15px; color:#45614e; background:transparent; }
-.pg .ma-toolbar button.ma-done { color:#1e6240; font-weight:700; }
-.ma-wheel { display:block; height:180px; max-height:56vh; }
-.ma-tick { display:flex; align-items:center; justify-content:center; height:36px; font-size:18px; }
 .pg button.confirm {width:100%;margin-top:3.3vh;}

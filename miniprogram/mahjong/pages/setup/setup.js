@@ -2,7 +2,7 @@ const api = require('../../room')
 const {roundLimits, defaultRoundLimit, defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa} = require('../../match')
 
 Page({
-  data: {roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maOptions:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i),
+  data: {roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maColumns:[{unit:" 码", values:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i)}],
     wheelOpen:false, wheelValue:[defaultMinDealerMa], wheelMoving:false, busy:false, created:false, error:''},
 
   onShow() {

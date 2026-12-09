@@ -1,3 +1,4 @@
+<import src="../choice/cards.wxml"/>
 <view class="pg setup">
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
@@ -23,13 +24,5 @@
       </view>
     </view>
   </view>
-  <view wx:if="{{wheelOpen}}" class="ma-overlay">
-    <view class="ma-backdrop" bindtap="cancelMa"></view>
-    <view class="ma-dialog" aria-role="dialog" aria-label="初始最低码量">
-      <view class="ma-toolbar"><button bindtap="cancelMa">取消</button><text>初始最低码量</text><button class="ma-done" bindtap="confirmMa" disabled="{{wheelMoving}}">确定</button></view>
-      <picker-view class="ma-wheel" value="{{wheelValue}}" indicator-style="height:36px" bindchange="changeMa" bindpickstart="startMaScroll" bindpickend="endMaScroll">
-        <picker-view-column><view wx:for="{{maOptions}}" wx:key="*this" class="ma-tick">{{item}} 码</view></picker-view-column>
-      </picker-view>
-    </view>
-  </view>
+  <template wx:if="{{wheelOpen}}" is="choice-wheel" data="{{title:'初始最低码量', columns:maColumns, indices:wheelValue, moving:wheelMoving, change:'changeMa', start:'startMaScroll', end:'endMaScroll', cancel:'cancelMa', confirm:'confirmMa'}}"/>
 </view>

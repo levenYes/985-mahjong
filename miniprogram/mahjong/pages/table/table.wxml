@@ -420,7 +420,8 @@
           hover-class="move-pressed" hover-stay-time="90" aria-label="{{item.label}} {{item.tileName}}">
           <view class="move-wave"></view>
           <view class="move-aura"></view>
-          <text class="move-label">{{item.label}}</text>
+          <view wx:if="{{item.kind==='win'}}" class="win-engraving" aria-hidden="true"></view>
+          <text class="move-label">{{item.kind==='win'?'胡':item.label}}</text>
           <text wx:if="{{item.tileName}}" class="move-tile">{{item.tileName}}</text>
         </button>
       </view>

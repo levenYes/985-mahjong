@@ -543,7 +543,7 @@ button.drawer-row {
   pointer-events: none;
   z-index: 5;
 }
-.tactical.many-moves { --move-size: min(clamp(64px,20.8vh,96px),11.5vw); }
+.tactical.many-moves { --move-size: min(clamp(64px,20.8vh,96px),11.5vw); gap:clamp(5px,1.2vw,10px); }
 button.move {
   --rim: #ffd481; --mid: #b57120; --deep: #754119; --glow: #ffc25c;
   position: relative;
@@ -560,7 +560,33 @@ button.move {
 button.move::after { border: 0; }
 button.move-pass { --rim: #a2cecb; --mid: #448185; --deep: #234b54; --glow: #a1d4cf; }
 button.move-riichi { --rim: #f2d8a4; --mid: #ac4f40; --deep: #672723; --glow: #efae84; }
-button.move-win { --rim: #ffe39e; --mid: #c25936; --deep: #762e22; --glow: #ffad63; }
+button.move-win {
+  --seal-size: calc(var(--move-size) * 1.28);
+  --rim: #ffdf86; --deep: #691b15; --glow: #ffc451;
+  width: var(--seal-size); height: var(--seal-size);
+  border: 2px solid #ffe6a2;
+  background: radial-gradient(ellipse at 39% 24%,#e85c35 0%,#ab3322 48%,#701a17 78%,#4e1716 100%);
+  box-shadow: inset 0 0 0 2px #90521c,inset 0 0 0 4px #fbd177,inset 0 0 12px 5px #8e251c,0 3px 0 #733b19,0 4px 12px #381f1b99;
+}
+.move-win .move-label {
+  font-size: calc(var(--seal-size) * .59); line-height: 1;
+  color: #fff0b6; text-shadow: 0 1px #fff7d3,0 3px #913d18,0 4px 3px #571a10;
+}
+.win-engraving {
+  position: absolute; inset: 11%; border: 1px solid #ffdb8c80; border-radius: 50%;
+  background: radial-gradient(circle at 50% 4%,#ffe7a0 1.5%,transparent 2.8%),
+    radial-gradient(circle at 50% 96%,#ffe7a0 1.5%,transparent 2.8%);
+  pointer-events: none;
+}
+.move-win .move-wave {
+  inset: -5px; border: 2px solid transparent;
+  border-top-color: #fff0ab; border-bottom-color: #ffbc4d;
+  box-shadow: none; opacity: .95; animation: win-orbit 3.8s linear infinite;
+}
+@keyframes win-orbit {
+  from { transform: rotate(-38deg); }
+  to { transform: rotate(322deg); }
+}
 .move-aura, .move-wave {
   position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
 }
@@ -592,7 +618,7 @@ button.move-pressed { transform: translateY(2px) scale(.96); }
   74%,100% { opacity: 0; transform: scale(1.27); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .move-aura, .move-wave { animation: none; }
+  .move-aura, .move-wave, .move-win .move-wave { animation: none; }
 }
 .sheet-head, .record-row { display: flex; align-items: center; }
 .shade {

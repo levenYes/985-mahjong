@@ -333,6 +333,9 @@
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
       <view wx:elif="{{!replayMode && !watchMode && !motionStage && !sheet && (syncError || selectedRiverTile)}}" class="rack-feedback" aria-live="polite">{{syncError || riverMatchLabel}}</view>
+      <button wx:if="{{autoDiscardAvailable && !sheet}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
+        <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>
+      </button>
       <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
         <button class="wait-toggle" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌提示'}}"><text>听</text><text class="wait-count">{{readyHint.total}}张</text></button>
         <block wx:if="{{sheet==='waits'}}">
@@ -412,7 +415,7 @@
         <view wx:if="{{matchFinished}}" class="primary" bindtap="finishMatch">结束并离桌</view>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyCount}}"/>
       </view>
-      <view class="actions tactical {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices}}">
+      <view class="actions tactical {{autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices}}">
         <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}}" bindtap="action" data-index="{{index}}"
           hover-class="move-pressed" hover-stay-time="90" aria-label="{{item.label}} {{item.tileName}}">
           <view class="move-wave"></view>

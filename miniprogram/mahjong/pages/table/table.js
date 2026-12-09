@@ -206,6 +206,8 @@ Page({
     billSeat: 0,
     waiting: false,
     turnSeconds: null,
+    autoDiscardOn: false,
+    autoDiscardAvailable: false,
     players: [],
     hand: [],
     actions: [],
@@ -359,6 +361,8 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    this.cancelAutoDiscard()
+    this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
     this.cancelWinShow()
     this.winPrompt = null
     this.clearMeldWarnings()
@@ -642,6 +646,8 @@ Page({
     }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
     if (!room.game || nextWait) {
+      this.cancelAutoDiscard()
+      this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
       const waitSeats=room.seats.map((_,position)=>{
         const seat=(self+position)%4
         const person=room.seats[seat]
@@ -881,6 +887,55 @@ Page({
     this.motion=null
     this.setData({openingRoll:null,exchangeFaces:null,exchangeGlow:false,motionStage:'',flightTiles:[],arrivals:[]})
   },
+  cancelAutoDiscard() {
+    clearTimeout(this.autoDiscardTimer)
+    this.autoDiscardTimer = null
+  },
+  toggleAutoDiscard() {
+    if (!this.active || this.watchMode || this.replayRound || !this.data.autoDiscardAvailable) return
+    this.cancelAutoDiscard()
+    // Enabling on a draw never plays the tile already in front of the player.
+    this.manualDraw = this.g.phase === 'turn' && this.g.actor === 0 ? this.g.eventNumber : null
+    this.setData({autoDiscardOn:!this.data.autoDiscardOn})
+    this.render()
+  },
+  syncAutoDiscard(ready) {
+    const g = this.g
+    const playing = !this.watchMode && !this.replayRound && !g.players[0].riichi &&
+      ['turn','response','rob'].includes(g.phase)
+    const ownTurn = g.phase === 'turn' && g.actor === 0
+    const afterCall = ownTurn && (!g.drawn || (g.event.seat === 0 && g.event.voice === 'kong'))
+    const openingDealer = ownTurn && g.event.text === '换牌完成'
+    const available = playing && !!ready && !this.choosingRiichi && !afterCall && !openingDealer
+    // After a call the player must discard first, then check the resulting hand.
+    const manualDecision = afterCall || this.choosingRiichi || g.phase === 'rob'
+    const enabled = this.data.autoDiscardOn && this.autoRound === g.round &&
+      playing && (available || manualDecision)
+    if (this.autoRound !== g.round) this.manualDraw = null
+    this.autoRound = g.round
+
+    const ordinaryDraw = available && enabled && ownTurn && g.drawn &&
+      g.options.every(o => o.kind === 'riichi') && this.manualDraw !== g.eventNumber
+    if (!ordinaryDraw || this.autoDrawEvent !== g.eventNumber) this.cancelAutoDiscard()
+    this.autoDrawEvent = g.eventNumber
+    if (ordinaryDraw && this.active && !this.autoDiscardTimer) {
+      const event = g.eventNumber
+      this.autoDiscardTimer = setTimeout(() => {
+        this.autoDiscardTimer = null
+        const current = this.g
+        if (!this.active || this.leftRoom || !this.data.autoDiscardOn || this.sending ||
+            this.data.sheet || this.data.syncError || this.winPrompt || this.highlight >= 0 ||
+            current.round !== g.round || current.eventNumber !== event || current.actor !== 0 ||
+            current.phase !== 'turn' || current.drawn !== g.drawn ||
+            current.options.some(o => o.kind !== 'riichi')) return
+        const index = current.players[0].hand.lastIndexOf(current.drawn)
+        if (index < 0) return
+        this.manualDraw = event
+        this.send('mjturn',{kind:'discard',index})
+      }, 850 + Math.floor(Math.random() * 650))
+    }
+    return {autoDiscardAvailable:available,autoDiscardOn:enabled}
+  },
   render(previewSelection = false) {
     const g = this.g,
       p = g.players[0],
@@ -1009,6 +1064,7 @@ Page({
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const output = {
+      ...this.syncAutoDiscard(showWaits && this.defaultWait),
       fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       selectedRiverTile,
       riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
@@ -1347,6 +1403,8 @@ Page({
       else return wx.showToast({ title: '先放回一张已选牌', icon: 'none' })
     } else if (g.phase === 'turn' && g.actor === 0) {
       if (this.data.hand[i].dim) return
+      this.manualDraw = g.eventNumber
+      this.cancelAutoDiscard()
       if (this.highlight !== i) {
         this.highlight = i
         return this.render(true)
@@ -1374,6 +1432,7 @@ Page({
     if (option.kind==='pass') return this.confirmPassWin(() => this.send('mjrespond',{kind:'pass'}))
     this.highlight=-1
     if (option.kind==='riichi') {
+      this.manualDraw = this.g.eventNumber
       this.choosingRiichi=!this.choosingRiichi
       return this.render()
     }
@@ -1548,6 +1607,7 @@ Page({
   closeSheet() {
     this.cancelWinShow()
     this.setData({ sheet: '', winnerAnchor: '' })
+    if (this.data.autoDiscardOn) this.render()
     this.schedule()
   },
   noop() {},

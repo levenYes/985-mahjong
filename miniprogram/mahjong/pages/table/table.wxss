@@ -1,4 +1,5 @@
 @import "../tiles/face.wxss";
+@import "../../score-tone.wxss";
 page {
   background: #063c40;
   color: #fff5db;
@@ -118,7 +119,7 @@ button.drawer-row {
 .active .avatar { border-color: #ffd96c; box-shadow: 0 0 0 1px #cc8b38,0 0 8px #efb749; }
 .wind { position: absolute; bottom: -2px; right: -4px; padding: 0 3px; border-radius: 3px; background: #efd49a; color: #533718; font: bold 10px serif; }
 .seat-id { display: flex; gap: 4px; align-items: baseline; margin-top: 3px; padding: 1px 5px 2px; border-radius: 3px; color: #f9e7b1; background: #092f2ed9; font-size: 10px; }
-.points { font-family: Georgia,serif; color: #ffda78; font-size: 12px; }
+.points { font-family: Georgia,serif; font-weight: bold; font-size: 12px; }
 .felt:not(.table-ended) .seat-id { box-sizing:border-box; max-width:19vw; flex-wrap:wrap; gap:1px 4px; }
 .felt:not(.table-ended) .seat-id > text:first-child { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .felt:not(.table-ended) .seat-id > text:not(:first-child) { white-space:nowrap; }
@@ -763,9 +764,8 @@ button.swap-confirm[disabled] { background:#344d42; color:#bac4b5; border-color:
 .score-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .score-wind { flex: none; }
 .score-detail { grid-column: 2 / -1; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; column-gap: 2px; color: #bdcecb; font-size: 9px; }
-.round-change { flex: none; white-space: nowrap; font: bold clamp(15px,4.4vh,28px) Georgia,serif; color: #d9e5df; }
+.round-change { flex: none; white-space: nowrap; font: bold clamp(15px,4.4vh,28px) Georgia,serif; }
 .score-win { background: linear-gradient(125deg,#724a28,#49331f); border-color: #c49c55; }
-.score-win .round-change { color: #ffdb82; }
 .result-scroll { height: 0; flex: 1; min-height: 0; }
 .winner,.draw-result { padding: 9px 15px; margin-bottom: 6px; border-radius: 6px; border: 1px solid #a68146; background: linear-gradient(115deg,#56391ff7,#342a22fa 65%,#29312bf7); }
 .win-summary,.group-cards,.hand-groups,.fan-line,.win-totals { display: flex; align-items: center; }
@@ -1006,8 +1006,7 @@ button.wait-toggle {
 .table-ended .seat-id { flex-wrap:wrap; max-width:14vw; gap:2px 5px; align-items:center; }
 .table-ended .seat-outcome { border-radius:3px; padding:1px 4px; font:bold clamp(11px,3.4vh,17px)/1.1 "Songti SC",serif; }
 .seat-hu { color:#fff1b0; background:#79431b; }.seat-payer { color:#fff3e9; background:#8d403d; }
-.seat-net { font:bold clamp(15px,4.8vh,26px)/1.1 -apple-system,sans-serif; color:#e7e6d8; font-variant-numeric:tabular-nums; }
-.net-plus { color:#ffda82; }.net-minus { color:#bedaff; }
+.seat-net { font:bold clamp(15px,4.8vh,26px)/1.1 -apple-system,sans-serif; font-variant-numeric:tabular-nums; }
 .river .small.losing-piece,.rack .winning-piece { outline:2px solid #ffd47a; z-index:5; box-shadow:0 0 9px 2px #ffc35e99; }
 .rack-2 .winning-piece { margin-left:4px; }.rack-1 .winning-piece,.rack-3 .winning-piece { margin-block:2px; }
 .stone.winning-piece { margin-left:1vw; }.stone.winning-piece .ceramic-standing { outline:2px solid #ffdb80; box-shadow:0 0 11px #ffbf5a; }
@@ -1103,7 +1102,6 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
   flex:none; box-sizing:border-box; width:92%; text-align:center; white-space:nowrap; border-top:1px solid #b8ad8e80;
   font:700 clamp(14px,4.6vh,25px)/1.2 -apple-system,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums;
 }
-.ma-score-gain { color:#a13723; }.ma-score-loss { color:#284960; }.ma-score-even { color:#63645b; }
 .ma-dense .ma-score { font-size:clamp(9px,2.7vh,14px); }
 .ma-shelf {
   position:absolute; box-sizing:border-box; display:flex; align-items:center; gap:6px;

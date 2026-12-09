@@ -5,7 +5,7 @@
 <template name="opened-ma-face">
   <view class="ma-card-face" aria-label="{{card.label}}，中{{card.wind}}，{{card.scoreLabel}}">
     <template is="tile-face" data="{{tile:card.tile}}"/>
-    <text class="ma-score ma-score-{{card.tone}}">{{card.scoreLabel}}</text>
+    <text class="ma-score score-light score-{{card.tone}}">{{card.scoreLabel}}</text>
   </view>
 </template>
 <template name="seat-melds">
@@ -281,8 +281,8 @@
           </view>
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
-          <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points">{{player.score}}</text>
-            <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net {{player.gain?'net-plus':player.loss?'net-minus':''}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
+          <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
+            <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
           <view wx:if="{{player.fourthPayer}}" class="risk-badge payer-badge fourth-payer" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.fourthPayer.label}}，{{player.fourthPayer.detail}}，查看详情">
             <text>{{player.fourthPayer.label}}</text><text class="payer-detail">{{player.fourthPayer.detail}}</text>
           </view>
@@ -508,13 +508,13 @@
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>
         <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && multiWin?' ›':''}}</text></view>
-        <text class="round-change">{{matchFinished?item.score:item.roundChange}}</text>
-        <view class="score-detail"><text>{{matchFinished?'本局 '+item.roundChange:'累计 '+item.score}}</text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
+        <text class="round-change score-{{matchFinished?item.scoreTone:item.roundTone}}">{{matchFinished?item.score:item.roundChange}}</text>
+        <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
         <template is="seat-progress" data="{{player:item}}"/>
       </view>
     </view>
     <view wx:if="{{bills[billSeat]}}" class="round-bill">
-      <view><text>{{billSeat===0?'我的':players[billSeat].name+'的'}}本局账单</text>　{{bills[billSeat].summary}}</view>
+      <view><text>{{billSeat===0?'我的':players[billSeat].name+'的'}}本局账单</text><block wx:for="{{bills[billSeat].amounts}}" wx:key="label">　{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></block></view>
       <text wx:if="{{bills[billSeat].peers}}" class="bill-peers">{{bills[billSeat].peers}}</text>
     </view>
     <scroll-view scroll-y scroll-into-view="{{winnerAnchor}}" class="result-scroll">
@@ -526,7 +526,7 @@
         <view class="win-summary">
           <view class="win-identity"><text class="win-title">{{win.position}} · {{win.title}}</text><text>{{win.sourceLabel}} · 胡{{win.tileName}}</text></view>
           <view class="face win-face"><template is="tile-face" data="{{tile:win.tile}}"/><text wx:if="{{win.dora[win.tile]}}" class="dora-badge">宝</text></view>
-          <view class="win-totals"><text>{{win.fan}} 番</text><text>{{dealerMa?'胡牌 ':''}}+{{win.delta}} 分</text></view>
+          <view class="win-totals"><text>{{win.fan}} 番</text><text class="score-{{win.incomeTone}}">{{dealerMa?'胡牌 ':''}}+{{win.delta}} 分</text></view>
         </view>
         <view class="hand-groups">
           <view class="tile-group" wx:for="{{win.groups}}" wx:for-item="group" wx:key="key">
@@ -545,7 +545,7 @@
         <view class="ma-line" wx:for="{{dealerMa.groups}}" wx:key="seat" wx:for-item="group">
           <text>{{group.wind}}{{group.wind==='东'?'（庄）':''}} · {{group.name}}</text>
           <view class="ma-cards"><view class="face result-face" wx:for="{{group.cards}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile, label:item.label}}"/></view></view>
-          <text>中{{group.count}}码 · 本家码分 {{group.net}}{{hasKongs ? '（含跟杠 '+group.kongNet+'）' : ''}}</text>
+          <text>中{{group.count}}码 · 本家码分 <text class="score-{{group.netTone}}">{{group.net}}</text><block wx:if="{{hasKongs}}">（含跟杠 <text class="score-{{group.kongTone}}">{{group.kongNet}}</text>）</block></text>
         </view>
       </view>
       <view wx:if="{{hasKongs}}" class="winner kong-result">
@@ -582,7 +582,7 @@
       <block wx:elif="{{sheet==='record'}}">
         <view class="rule" wx:if="{{dice}}"><text>换牌骰 {{dice}}</text>从{{direction}}换入 {{received}}</view>
         <view class="rule"><text>宝牌指示</text><view wx:for="{{indicators}}" wx:key="key">{{item.label}} → {{item.dora}}</view><view wx:for="{{extraIndicators}}" wx:key="key">{{item.label}} → {{item.dora}} · {{item.reason}}（{{item.player}}）<text wx:if="{{multiWin}}"> · 计入{{item.winner}}</text></view><view wx:if="{{awaitingIndicator}}">换牌完成后翻开</view></view>
-        <view class="rule" wx:for="{{players}}" wx:key="seat"><text>{{item.name}} · {{item.wind}}　{{item.score}} 分</text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><template is="discard-face" data="{{tile:card.tile}}"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face {{item.match?'river-match':''}}" wx:if="{{item.tile}}"><template is="tile-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
+        <view class="rule" wx:for="{{players}}" wx:key="seat"><text class="score-light">{{item.name}} · {{item.wind}}　<text class="score-{{item.scoreTone}}">{{item.score}} 分</text></text><view class="record-row"><view class="face small {{card.declaration?'declaration':''}} {{selectedRiverTile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"><template is="discard-face" data="{{tile:card.tile}}"/><text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text></view></view><view wx:for="{{item.melds}}" wx:key="key" class="record-meld">{{item.label}} <view class="dora-inline-face {{item.match?'river-match':''}}" wx:if="{{item.tile}}"><template is="tile-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view></view>
       </block>
 
     </scroll-view>

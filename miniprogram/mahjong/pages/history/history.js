@@ -1,3 +1,4 @@
+const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 
 const ranges = [
@@ -35,7 +36,7 @@ function playerStandings(rows) {
   return Array.from(players.values(), player => {
     const net = player.gain + player.loss
     return {...player, net, gainLabel:scoreLabel(player.gain), lossLabel:scoreLabel(player.loss),
-      netLabel:scoreLabel(net), tone:net > 0 ? 'gain' : net < 0 ? 'loss' : ''}
+      netLabel:scoreLabel(net), tone:scoreTone(net)}
   }).sort((a,b) => b.net - a.net)
 }
 
@@ -62,7 +63,7 @@ function entries(items, rounds) {
     previousDay=day
     return {...row, entryKey:rounds ? row.round : row.id, time, clock, dayHeading,
       others:rounds ? '' : row.names.slice(1).join('、'), amount:scoreLabel(score),
-      tone:score>0?'gain':score<0?'loss':''}
+      tone:scoreTone(score)}
   })
 }
 
@@ -79,7 +80,7 @@ Page({
       if (id) {
         const {items} = await api.call('mjmatchrounds',{id})
         const last = items[items.length-1]
-        this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '',
+        this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
         const {items,byRound} = await api.call('mjmatches',{byRound:true})
@@ -125,7 +126,8 @@ Page({
     this.setData({range, start, end, startTime, endTime, today, items:entries(matches,false),
       standings, expandedId:'', expandedRounds:[],
       standingsIncomplete:rows.some(row=>!Array.isArray(row.participants)),
-      net:scoreLabel(gained + lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
+      net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
+      gainTone:scoreTone(gained), lossTone:scoreTone(lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:rows.length-wins-losses, rounds})
   },
   toggleHumans() {

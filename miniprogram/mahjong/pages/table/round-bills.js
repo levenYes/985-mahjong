@@ -1,3 +1,4 @@
+const {scoreTone} = require('../../score-tone')
 const { forEachMaTransfer } = require('../../engine/ma-payments')
 const liabilityNames = {rob:'抢杠', rinshan:'杠爆', fourthSet:'第四副满六番', fourWinds:'四喜包牌', threeDragons:'三元包牌'}
 
@@ -72,8 +73,11 @@ function roundBills(game) {
         if (net < 0) peers.push('向' + game.names[other] + '净付 ' + (-net) + ' 分')
       })
     }
-    return {dealerNetPerMa:bill.dealerNetPerMa, summary:parts.filter(([,n]) => n).map(([label,n]) => label+' '+signed(n)).concat('合计 '+signed(total)+' 分').join('　'),
-      peers:peers.join(' · ')}
+    const amounts = parts.filter(([,n]) => n).concat([['合计',total]]).map(([label,value]) => ({
+      label, amount:signed(value) + (label === '合计' ? ' 分' : ''), tone:scoreTone(value)
+    }))
+    return {dealerNetPerMa:bill.dealerNetPerMa, amounts,
+      summary:amounts.map(part => part.label+' '+part.amount).join('　'), peers:peers.join(' · ')}
   })
 }
 function fourthSetNotes(game, tileLabel) {

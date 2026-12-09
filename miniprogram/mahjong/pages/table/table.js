@@ -1,3 +1,4 @@
+const {scoreTone} = require('../../score-tone')
 const {avatarUrl}=require('../../../profile-avatar')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
@@ -934,6 +935,7 @@ Page({
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
       score: signedScore(player.score),
+      scoreTone: scoreTone(player.score),
       roundChange: signedScore(player.score - g.openingScores[i]),
       active: publicSeat === i,
       riichi: player.riichi,
@@ -944,8 +946,7 @@ Page({
       showReveal: reveals[i].length > 0,
       resultRole: wins.has(i) ? (wins.get(i).source === null ? '自摸' : '胡') :
         firstWin && firstWin.source === i ? summary.sourceAction : '',
-      gain: player.score > g.openingScores[i],
-      loss: player.score < g.openingScores[i],
+      roundTone: scoreTone(player.score - g.openingScores[i]),
       backs: Array.from({ length: player.handCount }, (_, i) => i),
       river: tiles(player.river).map((card, index, river) => ({
         ...card,
@@ -1036,7 +1037,7 @@ Page({
           const value = bills[seat].dealerNetPerMa
           const outcome = value > 0 ? '赢' : value < 0 ? '输' : '平'
           return {key,tile,label:tileLabel(tile),wind:winds[(seat-g.dealer+4)%4],
-            scoreLabel:outcome+' '+signedScore(value), tone:value > 0 ? 'gain' : value < 0 ? 'loss' : 'even'}
+            scoreLabel:outcome+' '+signedScore(value), tone:scoreTone(value)}
         }),
         groups: winds.map((wind, offset) => {
           const seat = (g.dealer + offset) % 4
@@ -1045,6 +1046,8 @@ Page({
             seat, wind, name: g.names[seat],
             cards, count: cards.length,
             net: signedScore(g.dealerMa.delta[seat]),
+            netTone: scoreTone(g.dealerMa.delta[seat]),
+            kongTone: scoreTone(g.dealerMa.kongDelta?.[seat]),
             kongNet: signedScore(g.dealerMa.kongDelta ? g.dealerMa.kongDelta[seat] : 0),
           }
         }),
@@ -1133,6 +1136,7 @@ Page({
           ' 点，' + (r.kokushiDice[0]===r.kokushiDice[1] ? '同点取一次' : '取较大值') +
           '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
         delta: r.result.totalIncome,
+        incomeTone: scoreTone(r.result.totalIncome),
         paymentLabel: winPaymentLabel(r,g.names),
         tileName: tileLabel(r.tile),
         sourceLabel:

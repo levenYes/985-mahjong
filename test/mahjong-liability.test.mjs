@@ -126,6 +126,29 @@ for(const chain of ['direct','concealedKan','addedKan'])test('明杠补牌追溯
   assert.equal(g.players.reduce((s,p)=>s+p.score,0),0)
 })
 
+for (const kind of ['concealedKan','addedKan']) {
+  test('用原手牌接杠后，即使下一次用补牌接杠也不再追溯点杠人：'+kind,()=>{
+    const g=board(), p=g.players[0]
+    p.melds=kind==='addedKan'?[{kind:'pon',tile:'9m'}]:[]
+    p.hand=tiles.parseCompactTiles(kind==='addedKan'?'1112347779m':'1112347779999m')
+    g.players[1].hand=['2p','1m']
+    g.drawn='1m'
+    // 明杠后先补东，手里的九万已经能杠。随后补到的第四张七万可以再杠。
+    g.wall.push('east','5p','7m','6p','east','7p')
+    game.takeTurn(g,{kind:'discard',tile:'1m'});answer(g,0,'openKan')
+    assert.equal(g.drawn,'east')
+    game.takeTurn(g,{kind,tile:'9m'});answer(g,-1,'pass')
+    assert.equal(g.drawn,'7m')
+    game.takeTurn(g,{kind:'concealedKan',tile:'7m'});answer(g,-1,'pass')
+    game.takeTurn(g,{kind:'win'})
+    const win=g.results[0]
+    assert.equal(win.liability,undefined)
+    assert.deepEqual(win.payers,[1,2,3])
+    assert.deepEqual(win.result.bonuses.filter(b=>b.code==='rinshan').map(b=>b.fan),[2])
+    assert.equal(g.kongPayments.length,3)
+  })
+}
+
 function honorCall(first, second, third, hand, kind='pon', firstKind='pon') {
   const g=board(), p=g.players[0]
   p.melds=[{kind:firstKind,tile:first},{kind:'pon',tile:second}]

@@ -2235,6 +2235,7 @@ var require_table = __commonJS({
           p.hand = without(p.hand, tile, 4);
           p.melds.push({ kind, tile });
         }
+        if (tile !== g.drawn) delete g.openKanPayer;
         revealKanIndicator(g);
         bookKong(g, kind, source, null);
         draw(g, source, true);

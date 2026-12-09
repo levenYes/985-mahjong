@@ -1,4 +1,4 @@
 page{background:#153d35;color:#f6ecd8}
 .invite{padding:16vh 9vw;display:flex;flex-direction:column;gap:14px}
-.host{font-weight:600;font-size:27px}.format{font-size:20px}.seats{font-size:16px;color:#d2dece}
+.host{min-width:0;overflow-wrap:anywhere;word-break:break-all;font-weight:600;font-size:27px}.format{font-size:20px}.seats{font-size:16px;color:#d2dece}
 button{margin:12px 0 0;background:#f2dbab;color:#173e35;font-size:16px}

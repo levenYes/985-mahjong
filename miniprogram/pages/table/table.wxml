@@ -72,7 +72,7 @@
       <view class="pad">
         <view wx:if="{{scorePlayer}}" class="recipient">
           <image wx:if="{{scorePlayer.photo}}" class="avatar" src="{{scorePlayer.photo}}" mode="aspectFill"/><text wx:else class="avatar {{scorePlayer.color}}">{{scorePlayer.initial}}</text>
-          <text>{{scorePlayer.name}}</text>
+          <text class="recipient-name">{{scorePlayer.name}}</text>
         </view>
         <view class="inputRow"><text>{{selected==='tea' ? '茶水' : '记'}}</text><input focus type="digit" value="{{amount}}" disabled="{{busy || pending}}" maxlength="10" placeholder="请输入" data-field="amount" bindinput="input"/></view></view>
       <view class="actions"><button disabled="{{busy || pending}}" bindtap="closeSheet">取消</button><button wx:if="{{selected==='tea' && !pending}}" disabled="{{busy || room.tea===0}}" data-mode="refund" bindtap="send">退</button><button class="accent" disabled="{{busy}}" data-mode="give" bindtap="send">{{pending ? '重试' : (selected==='tea' ? '付' : '确认')}}</button></view>

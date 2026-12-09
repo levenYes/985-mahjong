@@ -11,6 +11,7 @@ test('观战须本人同意，从授权时看单一视角，收回后断开', as
   const {id,number}=room
   await owner.call('mjjoin',{number})
   const {targets}=await fan.call('mjwatchfind',{number})
+  assert.deepEqual(targets.map(p=>p.seat),[0,1])
   const target=targets[1].id
   await assert.rejects(host.call('mjwatchask',{id,target}))
   await fan.call('mjwatchask',{id,target})
@@ -35,6 +36,8 @@ test('观战须本人同意，从授权时看单一视角，收回后断开', as
   await owner.call('mjwatchdecide',{...consent,decision:'remove'})
   assert.equal((await fan.call('mjwatchlive',{id})).status,'revoked')
   await assert.rejects(fan.call('mjwatchask',{id,target:targets[0].id}))
+  const lockedList=await fan.call('mjwatchfind',{id})
+  assert.deepEqual(lockedList.targets,[targets[1]])
   await fan.call('mjwatchask',{id,target})
   await assert.rejects(owner.call('mjwatchdecide',consent))
   await assert.rejects(owner.call('mjleave',{id}),e=>e.status===409)

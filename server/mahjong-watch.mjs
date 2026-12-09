@@ -74,7 +74,7 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
     }
     if (action==='mjwatchfind') {
       return {id,number:row.number,status:link?.status || 'none',target:link?.target,request:link?.request,
-        targets:r.people.flatMap(p=>p && (!link?.locked || p.id===link.target) ? [{id:p.id,name:p.name}] : [])}
+        targets:r.people.flatMap((p,seat)=>p && (!link?.locked || p.id===link.target) ? [{id:p.id,name:p.name,seat}] : [])}
     }
     if (action==='mjwatchask') {
       if (!r.people.some(p=>p && p.id===body.target)) fail('这位牌友已离桌',404)

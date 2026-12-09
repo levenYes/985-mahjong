@@ -1,7 +1,7 @@
 const api=require('../../room')
 const messages={denied:'对方婉拒了申请',revoked:'对方已收回授权',left:'已退出观战',closed:'观战已结束'}
 Page({
-  data:{targets:[],target:'',status:'',message:'',busy:false,lookupFailed:false},
+  data:{seatLabels:['一席','二席','三席','四席'],targets:[],target:'',status:'',message:'',busy:false,lookupFailed:false},
   onLoad(query) {
     this.id=query.id
     this.number=query.number

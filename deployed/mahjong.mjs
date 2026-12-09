@@ -2429,7 +2429,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
         status: link?.status || "none",
         target: link?.target,
         request: link?.request,
-        targets: r.people.flatMap((p) => p && (!link?.locked || p.id === link.target) ? [{ id: p.id, name: p.name }] : [])
+        targets: r.people.flatMap((p, seat2) => p && (!link?.locked || p.id === link.target) ? [{ id: p.id, name: p.name, seat: seat2 }] : [])
       };
     }
     if (action === "mjwatchask") {

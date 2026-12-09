@@ -1,5 +1,7 @@
 @import "../pregame/base.wxss";
 .targets {display:flex;flex-wrap:wrap;gap:7px;margin:2vh 0;}
-.pg button.target {box-sizing:border-box;max-width:100%;min-width:36%;min-height:34px;padding:4px 12px;border:1px solid #a8b5a5;border-radius:7px;background:transparent;color:#355546;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pg button.target {box-sizing:border-box;max-width:100%;min-width:36%;min-height:34px;padding:4px 12px;border:1px solid #a8b5a5;border-radius:7px;background:transparent;color:#355546;font-size:14px;display:flex;align-items:baseline;gap:5px;text-align:left;white-space:normal;}
+.target-seat {flex:none;font-weight:650;}
+.target-name {min-width:0;overflow-wrap:anywhere;word-break:break-all;}
 .pg button.target.selected {color:#fff8df;background:#285c49;border-color:#285c49;}
 .pg button.watch-action {width:100%;margin-top:3vh;}

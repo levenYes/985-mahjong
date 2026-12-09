@@ -55,9 +55,9 @@
     <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
-      <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet">{{watchPending[0].name}} 申请看你的手牌 ›</button>
+      <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet"><text class="prompt-name">{{watchPending[0].name}}</text><text>申请看你的手牌 ›</text></button>
       <view wx:if="{{drawConsent.proposal && !watchMode && !replayMode && !waiting && !sheet}}" class="draw-vote">
-        <view class="draw-vote-status"><text>{{drawConsent.requester}}申请流局</text><text>{{drawConsent.agreed}}/4 已同意</text></view>
+        <view class="draw-vote-status"><view class="vote-subject"><text class="prompt-name">{{drawConsent.requester}}</text><text>申请流局</text></view><text>{{drawConsent.agreed}}/4 已同意</text></view>
         <block wx:if="{{!drawConsent.mine}}">
           <button bindtap="voteDraw" data-proposal="{{drawConsent.proposal}}" data-decision="reject">拒绝</button>
           <button class="draw-agree" bindtap="voteDraw" data-proposal="{{drawConsent.proposal}}" data-decision="agree">同意</button>
@@ -115,7 +115,7 @@
                 <text class="ready-seat-label">{{item.seatLabel}}{{item.host?' · 房主':''}}</text>
                 <image wx:if="{{item.name}}" class="ready-photo" src="{{item.photo}}" mode="aspectFill"/>
                 <view wx:else class="ready-vacancy" aria-hidden="true">＋</view>
-                <text class="ready-name">{{item.name || '空位'}}{{item.self && !watchMode?' · 我':''}}</text>
+                <view class="waiting-identity"><text class="ready-name">{{item.name || '空位'}}</text><text wx:if="{{item.self && !watchMode}}" class="self-mark">我</text></view>
                 <text wx:if="{{item.name}}" class="ready-state {{item.ready?'prepared':''}}">{{item.ready?'已准备':'未准备'}}</text>
                 <text wx:if="{{watchCounts[item.position]}}" class="ready-observers">{{watchCounts[item.position]}}人观战</text>
               </view>
@@ -140,7 +140,7 @@
             <text wx:else>{{item.seatLabel}}</text>
             <text wx:if="{{item.host}}" class="wait-host">房主</text>
           </view>
-          <text class="wait-name">{{item.name || '空位'}}{{item.self && !watchMode?' · 我':''}}</text>
+          <view class="waiting-identity"><text class="wait-name">{{item.name || '空位'}}</text><text wx:if="{{item.self && !watchMode}}" class="self-mark">我</text></view>
           <text wx:if="{{watchCounts[item.position]}}" class="watch-count">◉ {{watchCounts[item.position]}}人观战</text>
           <text wx:if="{{item.name}}" class="wait-status {{item.ready?'is-ready':''}}">{{item.ready?'已就绪':'未就绪'}}</text>
         </view>
@@ -487,7 +487,7 @@
   <view wx:elif="{{sheet==='maReveal'}}" class="ma-stage" catchtap="noop" catchtouchmove="noop">
     <view class="ma-tray {{dealerMa.count>8?'ma-tray-wide':''}}">
       <view class="ma-caption">
-        <view class="ma-heading"><text class="ma-title">庄家开码</text><text class="ma-meta">{{dealerMa.dealerName}} · {{dealerMa.count}} 张{{dealerMa.fresh?' · 新牌':''}}</text></view>
+        <view class="ma-heading"><text class="ma-title">庄家开码</text><view class="ma-meta"><text class="ma-dealer">{{dealerMa.dealerName}}</text><text>· {{dealerMa.count}} 张{{dealerMa.fresh?' · 新牌':''}}</text></view></view>
         <button class="ma-done" bindtap="openMaResult" aria-label="收起开码，返回牌桌">收起</button>
       </view>
       <view class="ma-reveal-scroll">
@@ -507,14 +507,10 @@
     <view class="scoreboard">
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>
-        <view class="score-info">
-          <view class="score-identity">
-            <text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && multiWin?' ›':''}}</text>
-          </view>
-          <view class="score-detail"><text>{{matchFinished?'本局 '+item.roundChange:'累计 '+item.score}}</text><text wx:if="{{item.dealer && dealerMaCount}}"> · 庄买{{dealerMaCount}}码</text></view>
-          <template is="seat-progress" data="{{player:item}}"/>
-        </view>
+        <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && multiWin?' ›':''}}</text></view>
         <text class="round-change">{{matchFinished?item.score:item.roundChange}}</text>
+        <view class="score-detail"><text>{{matchFinished?'本局 '+item.roundChange:'累计 '+item.score}}</text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
+        <template is="seat-progress" data="{{player:item}}"/>
       </view>
     </view>
     <view wx:if="{{bills[billSeat]}}" class="round-bill">

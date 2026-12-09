@@ -73,6 +73,7 @@ button::after {border:0}
 .scoreNegative {color:#000}
 .giveScore { width:74rpx; display:flex; align-items:center; justify-content:center }
 .giveScore text { width:50rpx; height:50rpx; line-height:48rpx; border:2rpx solid #df715e; color:#c95340; border-radius:50%; font-size:38rpx }
+.recipient-name { max-width:100%; overflow-wrap:anywhere; word-break:break-all; text-align:center; }
 .recipient { display:flex; flex-direction:column; align-items:center; gap:17rpx; margin-bottom:40rpx; font-weight:600 }
 
 .small {font-size:21rpx}

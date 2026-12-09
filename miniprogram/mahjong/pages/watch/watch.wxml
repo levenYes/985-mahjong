@@ -6,7 +6,7 @@
     <view class="pg-card pg-surface">
       <text class="pg-label" wx:if="{{targets.length}}">选择要看的牌友</text>
       <view class="targets" wx:if="{{targets.length}}">
-        <button wx:for="{{targets}}" wx:key="id" data-id="{{item.id}}" aria-label="{{item.name}}{{target===item.id?'，已选':''}}" bindtap="choose" class="target {{target===item.id?'selected':''}}">{{item.name}}</button>
+        <button wx:for="{{targets}}" wx:key="id" data-id="{{item.id}}" aria-label="{{seatLabels[item.seat] || ''}} {{item.name}}{{target===item.id?'，已选':''}}" bindtap="choose" class="target {{target===item.id?'selected':''}}"><text wx:if="{{seatLabels[item.seat]}}" class="target-seat">{{seatLabels[item.seat]}}</text><text class="target-name">{{item.name}}</text></button>
       </view>
       <button wx:if="{{lookupFailed}}" class="watch-action pg-outline" bindtap="refresh">重新查找牌友</button>
       <text class="pg-note" wx:if="{{message}}">{{message}}</text>

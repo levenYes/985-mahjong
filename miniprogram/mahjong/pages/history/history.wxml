@@ -66,7 +66,7 @@
           </button>
           <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，已打{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
             <view class="identity"><view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{byRound?'计入':'已打'}} {{item.round}} 局</text></view><text class="sub names">同桌 {{item.others}}</text></view>
-            <view class="money"><text class="sub">{{playerName||'我'}}的得失</text><text class="amount {{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
+            <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount {{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
           </button>
           <block wx:if="{{!matchId && expandedId===item.id}}">
             <button wx:for="{{expandedRounds}}" wx:for-item="hand" wx:key="round" class="entry round-detail" bindtap="replay" data-round="{{hand.round}}">

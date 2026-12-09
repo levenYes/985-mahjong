@@ -21,7 +21,10 @@ function checkTable(g) {
   for (const bill of g.kongPayments) transfer(bill.to,bill.payers,bill.amount)
   for (const win of g.results) {
     const unit=win.result.pointsPerPayer*(win.liability?3:1)
-    assert.equal(win.result.totalIncome,unit*win.payers.length,'winner income matches actual payers')
+    const declared=win.source===null ? win.payers.filter(seat=>g.players[seat].riichi) : []
+    assert.deepEqual(win.riichiPayment?.payers || [],declared)
+    assert.equal(win.result.totalIncome,unit*win.payers.length+4*declared.length,'winner income matches actual payers')
+    transfer(win.seat,declared,4)
     transfer(win.seat,win.payers,unit)
   }
   assert.deepEqual(g.players.map(p=>p.score),ledger.map((n,i)=>n+(g.dealerMa?.delta[i]||0)),'player balances match settled bills')

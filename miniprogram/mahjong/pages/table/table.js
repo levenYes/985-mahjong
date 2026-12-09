@@ -1409,7 +1409,7 @@ Page({
     if (!g.options.some(option => option.kind === 'win')) return submit()
     const selfDraw = g.phase === 'turn'
     const tile = selfDraw ? g.drawn : g.pending?.tile
-    const source = selfDraw ? '自己摸到' : (seatPositions[g.pending.source] + (g.phase === 'rob' ? '加杠' : '打出'))
+    const source = selfDraw ? '自己摸到' : (seatPositions[g.pending.source] + (g.phase === 'rob' ? '杠牌' : '打出'))
     this.passWinSequence = (this.passWinSequence || 0) + 1
     const id = this.passWinSequence
     this.winPrompt = {id, submit, version:this.version, round:g.round, phase:g.phase, offer:g.pending?.sinceVersion}

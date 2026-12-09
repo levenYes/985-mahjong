@@ -777,7 +777,7 @@ test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生�
     const self=page.g.phase==='turn'
     assert.equal(dialog.title,self?'放弃这次自摸？':'放弃这次胡牌？')
     assert.equal(dialog.tile,self?'east':'4m')
-    assert.equal(dialog.context,self?'自己摸到 · 东':page.g.phase==='rob'?'对家加杠 · 4万':'对家打出 · 4万')
+    assert.equal(dialog.context,self?'自己摸到 · 东':page.g.phase==='rob'?'对家杠牌 · 4万':'对家打出 · 4万')
     const root=table.draw()
     const method=confirm?'submitPassWin':'closePassWin'
     assert.ok(table.find(root,'bindtap',method))

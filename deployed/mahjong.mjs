@@ -1973,8 +1973,13 @@ var require_table = __commonJS({
       g.rinshan = supplement;
       g.phase = "turn";
     }
-    function payment(to, source, amount) {
-      return { to, payers: source === null ? SEATS.filter((i) => i !== to) : [source], amount };
+    function payment(g, to, source, amount) {
+      const seats2 = source === null ? SEATS.filter((i) => i !== to) : [source];
+      const payers = seats2.filter((seat) => {
+        const { hand, melds } = g.players[seat];
+        return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0;
+      });
+      return { to, payers, amount };
     }
     function pay(g, { to, payers, amount }) {
       for (const from of payers) {
@@ -1985,7 +1990,7 @@ var require_table = __commonJS({
     var kongPoints = { openKan: 3, addedKan: 1, concealedKan: 2 };
     function bookKong(g, kind, to, source) {
       if (!g.kongPayments) return;
-      const bill = { kind, ...payment(to, source, kongPoints[kind]) };
+      const bill = { kind, ...payment(g, to, source, kongPoints[kind]) };
       g.kongPayments.push(bill);
       pay(g, bill);
     }
@@ -2099,12 +2104,8 @@ var require_table = __commonJS({
         const result = score(g, seat, tile, source, extra, wallAfterDraw, dice);
         if (!result.legal) throw Error("\u80E1\u724C\u8D44\u683C\u65E0\u6548");
         const liability = winLiability(g, p, source, result, tile);
-        const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer);
+        const bill = payment(g, seat, liability ? liability.payer : source, result.pointsPerPayer);
         if (liability) bill.liability = liability;
-        bill.payers = bill.payers.filter((from) => {
-          const { hand, melds } = g.players[from];
-          return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0;
-        });
         result.payerCount = bill.payers.length;
         const amount = bill.amount * (liability ? 3 : 1);
         result.totalIncome = amount * bill.payers.length;

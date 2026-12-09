@@ -107,3 +107,42 @@ test('抢暗杠两家国士按响应顺序各摇一次，保留抢杠加番和�
   assert.deepEqual(g.results.map(w=>w.result.qualifications.find(q=>q.code==='kokushi').fan),[17,14])
   assert.ok(g.results.every(w=>w.liability.payer===3 && w.result.bonuses.some(b=>b.code==='robbing-kan')))
 })
+
+test('点明杠后听国士：免三分、跟杠码和随后的杠爆包付', () => {
+  const g = ready()
+  g.turn = 1
+  g.players[1].hand = required.concat('4m')
+  g.players[0].hand = tiles.parseCompactTiles('444m 123567789m E')
+  g.drawn = '4m'
+  g.wall.push('east', '8m')
+  game.takeTurn(g, {kind:'discard', tile:'4m'})
+  while (g.pending) game.respond(g, game.actor(g) === 0 ? 'openKan' : 'pass')
+  assert.deepEqual(g.kongPayments[0], {kind:'openKan', to:0, payers:[], amount:3})
+  assert.deepEqual(g.players.map(p => p.score), [0,0,0,0])
+  game.takeTurn(g, {kind:'win'})
+  assert.equal(g.results[0].liability.payer, 1)
+  assert.deepEqual(g.results[0].payers, [])
+  assert.deepEqual(g.dealerMa.kongDelta, [0,0,0,0])
+  assert.deepEqual(g.players.map(p => p.score), [0,0,0,0])
+})
+
+for (const kind of ['concealedKan', 'addedKan']) {
+  test(kind + '按成杠时的国士听牌免付，普通付款家仍付一份', () => {
+    const g = ready()
+    g.players[0].melds = kind === 'addedKan' ? [{kind:'pon', tile:'4m'}] : []
+    g.players[0].hand = tiles.parseCompactTiles(kind === 'addedKan'
+      ? '4m 123567789m E' : '4444m 123567789m E')
+    g.players[2].hand = required.slice(1).concat('east')
+    g.drawn = '4m'
+    g.wall.push('east', '8m')
+    game.takeTurn(g, {kind, tile:'4m'})
+    while (g.pending) game.respond(g, 'pass')
+    const amount = kind === 'addedKan' ? 1 : 2
+    assert.deepEqual(g.kongPayments[0].payers, [3])
+    assert.deepEqual(g.players.map(p => p.score), [amount,0,0,-amount])
+    game.takeTurn(g, {kind:'win'})
+    assert.equal(g.results[0].payers.includes(1), false)
+    assert.equal(g.results[0].payers.includes(2), false)
+    assert.deepEqual(g.kongPayments[0].payers, [3])
+  })
+}

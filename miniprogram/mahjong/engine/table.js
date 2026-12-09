@@ -290,8 +290,13 @@ function draw(g, seat, supplement = false) {
   g.rinshan = supplement
   g.phase = 'turn'
 }
-function payment(to, source, amount) {
-  return { to, payers: source === null ? SEATS.filter(i => i !== to) : [source], amount }
+function payment(g, to, source, amount) {
+  const seats = source === null ? SEATS.filter(i => i !== to) : [source]
+  const payers = seats.filter(seat => {
+    const {hand, melds} = g.players[seat]
+    return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0
+  })
+  return {to, payers, amount}
 }
 
 function pay(g, { to, payers, amount }) {
@@ -305,7 +310,7 @@ const kongPoints = { openKan: 3, addedKan: 1, concealedKan: 2 }
 function bookKong(g, kind, to, source) {
   // A hand already in progress at upgrade has no record of its earlier payers.
   if (!g.kongPayments) return
-  const bill = { kind, ...payment(to, source, kongPoints[kind]) }
+  const bill = { kind, ...payment(g, to, source, kongPoints[kind]) }
   g.kongPayments.push(bill)
   pay(g, bill)
 }
@@ -428,12 +433,8 @@ function settle(g, winners, source, tile, rolls = []) {
     const result = score(g, seat, tile, source, extra, wallAfterDraw, dice)
     if (!result.legal) throw Error('胡牌资格无效')
     const liability = winLiability(g, p, source, result, tile)
-    const bill = payment(seat, liability ? liability.payer : source, result.pointsPerPayer)
+    const bill = payment(g, seat, liability ? liability.payer : source, result.pointsPerPayer)
     if (liability) bill.liability = liability
-    bill.payers = bill.payers.filter(from => {
-      const { hand, melds } = g.players[from]
-      return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0
-    })
     result.payerCount = bill.payers.length
     const amount = bill.amount * (liability ? 3 : 1)
     result.totalIncome = amount * bill.payers.length

@@ -1101,7 +1101,7 @@ Page({
       hasKongs: !!(g.kongPayments && g.kongPayments.length),
       kongBills: (g.kongPayments || []).map(({kind,to,payers,amount},key) => ({
         key, label: labels[kind], who: g.names[to],
-        paid: payers.map(seat => g.names[seat]).join('、') + (payers.length > 1 ? ' 各付 ' : ' 付 ') + amount + ' 分',
+        paid: !payers.length ? '国士听牌免付，实收 0 分' : payers.map(seat => g.names[seat]).join('、') + (payers.length > 1 ? ' 各付 ' : ' 付 ') + amount + ' 分',
       })),
       dealerMa: phase === 'ended' && g.dealerMa ? {
         fresh: g.dealerMa.fresh,

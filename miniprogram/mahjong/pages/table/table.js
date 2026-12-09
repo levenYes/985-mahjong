@@ -204,6 +204,7 @@ Page({
     minDealerMa:defaultMinDealerMa,
     round: 1,
     billSeat: 0,
+    passWinDialog: null,
     waiting: false,
     turnSeconds: null,
     autoDiscardOn: false,
@@ -364,7 +365,7 @@ Page({
     this.cancelAutoDiscard()
     this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
     this.cancelWinShow()
-    this.winPrompt = null
+    this.closePassWin()
     this.clearMeldWarnings()
     clearTimeout(this.emoteTimer)
     this.clearQuickPhrases()
@@ -629,6 +630,7 @@ Page({
   accept(room) {
     if (room.version<this.version) return
     this.version=room.version
+    if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
     this.setData({canDissolve:!!room.canDissolve})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
@@ -1383,24 +1385,36 @@ Page({
     if (sound) this.play('draw')
     else { this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
   },
-  confirmPassWin(submit, meld) {
-    if (!this.g.options.some(option => option.kind === 'win')) return submit()
-    const version = this.version
-    const offer = this.g.pending?.sinceVersion
-    const dialog = {
-      title: meld ? '放弃胡牌，'+labels[meld]+tileLabel(this.g.pending.tile)+'？' : '确定放弃胡牌吗？',
-      cancelText: '取消',
-      confirmText: meld ? '过胡并'+(meld==='pon'?'碰':'杠') : '放弃胡牌',
-      complete: result => {
-        if (this.winPrompt !== dialog) return
-        this.winPrompt = null
-        const stillOffered = offer != null && this.g?.pending?.sinceVersion === offer &&
-          this.g.options.some(option => option.kind === 'win')
-        if (result.confirm && this.active && !this.leftRoom && (this.version === version || stillOffered)) submit()
-      },
-    }
-    this.winPrompt = dialog
-    wx.showModal(dialog)
+  sameWinOffer(g) {
+    const prompt = this.winPrompt
+    if (!prompt || g?.actor !== 0 || g.round !== prompt.round || g.phase !== prompt.phase ||
+        !g.options.some(option => option.kind === 'win')) return false
+    return this.version === prompt.version ||
+      (prompt.offer != null && prompt.offer === g.pending?.sinceVersion)
+  },
+  closePassWin() {
+    if (!this.winPrompt) return
+    this.winPrompt = null
+    this.setData({passWinDialog:null})
+  },
+  submitPassWin(e) {
+    const prompt = this.winPrompt
+    if (!prompt || e.currentTarget.dataset.id !== prompt.id) return
+    const valid = this.active && !this.leftRoom && this.sameWinOffer(this.g)
+    this.closePassWin()
+    if (valid) return prompt.submit()
+  },
+  confirmPassWin(submit, confirmText = '确认过胡') {
+    const g = this.g
+    if (!g.options.some(option => option.kind === 'win')) return submit()
+    const selfDraw = g.phase === 'turn'
+    const tile = selfDraw ? g.drawn : g.pending?.tile
+    const source = selfDraw ? '自己摸到' : (seatPositions[g.pending.source] + (g.phase === 'rob' ? '加杠' : '打出'))
+    this.passWinSequence = (this.passWinSequence || 0) + 1
+    const id = this.passWinSequence
+    this.winPrompt = {id, submit, version:this.version, round:g.round, phase:g.phase, offer:g.pending?.sinceVersion}
+    this.setData({passWinDialog:{id, tile:tile || '', title:selfDraw ? '放弃这次自摸？' : '放弃这次胡牌？',
+      context:tile ? source + ' · ' + tileLabel(tile) : '', confirmText}})
   },
   pick(e) {
     const i = Number(e.currentTarget.dataset.index),
@@ -1424,7 +1438,7 @@ Page({
       return this.confirmPassWin(() => {
         this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null
         return this.send('mjturn',{kind:this.choosingRiichi?'riichi':'discard',index:i})
-      })
+      }, (this.choosingRiichi ? '立直打' : '打出') + tileLabel(t))
     } else if (g.phase === 'turn' || g.phase === 'response' || g.phase === 'rob') {
       this.inspectedIndex = i
     } else return
@@ -1443,7 +1457,7 @@ Page({
     if (!option) return
     if (this.g.meldsAfterWin?.length && (option.kind === 'pass' || this.g.meldsAfterWin.includes(option.kind))) {
       const meld = option.kind === 'pass' ? null : option.kind
-      return this.confirmPassWin(() => this.send('mjrespond',{kind:option.kind,passWin:true}), meld)
+      return this.confirmPassWin(() => this.send('mjrespond',{kind:option.kind,passWin:true}), meld ? '过胡并'+(meld==='pon'?'碰':'杠') : undefined)
     }
     if (option.kind==='pass') return this.confirmPassWin(() => this.send('mjrespond',{kind:'pass'}))
     this.highlight=-1
@@ -1454,7 +1468,7 @@ Page({
     }
     const submit = () => this.send(this.g.phase==='turn' ? 'mjturn' : 'mjrespond',
       {kind:option.kind,...(option.kind==='win' ? {manualKokushiRoll:true} : {}),...(option.tile ? {tile:option.tile} : {})})
-    if (option.kind==='concealedKan' || option.kind==='addedKan') return this.confirmPassWin(submit)
+    if (option.kind==='concealedKan' || option.kind==='addedKan') return this.confirmPassWin(submit, '过胡并'+labels[option.kind])
     return submit()
   },
   openReplay() {

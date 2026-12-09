@@ -592,4 +592,19 @@
     </scroll-view>
   </view></view>
   </block>
+  <view wx:if="{{passWinDialog}}" class="pass-win-shade" catchtap="closePassWin" catchtouchmove="noop">
+    <view class="pass-win-card" catchtap="noop">
+      <view class="pass-win-info">
+        <view wx:if="{{passWinDialog.tile}}" class="pass-win-tile"><template is="tile-face" data="{{tile:passWinDialog.tile}}"/></view>
+        <view class="pass-win-copy">
+          <text class="pass-win-title">{{passWinDialog.title}}</text>
+          <text wx:if="{{passWinDialog.context}}" class="pass-win-context">{{passWinDialog.context}}</text>
+        </view>
+      </view>
+      <view class="pass-win-actions">
+        <button bindtap="closePassWin" class="pass-win-back" hover-class="pass-win-pressed">返回选择</button>
+        <button bindtap="submitPassWin" data-id="{{passWinDialog.id}}" class="pass-win-confirm" hover-class="pass-win-pressed">{{passWinDialog.confirmText}}</button>
+      </view>
+    </view>
+  </view>
 </view>

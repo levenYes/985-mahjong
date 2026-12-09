@@ -758,31 +758,40 @@ test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生�
   const h=await localTable(t), me=h.device()
   await me.boot()
   const {room}=await me.page.call('mjsolo')
-  const prompts=[], sent=[]
-  const {page}=mounted('table',{}, {showModal:dialog=>prompts.push(dialog)})
+  const sent=[]
+  const table=mounted('table',{},{}), {page}=table
   page.onLoad({id:room.id})
   page.send=(action,body)=>sent.push([action,body.kind,body.index])
   const show=(phase,options)=>{
     page.active=false
     const g={...room.game,phase,turn:phase==='turn'?0:2,actor:0,submitted:false,
-      options:options.map(kind=>({kind})),pending:phase==='turn'?null:{source:2,tile:'4m'}}
+      drawn:phase==='turn'?'east':null,options:options.map(kind=>({kind})),pending:phase==='turn'?null:{source:2,tile:'4m'}}
     page.accept({...room,version:page.version+1,game:g})
     page.active=true
   }
   const tap=index=>({currentTarget:{dataset:{index}}})
   const action=kind=>page.action(tap(page.data.actions.findIndex(o=>o.kind===kind)))
   const answer=confirm=>{
-    assert.equal(prompts.length,1)
-    const dialog=prompts.shift()
-    assert.equal(dialog.title,'确定放弃胡牌吗？')
-    dialog.complete({confirm,cancel:!confirm})
+    const dialog=page.data.passWinDialog
+    assert.ok(dialog)
+    const self=page.g.phase==='turn'
+    assert.equal(dialog.title,self?'放弃这次自摸？':'放弃这次胡牌？')
+    assert.equal(dialog.tile,self?'east':'4m')
+    assert.equal(dialog.context,self?'自己摸到 · 东':page.g.phase==='rob'?'对家加杠 · 4万':'对家打出 · 4万')
+    const root=table.draw()
+    const method=confirm?'submitPassWin':'closePassWin'
+    assert.ok(table.find(root,'bindtap',method))
+    const event={currentTarget:{dataset:{id:dialog.id}}}
+    page[method](event)
+    page.submitPassWin(event)
+    assert.equal(page.data.passWinDialog,null)
   }
   for (const phase of ['response','rob','turn']) {
     const self=phase==='turn'
     show(phase,self?['win']:['win','pass'])
     sent.length=0
     const abandon=()=>self?page.pick(tap(1)):action('pass')
-    if(self) {page.pick(tap(1));assert.equal(prompts.length,0)}
+    if(self) {page.pick(tap(1));assert.equal(page.data.passWinDialog,null)}
     abandon();abandon()
     assert.equal(sent.length,0)
     answer(false)
@@ -808,7 +817,7 @@ test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生�
     show('turn',[kind])
     sent.length=0
     action(kind)
-    assert.equal(prompts.length,0)
+    assert.equal(page.data.passWinDialog,null)
     assert.equal(sent.length,1)
   }
   show('response',['win','pass'])
@@ -817,27 +826,29 @@ test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生�
   assert.deepEqual(Array.from(page.data.actions,o=>o.kind),['win','pon','pass'])
   sent.length=0
   action('pon')
-  assert.equal(prompts[0].confirmText,'过胡并碰')
-  prompts.shift().complete({cancel:true})
+  assert.equal(page.data.passWinDialog.confirmText,'过胡并碰')
+  answer(false)
   assert.deepEqual(sent,[])
   action('pon')
-  prompts.shift().complete({confirm:true})
+  answer(true)
   assert.deepEqual(sent,[['mjrespond','pon',undefined]])
   show('response',['pon','pass'])
   action('pon')
-  assert.equal(prompts.length,0)
+  assert.equal(page.data.passWinDialog,null)
   action('pass')
-  assert.equal(prompts.length,0)
+  assert.equal(page.data.passWinDialog,null)
   assert.equal(sent.at(-1)[1],'pass')
   show('turn',[])
   page.pick(tap(2));page.pick(tap(2))
-  assert.equal(prompts.length,0)
+  assert.equal(page.data.passWinDialog,null)
   assert.deepEqual(sent.at(-1),['mjturn','discard',2])
   show('response',['win','pass'])
   action('pass')
+  const stale=page.data.passWinDialog.id
   show('turn',[])
   sent.length=0
-  answer(true)
+  assert.equal(page.data.passWinDialog,null)
+  page.submitPassWin({currentTarget:{dataset:{id:stale}}})
   assert.equal(sent.length,0)
 })
 

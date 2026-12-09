@@ -9,7 +9,7 @@ globalThis.Page = page=>{definition=page}
 require('../miniprogram/mahjong/pages/table/table')
 delete globalThis.Page
 const hand=parseCompactTiles('222234456p 23456s'), received=['2p','2p','4p']
-test('换入实牌展示两秒，落手金圈三秒，返回牌桌从剩余时间继续', t=>{
+test('换入实牌展示一秒，落手金圈三秒，返回牌桌从剩余时间继续', t=>{
   t.mock.timers.enable({apis:['setTimeout','Date']})
   const page={...definition,g:{received,dice:[1,2]},render(){},data:{},setData(patch){Object.assign(this.data,patch)}}
   const clock=require('../miniprogram/mahjong/exchange-clock')
@@ -21,7 +21,7 @@ test('换入实牌展示两秒，落手金圈三秒，返回牌桌从剩余时�
   t.mock.timers.tick(clock.flipEnd-clock.flightEnd)
   assert.equal(page.data.motionStage,'hold')
   assert.deepEqual(page.data.exchangeFaces.map(c=>c.tile),received)
-  t.mock.timers.tick(1999)
+  t.mock.timers.tick(999)
   assert.equal(page.data.exchangeFaces.length,3)
   t.mock.timers.tick(1)
   assert.equal(page.data.exchangeFaces,null)

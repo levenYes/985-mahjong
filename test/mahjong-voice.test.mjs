@@ -37,14 +37,16 @@ test('语音排队时保留出声者，切成静音后忽略迟到的回调',t=>
   assert.equal(tracks.length,1)
   tracks[0].ended()
   assert.match(tracks[0].src,/serena\/3m\.mp3$/)
-  assert.match(tracks[1].src,/serena\/riichi\.mp3$/)
+  assert.match(tracks[1].src,/dylan\/3m\.mp3$/)
   tracks[1].ended()
-  assert.match(tracks[2].src,/dylan\/pon\.mp3$/)
+  assert.match(tracks[2].src,/serena\/riichi\.mp3$/)
+  tracks[2].ended()
+  assert.match(tracks[3].src,/dylan\/pon\.mp3$/)
   p.play('pon',1)
   p.stopVoice()
-  tracks[2].ended()
-  assert.equal(tracks.length,3)
-  assert.equal(p.nextVoice,null)
+  tracks[3].ended()
+  assert.equal(tracks.length,4)
+  assert.deepEqual(p.voiceQueue,[])
 })
 
 test('先落胡牌，再随每段音频的实际播放显示对应牌型，结算刷新或迟到回调不会抢播',t=>{
@@ -353,4 +355,60 @@ test('回放按当时的座位音色报牌，旧帧沿用原有默认音色',asy
   assert.equal(speaker(frames.at(-1),0),'dylan')
   assert.equal(speaker({...frames.at(-1),viewSeat:1},3),'dylan')
   assert.equal(speaker({viewSeat:1},3),'serena')
+})
+
+test('跨两次出牌按事件号补报，重发、切后台和过期事件不会补播', async t => {
+  const {localTable} = await import('./local-room.mjs')
+  const {mounted} = await import('./wechat-page.mjs')
+  const engine = require('../miniprogram/mahjong/engine/table')
+  let seed = 985
+  t.mock.method(Math,'random',() => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 2**32))
+  const table = await localTable(t)
+  const me = table.device()
+  await me.boot()
+  const call = (op, body) => me.page.call(op, body)
+  const {room:opening} = await call('mjsolo', {})
+  const id = opening.id, indices = [], hand = opening.game.players[0].hand
+  for (const tile of engine.suggestExchange(hand))
+    indices.push(hand.findIndex((v,i) => v === tile && !indices.includes(i)))
+  const {room:baseline} = await call('mjexchange', {id, indices, round:1})
+  const {page:p} = mounted('table', {}, {getStorageSync:()=>''})
+  const calls = []
+  Object.assign(p, {active:true, feedbackRound:1, picks:[], syncTurnClock(){}, exchangeFeedback(){}, animateDiscard(){},
+    play:(voice,seat) => calls.push([voice,seat])})
+  p.accept(baseline)
+  const cursor = p.voiceCursor()
+  const events = []
+  let room = baseline
+  table.advance(6000)
+  for (let i=0; i<15 && events.length<2; i++) {
+    const g = room.game
+    if (g.phase === 'turn' && g.actor === 0)
+      room = (await call('mjturn',{id, round:1, version:room.version, kind:'discard', index:g.players[0].hand.length-1})).room
+    else if (g.phase === 'response' && g.options.length)
+      room = (await call('mjrespond',{id, round:1, version:room.version, kind:'pass'})).room
+    else {
+      table.advance(600)
+      room = (await call('mjstate',{id})).room
+    }
+    if (room.game.eventNumber !== g.eventNumber && room.game.event.voice)
+      events.push([room.game.event.voice, room.game.event.seat])
+  }
+  assert.equal(events.length,2)
+  await table.restart()
+  const read = async extra => (await call('mjcurrent',{id,...extra})).room
+  const latest = await read(cursor)
+  assert.deepEqual(latest.missedVoices.map(e => [e.voice,e.seat]),events.slice(0,-1))
+  p.accept(latest)
+  p.accept(latest)
+  assert.deepEqual(calls,events)
+  p.needRiichiBaseline = true
+  p.g = baseline.game
+  assert.deepEqual({...p.voiceCursor()},{})
+  p.accept(latest)
+  assert.deepEqual(calls,events)
+  assert.equal((await read({...cursor,round:2})).missedVoices,undefined)
+  table.advance(4000)
+  assert.deepEqual((await read(cursor)).missedVoices,[])
+  clearTimeout(p.flashTimer)
 })

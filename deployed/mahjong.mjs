@@ -2558,6 +2558,7 @@ function responseHistory(db) {
 
 // server/mahjong.mjs
 var seats = [0, 1, 2, 3];
+var voiceCatchUpMs = 4e3;
 var botDelay = 600;
 var kokushiRevealMs = 5e3;
 var allReady = (people) => people.every((person) => !person || person.ready === true);
@@ -2587,7 +2588,20 @@ function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
 function step(room, now, apply, seat, index) {
   const g = room.game, hands = g.players.map((p) => p.hand), event = g.event;
   apply();
-  if (event !== g.event) room.eventNumber++;
+  if (event !== g.event) {
+    room.eventNumber++;
+    if (g.event.voice && g.event.voice !== "win") {
+      const recent = (room.voiceEvents || []).filter((e) => now - e.at < voiceCatchUpMs);
+      recent.push({
+        number: room.eventNumber,
+        at: now,
+        seat: g.event.seat,
+        voice: g.event.voice,
+        riichi: g.event.text === "\u7ACB\u76F4"
+      });
+      room.voiceEvents = recent;
+    }
+  }
   room.marks = g.players.map((p, i) => moveMarks(
     hands[i],
     room.marks[i],
@@ -2596,6 +2610,10 @@ function step(room, now, apply, seat, index) {
     i === seat ? index : void 0
   ));
   room.due = now + (g.phase === "kokushiRoll" && import_table2.default.actor(g) === null ? kokushiRevealMs : botDelay);
+}
+function missedVoices(room, body, self, now) {
+  if (!Number.isSafeInteger(body.voiceAfter) || body.round !== room.game?.round || room.game?.phase === "ended" || body.voiceAfter + 1 >= room.eventNumber) return;
+  return (room.voiceEvents || []).filter((e) => e.number > body.voiceAfter && e.number < room.eventNumber && now - e.at < voiceCatchUpMs).map((e) => ({ number: e.number, seat: (e.seat + 4 - self) % 4, voice: e.voice, riichi: e.riichi }));
 }
 function finishExchange(room, now) {
   const g = room.game;
@@ -2623,6 +2641,7 @@ function startRound(room) {
   room.pickIndices = seats.map(() => null);
   room.picks = seats.map(() => null);
   room.marks = seats.map(() => []);
+  room.voiceEvents = [];
   room.eventNumber = 0;
   room.exchangedAt = null;
 }
@@ -3154,6 +3173,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes, emoteCooldownMs:cooldown, drawConsent: body.drawConsent ? drawConsent(r, self) : void 0 };
     return { emotes, emoteCooldownMs:cooldown, room: {
+      missedVoices: missedVoices(r, body, self, now),
       watchInfo,
       drawConsent: drawConsent(r, self),
       id,

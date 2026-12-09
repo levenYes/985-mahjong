@@ -400,6 +400,11 @@ Page({
     clearTimeout(this.timer)
     if (!this.replayRound && this.active && !this.leftRoom) this.timer = setTimeout(()=>this.refresh(),this.watchMode && this.watchCatchUp ? 180 : 700)
   },
+  voiceCursor() {
+    if (this.active && this.data.sound && !this.needRiichiBaseline && this.g)
+      return {round:this.g.round, voiceAfter:this.g.eventNumber}
+    return {}
+  },
   async refresh() {
     if (!this.active || this.leftRoom || this.reading || this.sending) return
     this.reading = true
@@ -407,7 +412,7 @@ Page({
       if (this.watchMode) return await this.readWatch()
       const version=this.needsSnapshot ? 0 : this.version
       const sendCount=this.emoteSendCount
-      const result = await api.call('mjstate',{id:this.id,version,drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
+      const result = await api.call('mjstate',{id:this.id,version,...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom) return
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
       if (this.active) {
@@ -605,7 +610,7 @@ Page({
     this.sending=true
     if (this.data.waiting) this.setData({roomBusy:true})
     try {
-      const result=await api.call(action,{...body,id:this.id,version:this.version,round:this.g && this.g.round})
+      const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round})
       if (this.active) {
         if (result.room) this.accept(result.room)
         else {
@@ -703,6 +708,17 @@ Page({
       this.playDice(0)
     this.syncTurnClock(room.turnRemainingMs)
     const baseline = this.needRiichiBaseline ? null : previous
+    const spokenRiichi = new Set()
+    if (this.active && this.data.sound && baseline && baseline.round === g.round && g.phase !== 'ended') {
+      for (const e of room.missedVoices || []) {
+        if (e.number <= baseline.eventNumber || e.number >= g.eventNumber) continue
+        if (e.riichi) {
+          this.play('riichi', e.seat)
+          spokenRiichi.add(e.seat)
+        }
+        this.play(e.voice, e.seat)
+      }
+    }
     if (this.active && !this.watchMode) {
       const notices = newMeldWarnings(baseline, g)
       if (notices.length) {
@@ -710,7 +726,10 @@ Page({
         if (!this.meldTimer) this.showNextMeldWarning()
       }
     }
-    this.announceRiichi(baseline, g)
+    this.announceRiichi(baseline, g, spokenRiichi)
+    const playCurrentVoice = this.active && this.data.sound && baseline && baseline.round === g.round &&
+      baseline.eventNumber !== g.eventNumber && g.event?.voice && g.event.voice !== 'win'
+    if (playCurrentVoice) this.play(g.event.voice, g.event.seat)
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyCount:room.nextReadyCount ?? 0,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
@@ -793,7 +812,7 @@ Page({
     this.meldQueue = []
     if (this.data.meldNotice) this.setData({meldNotice:null})
   },
-  announceRiichi(previous, g) {
+  announceRiichi(previous, g, spokenRiichi) {
     if (!previous || previous.round !== g.round || g.phase === 'ended') return
     const names = []
     let lastSeat
@@ -801,7 +820,7 @@ Page({
       if (!player.riichi || previous.players[seat].riichi) return
       lastSeat = seat
       names.push(g.names[seat])
-      if (this.data.sound) this.play('riichi', seat)
+      if (this.data.sound && !spokenRiichi?.has(seat)) this.play('riichi', seat)
     })
     if (!names.length) return
     const callers = [this.data.riichiNotice, ...names].filter(Boolean)
@@ -1233,8 +1252,6 @@ Page({
       if (perform && this.active && this.data.sheet==='winReveal' && this.g.round===g.round) this.playWin(summary)
     })
     if (!perform && output.sheet==='winReveal') this.scheduleMaReveal()
-    if (newEvent && g.event.voice && g.event.voice!=='win' && this.data.sound)
-      this.play(g.event.voice, g.event.seat)
     this.lastEvent = g.eventNumber
   },
   animateDiscard(g) {
@@ -1291,11 +1308,8 @@ Page({
   },
   playClip(clip) {
     if (this.audio) {
-      // Keep the end of the current call audible. After a burst, report the latest play.
-      if (clip.endsWith('/riichi.mp3') || clip.startsWith('/assets/meld-warnings/')) {
-        if (!this.queuedAnnouncements) this.queuedAnnouncements = []
-        this.queuedAnnouncements.push(clip)
-      } else this.nextVoice = clip
+      if (!this.voiceQueue) this.voiceQueue = []
+      this.voiceQueue.push(clip)
       return
     }
     const audio = wx.createInnerAudioContext()
@@ -1303,9 +1317,7 @@ Page({
     this.audio = audio
     const finished = () => {
       if (this.audio !== audio) return
-      const announcement = this.queuedAnnouncements && this.queuedAnnouncements.shift()
-      const next = announcement || this.nextVoice
-      if (!announcement) this.nextVoice = null
+      const next = this.voiceQueue?.shift()
       this.audio = null
       audio.destroy()
       if (next && this.active && this.data.sound) this.playClip(next)
@@ -1319,8 +1331,7 @@ Page({
   stopVoice() {
     const audio = this.audio
     this.audio = null
-    this.nextVoice = null
-    this.queuedAnnouncements = []
+    this.voiceQueue = []
     if (audio) audio.destroy()
   },
   stopMusic() {

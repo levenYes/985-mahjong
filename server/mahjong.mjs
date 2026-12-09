@@ -9,6 +9,7 @@ import match from '../miniprogram/mahjong/match.js'
 import {responseHistory} from './mahjong-responses.mjs'
 
 const seats = [0, 1, 2, 3]
+const voiceCatchUpMs = 4000
 const botDelay = 600
 const kokushiRevealMs = 5000
 const allReady = people => people.every(person => !person || person.ready === true)
@@ -37,10 +38,25 @@ export function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
 function step(room, now, apply, seat, index) {
   const g = room.game, hands = g.players.map(p => p.hand), event = g.event
   apply()
-  if (event !== g.event) room.eventNumber++
+  if (event !== g.event) {
+    room.eventNumber++
+    if (g.event.voice && g.event.voice !== 'win') {
+      const recent = (room.voiceEvents || []).filter(e => now - e.at < voiceCatchUpMs)
+      recent.push({number:room.eventNumber, at:now, seat:g.event.seat, voice:g.event.voice,
+        riichi:g.event.text === '立直'})
+      room.voiceEvents = recent
+    }
+  }
   room.marks = g.players.map((p, i) => moveMarks(hands[i], room.marks[i], p.hand,
     g.phase === 'turn' && g.turn === i && !!g.drawn, i === seat ? index : undefined))
   room.due = now + (g.phase === 'kokushiRoll' && game.actor(g) === null ? kokushiRevealMs : botDelay)
+}
+function missedVoices(room, body, self, now) {
+  if (!Number.isSafeInteger(body.voiceAfter) || body.round !== room.game?.round ||
+      room.game?.phase === 'ended' || body.voiceAfter + 1 >= room.eventNumber) return
+  return (room.voiceEvents || [])
+    .filter(e => e.number > body.voiceAfter && e.number < room.eventNumber && now - e.at < voiceCatchUpMs)
+    .map(e => ({number:e.number, seat:(e.seat + 4 - self) % 4, voice:e.voice, riichi:e.riichi}))
 }
 function finishExchange(room, now) {
   const g = room.game
@@ -68,6 +84,7 @@ function startRound(room) {
   room.pickIndices = seats.map(()=>null)
   room.picks = seats.map(()=>null)
   room.marks = seats.map(()=>[])
+  room.voiceEvents = []
   room.eventNumber = 0
   room.exchangedAt = null
 }
@@ -564,7 +581,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,emoteCooldownMs:cooldown,room:{missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {

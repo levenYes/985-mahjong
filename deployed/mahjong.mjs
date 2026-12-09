@@ -2502,7 +2502,8 @@ var import_table = __toESM(require_table(), 1);
 function optionsBySeat(entries, includePass) {
   return [0, 1, 2, 3].map((seat) => {
     const entry = entries.find((item) => item.seat === seat);
-    return entry && includePass ? [...entry.options, "pass"] : entry?.options || [];
+    if (!entry) return [];
+    return includePass ? [...entry.options, ...entry.meldsAfterWin || [], "pass"] : entry.options;
   });
 }
 function resolution(g, pending, agreedDraw) {

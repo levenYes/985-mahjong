@@ -6,6 +6,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {localTable} from './local-room.mjs'
+import {responseHistory} from '../server/mahjong-responses.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
 import tiles from '../miniprogram/mahjong/engine/tiles.js'
 
@@ -115,6 +116,28 @@ for (const choices of cases) for (const [first, second] of [[2,3],[3,2]]) {
 
   })
 }
+
+test('牌谱记全胡牌时可选的碰杠，且只列当前可响应的座位', t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const history=responseHistory(db)
+  const g=game.newRound()
+  const room={game:g,people:[true,true,true,true]}
+  const row={id:'offers',number:'01',version:1}
+  const before={round:g.round,turn:0,discards:g.discards,pending:null}
+  g.phase='response'
+  g.pending={source:0,tile:'1s',kind:'discard',answers:[],seats:[
+    {seat:1,options:['win','pon','openKan'],fan:6},{seat:2,options:['win'],fan:6}]}
+  history.record(row,room,1,before,null,'mjturn')
+  const read=version=>JSON.parse(db.prepare('SELECT detail FROM mahjong_responses WHERE version=?').get(version).detail)
+  assert.deepEqual(read(1).offers,[[],['win','pon','openKan','pass'],['win','pass'],[]])
+  assert.deepEqual(read(1).candidates[1],['win','pon','openKan'])
+  before.pending=g.pending
+  game.respond(g,'pon',1,true)
+  history.record({...row,version:2},room,2,before,1,'mjrespond')
+  assert.deepEqual(read(2).decision,{seat:1,kind:'pon',by:'human'})
+  assert.deepEqual(read(2).offers,[[],[],['win','pass'],[]])
+})
 
 test('同一人过胡仍能碰；只有再过碰才记过碰',()=>{
   const g=game.newRound()

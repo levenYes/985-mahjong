@@ -118,7 +118,7 @@ class WinPresentation {
     audio.onEnded(()=>finish(false))
     audio.onError(()=>finish(true))
     audio.volume=page.data.effectsVolume/100
-    audio.src='/assets/win-voice/'+page.speakerAt(seat)+'/'+code+'.mp3'
+    audio.src='/table-audio/win-voice/'+page.speakerAt(seat)+'/'+code+'.mp3'
     this.cueTimer=setTimeout(()=>finish(true),6500)
     audio.play()
   }

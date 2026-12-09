@@ -68,4 +68,26 @@ function roundBills(game) {
       peers:peers.join(' · ')}
   })
 }
-module.exports = {roundBills, winPaymentLabel}
+function fourthSetNotes(game, tileLabel) {
+  if (game.phase !== 'ended') return []
+  return game.players.flatMap((player,seat) => {
+    const review = player.fourthSetReview
+    if (!review) return []
+    const win = game.results.find(result => result.seat === seat)
+    const meld = player.melds[3]
+    const intro = game.names[review.source]+'供'+tileLabel(meld.tile)+'，'+game.names[seat]+'成第四副。'
+    let reason
+    if (!review.waits.length) reason = '成副时没有达到六番的听口。'
+    else if (!win || win.source !== null) reason = '本局未由'+game.names[seat]+'自摸，第四副包付未触发。'
+    else {
+      const final = '最终自摸'+tileLabel(win.tile)+'，共'+win.result.totalFan+'番。'
+      if (win.liability && win.liability.reason !== 'fourthSet') reason = final+'优先按'+liabilityNames[win.liability.reason]+'结算。'
+      else if (!review.waits.includes(win.tile)) reason = final+'这张牌在成副时未达六番，第四副包付未触发。'
+      else if (win.result.totalFan < 6) reason = final+'这张牌成副时达标，最终自摸未满六番。'
+      else if (win.liability?.reason === 'fourthSet') reason = final+'这张牌成副时已达六番，'+winPaymentLabel(win,game.names)+'。'
+      else reason = final+'本局记录为'+winPaymentLabel(win,game.names)+'。'
+    }
+    return [{seat,text:intro+reason}]
+  })
+}
+module.exports = {roundBills, winPaymentLabel, fourthSetNotes}

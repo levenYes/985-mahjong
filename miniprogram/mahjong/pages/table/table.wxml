@@ -106,6 +106,7 @@
             <view class="ready-info">
               <text class="ready-label">房间号</text>
               <button class="ready-number" bindtap="copyRoom" aria-label="复制房间号 {{number}}"><text>{{number}}</text><text class="ready-copy">复制</text></button>
+              <button wx:if="{{!watchMode && emptySeats}}" class="seat-invite" open-type="share" data-invite="seat">邀请入座</button>
               <text class="ready-note">{{4-emptySeats}} / 4 人入座</text>
             </view>
             <view class="ready-seats">
@@ -513,6 +514,9 @@
       <text wx:if="{{bills[billSeat].peers}}" class="bill-peers">{{bills[billSeat].peers}}</text>
     </view>
     <scroll-view scroll-y scroll-into-view="{{winnerAnchor}}" class="result-scroll">
+      <view class="winner" wx:for="{{fourthNotes}}" wx:key="seat"><text>{{item.text}}</text>
+        <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
+      </view>
       <view wx:if="{{drawnRound}}" class="draw-result"><text>流局</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished?'':'原庄连庄。'}}</text></view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">

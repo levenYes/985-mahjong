@@ -1026,7 +1026,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(a.page.data.quickBubble.seat,1)
   assert.equal(a.page.data.quickBubble.label,'这牌那么好？我写的代码都不知道')
   assert.ok(a.find(a.draw(),'class','quick-bubble quick-seat-1'))
-  assert.equal(a.played.at(-1),'/assets/quick-voice/dylan/mystery-code.mp3')
+  assert.equal(a.played.at(-1),'/table-audio/quick-voice/dylan/mystery-code.mp3')
   for (const [kind,label] of [['inspect','我要验牌'],['all-clear','牌没有问题'],['shine-shoes','给我擦皮鞋']]) {
     await advanceCooldown()
     await b.use('openEmotes',{match:{'data-seat':0}})
@@ -1039,7 +1039,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     }
     assert.equal(a.page.data.quickBubble.label,label)
     assert.equal(a.page.data.quickBubble.seat,1)
-    assert.equal(a.played.at(-1),'/assets/quick-voice/movie/'+kind+'.mp3')
+    assert.equal(a.played.at(-1),'/table-audio/quick-voice/movie/'+kind+'.mp3')
   }
   for (const [kind,decoration] of [['angry','anger-steam'],['speechless','quiet-dots']]) {
     await advanceCooldown()

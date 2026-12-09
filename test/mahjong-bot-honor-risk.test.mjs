@@ -66,3 +66,11 @@ test('有高价值活听时仍能打白板立直', () => {
   const g = setup([['red'],['green']], '123678m 123p 23s EE P')
   assert.deepEqual(bot.chooseAction(g,0,game.turnOptions(g),false),{kind:'riichi',tile:'white'})
 })
+
+test('三副万子面前，西风可供第四副包付，八条可以安全拆出',()=>{
+  const g=setup([['2m'],['3m'],['4m']],'168m 77p 1112468s W F')
+  g.indicators=['9s']
+  // The decision only depends on public opponents and the acting player's hand.
+  for (const p of g.players.slice(1)) Object.defineProperty(p,'hand',{get(){throw Error('读取对手手牌')}})
+  assert.deepEqual(bot.chooseAction(g,0,[],false),{kind:'discard',tile:'8s'})
+})

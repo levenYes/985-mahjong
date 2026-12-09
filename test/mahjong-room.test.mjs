@@ -326,3 +326,16 @@ test('牌桌和大厅的成员轮询保持房间在线，停止轮询后照常�
   h.advance(61*60_000)
   assert.equal((await call('mjcurrent',{})).room,null)
 })
+
+test('分享邀请可先看空位再入座，两位房号复用时旧邀请失效',async t=>{
+  const h=await localTable(t), host=h.device(), guest=h.device()
+  await Promise.all([host.boot(),guest.boot()])
+  const {room}=await host.page.call('mjcreate',{roundLimit:8})
+  const info=await guest.page.call('mjseatpreview',{id:room.id})
+  assert.equal(info.emptySeats,3)
+  assert.equal(info.member,false)
+  assert.equal((await guest.page.call('mjcurrent')).room,null)
+  await assert.rejects(guest.page.call('mjjoin',{number:room.number,id:'expired-room'}),/邀请对应的房间已结束/)
+  assert.equal((await guest.page.call('mjjoin',{id:room.id,number:info.number})).room.id,room.id)
+  assert.equal((await guest.page.call('mjseatpreview',{id:room.id})).member,true)
+})

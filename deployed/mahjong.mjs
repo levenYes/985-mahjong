@@ -41,9 +41,9 @@ var require_emotes = __commonJS({
       { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" }
     ];
     var quickPhrases = [
-      { kind: "inspect", label: "\u6211\u8981\u9A8C\u724C", recording: "/assets/quick-voice/movie/inspect.mp3" },
-      { kind: "all-clear", label: "\u724C\u6CA1\u6709\u95EE\u9898", recording: "/assets/quick-voice/movie/all-clear.mp3" },
-      { kind: "shine-shoes", label: "\u7ED9\u6211\u64E6\u76AE\u978B", recording: "/assets/quick-voice/movie/shine-shoes.mp3" },
+      { kind: "inspect", label: "\u6211\u8981\u9A8C\u724C", recording: "/table-audio/quick-voice/movie/inspect.mp3" },
+      { kind: "all-clear", label: "\u724C\u6CA1\u6709\u95EE\u9898", recording: "/table-audio/quick-voice/movie/all-clear.mp3" },
+      { kind: "shine-shoes", label: "\u7ED9\u6211\u64E6\u76AE\u978B", recording: "/table-audio/quick-voice/movie/shine-shoes.mp3" },
       { kind: "bad-swap", label: "\u6362\u7684\u5565\u724C\u554A\uFF0C\u6CA1\u6362\u5BF9\u8FC7\u4E00\u6B21" },
       { kind: "bad-draw", label: "\u724C\u6765\u7684\u6709\u95EE\u9898\uFF0C\u6211\u6253\u7684\u6CA1\u95EE\u9898" },
       { kind: "godfather", label: "\u4E49\u7236\u5728\u4E0A\uFF0C\u53D7\u6211\u4E00\u62DC" },
@@ -1223,6 +1223,7 @@ var require_call_rules = __commonJS({
 var require_bot_defense = __commonJS({
   "miniprogram/mahjong/engine/bot-defense.js"(exports, module) {
     var { TILE_IDS, tileIndex } = require_tiles();
+    var { qualifiedFourthSetWaits } = require_scoring();
     var { opponentView, tileShape, ronChance } = require_risk_features();
     var { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require_call_rules();
     function addHonorCosts(costs, player, exposed, remaining, wallSize) {
@@ -1244,6 +1245,19 @@ var require_bot_defense = __commonJS({
         }
       }
     }
+    function fourthSetCost(melds, tile, remaining, wallSize, indicators) {
+      const copies = remaining[tileIndex(tile)];
+      if (copies < 2 || wallSize < minWallForKan) return 0;
+      let cost = 0;
+      for (const kind of ["pon", "openKan"]) {
+        if (kind === "pon" ? wallSize < minWallForRiichiOrPon : copies < 3) continue;
+        const waits = qualifiedFourthSetWaits([...melds, { kind, tile }], indicators);
+        const live = waits.reduce((n, wait) => n + remaining[tileIndex(wait)], 0);
+        const callWeight = kind === "pon" ? copies * (copies - 1) / 6 : 0.25;
+        cost = Math.max(cost, 2 * callWeight * Math.min(1, live / 12) * Math.min(1, wallSize / 24));
+      }
+      return cost;
+    }
     function discardDanger(g, seat, seen, dora) {
       const remaining = seen.map((n) => Math.max(0, 4 - n));
       const shapeRisk = TILE_IDS.map((_, i) => {
@@ -1261,6 +1275,7 @@ var require_bot_defense = __commonJS({
       const held = [...new Set(g.players[seat].hand)].map(tileIndex);
       const shapes = held.map((i) => tileShape(i, seen));
       const honorCosts = Array(34).fill(0);
+      const fourthCosts = Array(34).fill(0);
       const forecast = Array(34).fill(0);
       const costs = Array(34).fill(0);
       let pressure = 0;
@@ -1271,6 +1286,9 @@ var require_bot_defense = __commonJS({
         const sets = p.melds.length;
         const exposed = p.melds.filter((m) => m.kind !== "concealedKan");
         addHonorCosts(honorCosts, p, exposed, remaining, g.wall.length);
+        if (!p.riichi && sets === 3 && exposed.length === 3) {
+          for (const i of held) fourthCosts[i] += fourthSetCost(exposed, TILE_IDS[i], remaining, g.wall.length, g.indicators);
+        }
         const suits = /* @__PURE__ */ new Set();
         let publicDora = 0;
         for (const m of exposed) {
@@ -1310,7 +1328,7 @@ var require_bot_defense = __commonJS({
           costs[i] = 0.15 * costs[i] + 0.85 * declaredCosts[i] + 4 * forecast[i];
         }
       }
-      return { costs, pressure, forecast, honorCosts };
+      return { costs, pressure, forecast, honorCosts, fourthCosts };
     }
     module.exports = { discardDanger };
   }
@@ -1652,7 +1670,7 @@ var require_bot = __commonJS({
         let risk = 0;
         if (plan.kind === "discard" || plan.kind === "riichi" || plan.kind === "pon") {
           const i = tileIndex(plan.cut || plan.tile);
-          risk = danger.costs[i] + danger.honorCosts[i] + safetyPremium * danger.forecast[i];
+          risk = danger.costs[i] + Math.max(danger.honorCosts[i], danger.fourthCosts[i]) + safetyPremium * danger.forecast[i];
         }
         if (plan.kind === "addedKan") {
           const i = tileIndex(plan.tile);
@@ -2224,6 +2242,7 @@ var require_table = __commonJS({
           g.rinshan = false;
           g.drawn = null;
           if (fourthSet) {
+            p.fourthSetSource = source;
             p.fourthSetWaits = qualifiedFourthSetWaits(p.melds, g.indicators);
             if (p.fourthSetWaits.length) p.fourthSetPayer = source;
           }
@@ -2460,6 +2479,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
 var import_table2 = __toESM(require_table(), 1);
+var import_scoring = __toESM(require_scoring(), 1);
 var import_match = __toESM(require_match(), 1);
 import { randomUUID as randomUUID2 } from "node:crypto";
 
@@ -2666,6 +2686,7 @@ function board(room, self, recording = false) {
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
+        ...g.phase === "ended" && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer) ? { fourthSetReview: { source: rel(p.fourthSetSource ?? p.fourthSetPayer), waits: p.fourthSetWaits } } : {},
         ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
         ...p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
         ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
@@ -2699,6 +2720,13 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     const frame = frames[index], before = frames[index - 1];
     const event = frame.event, seat = event.seat;
     const caller = frame.players[seat], previous = before.players[seat];
+    const settled = frames.at(-1)?.players[seat];
+    if (caller?.fourthSetByWait && settled && !settled.fourthSetReview && previous?.melds.length === 3 && caller.melds.length === 4) {
+      const meld = caller.melds[3], discard = before.event;
+      if (["pon", "openKan"].includes(meld.kind) && discard.tile === meld.tile && discard.voice === meld.tile && discard.seat !== seat && event.tile === meld.tile && event.voice === (meld.kind === "pon" ? "pon" : "kong")) {
+        settled.fourthSetReview = { source: discard.seat, waits: import_scoring.default.qualifiedFourthSetWaits(caller.melds, before.indicators) };
+      }
+    }
     if (caller?.melds.length === 4 && caller.fourthSetPayer === void 0) {
       const meld = caller.melds[3];
       const discard = before.event;
@@ -2864,6 +2892,23 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       return { frames };
     }
     const mine = one("SELECT room FROM mahjong_members WHERE person=?", me.id)?.room;
+    if (action === "mjseatpreview") {
+      const row2 = typeof body.id === "string" && one("SELECT number,data FROM mahjong_rooms WHERE id=?", body.id);
+      if (!row2) fail("\u8FD9\u5F20\u9080\u8BF7\u5BF9\u5E94\u7684\u623F\u95F4\u5DF2\u7ED3\u675F", 404);
+      const room = JSON.parse(row2.data), member = mine === body.id;
+      const emptySeats = room.people.filter((person) => !person).length;
+      if (!member && room.game) fail("\u8FD9\u684C\u5DF2\u7ECF\u5F00\u5C40", 409);
+      if (!member && !emptySeats) fail("\u623F\u95F4\u5DF2\u6EE1", 409);
+      if (!member && mine) fail("\u8BF7\u5148\u9000\u51FA\u5F53\u524D\u9EBB\u5C06\u623F\u95F4", 409);
+      return {
+        number: row2.number,
+        host: seatName(room, room.host),
+        emptySeats,
+        member,
+        roundLimit: room.roundLimit,
+        minDealerMa: room.minDealerMa ?? import_match.default.legacyMinDealerMa
+      };
+    }
     let id = body.id, changed = false;
     const solo = action === "mjsolo";
     const creating = action === "mjcreate" || solo;
@@ -2887,6 +2932,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     } else if (action === "mjjoin") {
       if (typeof body.number !== "string" || !/^[1-9]\d$/.test(body.number)) fail("\u8BF7\u8F93\u5165\u4E24\u4F4D\u623F\u95F4\u53F7");
       id = one("SELECT id FROM mahjong_rooms WHERE number=?", body.number)?.id;
+      if (body.id !== void 0 && id !== body.id) fail("\u8FD9\u5F20\u9080\u8BF7\u5BF9\u5E94\u7684\u623F\u95F4\u5DF2\u7ED3\u675F", 404);
       if (!id) fail("\u6CA1\u6709\u627E\u5230\u8FD9\u4E2A\u9EBB\u5C06\u623F\u95F4", 404);
       if (mine && mine !== id) fail("\u8BF7\u5148\u9000\u51FA\u5F53\u524D\u9EBB\u5C06\u623F\u95F4", 409);
     } else if (action !== "mjcurrent" && !creating && (!mine || id !== mine)) {

@@ -19,6 +19,21 @@
         "pages/history/history",
         "pages/table/table"
       ]
+    },
+    {
+      "root": "table-audio",
+      "name": "tableAudio",
+      "pages": [
+        "invite/invite"
+      ]
     }
-  ]
+  ],
+  "preloadRule": {
+    "mahjong/pages/lobby/lobby": {
+      "network": "all",
+      "packages": [
+        "tableAudio"
+      ]
+    }
+  }
 }

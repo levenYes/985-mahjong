@@ -292,7 +292,7 @@ test('九个音效和十二句双声线及三句电影原声素材齐全，音�
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
   for (const speaker of ['serena','dylan'])
-    for (const p of quickPhrases.filter(p=>!p.recording)) clips.push('/assets/quick-voice/'+speaker+'/'+p.kind+'.mp3')
+    for (const p of quickPhrases.filter(p=>!p.recording)) clips.push('/table-audio/quick-voice/'+speaker+'/'+p.kind+'.mp3')
   for (const p of quickPhrases.filter(p=>p.recording)) clips.push(p.recording)
   assert.deepEqual(quickPhrases.map(p=>p.label),[
     '我要验牌',
@@ -313,7 +313,7 @@ test('九个音效和十二句双声线及三句电影原声素材齐全，音�
   ])
   const filenames=quickPhrases.filter(p=>!p.recording).map(p=>p.kind+'.mp3').sort()
   for (const speaker of ['serena','dylan']) {
-    const dir=new URL('../miniprogram/assets/quick-voice/'+speaker+'/',import.meta.url)
+    const dir=new URL('../miniprogram/table-audio/quick-voice/'+speaker+'/',import.meta.url)
     assert.deepEqual(readdirSync(dir).sort(),filenames)
   }
   assert.equal(clips.length,36)

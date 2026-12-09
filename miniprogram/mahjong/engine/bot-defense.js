@@ -1,4 +1,5 @@
 const { TILE_IDS, tileIndex } = require('./tiles')
+const { qualifiedFourthSetWaits } = require('./scoring')
 const { opponentView, tileShape, ronChance } = require('./risk-features')
 
 const { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require('./call-rules')
@@ -28,6 +29,21 @@ function addHonorCosts(costs, player, exposed, remaining, wallSize) {
   }
 }
 
+// With three visible sets, price only the extra shares of a possible fourth-set liability.
+function fourthSetCost(melds, tile, remaining, wallSize, indicators) {
+  const copies = remaining[tileIndex(tile)]
+  if (copies < 2 || wallSize < minWallForKan) return 0
+  let cost = 0
+  for (const kind of ['pon','openKan']) {
+    if (kind === 'pon' ? wallSize < minWallForRiichiOrPon : copies < 3) continue
+    const waits = qualifiedFourthSetWaits([...melds,{kind,tile}],indicators)
+    const live = waits.reduce((n,wait) => n + remaining[tileIndex(wait)],0)
+    const callWeight = kind === 'pon' ? copies*(copies-1)/6 : 0.25
+    cost = Math.max(cost, 2*callWeight*Math.min(1,live/12)*Math.min(1,wallSize/24))
+  }
+  return cost
+}
+
 // Relative danger, not a calibrated probability. A discard can complete a
 // pair/triplet, any of three sequences, or a special hand such as kokushi.
 function discardDanger(g, seat, seen, dora) {
@@ -51,6 +67,7 @@ function discardDanger(g, seat, seen, dora) {
   const held = [...new Set(g.players[seat].hand)].map(tileIndex)
   const shapes = held.map((i) => tileShape(i, seen))
   const honorCosts = Array(34).fill(0)
+  const fourthCosts = Array(34).fill(0)
   const forecast = Array(34).fill(0)
   const costs = Array(34).fill(0)
   let pressure = 0
@@ -61,6 +78,9 @@ function discardDanger(g, seat, seen, dora) {
     const sets = p.melds.length
     const exposed = p.melds.filter((m) => m.kind !== 'concealedKan')
     addHonorCosts(honorCosts, p, exposed, remaining, g.wall.length)
+    if (!p.riichi && sets === 3 && exposed.length === 3) {
+      for (const i of held) fourthCosts[i] += fourthSetCost(exposed,TILE_IDS[i],remaining,g.wall.length,g.indicators)
+    }
     const suits = new Set()
     let publicDora = 0
     for (const m of exposed) {
@@ -114,7 +134,7 @@ function discardDanger(g, seat, seen, dora) {
       costs[i] = 0.15 * costs[i] + 0.85 * declaredCosts[i] + 4 * forecast[i]
     }
   }
-  return { costs, pressure, forecast, honorCosts }
+  return { costs, pressure, forecast, honorCosts, fourthCosts }
 }
 
 module.exports = { discardDanger }

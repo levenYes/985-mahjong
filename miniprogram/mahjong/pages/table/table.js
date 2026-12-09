@@ -1,7 +1,7 @@
 const {avatarUrl}=require('../../../profile-avatar')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
-const { roundBills, winPaymentLabel } = require('./round-bills')
+const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
 const { waitHint } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
@@ -237,7 +237,11 @@ Page({
     } catch(error) { if(this.active) wx.showToast({title:error.message,icon:'none'}) }
     finally { this.watchDeciding=false }
   },
-  onShareAppMessage() {
+  onShareAppMessage(event) {
+    if (this.data.waiting && !this.watchMode && !this.replayRound && event?.target?.dataset?.invite === 'seat') {
+      return {title:'来打 985 麻将 · '+this.data.roundLimit+' 局 · '+this.data.minDealerMa+' 码起',
+        path:'/pages/table/table?seatRoom='+encodeURIComponent(this.id)}
+    }
     if (!this.watchMode && !this.replayRound && this.data.watchTarget) return {
       title:'申请看'+this.data.watchOwner+'的985麻将牌桌',
       path:'/pages/table/table?watchRoom='+encodeURIComponent(this.id)+'&watchTarget='+encodeURIComponent(this.data.watchTarget)}
@@ -305,6 +309,7 @@ Page({
     this.setData({watchMode:this.watchMode,watchVisible:false,watchCounts:[],watchPending:[],watchViewers:[]})
     this.replayRound = this.watchMode ? 0 : Number(query.replay)
     this.setData({replayMode:!!this.replayRound})
+    this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.picks = []
     this.highlight = -1
     this.inspectedIndex = -1
@@ -318,7 +323,15 @@ Page({
   onShow() {
     this.needsSnapshot = true
     this.active = true
-    this.syncMusic()
+    // Direct invitations and replay links can skip the lobby preload.
+    if (typeof wx.loadSubpackage === 'function' && !this.audioPackReady) {
+      if (!this.audioPackLoading) {
+        this.audioPackLoading = true
+        wx.loadSubpackage({name:'tableAudio',
+          success:()=>{this.audioPackReady=true; if (this.active) this.syncMusic()},
+          complete:()=>{this.audioPackLoading=false}})
+      }
+    } else this.syncMusic()
     this.scheduleMaReveal()
     if (this.replayRound) {
       if (!this.frames) this.loadReplay()
@@ -509,7 +522,7 @@ Page({
     }
     this.setData({quickBubble:phrase},()=>{
       if (this.data.quickBubble?.kind===phrase.kind && this.data.quickBubble?.seat===phrase.seat)
-        this.playSocialAudio(phrase.recording || '/assets/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3',phrase.sender)
+        this.playSocialAudio(phrase.recording || '/table-audio/quick-voice/'+this.speakerAt(phrase.seat)+'/'+phrase.kind+'.mp3',phrase.sender)
     })
     this.phraseTimer=setTimeout(()=>this.nextQuickPhrase(),3900)
   },
@@ -684,6 +697,7 @@ Page({
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyCount:room.nextReadyCount ?? 0,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
+    this.roundReplayAvailable = !!room.replayAvailable
     if (g.received.length && this.feedbackRound!==g.round) {
       this.feedbackRound=g.round
       const age = Math.max(0,room.exchangeAge || 0)
@@ -975,6 +989,7 @@ Page({
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const output = {
+      fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       selectedRiverTile,
       riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
@@ -1189,7 +1204,7 @@ Page({
   },
   play(voice, seat = 0) {
     const win = voice==='win' || voice==='discard-win' || voice==='self-draw'
-    const folder = win ? '/assets/win-voice/' : '/mahjong/assets/voice/'
+    const folder = win ? '/table-audio/win-voice/' : '/mahjong/assets/voice/'
     this.playClip(folder + this.speakerAt(seat) + '/' + voice + '.mp3')
   },
   playClip(clip) {
@@ -1236,6 +1251,7 @@ Page({
       this.stopMusic()
       return
     }
+    if (this.audioPackLoading && !this.audioPackReady) return
     const volume=this.data.musicVolume/100
     if (this.musicAudio) {
       this.musicAudio.volume=volume
@@ -1246,7 +1262,7 @@ Page({
     audio.volume=volume
     audio.loop=true
     audio.onError(()=>{if (this.musicAudio===audio) this.stopMusic()})
-    audio.src='/assets/shenyang.m4a'
+    audio.src='/table-audio/shenyang.m4a'
     audio.play()
   },
   adjustVolume(e) {
@@ -1342,6 +1358,21 @@ Page({
     if (this.replayRound || !this.data.canReplayRound) return
     wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.id+'&replay='+this.g.round})
   },
+  fourthFrame(seat) {
+    return this.frames.findIndex((frame,i)=>i>0 && this.frames[i-1].players[seat]?.melds.length===3 &&
+      frame.players[seat]?.melds.length===4 && ['pon','openKan'].includes(frame.players[seat].melds[3].kind))
+  },
+  replayFourth(e) {
+    const seat=Number(e.currentTarget.dataset.seat)
+    if (this.watchMode || !this.g || this.g.phase!=='ended') return
+    if (this.replayRound) {
+      const i=this.fourthFrame(seat)
+      if (i>=0) { this.pauseReplay(); this.showReplayFrame(i) }
+      else wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
+    } else if (this.roundReplayAvailable) {
+      wx.navigateTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(this.id)+'&replay='+this.g.round+'&fourth='+seat})
+    }
+  },
   async loadReplay() {
     if (this.reading) return
     this.reading = true
@@ -1351,7 +1382,9 @@ Page({
       this.frames = frames
       this.landmarks = replayLandmarks(frames)
       this.setData({replayReady:true, replayLast:frames.length-1})
-      this.showReplayFrame(0)
+      const frame=Number.isInteger(this.reviewSeat) ? this.fourthFrame(this.reviewSeat) : 0
+      this.showReplayFrame(Math.max(0,frame))
+      if (frame<0) wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
     } catch (error) {
       if (this.active) this.setData({syncError:error.message})
     } finally { this.reading=false }

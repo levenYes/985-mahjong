@@ -246,3 +246,17 @@ test('第三种直接明杠也记供牌人，第四种风的供牌人不能覆�
   assert.equal(g.players[0].fourthSetPayer,2)
   assert.deepEqual(laterWin(g).liability,{payer:1,reason:'fourWinds'})
 })
+
+test('结算按实际胡牌逐条解释第四副，兼容缺少冻结记录的旧牌谱',()=>{
+  const player={melds:[{},{},{},{tile:'8p',kind:'pon'}],fourthSetReview:{source:1,waits:['6p']}}
+  const win={seat:0,source:null,tile:'3s',payers:[1,2,3],result:{totalFan:7,pointsPerPayer:14,totalIncome:42}}
+  const g={phase:'ended',names:['东家','南家','西家','北家'],players:[player],results:[win]}
+  const note=()=>bills.fourthSetNotes(g,tiles.tileLabel)[0]?.text
+  assert.match(note(),/南家供.*最终自摸.*7番.*成副时未达六番/)
+  win.tile='6p';win.result.totalFan=5
+  assert.match(note(),/成副时达标，最终自摸未满六番/)
+  win.result.totalFan=7;win.payers=[1];win.liability={payer:1,reason:'fourthSet'}
+  assert.match(note(),/南家包付三份/)
+  player.fourthSetReview=null
+  assert.equal(note(),undefined)
+})

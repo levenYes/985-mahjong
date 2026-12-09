@@ -397,7 +397,7 @@ function chooseAction(g, seat, options, responding) {
       plan.kind === 'pon'
     ) {
       const i = tileIndex(plan.cut || plan.tile)
-      risk = danger.costs[i] + danger.honorCosts[i] + safetyPremium * danger.forecast[i]
+      risk = danger.costs[i] + Math.max(danger.honorCosts[i], danger.fourthCosts[i]) + safetyPremium * danger.forecast[i]
     }
     if (plan.kind === 'addedKan') {
       const i = tileIndex(plan.tile)

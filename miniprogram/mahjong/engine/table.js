@@ -598,6 +598,7 @@ function resolve(g) {
       g.rinshan = false
       g.drawn = null
       if (fourthSet) {
+        p.fourthSetSource = source
         p.fourthSetWaits = qualifiedFourthSetWaits(p.melds, g.indicators)
         if (p.fourthSetWaits.length) p.fourthSetPayer = source
       }

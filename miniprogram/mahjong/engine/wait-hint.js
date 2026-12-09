@@ -47,4 +47,15 @@ function waitHint(g, selected, declaringRiichi) {
   return cards.length ? {cards, total, discard:discard && tileLabel(discard)} : null
 }
 
-module.exports = {waitHint}
+function discardHints(g, declaringRiichi) {
+  const self = g.players[0]
+  if (g.phase !== 'turn' || g.actor !== 0 || self.hand.length !== 14 - 3 * self.melds.length) return []
+  const byTile = new Map()
+  return self.hand.map((tile, index) => {
+    if (self.riichi && index !== self.hand.length - 1) return null
+    if (!byTile.has(tile)) byTile.set(tile, waitHint(g, index, declaringRiichi))
+    return byTile.get(tile)
+  })
+}
+
+module.exports = {waitHint, discardHints}

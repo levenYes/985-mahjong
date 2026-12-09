@@ -2,7 +2,7 @@ const {avatarUrl}=require('../../../profile-avatar')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
-const { waitHint } = require('../../engine/wait-hint')
+const { waitHint, discardHints } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
@@ -684,6 +684,7 @@ Page({
     }
     if (g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
     if (previous && (previous.phase!==g.phase || previous.actor!==g.actor || previous.eventNumber!==g.eventNumber)) {
+      if (this.highlight >= 0 && this.data.sheet === 'waits') this.setData({sheet:''})
       this.highlight=-1
       this.choosingRiichi=false
     }
@@ -879,7 +880,7 @@ Page({
     this.motion=null
     this.setData({openingRoll:null,exchangeFaces:null,exchangeGlow:false,motionStage:'',flightTiles:[],arrivals:[]})
   },
-  render() {
+  render(previewSelection = false) {
     const g = this.g,
       p = g.players[0],
       actor = g.actor,
@@ -991,13 +992,15 @@ Page({
     const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks) : null
     const shownHand = oldHand && this.motion.before.every(Boolean) ? this.motion.before : p.hand
     const received = g.received ? g.received.map(tileLabel).join('、') : ''
-    const waitKey = [this.highlight, !!this.choosingRiichi].join('/')
-    if (!this.watchMode && !this.replayRound && (this.waitBoard !== g || this.waitKey !== waitKey)) {
+    const showWaits = !this.watchMode && !this.replayRound && !stage
+    if (showWaits && (this.waitBoard !== g || this.waitRiichi !== this.choosingRiichi)) {
       this.waitBoard = g
-      this.waitKey = waitKey
-      this.waitPreview = waitHint(g, this.highlight, this.choosingRiichi)
+      this.waitRiichi = this.choosingRiichi
+      this.discardWaits = discardHints(g, this.choosingRiichi)
+      this.defaultWait = this.discardWaits.length ? this.discardWaits[p.hand.lastIndexOf(g.drawn)] : waitHint(g, -1, this.choosingRiichi)
     }
-    const readyHint = this.watchMode || this.replayRound || stage ? null : this.waitPreview
+    const waits = showWaits ? this.discardWaits : []
+    const readyHint = showWaits && this.highlight >= 0 && waits.length ? waits[this.highlight] : showWaits && this.defaultWait
     const wallRows = visibleWall(g)
     const bills = phase === 'ended' ? roundBills(g) : []
     const maCount = g.dealerMa?.cards.length || 0
@@ -1010,7 +1013,8 @@ Page({
       riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
       handDora: seatDora[0],
-      readyHint,
+      readyHint: readyHint || null,
+      ...(previewSelection && readyHint ? {sheet:'waits'} : {}),
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
       ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer && !players[this.data.riskSeat]?.fourthPayer ? {sheet:''} : {}),
       round: g.round,
@@ -1066,6 +1070,7 @@ Page({
       event: g.event,
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
+          waitBadge: waits[i] ? (waits[i].total ? 'live' : 'empty') : '',
           received: g.marks.includes(i),
           picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || selectedIndex===i,
           ghost: !!this.motion && (oldHand ? stage==='flight' && this.motion.indices.includes(i) : g.marks.includes(i)),
@@ -1329,7 +1334,8 @@ Page({
     const i = Number(e.currentTarget.dataset.index),
       g = this.g,
       t = g.players[0].hand[i]
-    if (this.watchMode || this.replayRound || this.winPrompt || !t || this.data.sheet || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
+    const previewOpen = this.data.sheet === 'waits' && g.phase === 'turn' && g.actor === 0
+    if (this.watchMode || this.replayRound || this.winPrompt || !t || (this.data.sheet && !previewOpen) || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
     if (g.phase === 'exchange') {
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
       else if (this.data.hand[i].dim) return
@@ -1337,13 +1343,14 @@ Page({
       else return wx.showToast({ title: '先放回一张已选牌', icon: 'none' })
     } else if (g.phase === 'turn' && g.actor === 0) {
       if (this.data.hand[i].dim) return
-      if (this.highlight !== i) this.highlight = i
-      else {
-        return this.confirmPassWin(() => {
-          this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null
-          return this.send('mjturn',{kind:this.choosingRiichi?'riichi':'discard',index:i})
-        })
+      if (this.highlight !== i) {
+        this.highlight = i
+        return this.render(true)
       }
+      return this.confirmPassWin(() => {
+        this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null
+        return this.send('mjturn',{kind:this.choosingRiichi?'riichi':'discard',index:i})
+      })
     } else if (g.phase === 'turn' || g.phase === 'response' || g.phase === 'rob') {
       this.inspectedIndex = i
     } else return

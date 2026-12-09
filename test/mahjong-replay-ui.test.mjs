@@ -1369,3 +1369,40 @@ test('换牌前协商流局的回放、关键步和读屏提示均显示流局',
   page.showReplayFrame(1)
   assert.deepEqual(calls,[['3m',1]])
 })
+
+test('选牌自动展开原听牌面板，换选、收起和确认弃牌互不干扰', {skip:!existsSync(compiler)}, async t => {
+  const h = await localTable(t), me = h.device()
+  await me.boot()
+  const {room:{id}} = await me.page.call('mjcreate')
+  const {room:ready} = await me.page.call('mjready',{id})
+  const {room} = await me.page.call('mjstart',{id,version:ready.version})
+  const ui = mounted('table',{},{}), page = ui.page
+  page.onLoad({id})
+  const g = {...room.game, phase:'turn', actor:0, turn:0, drawn:'west', indicators:[], options:[]}
+  g.players[0].hand = ['1m','1m','1m','5m','5m','5m','9m','9m','9m','north','north','north','east','west']
+  g.players[1].melds = [{kind:'pon',tile:'west'}]
+  page.accept({...room,game:g})
+  const pick = index => page.pick({currentTarget:{dataset:{index}}})
+  const sent = []
+  page.send = (action,payload) => sent.push([action,payload])
+  assert.deepEqual(Array.from(page.data.hand.slice(-2), x => x.waitBadge), ['empty','live'])
+  pick(12)
+  assert.equal(page.data.sheet,'waits')
+  assert.ok(ui.find(ui.draw(),'class','wait-panel'))
+  assert.equal(page.data.readyHint.total,0)
+  pick(13)
+  assert.equal(page.data.readyHint.total,3)
+  assert.equal(page.data.sheet,'waits')
+  page.toggleWaits()
+  assert.equal(page.data.sheet,'')
+  page.render()
+  assert.equal(page.data.sheet,'')
+  page.toggleWaits()
+  pick(0)
+  assert.equal(page.data.sheet,'')
+  assert.equal(page.data.readyHint,null)
+  pick(13)
+  assert.equal(sent.length,0)
+  pick(13)
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [['mjturn',{kind:'discard',index:13}]])
+})

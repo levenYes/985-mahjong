@@ -57,3 +57,19 @@ test('国士抢暗杠和加杠时，四张都已见，胡牌听口仍可见', ()
     assert.equal(hint.total, 0)
   }
 })
+
+test('同一手牌预览活听与绝听，立直后只标新摸的牌', () => {
+  const {discardHints} = require('../miniprogram/mahjong/engine/wait-hint')
+  const g = board('111555999m NNN E W')
+  g.actor = 0
+  g.players[1].melds = [{kind:'pon', tile:'west'}]
+  const options = discardHints(g, false)
+  assert.deepEqual(options[12].cards.map(c => [c.tile, c.remaining]), [['west',0]])
+  assert.deepEqual(options[13].cards.map(c => [c.tile, c.remaining]), [['east',3]])
+  assert.equal(options[0], null)
+  g.options = [{kind:'riichi', tile:'east'}]
+  assert.equal(discardHints(g, true)[13], null)
+  g.players[0].riichi = true
+  assert.equal(discardHints(g, false)[12], null)
+  assert.equal(discardHints(g, false)[13].total, 3)
+})

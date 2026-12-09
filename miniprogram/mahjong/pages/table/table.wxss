@@ -899,6 +899,10 @@ button.wait-toggle {
 }
 .wait-count { padding-left:6px; border-left:1px solid #d8c59870; font:600 13px/1.2 sans-serif; }
 .wait-toggle::after { border:0; }
+.hand-wait-preview { z-index:7; pointer-events:none; }
+.hand-wait-preview .stone { pointer-events:auto; }
+.discard-wait { position:absolute; top:4%; right:3%; z-index:2; padding:1px 2px; border-radius:3px; background:#edbb63; color:#492b0e; font:bold clamp(10px,2.9vh,16px)/1.1 sans-serif; pointer-events:none; }
+.discard-wait.empty { background:#625f58; color:white; }
 .wait-dismiss { position:absolute; inset:0; z-index:6; }
 .wait-panel {
   position:absolute; z-index:7; left:12vw; right:12vw; bottom:calc(var(--hand-zone) + clamp(32px,9vh,42px) + 11px);

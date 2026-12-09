@@ -182,3 +182,32 @@ test('抢暗杠两家国士：机器人先胡，真人重连后过，诊断按�
   assert.deepEqual(events[2].decision,{seat:1,kind:'pass',by:'human'})
   assert.deepEqual(events[2].outcome,{kind:'win',seats:[2]})
 })
+
+test('同牌可胡可碰：确认碰后其他胡家仍可胡，全部过胡才碰', () => {
+  const source=0, claimant=1, other=3
+  for(const [choice,otherChoice] of [['pon','pass'],['pon','win'],['pass','pass']]) {
+    const g=game.newRound()
+    Object.assign(g,{phase:'turn',turn:source,drawn:'1s',discards:8,firstDiscard:false,indicators:['white']})
+    g.players[source].hand=tiles.parseCompactTiles('123456m 234567p E 1s')
+    g.players[claimant].hand=tiles.parseCompactTiles('11s 222333444m NN')
+    g.players[2].hand=tiles.parseCompactTiles('345678m 234p 456s E')
+    g.players[other].hand=tiles.parseCompactTiles('23s CCC FFF PPP EE')
+    game.takeTurn(g,{kind:'discard',tile:'1s'})
+    assert.deepEqual(game.activeResponses(g).find(e=>e.seat===claimant).meldsAfterWin,['pon'])
+    assert.throws(()=>game.respond(g,'openKan',claimant,true))
+    game.respond(g,choice,claimant,true)
+    assert.equal(g.phase,'response')
+    assert.equal(g.players[claimant].melds.length,0)
+    assert.ok(g.players[claimant].missedFan>=0)
+    assert.equal(g.players[claimant].missedPon.includes('1s'),choice==='pass')
+    assert.throws(()=>game.respond(g,choice,claimant,true))
+    game.respond(g,otherChoice,other)
+    if(otherChoice==='win') {
+      assert.equal(g.phase,'ended')
+      assert.deepEqual(g.results.map(w=>w.seat),[other])
+    } else {
+      assert.equal(g.phase,'turn')
+      assert.equal(g.players[claimant].melds.length,choice==='pon'?1:0)
+    }
+  }
+})

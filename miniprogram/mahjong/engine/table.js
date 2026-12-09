@@ -472,7 +472,10 @@ function activeResponses(g) {
   const {seats, answers} = g.pending
   const remaining = seats.filter(info => !answers.some(a => a.seat === info.seat))
   const winners = remaining.filter(info => info.options.includes('win'))
-  if (winners.length) return winners.map(info => ({...info, options:['win']}))
+  if (winners.length) return winners.map(info => {
+    const meldsAfterWin = legalClaims(g,info.options).filter(kind => kind === 'pon' || kind === 'openKan')
+    return {...info, options:['win'], ...(meldsAfterWin.length ? {meldsAfterWin} : {})}
+  })
   if (answers.some(a => a.choice === 'win')) return []
   // An obsolete claim in an old save may have only the automatic pass left.
   return remaining.slice(0, 1).map(info => ({...info, options:legalClaims(g,info.options)}))
@@ -546,11 +549,13 @@ function takeTurn(g, action) {
   }
   responses(g, seat, tile, 'discard')
 }
-function respond(g, choice, seat = actor(g)) {
+function respond(g, choice, seat = actor(g), passWin = false) {
   if (!['rob', 'response'].includes(g.phase)) throw Error('没有待响应的牌')
   const q = g.pending
   const info = activeResponses(g).find(entry => entry.seat === seat)
-  const options = info?.options || []
+  // Older clients pass the win first and get a second chance to claim the meld.
+  const combined = passWin && info?.meldsAfterWin?.length
+  const options = combined ? info.options.concat(info.meldsAfterWin) : info?.options || []
   if (!info || (choice !== 'pass' && !options.includes(choice)))
     throw Error('当前不能执行该响应')
   const p = g.players[info.seat]
@@ -563,7 +568,7 @@ function respond(g, choice, seat = actor(g)) {
   )
     p.missedPon.push(q.tile)
   const original = q.seats.find(entry => entry.seat === seat)
-  if (choice === 'pass' && options.includes('win') && original.options.length > 1) {
+  if (!combined && choice === 'pass' && options.includes('win') && original.options.length > 1) {
     original.options = original.options.filter(kind => kind !== 'win')
   } else {
     q.answers.push({seat, choice})

@@ -151,6 +151,7 @@ function board(room, self, recording = false) {
     openingScores:order.map(i => g.openingScores[i]),
     drawn:acting===self && g.phase==='turn' ? g.drawn : null,
     pending:response ? {source:rel(g.pending.source),tile:g.pending.tile,sinceVersion:g.pending.sinceVersion} : null,
+    ...(!recording && response?.meldsAfterWin ? {meldsAfterWin:response.meldsAfterWin} : {}),
     options:recording ? [] : response ? [...response.options,'pass'].map(kind=>({kind}))
       : acting===self ? game.turnOptions(g) : [],
     submitted:g.phase==='exchange' && !!room.picks[self],
@@ -540,7 +541,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
           g.autoRollSeats = [...(g.autoRollSeats || []), self]
         }
         if (responding) respondingSeat = self
-        step(r,now,()=>action==='mjrespond' ? game.respond(g,kind,self) : game.takeTurn(g,{kind,tile}),self,index)
+        step(r,now,()=>action==='mjrespond' ? game.respond(g,kind,self,body.passWin === true) : game.takeTurn(g,{kind,tile}),self,index)
       } catch (error) { fail(error.message) }
       changed = true
     } else if (!creating && !['mjjoin','mjstate','mjcurrent'].includes(action)) fail('没有这个操作',404)

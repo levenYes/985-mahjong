@@ -969,7 +969,8 @@ Page({
     const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !this.data.motionStage
       ? p.hand[selectedIndex] || '' : ''
     let riverMatchCount = 0, ponMatchCount = 0
-    const choices = options.filter(o=>o.kind!=='riichi')
+    const choices = options.filter(o=>o.kind!=='riichi').flatMap(o =>
+      o.kind === 'win' && g.meldsAfterWin ? [o, ...g.meldsAfterWin.map(kind => ({kind}))] : [o])
     if (options.some((o) => o.kind === 'riichi'))
       choices.push({ kind: 'riichi' })
     const wins = new Map(g.results.map((win) => [win.seat, win]))
@@ -1382,14 +1383,14 @@ Page({
     if (sound) this.play('draw')
     else { this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
   },
-  confirmPassWin(submit) {
+  confirmPassWin(submit, meld) {
     if (!this.g.options.some(option => option.kind === 'win')) return submit()
     const version = this.version
     const offer = this.g.pending?.sinceVersion
     const dialog = {
-      title: '确定放弃胡牌吗？',
+      title: meld ? '放弃胡牌，'+labels[meld]+tileLabel(this.g.pending.tile)+'？' : '确定放弃胡牌吗？',
       cancelText: '取消',
-      confirmText: '放弃胡牌',
+      confirmText: meld ? '过胡并'+(meld==='pon'?'碰':'杠') : '放弃胡牌',
       complete: result => {
         if (this.winPrompt !== dialog) return
         this.winPrompt = null
@@ -1440,6 +1441,10 @@ Page({
     if (this.watchMode || this.replayRound || this.winPrompt || this.sending || this.data.motionStage || this.data.exchangeFaces || this.g.actor!==0) return
     const option = this.data.actions[Number(e.currentTarget.dataset.index)]
     if (!option) return
+    if (this.g.meldsAfterWin?.length && (option.kind === 'pass' || this.g.meldsAfterWin.includes(option.kind))) {
+      const meld = option.kind === 'pass' ? null : option.kind
+      return this.confirmPassWin(() => this.send('mjrespond',{kind:option.kind,passWin:true}), meld)
+    }
     if (option.kind==='pass') return this.confirmPassWin(() => this.send('mjrespond',{kind:'pass'}))
     this.highlight=-1
     if (option.kind==='riichi') {

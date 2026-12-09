@@ -2136,7 +2136,10 @@ var require_table = __commonJS({
       const { seats: seats2, answers } = g.pending;
       const remaining = seats2.filter((info) => !answers.some((a) => a.seat === info.seat));
       const winners = remaining.filter((info) => info.options.includes("win"));
-      if (winners.length) return winners.map((info) => ({ ...info, options: ["win"] }));
+      if (winners.length) return winners.map((info) => {
+        const meldsAfterWin = legalClaims(g, info.options).filter((kind) => kind === "pon" || kind === "openKan");
+        return { ...info, options: ["win"], ...meldsAfterWin.length ? { meldsAfterWin } : {} };
+      });
       if (answers.some((a) => a.choice === "win")) return [];
       return remaining.slice(0, 1).map((info) => ({ ...info, options: legalClaims(g, info.options) }));
     }
@@ -2196,11 +2199,12 @@ var require_table = __commonJS({
       };
       responses(g, seat, tile, "discard");
     }
-    function respond(g, choice, seat = actor(g)) {
+    function respond(g, choice, seat = actor(g), passWin = false) {
       if (!["rob", "response"].includes(g.phase)) throw Error("\u6CA1\u6709\u5F85\u54CD\u5E94\u7684\u724C");
       const q = g.pending;
       const info = activeResponses(g).find((entry) => entry.seat === seat);
-      const options = info?.options || [];
+      const combined = passWin && info?.meldsAfterWin?.length;
+      const options = combined ? info.options.concat(info.meldsAfterWin) : info?.options || [];
       if (!info || choice !== "pass" && !options.includes(choice))
         throw Error("\u5F53\u524D\u4E0D\u80FD\u6267\u884C\u8BE5\u54CD\u5E94");
       const p = g.players[info.seat];
@@ -2209,7 +2213,7 @@ var require_table = __commonJS({
       if (options.includes("pon") && choice === "pass" && !p.missedPon.includes(q.tile))
         p.missedPon.push(q.tile);
       const original = q.seats.find((entry) => entry.seat === seat);
-      if (choice === "pass" && options.includes("win") && original.options.length > 1) {
+      if (!combined && choice === "pass" && options.includes("win") && original.options.length > 1) {
         original.options = original.options.filter((kind) => kind !== "win");
       } else {
         q.answers.push({ seat, choice });
@@ -2729,6 +2733,7 @@ function board(room, self, recording = false) {
     openingScores: order.map((i) => g.openingScores[i]),
     drawn: acting === self && g.phase === "turn" ? g.drawn : null,
     pending: response ? { source: rel(g.pending.source), tile: g.pending.tile, sinceVersion: g.pending.sinceVersion } : null,
+    ...!recording && response?.meldsAfterWin ? { meldsAfterWin: response.meldsAfterWin } : {},
     options: recording ? [] : response ? [...response.options, "pass"].map((kind) => ({ kind })) : acting === self ? import_table2.default.turnOptions(g) : [],
     submitted: g.phase === "exchange" && !!room.picks[self],
     exchangeSelection: !recording && room.pickIndices?.[self] && (g.phase === "exchange" || room.eventNumber === 1) ? { indices: room.pickIndices[self], tiles: room.picks[self] } : null,
@@ -3133,7 +3138,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
           g.autoRollSeats = [...g.autoRollSeats || [], self];
         }
         if (responding) respondingSeat = self;
-        step(r, now, () => action === "mjrespond" ? import_table2.default.respond(g, kind, self) : import_table2.default.takeTurn(g, { kind, tile }), self, index);
+        step(r, now, () => action === "mjrespond" ? import_table2.default.respond(g, kind, self, body.passWin === true) : import_table2.default.takeTurn(g, { kind, tile }), self, index);
       } catch (error) {
         fail(error.message);
       }

@@ -811,7 +811,21 @@ test('放弃吃胡或自摸前确认，取消可改选胡牌，过碰直接生�
     assert.equal(prompts.length,0)
     assert.equal(sent.length,1)
   }
+  show('response',['win','pass'])
+  page.g.meldsAfterWin=['pon']
+  page.render()
+  assert.deepEqual(Array.from(page.data.actions,o=>o.kind),['win','pon','pass'])
+  sent.length=0
+  action('pon')
+  assert.equal(prompts[0].confirmText,'过胡并碰')
+  prompts.shift().complete({cancel:true})
+  assert.deepEqual(sent,[])
+  action('pon')
+  prompts.shift().complete({confirm:true})
+  assert.deepEqual(sent,[['mjrespond','pon',undefined]])
   show('response',['pon','pass'])
+  action('pon')
+  assert.equal(prompts.length,0)
   action('pass')
   assert.equal(prompts.length,0)
   assert.equal(sent.at(-1)[1],'pass')

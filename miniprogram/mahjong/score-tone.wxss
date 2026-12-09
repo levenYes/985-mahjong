@@ -3,6 +3,6 @@
   --score-loss: #155387;
   --score-even: #535b5c;
 }
-.score-gain { color: var(--score-gain, #ffb39d); }
+.score-gain { color: var(--score-gain, #ffc4ad); }
 .score-loss { color: var(--score-loss, #8cdcff); }
 .score-even { color: var(--score-even, #e3e6e4); }

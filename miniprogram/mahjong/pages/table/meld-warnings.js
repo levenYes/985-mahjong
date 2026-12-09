@@ -1,3 +1,4 @@
+const {minWallForKan, minWallForRiichiOrPon} = require('../../engine/call-rules')
 const {tileLabel} = require('../../engine/tiles')
 const windTiles = ['east', 'south', 'west', 'north']
 const dragonTiles = ['red', 'green', 'white']
@@ -34,12 +35,12 @@ function newMeldWarnings(previous, game) {
 function activeMeldWarning(game, seat) {
   const player = game.players[seat]
   if (player.riichi || game.phase === 'exchange' || game.phase === 'ended' ||
-      game.wallCount < 3 || player.melds.length >= 4) return null
+      game.wallCount < minWallForKan || player.melds.length >= 4) return null
 
   const supplier = seat === 0 ? '其他玩家' : '你'
   const caller = seat === 0 ? '你' : '对方'
   const payer = seat === 0 ? '供牌人' : '你'
-  const claim = game.wallCount < 5 ? '明杠' : '碰或明杠'
+  const claim = game.wallCount < minWallForRiichiOrPon ? '明杠' : '碰或明杠'
   const details = []
   for (const family of [windTiles, dragonTiles]) {
     const called = calledHonors(player.melds, family)

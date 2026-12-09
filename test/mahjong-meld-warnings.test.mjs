@@ -90,7 +90,8 @@ test('重进即可看到当前包牌风险，第三种字牌和第四副落地�
   assert.equal(badge([...dragons,kan('white','concealedKan')]).label,'9张落地')
   assert.equal(badge([pon('east'),kan('south','concealedKan')]),null)
   assert.match(badge(dragons,{wallCount:3}).details[0].text,/让对方明杠/)
-  assert.equal(badge(winds,{wallCount:2}),null)
+  assert.match(badge(winds,{wallCount:2}).details[0].text,/让对方明杠/)
+  assert.equal(badge(winds,{wallCount:1}),null)
   assert.equal(badge(winds,{phase:'ended'}),null)
   for (const [melds, label] of [[winds,'四喜'],[dragons,'三元']]) {
     const g = {...game([...melds,pon('5m')],0),wallCount:24}

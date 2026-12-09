@@ -22,6 +22,7 @@
           <text class="pg-label">我的房间</text><text class="room-number">{{room.number}}</text>
           <button class="pg-primary" bindtap="enter">回到牌桌</button>
           <button wx:if="{{!room.leaveLocked}}" class="leave" bindtap="leave">退出房间</button>
+          <text wx:elif="{{room.canDissolve}}" class="pg-label">可在牌桌菜单解散房间</text>
         </block>
         <block wx:elif="{{loaded}}">
           <view class="mode-buttons">

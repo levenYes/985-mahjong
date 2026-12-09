@@ -240,6 +240,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         id,frame.round,person,version,JSON.stringify(frame),ended ? now : null,ended ? outcome : null)
     }
   }
+  function multiplayerMatch(room) {
+    return room.people.filter(Boolean).length >= 2 && !matchFinished(room)
+  }
   function handle(action, me, body, now) {
     responses.expire(now)
     if (action.startsWith('mjwatch')) return watch.handle(action,me,body,now)
@@ -380,7 +383,6 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     if (self<0) fail('请先加入房间',403)
     const g = r.game
     if (g?.pending) g.pending.sinceVersion ??= row.version
-    const leaveLocked = !!g && !matchFinished(r) && r.people.filter(Boolean).length >= 2
     if (action==='mjemote') {
       if (!g || g.round!==body.round || g.phase==='ended') fail('这一局已结束',409)
       const {target,kind} = body
@@ -415,14 +417,22 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       }
       if (vote.yes.every(Boolean)) {
         step(r,now,()=>game.endDraw(g,vote.seat))
+        g.event.drawReason = 'consent'
         delete r.drawVote
         changed=true
       } else {
         // Ballot updates do not invalidate a discard or create extra replay frames.
         run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
       }
+    } else if (action==='mjdissolve') {
+      if (self!==r.host) fail('只有房主可以解散房间',403)
+      if (!multiplayerMatch(r)) fail('当前房间不能强制解散',409)
+      if (g && g.phase!=='ended') run('DELETE FROM mahjong_frames WHERE room=? AND round=?',id,g.round)
+      run('DELETE FROM mahjong_members WHERE room=?',id)
+      run('DELETE FROM mahjong_rooms WHERE id=?',id)
+      return {room:null}
     } else if (action==='mjleave') {
-      if (leaveLocked) fail('多人对局已开局，请在整场结束后退出',409)
+      if (g && multiplayerMatch(r)) fail('多人对局已开局，请在整场结束后退出',409)
       if (r.drawVote && !r.drawVote.rejected) { r.drawVote.rejected=true; r.drawVote.revision++ }
       watch.leaving(id,me.id)
       if (g) r.formerPlayers=[...new Set([...(r.formerPlayers || []),me.id])]
@@ -553,7 +563,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,leaveLocked,
+    return {emotes,emoteCooldownMs:cooldown,room:{watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+      leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

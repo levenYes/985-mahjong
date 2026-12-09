@@ -89,6 +89,7 @@
               <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings"><text class="drawer-icon">⚙</text>设置</button>
               <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw"><text class="drawer-icon">◇</text>申请流局</button>
               <button class="drawer-row" bindtap="showSheet" data-sheet="rules"><text class="drawer-icon">≡</text>规则</button>
+              <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" bindtap="dissolveRoom">强制解散房间</button>
               <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch"><text class="drawer-icon">‹</text>退出观战</button>
               <button wx:elif="{{waiting}}" class="drawer-row" bindtap="leaveWaitingRoom"><text class="drawer-icon">‹</text>退出房间</button>
               <button wx:else class="drawer-row" bindtap="returnToScore"><text class="drawer-icon">‹</text>{{replayMode?'退出回放':'返回大厅'}}</button>
@@ -517,7 +518,7 @@
       <view class="winner" wx:for="{{fourthNotes}}" wx:key="seat"><text>{{item.text}}</text>
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
-      <view wx:if="{{drawnRound}}" class="draw-result"><text>流局</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished?'':'原庄连庄。'}}</text></view>
+      <view wx:if="{{drawnRound}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished?'':'原庄连庄。'}}</text></view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">
           <view class="win-identity"><text class="win-title">{{win.position}} · {{win.title}}</text><text>{{win.sourceLabel}} · 胡{{win.tileName}}</text></view>

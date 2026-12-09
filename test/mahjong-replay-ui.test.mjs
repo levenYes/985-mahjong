@@ -1338,3 +1338,34 @@ test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可�
   await ui.use('replay',{match:{'data-round':2}})
   assert.match(url,/id=human&replay=2$/)
 })
+
+test('换牌前协商流局的回放、关键步和读屏提示均显示流局', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const call=(action,body)=>me.page.call(action,body)
+  const {room:{id}}=await call('mjcreate')
+  const {room:ready}=await call('mjready',{id})
+  await call('mjstart',{id,version:ready.version})
+  await call('mjdrawrequest',{id,round:1,revision:0})
+  const {page}=mounted('table',{call},{getStorageSync:()=>''})
+  page.onLoad({id,replay:'1'})
+  await page.loadReplay()
+  page.showReplayFrame(1)
+  assert.equal(page.data.replayCaption,'协商流局')
+  assert.equal(page.landmarks[0].label,'协商流局')
+  assert.match(page.data.hint,/协商流局/)
+  assert.equal(page.data.exchangeFaces,null)
+
+  // A discard may occupy several consecutive frames while multiple players respond.
+  const first=page.frames[0]
+  const discard={...first,phase:'response',eventNumber:first.eventNumber+1,event:{seat:1,tile:'3m',voice:'3m',text:'3万'}}
+  page.frames=[first,discard,discard]
+  const calls=[]
+  page.play=(voice,seat)=>calls.push([voice,seat])
+  page.setData({playing:true})
+  page.showReplayFrame(1)
+  page.showReplayFrame(2)
+  page.setData({playing:false})
+  page.showReplayFrame(1)
+  assert.deepEqual(calls,[['3m',1]])
+})

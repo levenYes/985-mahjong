@@ -87,13 +87,17 @@ function riichiIndicatorCards(g) {
   return cards
 }
 
+function drawLabel(g) {
+  return g.event.drawReason === 'consent' || g.wallCount > 0 ? '协商流局' : '流局'
+}
+
 function replayLandmarks(frames) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
     const before = frames[i-1], after = frames[i]
     let label
-    if (before.phase === 'exchange' && after.phase !== 'exchange') label = '换三张'
-    else if (before.phase !== 'ended' && after.phase === 'ended') label = winSummary(after)?.headline || '流局'
+    if (before.phase === 'exchange' && after.phase === 'turn') label = '换三张'
+    else if (before.phase !== 'ended' && after.phase === 'ended') label = winSummary(after)?.headline || drawLabel(after)
     else if (before.eventNumber !== after.eventNumber &&
       ['碰','明杠','加杠','暗杠','立直'].includes(after.event.text)) {
       label = after.names[after.event.seat] + after.event.text
@@ -561,7 +565,10 @@ Page({
     }
     if (error.status===403 || error.status===404) {
       wx.showToast({title:error.message,icon:'none'})
-      if (error.status===404 || error.message.includes('不在')) return this.returnToScore()
+      if (error.status===404 || error.message.includes('不在')) {
+        this.leftRoom=true
+        return this.returnToScore()
+      }
     }
     this.setData({syncError:error.message})
   },
@@ -612,6 +619,7 @@ Page({
   accept(room) {
     if (room.version<this.version) return
     this.version=room.version
+    this.setData({canDissolve:!!room.canDissolve})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     this.viewSeat=self
@@ -813,6 +821,13 @@ Page({
     if (this.data.waiting && this.data.host && this.data.allReady) return this.send('mjstart',{})
   },
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
+  dissolveRoom() {
+    if (!this.data.canDissolve || this.sending || this.watchMode || this.replayRound) return
+    wx.showModal({title:'强制解散房间？',content:'所有玩家将立即离桌。已结算的战绩保留，进行中的一局不计分。',confirmText:'解散房间',
+      success:res=>{
+        if (res.confirm && this.active && this.data.canDissolve) this.send('mjdissolve',{})
+      }})
+  },
   leaveWaitingRoom() {
     wx.showModal({title:'退出麻将房间？',confirmText:'退出',success:res=>{
       if (res.confirm && this.data.waiting) this.send('mjleave',{})
@@ -960,7 +975,7 @@ Page({
       ? '点选手牌，再次点击打出'
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
     if (phase === 'ended')
-      hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : '牌山摸尽，庄家连庄'
+      hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : drawLabel(g)+'，庄家连庄'
     else if (g.kokushiRoll) hint = g.names[g.kokushiRoll.seat] + '国士无双'
     else if (awaitingResponse && !own) hint = '等待响应'
     else if (own && awaitingResponse)
@@ -1081,6 +1096,7 @@ Page({
       extraIndicators: riichiIndicatorCards(g),
       awaitingIndicator: g.indicators.length === 0,
       bills,
+      drawReasonLabel: phase === 'ended' && !wins.size ? drawLabel(g) : '',
       drawnRound: phase === 'ended' && wins.size === 0,
       indicators: tiles(g.indicators).map((t) =>
         Object.assign(t, { dora: tileLabel(nextDora(t.tile)) }),
@@ -1396,11 +1412,11 @@ Page({
     const g = this.frames[i], previous = this.frames[i-1], e = g.event
     this.cancelWinShow()
     if (this.g?.phase==='ended' && i!==this.data.replayIndex) this.stopVoice()
-    const exchanged = previous && previous.phase==='exchange' && g.phase!=='exchange'
+    const exchanged = previous && previous.phase==='exchange' && g.phase==='turn'
     let caption = g.names[e.seat] + e.text
     if (g.phase==='exchange') caption = g.submitted ? '已确认换牌' : '开局换三张'
     else if (exchanged) caption = '换入 ' + g.received.map(tileLabel).join('、')
-    else if (g.phase==='ended') caption = winSummary(g)?.headline || '流局'
+    else if (g.phase==='ended') caption = winSummary(g)?.headline || drawLabel(g)
     else if (previous && previous.wallCount>g.wallCount && previous.eventNumber===g.eventNumber) caption = g.names[g.turn]+'摸牌'
     else if (previous && previous.eventNumber===g.eventNumber && (g.phase==='response' || g.phase==='rob')) caption = '等待响应'
     else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(e.text==='立直'?'立直，打出':'打出')+tileLabel(e.tile)
@@ -1410,6 +1426,8 @@ Page({
       canJumpForward: marks.some(mark => mark.index > i),
       discardFlight:[],sheet:g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
     this.render()
+    if (this.data.playing && this.data.sound && previous && previous.eventNumber!==g.eventNumber && e.voice && e.voice!=='win')
+      this.play(e.voice,e.seat)
     if (this.data.playing && this.data.winReveal && previous?.phase!=='ended') {
       this.playWin(this.data.winReveal, g.results[0].seat)
     }

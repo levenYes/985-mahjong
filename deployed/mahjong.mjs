@@ -2809,6 +2809,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       );
     }
   }
+  function multiplayerMatch(room) {
+    return room.people.filter(Boolean).length >= 2 && !matchFinished(room);
+  }
   function handle(action, me, body, now) {
     responses.expire(now);
     if (action.startsWith("mjwatch")) return watch.handle(action, me, body, now);
@@ -2993,12 +2996,21 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       }
       if (vote.yes.every(Boolean)) {
         step(r, now, () => import_table2.default.endDraw(g, vote.seat));
+        g.event.drawReason = "consent";
         delete r.drawVote;
         changed = true;
       } else {
         run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
       }
+    } else if (action === "mjdissolve") {
+      if (self !== r.host) fail("只有房主可以解散房间", 403);
+      if (!multiplayerMatch(r)) fail("当前房间不能强制解散", 409);
+      if (g && g.phase !== "ended") run("DELETE FROM mahjong_frames WHERE room=? AND round=?", id, g.round);
+      run("DELETE FROM mahjong_members WHERE room=?", id);
+      run("DELETE FROM mahjong_rooms WHERE id=?", id);
+      return { room: null };
     } else if (action === "mjleave") {
+      if (g && multiplayerMatch(r)) fail("多人对局已开局，请在整场结束后退出", 409);
       if (r.drawVote && !r.drawVote.rejected) {
         r.drawVote.rejected = true;
         r.drawVote.revision++;
@@ -3141,6 +3153,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       version: row.version,
       host: self === r.host,
       started: !!r.game,
+      leaveLocked: !!r.game && multiplayerMatch(r),
+      canDissolve: self === r.host && multiplayerMatch(r),
       replayAvailable: !!r.recordReplay && r.game?.phase === "ended",
       ...r.game?.phase === "ended" && !matchFinished(r) ? {
         selfNextReady: r.people[self].nextReadyRound === r.game.round,

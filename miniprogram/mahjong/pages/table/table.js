@@ -323,13 +323,14 @@ Page({
   onShow() {
     this.needsSnapshot = true
     this.active = true
-    // Direct invitations and replay links can skip the lobby preload.
-    if (typeof wx.loadSubpackage === 'function' && !this.audioPackReady) {
+    // Spectator links can reach the table without the lobby's audio preload.
+    if (!this.audioPackReady && typeof require.async === 'function') {
       if (!this.audioPackLoading) {
         this.audioPackLoading = true
-        wx.loadSubpackage({name:'tableAudio',
-          success:()=>{this.audioPackReady=true; if (this.active) this.syncMusic()},
-          complete:()=>{this.audioPackLoading=false}})
+        require.async('../../../table-audio/ready.js').then(()=>{
+          this.audioPackReady=true
+          if (this.active) this.syncMusic()
+        }).catch(()=>{}).finally(()=>{this.audioPackLoading=false})
       }
     } else this.syncMusic()
     this.scheduleMaReveal()

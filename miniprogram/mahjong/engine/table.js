@@ -377,7 +377,7 @@ function winLiability(g, player, source, result) {
     if (result.qualifications.some(q => codes.includes(q.code))) return honor
   }
   if (g.rinshan && Number.isInteger(g.openKanPayer)) return {payer:g.openKanPayer, reason:'rinshan'}
-  if (Number.isInteger(player.fourthSetPayer)) return {payer:player.fourthSetPayer, reason:'fourthSet'}
+  if (Number.isInteger(player.fourthSetPayer) && result.totalFan >= 6) return {payer:player.fourthSetPayer, reason:'fourthSet'}
   return null
 }
 

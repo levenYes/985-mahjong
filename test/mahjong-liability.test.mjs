@@ -47,7 +47,7 @@ test('第四副明杠：新杠宝不能跨过六番门槛，过了补牌回合�
     assert.equal(laterWin(g).liability?.payer,high?1:undefined)
   }
 })
-test('第四副碰或明杠时一筒已用尽，换听自摸仍由供第四副的人包三份',()=>{
+test('第四副满六番且一筒用尽，换听六筒仍包，换听七条不足六番由三家分付',()=>{
   for (const kind of ['pon','openKan']) {
     const g=board(), player=g.players[0]
     g.wall=['6s','8p','9m','7m','2s','9s']
@@ -60,10 +60,12 @@ test('第四副碰或明杠时一筒已用尽，换听自摸仍由供第四副�
     answer(g,-1,'pass')
     assert.deepEqual(player.hand,['1p'])
     assert.equal(player.fourthSetPayer,1)
-    const win=finishHonorWin(g,['5p','5p'],'5p')
-    assert.deepEqual(win.liability,{payer:1,reason:'fourthSet'})
-    assert.deepEqual(win.payers,[1])
-    assert.equal(win.result.totalIncome,3*win.result.pointsPerPayer)
+    for (const [tile,payers] of [['6p',[1]], ['7s',[1,2,3]]]) {
+      const win=finishHonorWin(structuredClone(g),[tile,tile],tile)
+      assert.deepEqual(win.payers,payers)
+      assert.deepEqual(win.liability,tile==='6p'?{payer:1,reason:'fourthSet'}:undefined)
+      assert.equal(win.result.totalIncome,3*win.result.pointsPerPayer)
+    }
   }
 })
 test('包牌三份与逐张码：八分一份，胡家收56、码主收24、包家付80',()=>{

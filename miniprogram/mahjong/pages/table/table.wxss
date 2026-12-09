@@ -417,6 +417,22 @@ button.drawer-row {
   box-shadow: inset 0 0 0 2px #ffa91d, inset 0 0 6px 2px #fff38d, 0 0 6px 2px #ffd258;
 }
 .river-match .discard-art { outline:2px solid #ffa91d; border-radius:8%; }
+.river .river-match .discard-art {
+  outline:2px solid #ffbf37;
+  box-shadow:0 0 0 3px #805018;
+}
+.river .river-match .discard-art::after {
+  content:""; position:absolute; inset:0; z-index:1; border-radius:inherit; pointer-events:none;
+  box-shadow:inset 0 0 0 1px #fff8cc, 0 0 0 3px #ffe789, 0 0 7px 4px #ffb623;
+  animation:river-match-breathe 1.45s ease-in-out infinite;
+}
+@keyframes river-match-breathe {
+  0%,100% { opacity:.28; }
+  50% { opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .river .river-match .discard-art::after { animation:none; opacity:.8; }
+}
 .rack-feedback {
   border: 1px solid #efcc76; border-radius: 5px; background: #243d37;
   color: #ffe7a2; white-space: nowrap; font-weight: bold; line-height: 1.25;

@@ -122,3 +122,33 @@ test('两名真人各自锁定同一副牌，拒绝更换已提交的随机数�
   assert.equal(receipts.observe(stripped).status,'failed')
   assert.equal(receipts.observe(first).status,'failed')
 })
+
+test('本机记录按七天及四十八局清理，旧记录获得一次迁移宽限，清理不影响其他存储',t=>{
+  const data=new Map()
+  globalThis.wx={getStorageSync:k=>structuredClone(data.get(k)),setStorageSync:(k,v)=>data.set(k,structuredClone(v))}
+  t.after(()=>delete globalThis.wx)
+  const store=requireStorage,day=86400000,now=Date.now()
+  data.set(store.storage,[{key:'expired',retainedAt:now-7*day},{key:'legacy'},...Array.from({length:50},(_,i)=>({key:'g'+i,retainedAt:now-1000}))])
+  data.set(store.pendingKey,[{ticket:'expired',retainedAt:now-7*day},{ticket:'active',retainedAt:now}])
+  data.set('user-setting',true)
+  store.prune()
+  assert.equal(store.read(store.storage).length,48)
+  assert.equal(store.read(store.storage)[0].key,'legacy')
+  assert.deepEqual(store.read(store.pendingKey).map(r=>r.ticket),['active'])
+  const legacyDate=store.read(store.storage)[0].retainedAt
+  assert.equal(store.read(store.storage,legacyDate+day)[0].retainedAt,legacyDate)
+  assert.deepEqual(store.read(store.storage,legacyDate+7*day),[])
+  assert.equal(data.get('user-setting'),true)
+})
+import requireStorage from '../miniprogram/wall-receipt-storage.js'
+import receiptView from '../miniprogram/mahjong/pages/proofs/detail.js'
+test('验牌详情兼容无日期的旧记录，区分冲突和证据不足，页面数据不携带手牌摘要',()=>{
+ const old={key:'game/1',round:1,number:'67',observed:{0:'private'},status:'verified',count:45}
+ const card=receiptView.detail(old)
+ assert.equal(card.title,'本机验牌通过')
+ assert.match(card.message,/45 次/)
+ assert.equal(card.time,'')
+ assert.ok(!Object.hasOwn(card,'observed'))
+ assert.equal(receiptView.detail({...old,status:'failed',message:'牌面不符'}).reason,'牌面不符')
+ assert.equal(receiptView.detail(null,{round:2}).title,'未完成验证')
+})

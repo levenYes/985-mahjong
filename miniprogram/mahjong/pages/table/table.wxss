@@ -1,3 +1,4 @@
+@import "../proofs/detail.wxss";
 @import "../choice/cards.wxss";
 @import "../tiles/face.wxss";
 @import "../../score-tone.wxss";
@@ -1626,3 +1627,9 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .seat-invite{margin:4px 0;padding:0 14px;font-size:13px;line-height:30px;color:#173e35;background:#f2dbab;border-radius:6px}
 
 button.wall-audit-link { margin:0 8px 0 auto; padding:2px 8px; font:600 12px/1.6 sans-serif; background:#214a46; color:#ffe3a1; border-radius:5px; }
+
+.pf-overlay{position:fixed;inset:0;z-index:1000;background:#071e19ab;display:flex;align-items:center;justify-content:center}
+.pf-sheet{width:min(550px,80vw);max-height:88vh;background:#f8f4e9;color:#254136;border:1px solid #cdbf9a;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;text-align:left}
+.pf-sheet-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d8cfbb;padding:7px 16px;background:#efe9da;font:700 18px/1.4 "Songti SC",serif}
+.pf-sheet-head button{margin:0;padding:5px 8px;background:transparent;color:#285a44;font:600 13px/1.4 -apple-system,"PingFang SC",sans-serif}.pf-sheet-head button::after{border:0}
+.pf-sheet-scroll{min-height:0;max-height:calc(88vh - 45px);height:calc(76vh - 45px)}

@@ -17,6 +17,7 @@
         "pages/watch/watch",
         "pages/setup/setup",
         "pages/history/history",
+        "pages/proofs/proofs",
         "pages/table/table"
       ]
     },

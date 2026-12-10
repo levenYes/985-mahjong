@@ -1,0 +1,22 @@
+<template name="proof-guide">
+  <view class="pf-guide">
+    <view><text class="pf-stage">开局</text><text>手机先保存整副牌顺序的凭证。</text></view>
+    <view><text class="pf-stage">摸牌</text><text>收到起手牌和新摸的牌时，核对它们在牌墙里的位置。</text></view>
+    <view><text class="pf-stage">结算</text><text>牌序公开后，手机重算整局，和自己收到的牌面逐次核对。</text></view>
+  </view>
+</template>
+<template name="proof-detail">
+  <view class="pf-detail">
+    <text class="pf-meta">{{item.label}}</text>
+    <view class="pf-outcome pf-{{item.status}}"><text class="pf-icon">{{item.symbol}}</text><text>{{item.title}}</text></view>
+    <text class="pf-message">{{item.message}}</text>
+    <text wx:if="{{item.reason}}" class="pf-reason">异常详情 · {{item.reason}}</text>
+    <view wx:if="{{item.code}}" class="pf-codebox">
+      <view class="pf-codeline"><text class="pf-meta">本局校验码</text><button class="pf-copy" bindtap="copyProof">复制凭证</button></view>
+      <text class="pf-code" user-select>{{item.code}}</text>
+      <text class="pf-hint">同桌同一局的校验码应当相同，可和牌友对照。</text>
+    </view>
+    <button class="pf-question" bindtap="toggleProofGuide" aria-expanded="{{guide}}"><text>手机是怎么验牌的？</text><text>{{guide?'收起 −':'展开 ＋'}}</text></button>
+    <template wx:if="{{guide}}" is="proof-guide"/>
+  </view>
+</template>

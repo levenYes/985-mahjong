@@ -1,0 +1,16 @@
+.pf-detail,.pf-guide{color:#243e33;text-align:left;font-family:-apple-system,"PingFang SC",sans-serif}
+.pf-detail{padding:16px 20px;line-height:1.45}
+.pf-meta,.pf-hint,.pf-message,.pf-reason,.pf-code{display:block}
+.pf-meta{font-size:12px;font-weight:600;color:#5b665d;letter-spacing:.04em}
+.pf-outcome{display:flex;align-items:center;gap:9px;margin:7px 0;font:700 25px/1.3 "Songti SC",STSong,serif}
+.pf-icon{box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;width:25px;height:25px;border-radius:50%;border:1.5px solid currentColor;font:700 17px/1 sans-serif}
+.pf-verified{color:#236345}.pf-pending{color:#85570d}.pf-failed{color:#a1322b}.pf-incomplete{color:#555e61}
+.pf-message,.pf-reason{font-size:14px;line-height:1.6}.pf-reason{color:#8c342c;margin-top:4px}
+.pf-codebox{margin:12px 0 3px;padding:8px 12px 10px;background:#efe9da;border:1px solid #d9d1bd;border-radius:7px}
+.pf-codeline,.pf-question{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pf-copy,.pf-question{border:0;border-radius:4px;margin:0;background:transparent;color:#285a44;font:600 13px/1.4 -apple-system,"PingFang SC",sans-serif}
+.pf-copy{padding:5px 8px;background:#fcf9ef}.pf-copy::after,.pf-question::after{border:0}
+.pf-code{font:600 16px/1.5 Menlo,monospace;letter-spacing:.035em;overflow-wrap:anywhere}
+.pf-hint{font-size:12px;line-height:1.5;color:#58655b}
+.pf-question{margin-top:8px;padding:8px 0;width:100%;text-align:left}.pf-question text:last-child{font-weight:400}
+.pf-guide{font-size:13px;line-height:1.55}.pf-guide view{display:flex;align-items:baseline;gap:10px;margin:6px 0}.pf-stage{color:#406349;font-weight:650;white-space:nowrap}

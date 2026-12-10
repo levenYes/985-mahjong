@@ -1,3 +1,4 @@
+const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
 const {avatarUrl}=require('../../../profile-avatar')
@@ -665,10 +666,11 @@ Page({
     if (!this.watchMode && !this.replayRound && room.game) {
       try {
         this.wallReceipt=receipts.observe(room)
-        this.setData({wallStatus:receipts.report(this.wallReceipt).title})
+        const result=proofDetail(this.wallReceipt,{number:room.number,round:room.game.round})
+        this.setData({wallStatus:result.title,...(this.data.proofOpen?{proofItem:result}:{})})
       } catch (_) {
         this.wallReceipt=room.game.wallProof ? {conflict:true,status:'incomplete',message:'本机凭证无法读取或保存'} : null
-        this.setData({wallStatus:'未完成验证'})
+        this.setData({wallStatus:'未完成验证',...(this.data.proofOpen?{proofItem:proofDetail(this.wallReceipt)}:{})})
       }
     }
     this.viewSeat=self
@@ -1595,20 +1597,26 @@ Page({
   },
   showWallProof() {
     if (this.watchMode) return
+    let record=this.wallReceipt
     if (this.replayRound) {
       const last=this.frames?.[this.frames.length-1]
       if (!last) return
-      const local=receipts.lookup(this.id,this.replayRound,last.viewSeat)
-      if (local?.opened && last.wallProof) {
-        try {
-          const count=require('../../fair/verify').verify(local,last)
-          return receipts.show({...local,status:'verified',count})
-        } catch(e) {return receipts.show({...local,status:'failed',message:e.message})}
+      try {
+        record=receipts.lookup(this.id,this.replayRound,last.viewSeat)
+        if (record?.opened && last.wallProof) {
+          const count=require('../../fair/verify').verify(record,last)
+          record={...record,status:'verified',count}
+        }
+      } catch(e) {
+        record={...record,status:record?'failed':'incomplete',message:e.message}
       }
-      return receipts.show(local)
     }
-    receipts.show(this.wallReceipt)
+    const proofItem=proofDetail(record,{number:this.data.number,round:this.replayRound || this.g?.round})
+    this.setData({proofOpen:true,proofItem,proofGuide:false})
   },
+  closeProof(){this.setData({proofOpen:false,proofItem:null})},
+  toggleProofGuide(){this.setData({proofGuide:!this.data.proofGuide})},
+  copyProof(){copyReceipt(this.data.proofItem)},
   async loadReplay() {
     if (this.reading) return
     this.reading = true

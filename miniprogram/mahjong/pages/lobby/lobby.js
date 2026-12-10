@@ -80,7 +80,7 @@ Page({
           !!current.game?.matchFinished===!!r.game?.matchFinished) return this.send('mjleave',{id:r.id})
     })
   },
-  recentProofs() { require('../../fair/receipts').recent() },
+  recentProofs() { wx.navigateTo({url:'/mahjong/pages/proofs/proofs'}) },
   history() {
     wx.navigateTo({url:'/mahjong/pages/history/history'})
   }

@@ -1,3 +1,4 @@
+<import src="../proofs/detail.wxml"/>
 <import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
 <template name="discard-face">
@@ -622,4 +623,10 @@
     </view>
   </view>
   <template is="room-choice" data="{{card:choiceCard, selected:mySpeaker}}"/>
+  <view wx:if="{{proofOpen}}" class="pf-overlay" catchtap="closeProof">
+    <view class="pf-sheet" catchtap="noop" aria-role="dialog" aria-label="本局验牌">
+      <view class="pf-sheet-head"><text>本局验牌</text><button bindtap="closeProof">返回牌桌</button></view>
+      <scroll-view class="pf-sheet-scroll" scroll-y><template is="proof-detail" data="{{item:proofItem,guide:proofGuide}}"/></scroll-view>
+    </view>
+  </view>
 </view>

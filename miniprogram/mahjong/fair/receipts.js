@@ -1,11 +1,8 @@
 const {fingerprint,stateDigest,verify}=require('./verify')
 const {format,hash}=require('./protocol')
 const merkle=require('./wall-tree')
-const storage='985-wall-receipts-v1'
-const pendingKey=storage+'-offers'
+const {storage,pendingKey,read,put}=require('../../wall-receipt-storage')
 const hex=value=>Array.from(new Uint8Array(value),b=>b.toString(16).padStart(2,'0')).join('')
-function read(key) { return wx.getStorageSync(key)||[] }
-function put(key,rows) { wx.setStorageSync(key,rows.slice(0,48)) }
 function expectedScope(action,data) {
   if (action==='mjsolo') return 'solo'
   if (action==='mjrematch') return data.id+'/rematch'
@@ -24,7 +21,7 @@ async function contribution(call,action,data) {
     success:r=>resolve(r.randomValues),fail:()=>reject(Error('本机随机数生成失败，请重试'))}))
   const share=hex(buffer)
   if (share.length!==64) throw Error('本机随机数长度异常')
-  const item={...offer,scope,share}
+  const item={...offer,scope,share,retainedAt:Date.now()}
   put(pendingKey,[item,...rows])
   return item
 }
@@ -40,14 +37,17 @@ function observe(room) {
   if (seat<0) return
   const h=g.wallProof?.header
   let item=rows.find(r=>r.key===key && r.seat===seat)
+  let matchedOffer
   if (!item) {
     const pending=read(pendingKey)
     const offer=pending.find(p=>p.target===key || p.scope===key) || pending.find(p=>p.ticket===h?.ticket)
+    matchedOffer=offer
     if (!offer && !h) return
-    item={key,seat,number:room.number,round:g.round,opened:g.phase==='exchange' && g.wallProof?.index===0,
+    item={key,seat,savedAt:Date.now(),number:room.number,round:g.round,opened:g.phase==='exchange' && g.wallProof?.index===0,
       lock:h && fingerprint(h),observed:{},high:0,status:'pending'}
     if (offer && (!h || offer.ticket!==h.ticket || offer.commit!==h.commit || h.shares?.[seat]!==offer.share)) item.conflict=true
   }
+  const previousStatus=item.status
   if (!h || h.id!==room.id || h.round!==g.round || h.format!==format || g.viewSeat!==seat ||
       fingerprint(h)!==item.lock) item.conflict=true
   else {
@@ -80,35 +80,18 @@ function observe(room) {
       catch(e) {item.status='failed';item.conflict=true;item.message=e.message}
     }
   }
+  if (!item.retainedAt || item.status==='pending' || previousStatus!==item.status) item.retainedAt=Date.now()
   put(storage,[item,...rows.filter(r=>!(r.key===key && r.seat===seat))])
+  if (matchedOffer) put(pendingKey,read(pendingKey).filter(offer=>offer.ticket!==matchedOffer.ticket))
   return item
 }
 function abandon(id) {
   const rows=read(storage)
   for (const r of rows) if (r.key.startsWith(id+'/') && r.status==='pending') {
-    r.status='incomplete';r.message='房间已结束，未取得终局公开数据'
+    r.status='incomplete';r.retainedAt=Date.now();r.message='房间已结束，未取得终局公开数据'
   }
   put(storage,rows)
 }
-function report(record) {
-  if (!record) return {title:'未完成验证',message:'本机没有保存这局的开局凭证。'}
-  const titles={pending:'等待终局公开',verified:'本机验牌通过',failed:'验牌异常',incomplete:'未完成验证'}
-  const message=record.status==='verified'?'已重算牌墙与行牌，并核对本机收到的 '+record.count+' 个牌面状态。':
-    record.message || (record.opened?'开局牌序已锁定，结算后由本机核对。':'本机中途接入，缺少开局凭证。')
-  return {title:titles[record.status],message,lock:record.lock}
-}
-function show(record) {
-  const r=report(record)
-  wx.showModal({title:r.title,content:r.message+(r.lock?'\n牌局校验码 '+r.lock.slice(0,20):''),
-    showCancel:!!r.lock,cancelText:'关闭',confirmText:r.lock?'复制凭证':'确定',
-    success:result=>{if (result.confirm && r.lock) wx.setClipboardData({data:JSON.stringify({game:record.key,commitment:r.lock})})}})
-}
 function lookup(id,round,seat) {return read(storage).find(r=>r.key===id+'/'+round && r.seat===seat)}
-function recent() {
-  const rows=read(storage)
-  if (!rows.length) return show(null)
-  const latest=rows.slice(0,6)
-  wx.showActionSheet({itemList:latest.map(r=>'房间 '+r.number+' · 第'+r.round+'局 · '+report(r).title),
-    success:r=>show(latest[r.tapIndex])})
-}
-module.exports={contribution,associate,observe,abandon,show,report,lookup,recent,expectedScope}
+function recent() {return read(storage)}
+module.exports={contribution,associate,observe,abandon,lookup,recent,expectedScope}

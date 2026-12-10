@@ -79,20 +79,24 @@ export function connect(page) {
     Object.assign(page.data,values)
     if(!scheduled){scheduled=true;queueMicrotask(render)}
   }
-  let holdTimer, origin
+  let holdTimer, origin, heldButton
   function cancelHold() {
     clearTimeout(holdTimer)
     origin=null
   }
   root.addEventListener('pointerdown',e=>{
     cancelHold()
+    heldButton=null
     const row=e.target.closest('[data-hold]')
-    if(!row || !e.isPrimary || e.button!==0 || e.target.closest('button')) return
+    if(!row || !e.isPrimary || e.button!==0 || (e.target.closest('button') && e.target.closest('button')!==row)) return
     const id=row.dataset.id
     origin={x:e.clientX,y:e.clientY}
     holdTimer=setTimeout(()=>{
       cancelHold()
-      if(row.isConnected && row.dataset.id===id) page[row.dataset.hold]({currentTarget:row})
+      if(row.isConnected && row.dataset.id===id && row.dataset.hold) {
+        if(row.tagName==='BUTTON') heldButton=row
+        page[row.dataset.hold]({currentTarget:row})
+      }
     },500)
   })
   window.addEventListener('pointermove',e=>{
@@ -104,6 +108,7 @@ export function connect(page) {
   })
   root.addEventListener('click',e=>{
     const control=e.target.closest('button')
+    if(control && control===heldButton){heldButton=null;return}
     if(control && !control.disabled && control.dataset.action) page[control.dataset.action]({currentTarget:control})
   })
   root.addEventListener('input',e=>{

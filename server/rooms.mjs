@@ -28,6 +28,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     CREATE TABLE IF NOT EXISTS player_profiles(person TEXT PRIMARY KEY, gender TEXT NOT NULL, avatar TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS avatar_images(key TEXT PRIMARY KEY, image BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS seats(code TEXT, id TEXT, PRIMARY KEY(code,id));
+    CREATE TABLE IF NOT EXISTS score_spectators(code TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(code,id));
+    CREATE VIEW IF NOT EXISTS score_room_members AS
+      SELECT s.code,s.id,s.rowid AS seat_order,o.id IS NOT NULL AS spectator
+      FROM seats s LEFT JOIN score_spectators o ON o.code=s.code AND o.id=s.id;
     CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
     CREATE TABLE IF NOT EXISTS tea_supplements(code TEXT NOT NULL, hand_id TEXT NOT NULL, entry_key TEXT NOT NULL,
       PRIMARY KEY(code,hand_id), UNIQUE(code,entry_key));
@@ -182,7 +186,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return hands
   }
   function snapshot(room) {
-    const seats = all('SELECT p.id,p.name,pr.avatar FROM seats s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE code=? ORDER BY s.rowid',room.code)
+    const seats = all('SELECT p.id,p.name,pr.avatar,s.spectator FROM score_room_members s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE s.code=? ORDER BY s.seat_order',room.code)
     const hands = Array.from(ledgerHands(room.code).values())
     const entries = hands.flatMap(hand=>hand.entries).reverse()
     const quickTea = Object.fromEntries(hands.filter(hand=>!hand.teaPaid).map(hand=>[
@@ -194,7 +198,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       scores.set(e.sender,scores.get(e.sender)-e.value)
       scores.set(e.recipient,scores.get(e.recipient)+e.value)
     }
-    const players = seats.map(p=>({...p,host:p.id===room.opener,points:scores.get(p.id)}))
+    const players = seats.map(p=>({...p,spectator:!!p.spectator,host:p.id===room.opener,points:scores.get(p.id)}))
     const settled = settlementScores(players,scores.get('tea'))
     return {quickTea,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       seats:players.map((p,i)=>({...p,settledPoints:settled[i]})),tea:scores.get('tea'),entries}
@@ -267,10 +271,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       ? one('SELECT * FROM rooms WHERE closed=0 AND number=?',requested)
       : one('SELECT * FROM rooms WHERE code=?',requested)
     if(!room) fail('没有找到这个房间',404)
-    const member=one('SELECT 1 FROM seats WHERE code=? AND id=?',room.code,me.id)
+    const member=one('SELECT spectator FROM score_room_members WHERE code=? AND id=?',room.code,me.id)
     if(action==='join' && !member) {
       if(room.closed || room.locked) fail(room.closed?'房间已结束':'房间已锁定',409)
-      if(one('SELECT count(*) AS n FROM seats WHERE code=?',room.code).n>=room.capacity) fail('房间已满',409)
+      if(one('SELECT count(*) AS n FROM score_room_members WHERE code=? AND spectator=0',room.code).n>=room.capacity) fail('房间已满',409)
       run('INSERT INTO seats VALUES(?,?)',room.code,me.id)
     } else if(!member) fail('请先加入这间房',403)
     if(action==='deletehistory') {
@@ -280,6 +284,16 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       return personalHistory(me.id)
     }
     if(['join','state'].includes(action)) return snapshot(room)
+    if(member?.spectator) fail('当前为观战者，只能查看本房间',403)
+    if(action==='spectate') {
+      if(me.id!==room.opener) fail('只有房主可以调整桌上成员',403)
+      if(room.closed) fail('房间已结束',409)
+      if(body.target===me.id) fail('房主需要留在桌上',409)
+      if(typeof body.target!=='string' || !one('SELECT 1 FROM seats WHERE code=? AND id=?',room.code,body.target))
+        fail('找不到这位桌上成员',404)
+      run('INSERT OR IGNORE INTO score_spectators(code,id) VALUES(?,?)',room.code,body.target)
+      return snapshot(room)
+    }
     if(action==='invite') return {code:room.code}
     if(['transfer','supplementtea','quicktea'].includes(action)) {
       const quick = action==='quicktea'
@@ -300,7 +314,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         return snapshot(room)
       }
       if(room.closed) fail('房间已结束',409)
-      if(!refund && (target===me.id || (target!=='tea' && !one('SELECT 1 FROM seats WHERE code=? AND id=?',room.code,target || '')))) fail('请选择本桌其他牌友或茶水')
+      if(!refund && (target===me.id || (target!=='tea' && !one('SELECT 1 FROM score_room_members WHERE code=? AND id=? AND spectator=0',room.code,target || '')))) fail('请选择本桌其他牌友或茶水')
       if(refund && snapshot(room).tea<value) fail('茶水余额不足',409)
       if(supplement) {
         const hand=ledgerHands(room.code).get(body.handId)
@@ -321,7 +335,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     } else if(action==='settings') {
       if(room.closed) fail('房间已结束',409)
       if(typeof body.locked!=='boolean' || !Number.isInteger(body.capacity) || body.capacity<2 || body.capacity>100) fail('人数范围为 2 到 100')
-      if(body.capacity<one('SELECT count(*) AS n FROM seats WHERE code=?',room.code).n) fail('人数上限不能小于当前在桌人数')
+      if(body.capacity<one('SELECT count(*) AS n FROM score_room_members WHERE code=? AND spectator=0',room.code).n) fail('人数上限不能小于当前在桌人数')
       run('UPDATE rooms SET locked=?,capacity=? WHERE code=?',Number(body.locked),body.capacity,room.code)
     } else fail('没有这个操作',404)
     return snapshot(one('SELECT * FROM rooms WHERE code=?',room.code))

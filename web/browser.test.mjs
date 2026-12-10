@@ -310,3 +310,34 @@ test('网页版本人收到 38 分，点击「交茶水 3 分」直接记入本�
   assert.equal(host.page.data.room.tea,300)
   assert.equal(host.page.data.room.seats.find(s=>s.id===guest.id).points,3500)
 })
+
+test('房主长按成员可取消或确认转观战，观战端收起编辑框并可继续查看流水',async t=>{
+  const {device,url,errors}=await setup(t),host=await device(),guest=await device()
+  await host.goto(url);await click(host,'开房间')
+  await host.locator('.qr').waitFor();await click(host,'关闭')
+  const code=await host.locator('.roomNo').textContent()
+  await joinRoom(guest,url+'?room='+code)
+  const owner=await host.locator('.playerRow:has(.edit) .seatMain').getAttribute('data-id')
+  const spectator=await guest.locator('.playerRow:has(.edit) .seatMain').getAttribute('data-id')
+  await pay(guest,owner,'16')
+  const row=host.locator('.seatMain[data-id="'+spectator+'"]')
+  await row.click();await sheet(host).locator('input').waitFor();await click(host,'取消')
+  await guest.locator('.seatMain[data-id="'+owner+'"]').click()
+  async function hold(){
+    await row.hover();await host.mouse.down()
+    try{await host.getByRole('button',{name:'转为观战者',exact:true}).waitFor()}
+    finally{await host.mouse.up()}
+  }
+  await hold();await click(host,'取消');await row.waitFor()
+  await hold();await click(host,'转为观战者')
+  await row.waitFor({state:'hidden'})
+  await guest.getByText('观战中 · 只读',{exact:true}).waitFor()
+  assert.equal(await sheet(guest).count(),0)
+  assert.equal(await guest.locator('.giveScore,.edit,.endRoom,.quickTea').count(),0)
+  await host.locator('.tea').click();await sheet(host).locator('input').fill('2');await click(host,'付')
+  await guest.locator('.teaTotal').getByText('2',{exact:true}).waitFor()
+  await guest.reload();await guest.getByText('观战中 · 只读',{exact:true}).waitFor()
+  assert.equal(await guest.locator('.playerRow').count(),1)
+  assert.ok((await guest.locator('.flow').allTextContents()).join('').includes('16'))
+  assert.deepEqual(errors,[])
+})

@@ -214,12 +214,14 @@ Page({
       wins:list.filter(r=>r.points>0).length,total:points(list.reduce((n,r)=>n+r.points,0))})
   },
   showRoom(raw, unpaidOnly = this.data.unpaidOnly) {
-    const seats = raw.seats.map((seat, index) => ({
+    const members = raw.seats.map((seat, index) => ({
        ...seat, photo:!this.data.webClient && seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
     }))
-    const accounts = new Map(seats.map(seat => [seat.id, seat]))
+    const seats = members.filter(seat=>!seat.spectator)
+    const self = members.find(seat=>seat.isMe)
+    const accounts = new Map(members.map(seat => [seat.id, seat]))
     accounts.set('tea', {name: '茶水'})
     if (this.data.room?.code !== raw.code) {
       this.expandedSources = new Set()
@@ -227,7 +229,7 @@ Page({
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
+      host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
       hands: unpaidOnly ? hands.filter(hand => !hand.teaPaid) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
@@ -237,14 +239,17 @@ Page({
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
       const recorded = raw.entries.some(e=>e.id===pending.key)
-      if(recorded || room.closed) {
+      const unavailable=room.spectator || accounts.get(pending.to)?.spectator
+      if(recorded || room.closed || unavailable) {
         wx.removeStorageSync(local.transfer)
-        Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : '房间已结束，上次记分未入账。'})
+        Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : unavailable ? '成员已转为观战，上次记分未入账。' : '房间已结束，上次记分未入账。'})
       } else {
         Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick'} : null,...(pending.handId ? {scorePlayer:null} : {})})
       }
     }
-    if(room.closed && this.data.sheet!=='history') patch.sheet=''
+    if(room.closed && this.data.sheet!=='history' || room.spectator ||
+        this.data.sheet==='score' && accounts.get(this.data.selected)?.spectator ||
+        this.data.sheet==='spectate' && !seats.some(p=>p.id===this.data.spectateId)) patch.sheet=''
     const targetId = patch.selected || this.data.selected
     patch.scorePlayer = seats.find(seat => seat.id === targetId) || null
     this.setData(patch)
@@ -320,6 +325,7 @@ Page({
   openSheet(e) {
     if(this.data.busy || this.data.pending) return
     const sheet=e.currentTarget.dataset.sheet
+    if(this.data.room?.spectator && ['settings','invite','profile','rename'].includes(sheet)) return
     if(sheet==='profile') return wx.navigateTo({url:'/pages/profile/profile'})
     if(sheet==='invite') return this.act(()=>this.invitation())
     const patch={sheet,error:''}
@@ -343,15 +349,29 @@ Page({
       this.showName(name);this.setData({sheet:''})
     })
   },
+  offerSpectator(e) {
+    const {room,sheet,busy,pending}=this.data
+    const target=room?.seats.find(p=>p.id===e.currentTarget.dataset.id)
+    if(!room?.host || room.closed || !target || target.isMe || sheet || busy || pending) return
+    this.setData({sheet:'spectate',spectateId:target.id,spectateName:target.name,error:''})
+  },
+  confirmSpectator() {
+    const {room,sheet,spectateId}=this.data
+    if(sheet!=='spectate' || !room?.host || room.closed) return
+    return this.act(async()=>{
+      this.showRoom(await this.call('spectate',{code:room.code,target:spectateId}))
+      this.setData({sheet:''})
+    })
+  },
   score(e) {
     const {id,name}=e.currentTarget.dataset
-    if(id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
+    if(this.data.sheet || this.data.room.spectator || id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
     const scorePlayer = this.data.room.seats.find(seat => seat.id === id) || null
     this.setData({sheet:'score',teaHand:null,selected:id,selectedName:name,scorePlayer,amount:'',error:''})
   },
   offerTea(e) {
     const {room,busy,pending,sheet}=this.data
-    if(!room || room.closed || busy || pending || sheet) return
+    if(!room || room.spectator || room.closed || busy || pending || sheet) return
     const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
     if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
     this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
@@ -372,7 +392,7 @@ Page({
   },
   quickTea(event) {
     const {room,busy,pending,sheet}=this.data
-    if(!room || room.closed || busy || pending || sheet) return
+    if(!room || room.spectator || room.closed || busy || pending || sheet) return
     const {id,amount}=event.currentTarget.dataset
     const hand=room.hands.find(h=>h.id===id)
     const due=hand?.summaries.find(s=>s.id===this.profile.id)?.quickTea
@@ -393,6 +413,7 @@ Page({
     }
   },
   send(event) {
+    if(this.data.room?.spectator) return
     return this.act(async()=>{
       if(this.data.pending) return this.submitPayment(wx.getStorageSync(local.transfer))
       const {amount,selected,room,teaHand}=this.data
@@ -402,8 +423,9 @@ Page({
     })
   },
   lockChange(e) {this.setData({locked:e.detail.value})},
-  settings() {return this.act(async()=>{this.showRoom(await this.call('settings',{code:this.data.room.code,locked:this.data.locked,capacity:Number(this.data.limit)}));this.setData({sheet:''})})},
+  settings() {if(this.data.room?.spectator) return; return this.act(async()=>{this.showRoom(await this.call('settings',{code:this.data.room.code,locked:this.data.locked,capacity:Number(this.data.limit)}));this.setData({sheet:''})})},
   end() {
+    if(this.data.room?.spectator) return
     wx.showModal({title:'结束本房间？',content:'所有成员将停止记分。有记分的房间会保留在战绩里。',confirmText:'结束房间',
       success:r=>{if(r.confirm)this.act(async()=>{this.showRoom(await this.call('end',{code:this.data.room.code}));this.setData({sheet:''})})}})
   },
@@ -438,7 +460,7 @@ Page({
   },
   past(e) {return this.act(async()=>{this.setData({sheet:''});this.showRoom(await this.call('state',{code:e.currentTarget.dataset.code}))})},
   onShareAppMessage() {
-    const code=this.data.room && this.data.room.code
+    const code=this.data.room && !this.data.room.spectator && this.data.room.code
     return {title:code?'来我的记分房间 · '+this.data.room.number:'985记分',path:'/pages/table/table'+(code?this.inviteQuery():'')}
   }
 })

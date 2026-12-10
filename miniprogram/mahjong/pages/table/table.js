@@ -363,6 +363,7 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    this.clearSwipe()
     this.resumePending=!!this.g && !this.watchMode && !this.replayRound
     this.visibilityEpoch=(this.visibilityEpoch || 0)+1
     this.clearReturnNotice()
@@ -402,25 +403,31 @@ Page({
     if (this.watchMode && !this.leftRoom && this.watchRequest) api.call('mjwatchstop',{id:this.id,request:this.watchRequest}).catch(()=>{})
     this.onHide()
   },
-  schedule() {
+  schedule(delay=700) {
     clearTimeout(this.timer)
-    if (!this.replayRound && this.active && !this.leftRoom) this.timer = setTimeout(()=>this.refresh(),this.watchMode && this.watchCatchUp ? 180 : 700)
+    if (!this.replayRound && this.active && !this.leftRoom) this.timer = setTimeout(()=>this.refresh(true),this.watchMode && this.watchCatchUp ? 180 : delay)
   },
   voiceCursor() {
     if (this.active && this.data.sound && !this.needRiichiBaseline && this.g)
       return {round:this.g.round, voiceAfter:this.g.eventNumber}
     return {}
   },
-  async refresh() {
+  async refresh(waitForChange=false) {
     if (!this.active || this.leftRoom || this.reading || this.sending) return
     this.reading = true
+    let delay=700
     try {
       if (this.watchMode) return await this.readWatch()
       const version=this.needsSnapshot ? 0 : this.version
       const epoch=this.visibilityEpoch
       const sendCount=this.emoteSendCount
-      const result = await api.call('mjstate',{id:this.id,version,...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
+      const wait=waitForChange && !!this.g && this.g.phase!=='ended' && !this.needsSnapshot && !this.data.syncError
+      const result = await api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom || epoch!==this.visibilityEpoch) return
+      if (result.liveWait) {
+        this.paceCursor=result.cursor
+        delay=0
+      }
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
       if (this.active) {
         if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
@@ -431,7 +438,7 @@ Page({
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
       }
     } catch (error) { this.problem(error) }
-    finally { this.reading=false; this.schedule() }
+    finally { this.reading=false; this.schedule(delay) }
   },
   openEmotes(e) {
     if (this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
@@ -1138,7 +1145,7 @@ Page({
       }
     }
     let hint = own
-      ? '点选手牌，再次点击打出'
+      ? '点两次或上滑出牌，滑回可取消'
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
     if (phase === 'ended')
       hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : drawLabel(g)+'，庄家连庄'
@@ -1506,14 +1513,61 @@ Page({
     this.setData({passWinDialog:{id, tile:tile || '', title:selfDraw ? '放弃这次自摸？' : '放弃这次胡牌？',
       context:tile ? source + ' · ' + tileLabel(tile) : '', confirmText}})
   },
+  clearSwipe() {
+    this.handSwipe=null
+    if (this.data.swipeArmed) this.setData({swipeArmed:false})
+  },
+  startSwipe(e) {
+    if (e.touches?.length!==1) return this.cancelSwipe()
+    this.clearSwipe()
+    this.swipeTap=null
+    const g=this.g, index=Number(e.currentTarget.dataset.index), touch=e.touches?.[0]
+    if (!touch || !this.active || this.sending || this.watchMode || this.replayRound ||
+        this.winPrompt || this.data.sheet && this.data.sheet!=='waits' || this.data.motionStage || this.data.exchangeFaces ||
+        g?.phase!=='turn' || g.actor!==0 || g.submitted || this.data.hand[index]?.dim) return
+    this.manualDraw=g.eventNumber
+    this.cancelAutoDiscard()
+    this.handSwipe={index,x:touch.clientX,y:touch.clientY,finger:touch.identifier,round:g.round,
+      event:g.eventNumber,tile:g.players[0].hand[index],version:this.version}
+  },
+  swipePosition(s,touch) {
+    const dx=Math.abs(touch.clientX-s.x), up=s.y-touch.clientY
+    if (Math.max(dx,Math.abs(up))>10) s.moved=true
+    return up>=36 && dx<=Math.min(45,up*.7)
+  },
+  moveSwipe(e) {
+    const s=this.handSwipe, touch=e.touches?.[0]
+    if (!s) return
+    if (e.touches.length!==1 || touch.identifier!==s.finger) return this.cancelSwipe()
+    const armed=this.swipePosition(s,touch)
+    if (!!this.data.swipeArmed!==armed) this.setData({swipeArmed:armed,swipeIndex:s.index})
+  },
+  cancelSwipe() {
+    if (this.handSwipe) this.swipeTap={index:this.handSwipe.index,until:Date.now()+400}
+    this.clearSwipe()
+  },
+  endSwipe(e) {
+    const s=this.handSwipe, touch=e.changedTouches?.[0]
+    if (!s) return
+    const armed=touch && touch.identifier===s.finger && !e.touches?.length && this.swipePosition(s,touch)
+    this.clearSwipe()
+    if (s.moved) this.swipeTap={index:s.index,until:Date.now()+400}
+    if (!armed || !this.active || this.leftRoom || this.data.syncError || this.version!==s.version ||
+        this.g?.phase!=='turn' || this.g.actor!==0 || this.g.round!==s.round || this.g.eventNumber!==s.event ||
+        this.g.players[0].hand[s.index]!==s.tile) return
+    return this.pick({currentTarget:e.currentTarget,detail:{x:touch.clientX,y:touch.clientY}},true)
+  },
   toggleUnseenCopies() {
+    if (this.handSwipe?.moved) return
+    this.cancelSwipe()
     if (!this.g || this.watchMode || this.replayRound || this.g.phase === 'ended' ||
         this.data.motionStage || this.data.exchangeFaces || (this.data.sheet && this.data.sheet !== 'waits')) return
     this.showUnseenCopies = !this.showUnseenCopies
     this.setData({remainingByTile: this.showUnseenCopies ? unseenCopies(this.g) : null})
     try { wx.setStorageSync('mahjong-show-unseen-copies', this.showUnseenCopies) } catch (_) {}
   },
-  pick(e) {
+  pick(e,swiped=false) {
+    if (!swiped && this.swipeTap?.index===Number(e.currentTarget.dataset.index) && Date.now()<this.swipeTap.until) return
     const i = Number(e.currentTarget.dataset.index),
       g = this.g,
       t = g.players[0].hand[i]
@@ -1528,7 +1582,7 @@ Page({
       if (this.data.hand[i].dim) return
       this.manualDraw = g.eventNumber
       this.cancelAutoDiscard()
-      if (this.highlight !== i) {
+      if (!swiped && this.highlight !== i) {
         this.highlight = i
         return this.render(true)
       }

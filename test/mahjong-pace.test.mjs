@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {createRequire} from 'node:module'
+import {setTimeout as delay} from 'node:timers/promises'
+import test from 'node:test'
+import {localTable} from './local-room.mjs'
+
+test('同版本状态请求等到提交后才送出，唤醒时重新校验成员身份',async t=>{
+  const h=await localTable(t), a=h.device(), b=h.device(), stranger=h.device()
+  await Promise.all([a.boot(),b.boot(),stranger.boot()])
+  const {room:{id,number}}=await a.page.call('mjcreate')
+  const {room}=await b.page.call('mjjoin',{number})
+  const body={id,version:room.version,wait:true}
+  await assert.rejects(stranger.page.call('mjstate',body),e=>e.status===403)
+  let delivered=false
+  const reading=a.page.call('mjstate',body).then(r=>{delivered=true;return r})
+  await delay(45)
+  assert.equal(delivered,false)
+  await b.page.call('mjready',{id})
+  const updated=await reading
+  assert.ok(updated.liveWait)
+  assert.ok(updated.room.seats[1].ready)
+  const leaving=b.page.call('mjstate',{...body,version:updated.room.version})
+  const rejected=assert.rejects(leaving,e=>e.status===403)
+  await delay(45);await b.page.call('mjleave',{id});await rejected
+})
+
+const require=createRequire(import.meta.url)
+let page
+globalThis.Page=p=>{page=p}
+require('../miniprogram/mahjong/pages/table/table')
+delete globalThis.Page
+test('上滑松手只出一张，拉回、触摸取消、跨版本和长按均不能误出，过胡仍需确认',()=>{
+  const sent=[],p={...page,g:{actor:0,phase:'turn',round:1,eventNumber:2,drawn:'1m',players:[{hand:['1m']}],options:[]},
+    version:4,active:true,showUnseenCopies:true,data:{hand:[{}]},setData(x){Object.assign(this.data,x)},render(){},send(a,b){sent.push([a,b])}}
+  function event(y,end=false) {
+    const touch={identifier:1,clientX:40,clientY:y}
+    return {currentTarget:{dataset:{index:0}},touches:end?[]:[touch],changedTouches:[touch]}
+  }
+  p.startSwipe(event(100));p.moveSwipe(event(40));assert.ok(p.data.swipeArmed)
+  p.moveSwipe(event(92));assert.equal(p.data.swipeArmed,false)
+  p.endSwipe(event(92,true));p.pick(event(92));assert.equal(sent.length,0)
+  p.startSwipe(event(100));p.cancelSwipe();p.endSwipe(event(35,true));p.pick(event(35));assert.equal(sent.length,0)
+  p.startSwipe(event(100));p.version++;p.endSwipe(event(35,true));assert.equal(sent.length,0)
+  p.startSwipe(event(100));p.toggleUnseenCopies();p.endSwipe(event(35,true));p.pick(event(35));assert.equal(sent.length,0)
+  p.startSwipe(event(100));p.endSwipe(event(35,true));p.pick(event(35));assert.deepEqual(sent,[['mjturn',{kind:'discard',index:0}]])
+  p.g.options=[{kind:'win'}];p.startSwipe(event(100));p.endSwipe(event(35,true))
+  assert.ok(p.data.passWinDialog);assert.equal(sent.length,1)
+})
+
+test('重启后无客户端查询，机器人仍按截止时间出牌且只记一份牌谱',async t=>{
+  let path
+  const h=await localTable(t,p=>{path=p}),me=h.device()
+  await me.boot()
+  const {room:{id}}=await me.page.call('mjsolo')
+  const db=new DatabaseSync(path)
+  t.after(()=>db.close())
+  const get=()=>db.prepare('SELECT data,version FROM mahjong_rooms WHERE id=?').get(id)
+  const r=JSON.parse(get().data),engine=require('../miniprogram/mahjong/engine/table')
+  // Dealer and wall from this isolated table. Give the imminent turn to a robot.
+  engine.exchangeAll(r.game,r.game.players.map(p=>engine.suggestExchange(p.hand)))
+  if (r.game.turn===0) {
+    ;[r.game.players[1],r.game.players[0]]=[r.game.players[0],r.game.players[1]]
+    r.game.dealer=r.game.turn=1
+  }
+  const previous=get().version
+  r.due=Date.UTC(2026,0,1,10)+40
+  db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(r),id)
+  await h.restart()
+  h.advance(100)
+  for(let i=0;i<40 && get().version===previous;i++) await delay(10)
+  assert.equal(get().version,previous+1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE room=? AND version=?').get(id,previous+1).n,1)
+})

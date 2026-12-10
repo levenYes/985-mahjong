@@ -1,3 +1,4 @@
+import { tablePace } from './table-pace.mjs'
 import { createServer } from 'node:http'
 import { randomInt, randomUUID, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
@@ -46,6 +47,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     db.exec('COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
   const mahjong = mahjongRooms({db, one, all, run, fail, availableNumber})
+  const pace=tablePace(db,mahjong,now)
   function expireRooms(stamp) {
     mahjong.expire(stamp-idle)
     run('UPDATE rooms SET closed=1 WHERE closed=0 AND active_at<=?',stamp-idle)
@@ -294,12 +296,30 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         if (typeof body.code !== 'string' || !body.code.trim() || body.code.length > 256) fail('微信登录凭证无效')
         openid = await exchange(body.code)
       }
-      let data
-      db.exec('BEGIN IMMEDIATE')
-      try {
-        data=action === 'login' ? login(openid,token,body.useExisting === true) : handle(action,token,body)
-        db.exec('COMMIT')
-      } catch(e) {db.exec('ROLLBACK');throw e}
+      function transact() {
+        db.exec('BEGIN IMMEDIATE')
+        let result
+        try {
+          result=action==='login' ? login(openid,token,body.useExisting===true) : handle(action,token,body)
+          db.exec('COMMIT')
+        } catch (error) { db.exec('ROLLBACK'); throw error }
+        pace.flush()
+        return result
+      }
+      let data=transact()
+      if (action==='mjstate' && body.wait===true) {
+        let supported=true
+        if (data.unchanged && !data.emotes?.length && (body.cursor==null || body.cursor===pace.cursor(body.id))) {
+          const wake=pace.wait(body.id,token,res)
+          if (wake) {
+            await wake
+            if (res.destroyed) return
+            data=transact()
+          } else supported=false
+        }
+        data.liveWait=supported
+        data.cursor=pace.cursor(body.id)
+      }
       if(action==='create') scheduleExpiry()
       if(req.url==='/api/invite') data.qr=await QRCode.toDataURL('table-score:room:'+data.code,{width:280,margin:2})
       return res.end(JSON.stringify(data))
@@ -308,7 +328,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       res.end(JSON.stringify({error:e.status?e.message:'服务暂时不可用'}))
     }
   })
-  server.on('listening',()=>{expireRooms(now());scheduleExpiry()})
-  server.on('close',()=>{clearTimeout(expiryTimer);db.close()})
+  server.on('listening',()=>{expireRooms(now());pace.flush();pace.start();scheduleExpiry()})
+  server.on('close',()=>{clearTimeout(expiryTimer);pace.close();db.close()})
   return server
 }

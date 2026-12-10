@@ -51,7 +51,8 @@ function step(room, now, apply, seat, index) {
   }
   room.marks = g.players.map((p, i) => moveMarks(hands[i], room.marks[i], p.hand,
     g.phase === 'turn' && g.turn === i && !!g.drawn, i === seat ? index : undefined))
-  room.due = now + (g.phase === 'kokushiRoll' && game.actor(g) === null ? kokushiRevealMs : botDelay)
+  const ordinaryPracticeTurn = room.practice && g.phase==='turn' && !room.people[g.turn] && !game.turnOptions(g).length
+  room.due = now + (g.phase==='kokushiRoll' && game.actor(g)===null ? kokushiRevealMs : ordinaryPracticeTurn ? 450 : botDelay)
 }
 function missedVoices(room, body, self, now) {
   if (!Number.isSafeInteger(body.voiceAfter) || body.round !== room.game?.round ||
@@ -278,6 +279,42 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         id,frame.round,person,version,JSON.stringify(frame),ended ? now : null,ended ? outcome : null)
     }
   }
+  function automaticMove(r) {
+    const g=r.game
+    if (!g || g.phase==='ended') return null
+    const actor=game.actor(g)
+    const response=game.activeResponses(g).find(entry=>!r.people[entry.seat] || !entry.options.length)
+    const roll=g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
+    const resolved=g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
+    if (response || roll || resolved || (actor!==null && !r.people[actor])) {
+      return {respondingSeat:response?.seat, apply:now=>step(r,now,()=>game.autoStep(g,response?.seat ?? actor))}
+    }
+    if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
+      return {apply:now=>step(r,now,()=>game.takeTurn(g,{kind:'discard',tile:g.drawn}),g.turn,g.players[g.turn].hand.length-1)}
+    }
+    return null
+  }
+  function nextDue(r) { return automaticMove(r) ? r.due : null }
+  function tick(row,now) {
+    const r=JSON.parse(row.data), g=r.game
+    if (!g || now<r.due) return
+    const move=automaticMove(r)
+    if (!move) return
+    const before={pending:g.pending,round:g.round,turn:g.turn,discards:g.discards}
+    if (g.pending) g.pending.sinceVersion ??= row.version
+    move.apply(now)
+    saveChange(row,r,now,before,move.respondingSeat,'mjstate',null,{})
+  }
+  function saveChange(row,r,now,before,respondingSeat,action,self,body) {
+    const g=r.game
+    row.version++
+    if (g?.pending) g.pending.sinceVersion ??= row.version
+    responses.record(row,r,now,before,respondingSeat,action)
+    watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
+    if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
+      record(r,row.id,row.version,now)
+    run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',JSON.stringify(r),now,row.version,row.id)
+  }
   function multiplayerMatch(room) {
     return room.people.filter(Boolean).length >= 2 && !matchFinished(room)
   }
@@ -385,6 +422,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       const room = {host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
       if (!solo && body.confirmBotFill===true) room.confirmBotFill=true
       if (solo) {
+        room.practice = true
         room.people[0].ready = true
         offers.contribute(soloScope,me.id,body.wallShare,now)
         startRound(room,offers,id,soloScope,now)
@@ -613,28 +651,15 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       changed = true
     } else if (!creating && !['mjjoin','mjstate','mjcurrent'].includes(action)) fail('没有这个操作',404)
     if (action==='mjstate' && g && now>=r.due) {
-      const actor = game.actor(g)
-      const autoResponse=game.activeResponses(g).find(entry=>!r.people[entry.seat] || !entry.options.length)
-      const automaticRoll = g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
-      const completedResponse = g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
-      if (automaticRoll || completedResponse || autoResponse || (actor!==null && !r.people[actor])) {
-        respondingSeat = autoResponse?.seat
-        step(r,now,()=>game.autoStep(g,autoResponse?.seat ?? actor))
-        changed = true
-      } else if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
-        const index = g.players[g.turn].hand.length-1
-        step(r,now,()=>game.takeTurn(g,{kind:'discard',tile:g.drawn}),g.turn,index)
-        changed = true
+      const move=automaticMove(r)
+      if (move) {
+        respondingSeat=move.respondingSeat
+        move.apply(now)
+        changed=true
       }
     }
     if (changed) {
-      row.version++
-      if (g?.pending) g.pending.sinceVersion ??= row.version
-      responses.record(row,r,now,before,respondingSeat,action)
-      watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
-      if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
-        record(r,id,row.version,now)
-      run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',JSON.stringify(r),now,row.version,id)
+      saveChange(row,r,now,before,respondingSeat,action,self,body)
     } else if (action === 'mjstate' || action === 'mjcurrent') {
       // Round up so a quiet table gets a full idle hour, with at most one write per minute.
       const lastSeenMinute = Math.ceil(now / 60000) * 60000
@@ -665,5 +690,5 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         ? Math.max(0,10000+r.due-(r.eventNumber===1 ? 0 : botDelay)-now) : null,
       game:r.game ? board(r,self) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
   }
-  return {expire,handle,transferSpeaker}
+  return {expire,handle,transferSpeaker,nextDue,tick}
 }

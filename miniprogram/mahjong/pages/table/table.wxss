@@ -555,6 +555,7 @@ button.drawer-row {
   transform: translateY(-8px);
   filter: drop-shadow(0 -1px 1px #ffc453) drop-shadow(0 1px 1px #ffcf62);
 }
+.stone.swipe-ready .tile-body { transform:translateY(-16px); filter:drop-shadow(0 0 3px #ffcc72); }
 .stone.picked .foot-shadow { transform: translateY(-8px); }
 .stone.dim .tile-body { opacity: .55; }
 .actions { position: absolute; display: flex; align-items: center; height: 27px; bottom: max(4px,calc((var(--controls-foot) - 27px) / 2)); }

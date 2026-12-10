@@ -42,7 +42,7 @@
   </view>
   <view wx:if="{{unpaidOnly && room.handCount && !room.hands.length}}" class="emptyHands">每一把都交过茶水了</view>
   <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="offerTea">
-    <view class="handTitle"><text class="flowTitle">第 {{hand.number}} 把</text><text class="small muted">{{hand.start}}</text></view>
+    <view class="handTitle"><text class="flowTitle">第 {{hand.number}} 把</text><text class="small muted">{{hand.teaPaid ? '已交茶水 · ' : ''}}{{hand.start}}</text></view>
     <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
       <view class="sources">
         <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">
@@ -50,7 +50,9 @@
         </view>
         <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
       </view>
-      <view class="subtotal"><text>{{summary.name}}</text><text class="subtotalScore">{{summary.total}}</text></view>
+      <view class="subtotal"><text>{{summary.name}}</text><text class="subtotalScore">{{summary.total}}</text>
+        <button wx:if="{{!room.closed && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
+      </view>
     </view>
   </view>
   <view class="bar" wx:if="{{!room.closed}}">
@@ -70,7 +72,7 @@
     </view><button class="dismiss" bindtap="closeSheet">关闭</button></block>
     <block wx:elif="{{sheet==='score'}}">
       <view class="pad">
-        <text wx:if="{{teaHand}}" class="heading">第 {{teaHand.number}} 把 · 补交茶水</text>
+        <text wx:if="{{teaHand}}" class="heading">第 {{teaHand.number}} 把 · {{teaHand.quick ? '交茶水' : '补交茶水'}}</text>
         <view wx:if="{{scorePlayer}}" class="recipient">
           <image wx:if="{{scorePlayer.photo}}" class="avatar" src="{{scorePlayer.photo}}" mode="aspectFill"/><text wx:else class="avatar {{scorePlayer.color}}">{{scorePlayer.initial}}</text>
           <text class="recipient-name">{{scorePlayer.name}}</text>
@@ -96,7 +98,7 @@
       </scroll-view>
       <button wx:if="{{managingHistory && history.length}}" class="clearHistory" disabled="{{busy}}" bindtap="removeHistory">清空我的战绩</button>
     </view><button class="dismiss" disabled="{{busy}}" bindtap="closeSheet">关闭</button></block>
-    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入分数，再点「确认」。自己的分数会减少，对方的分数会增加。</text><text class="help">同桌相邻两笔记分间隔超过分把时限{{gapLabel ? '（'+gapLabel+'）' : ''}}，后一笔自动归入新的一把。长按已超过该间隔且未交茶水的牌局，可以补交到那一把。</text><text class="help">茶水独立记分，可从余额中退给自己。打开「显示结算分」可查看括号里的分数。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。历史战绩和首页总分按结算分统计，结算分大于 0 才计一胜。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
+    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入分数，再点「确认」。自己的分数会减少，对方的分数会增加。</text><text class="help">同桌相邻两笔记分间隔超过分把时限{{gapLabel ? '（'+gapLabel+'）' : ''}}，后一笔自动归入新的一把。胡牌后等各家给分收齐，点自己收分旁的「交茶水」。本把每收满 10 分交 1 分。长按已超过该间隔且未交茶水的牌局，可以补交到那一把。</text><text class="help">茶水独立记分，可从余额中退给自己。打开「显示结算分」可查看括号里的分数。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。历史战绩和首页总分按结算分统计，结算分大于 0 才计一胜。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
     <text wx:if="{{error || syncError}}" class="error">{{error || syncError}}</text>
   </view>
 </view>

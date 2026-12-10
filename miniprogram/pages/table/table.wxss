@@ -84,6 +84,7 @@ button::after {border:0}
 .sourceToggle {display:block;width:100%;padding:10rpx 0;text-align:left;font-size:24rpx;color:#94472e}
 .sourceName {word-break:break-all}
 .subtotal {box-sizing:border-box;flex:0 0 36%;min-width:0;border-left:2rpx solid #e5e5e5;padding-left:22rpx;display:flex;gap:4rpx;flex-direction:column;word-break:break-all;font-size:26rpx}
+.quickTea {align-self:flex-start;margin:6rpx 0 0;padding:9rpx 14rpx;background:#f7ede5;border-radius:10rpx;color:#883d22;font-size:24rpx;line-height:1.5}
 .subtotalScore {font-size:32rpx;font-weight:650;color:#a84b25;font-variant-numeric:tabular-nums}
 
 .handTitle {display:flex;flex-wrap:wrap;align-items:baseline;gap:12rpx}

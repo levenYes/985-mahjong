@@ -8,6 +8,7 @@ import QRCode from 'qrcode'
 import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
 
+const quickTeaPoints = receivedCents => Math.floor(receivedCents / 1000)
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }) }
@@ -38,6 +39,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
   // Only active rooms reserve a two-digit number.
   db.exec('BEGIN IMMEDIATE')
   try {
+    if (!all('PRAGMA table_info(tea_supplements)').some(column => column.name === 'quick')) {
+      db.exec('ALTER TABLE tea_supplements ADD COLUMN quick INTEGER NOT NULL DEFAULT 0')
+    }
     if (!all('PRAGMA table_info(rooms)').some(column => column.name === 'number')) {
       db.exec('ALTER TABLE rooms ADD COLUMN number TEXT')
     }
@@ -149,32 +153,37 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return {...account,token:session}
   }
   function ledgerHands(code) {
-    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,s.hand_id AS supplementFor
+    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,s.hand_id AS supplementFor,s.quick
       FROM entries e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
       WHERE e.code=? ORDER BY e.rowid`,code)
     const hands = new Map()
     let current
-    for (const {supplementFor,...entry} of rows) {
+    for (const {supplementFor,quick,...entry} of rows) {
       if (supplementFor) {
         const hand = hands.get(supplementFor)
         // Old clients group by stamp. Present this payment at the end of its original hand.
-        hand.entries.push({...entry,handId:hand.id,recordedAt:entry.stamp,stamp:hand.lastStamp})
+        hand.entries.push({...entry,handId:hand.id,recordedAt:entry.stamp,...(quick ? {quickTea:true} : {}),stamp:hand.lastStamp})
         hand.teaPaid = true
         continue
       }
       if (!current || entry.stamp-current.lastStamp>handGapMs) {
-        current = {id:entry.id,entries:[],teaPaid:false}
+        current = {id:entry.id,entries:[],teaPaid:false,received:new Map()}
         hands.set(current.id,current)
       }
       current.lastStamp = entry.stamp
       current.entries.push({...entry,handId:current.id})
       if (entry.recipient==='tea') current.teaPaid = true
+      else if (entry.sender!=='tea') current.received.set(entry.recipient,(current.received.get(entry.recipient) || 0)+entry.value)
     }
     return hands
   }
   function snapshot(room) {
     const seats = all('SELECT p.id,p.name,pr.avatar FROM seats s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE code=? ORDER BY s.rowid',room.code)
-    const entries = Array.from(ledgerHands(room.code).values()).flatMap(hand=>hand.entries).reverse()
+    const hands = Array.from(ledgerHands(room.code).values())
+    const entries = hands.flatMap(hand=>hand.entries).reverse()
+    const quickTea = Object.fromEntries(hands.filter(hand=>!hand.teaPaid).map(hand=>[
+      hand.id,Object.fromEntries(Array.from(hand.received,([id,received])=>[id,quickTeaPoints(received)]))
+    ]))
     const scores = new Map(seats.map(p => [p.id,0]))
     scores.set('tea',0)
     for(const e of entries) {
@@ -183,7 +192,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     const players = seats.map(p=>({...p,host:p.id===room.opener,points:scores.get(p.id)}))
     const settled = settlementScores(players,scores.get('tea'))
-    return {handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+    return {quickTea,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       seats:players.map((p,i)=>({...p,settledPoints:settled[i]})),tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
@@ -268,20 +277,22 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     if(['join','state'].includes(action)) return snapshot(room)
     if(action==='invite') return {code:room.code}
-    if(action==='transfer' || action==='supplementtea') {
-      const supplement = action==='supplementtea'
+    if(['transfer','supplementtea','quicktea'].includes(action)) {
+      const quick = action==='quicktea'
+      const supplement = action!=='transfer'
       if(supplement && (typeof body.handId!=='string' || !body.handId || body.to!=='tea' || body.mode==='refund'))
         fail('请选择要补交茶水的牌局')
       const key=body.key, refund=body.mode==='refund', target=refund ? me.id : body.to, sender=refund ? 'tea' : me.id, amount=body.amount
       if(refund && body.to!=='tea') fail('只能从茶水退给自己')
       if(typeof key!=='string' || !/^[\w-]{16,80}$/.test(key)) fail('记分请求无效')
-      if(typeof amount!=='string' || !/^\d{1,7}(\.\d{1,2})?$/.test(amount)) fail('请输入正分数，最多两位小数')
+      const amountPattern=quick ? /^\d{1,13}$/ : /^\d{1,7}(\.\d{1,2})?$/
+      if(typeof amount!=='string' || !amountPattern.test(amount)) fail('请输入正分数，最多两位小数')
       const value=Math.round(Number(amount)*100)
       if(value<=0) fail('分数必须大于零')
-      const prior=one(`SELECT e.*,s.hand_id FROM entries e LEFT JOIN tea_supplements s
+      const prior=one(`SELECT e.*,s.hand_id,s.quick FROM entries e LEFT JOIN tea_supplements s
         ON s.code=e.code AND s.entry_key=e.key WHERE e.code=? AND e.key=?`,room.code,key)
       if(prior) {
-        if(prior.sender!==sender || prior.recipient!==target || prior.value!==value || prior.hand_id!==(supplement ? body.handId : null)) fail('请重新发起记分',409)
+        if(prior.sender!==sender || prior.recipient!==target || prior.value!==value || Boolean(prior.quick)!==quick || prior.hand_id!==(supplement ? body.handId : null)) fail('请重新发起记分',409)
         return snapshot(room)
       }
       if(room.closed) fail('房间已结束',409)
@@ -291,8 +302,12 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         const hand=ledgerHands(room.code).get(body.handId)
         if(!hand) fail('找不到要补交的那一把',404)
         if(hand.teaPaid) fail('这一把已交过茶水',409)
-        if(stamp-hand.lastStamp<=handGapMs) fail('还没超过分把间隔，暂不能补交',409)
-        run('INSERT INTO tea_supplements(code,hand_id,entry_key) VALUES(?,?,?)',room.code,hand.id,key)
+        if(quick) {
+          const due=quickTeaPoints(hand.received.get(me.id) || 0)
+          if(!due) fail('本人这把收分不足 10 分，无需交茶水',409)
+          if(value!==due*100) fail('这把收分已更新，请核对最新茶水金额',409)
+        } else if(stamp-hand.lastStamp<=handGapMs) fail('还没超过分把间隔，暂不能补交',409)
+        run('INSERT INTO tea_supplements(code,hand_id,entry_key,quick) VALUES(?,?,?,?)',room.code,hand.id,key,Number(quick))
       }
       run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,sender,target,value,stamp)
       run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)

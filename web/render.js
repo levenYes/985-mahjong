@@ -25,7 +25,7 @@ function patch(parent,index,spec) {
   }
   const a=spec.attr || {}
   el.className=a.class || ''
-  for (const name of ['data-id','data-name','data-mode','data-sheet','data-field','data-code','aria-label','aria-expanded','src','placeholder','maxlength']) {
+  for (const name of ['data-id','data-amount','data-name','data-mode','data-sheet','data-field','data-code','aria-label','aria-expanded','src','placeholder','maxlength']) {
     if (a[name]==null) el.removeAttribute(name)
     else if (el.getAttribute(name)!==String(a[name])) el.setAttribute(name,String(a[name]))
   }

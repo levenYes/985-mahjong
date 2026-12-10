@@ -442,3 +442,34 @@ test('补交茶水归原把，超过分把间隔才可补，并发和重试只�
   a.page.filterTea(toggle(true))
   assert.deepEqual(plain(current(a).hands.map(h=>h.number)),[3,2])
 })
+
+test('本人快捷交茶水按多家给分合计向下取整，退款不计，过期金额和重复请求不多扣',async t=>{
+  const table=await localTable(t),[winner,b,c]=await table.four()
+  const me=winner.page.profile.id
+  await b.pay(me,'9.99'); await winner.page.refresh()
+  const {id}=current(winner).hands[0], code=current(winner).code
+  const body={code,handId:id,key:randomUUID(),mode:'quick',to:'tea',amount:'1'}
+  const pay=(device,amount)=>device.page.call('quicktea',{...body,amount})
+  await assert.rejects(pay(winner,'1'),/不足 10/)
+  await c.pay(me,'0.01'); await winner.page.refresh()
+  assert.equal(current(winner).hands[0].summaries[0].quickTea,1)
+  await b.pay(me,'28')
+  await assert.rejects(pay(winner,'1'),/收分已更新/)
+  await assert.rejects(pay(b,'3'),/不足 10/)
+  await winner.page.refresh()
+  const tap=event({id,amount:'3'})
+  winner.fail('quicktea','after')
+  await winner.page.quickTea(tap)
+  assert.ok(winner.page.data.pending)
+  await winner.page.send(event({mode:'give'}))
+  assert.equal(current(winner).tea,300)
+  assert.equal(current(winner).seats.find(s=>s.id===me).points,3500)
+  await assert.rejects(pay(winner,'3'),/已交过/)
+  table.advance(140001)
+  await winner.pay('tea','3','refund')
+  await c.pay(me,'7')
+  await winner.page.refresh()
+  const next=current(winner).hands[0]
+  assert.equal(next.summaries.find(s=>s.id===me).quickTea,0)
+  assert.equal(current(winner).handCount,2)
+})

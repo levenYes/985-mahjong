@@ -17,7 +17,7 @@ function timestamp(value) {
 }
 // Stored entries arrive newest first. A hand starts with its oldest entry.
 const sourcePreviewLimit = 3
-function buildHands(entries, accounts, expandedSources) {
+function buildHands(entries, accounts, expandedSources, myId, quickTea) {
   const hands = []
   let current
   for (let i = entries.length - 1; i >= 0; i--) {
@@ -43,10 +43,10 @@ function buildHands(entries, accounts, expandedSources) {
       const receipt = totals.get(entry.recipient)
       receipt.total += entry.value
       receipt.count++
-      if (receipt.expanded || receipt.lines.length < sourcePreviewLimit) receipt.lines.push({id: entry.id, name: sender.name, score, supplement:entry.recordedAt!=null})
+      if (receipt.expanded || receipt.lines.length < sourcePreviewLimit) receipt.lines.push({id: entry.id, name: sender.name, score, supplement:entry.recordedAt!=null && !entry.quickTea})
     }
     const summaries = Array.from(totals.values(), r => ({
-      ...r, total: points(r.total), extraCount: Math.max(0, r.count - sourcePreviewLimit)
+      ...r, quickTea:r.id===myId ? quickTea?.[hand.id]?.[myId] : 0, total: points(r.total), extraCount: Math.max(0, r.count - sourcePreviewLimit)
     }))
     return {id: hand.id, number: hand.number, start: hand.start, lastStamp:hand.lastStamp, teaPaid: totals.has('tea'), summaries}
   })
@@ -225,7 +225,7 @@ Page({
       this.expandedSources = new Set()
       unpaidOnly = false
     }
-    const hands = buildHands(raw.entries, accounts, this.expandedSources)
+    const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
       capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
       hands: unpaidOnly ? hands.filter(hand => !hand.teaPaid) : hands}
@@ -241,7 +241,7 @@ Page({
         wx.removeStorageSync(local.transfer)
         Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : '房间已结束，上次记分未入账。'})
       } else {
-        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? hands.find(h=>h.id===pending.handId) : null})
+        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick'} : null,...(pending.handId ? {scorePlayer:null} : {})})
       }
     }
     if(room.closed && this.data.sheet!=='history') patch.sheet=''
@@ -370,17 +370,35 @@ Page({
   filterTea(event) {
     this.showRoom(this.lastSnapshot, event.detail.value)
   },
+  quickTea(event) {
+    const {room,busy,pending,sheet}=this.data
+    if(!room || room.closed || busy || pending || sheet) return
+    const {id,amount}=event.currentTarget.dataset
+    const hand=room.hands.find(h=>h.id===id)
+    const due=hand?.summaries.find(s=>s.id===this.profile.id)?.quickTea
+    if(hand?.teaPaid || !due || Number(amount)!==due) return
+    return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:'quick'}))
+  },
+  async submitPayment(body) {
+    wx.setStorageSync(local.transfer,body)
+    this.setData({pending:true})
+    const action=body.mode==='quick' ? 'quicktea' : body.handId ? 'supplementtea' : 'transfer'
+    try {this.showRoom(await this.call(action,body))}
+    catch(e) {
+      if(e.status>=400 && e.status<500) {
+        wx.removeStorageSync(local.transfer)
+        this.setData({pending:false,...(body.handId && e.status===409 ? {sheet:''} : {})})
+      } else if(body.mode==='quick' && this.lastSnapshot) this.showRoom(this.lastSnapshot)
+      throw e
+    }
+  },
   send(event) {
     return this.act(async()=>{
+      if(this.data.pending) return this.submitPayment(wx.getStorageSync(local.transfer))
       const {amount,selected,room,teaHand}=this.data
       if(!/^\d{1,7}(\.\d{1,2})?$/.test(amount) || Number(amount)<=0) throw new Error('请输入大于零的分数，最多两位小数')
-      const body=this.data.pending ? wx.getStorageSync(local.transfer) : {code:room.code,to:selected,amount,key:key(),...(teaHand ? {handId:teaHand.id} : {}),mode:event.currentTarget.dataset.mode || 'give'}
-      wx.setStorageSync(local.transfer,body);this.setData({pending:true})
-      try {this.showRoom(await this.call(body.handId ? 'supplementtea' : 'transfer',body))}
-      catch(e) {
-        if(e.status>=400 && e.status<500){wx.removeStorageSync(local.transfer);this.setData({pending:false,...(body.handId && e.status===409 ? {sheet:''} : {})})}
-        throw e
-      }
+      const body={code:room.code,to:selected,amount,key:key(),...(teaHand ? {handId:teaHand.id} : {}),mode:event.currentTarget.dataset.mode || 'give'}
+      await this.submitPayment(body)
     })
   },
   lockChange(e) {this.setData({locked:e.detail.value})},

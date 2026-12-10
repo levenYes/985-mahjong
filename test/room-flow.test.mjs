@@ -418,7 +418,7 @@ test('补交茶水归原把，超过分把间隔才可补，并发和重试只�
   await a.pay(b.page.profile.id,'10')
   const id=current(a).hands[0].id, code=current(a).code
   const request={code,to:'tea',amount:'1.25',key:randomUUID(),handId:id}
-  const pay=(device,body=request)=>device.page.call('supplementTea',body)
+  const pay=(device,body=request)=>device.page.call('supplementtea',body)
   table.advance(140000)
   await assert.rejects(pay(a),/间隔/)
   table.advance(1)

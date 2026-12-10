@@ -152,3 +152,47 @@ test('验牌详情兼容无日期的旧记录，区分冲突和证据不足，�
  assert.equal(receiptView.detail({...old,status:'failed',message:'牌面不符'}).reason,'牌面不符')
  assert.equal(receiptView.detail(null,{round:2}).title,'未完成验证')
 })
+
+test('下一局预取只返回封条，点击才提交；过期局号拒绝，通知送达后两端可验牌',async t=>{
+  const table=await localTable(t),a=table.device(),b=table.device()
+  await Promise.all([a.boot(),b.boot()])
+  const {room:{id,number}}=await a.page.call('mjcreate',{roundLimit:4})
+  const call=(action,data)=>a.page.call(action,{id,...data})
+  await b.page.call('mjjoin',{number})
+  await call('mjready')
+  const ready=(await b.page.call('mjready',{id})).room
+  await call('mjstart',{version:ready.version,confirmedBots:2})
+  const finish=async round=>{
+    await call('mjprivatedraw',{round,revision:0,enabled:true})
+    await b.page.call('mjprivatedraw',{id,round,revision:0,enabled:true})
+    return (await call('mjstate')).room
+  }
+  const ended=await finish(1)
+  await assert.rejects(call('mjwalloffer',{for:'mjnext',round:0}),e=>e.status===409)
+  const cached=call('mjwalloffer',{for:'mjnext',round:1})
+  const seal=await cached
+  assert.deepEqual((await call('mjstate')).room.nextReadySeats,ended.nextReadySeats)
+  const saved=new Map()
+  globalThis.wx={getStorageSync:k=>structuredClone(saved.get(k)),setStorageSync:(k,v)=>saved.set(k,structuredClone(v)),
+    getRandomValues:({success})=>success({randomValues:new Uint8Array(32).fill(6).buffer})}
+  t.after(()=>delete globalThis.wx)
+  const prefetch={id,round:1,offer:cached}
+  const clicked=await receipts.contribution(()=>assert.fail('命中后再次请求封条'),'mjnext',{id,round:1},prefetch)
+  assert.equal(clicked.commit,seal.commit)
+  for(const stale of [{...prefetch,id:'other'},{...prefetch,round:0},{...prefetch,offer:Promise.resolve(null)}]) {
+    let reads=0
+    await receipts.contribution(async(op,data)=>{reads++;return call(op,data)},'mjnext',{id,round:1},stale)
+    assert.equal(reads,1)
+  }
+  const waiting=(await call('mjnext',{round:1,wallShare:clicked})).room
+  const wake=call('mjstate',{version:waiting.version,wait:true})
+  const peer=(await b.page.call('mjnext',{id,round:1,wallShare:{ticket:seal.ticket,share:'3'.repeat(64)}})).room
+  const {room:first,liveWait}=await wake
+  assert.ok(liveWait)
+  assert.equal(first.game.round,2)
+  assert.equal(first.game.wallProof.header.commit,seal.commit)
+  assert.deepEqual(first.game.wallProof,peer.game.wallProof)
+  assert.deepEqual(first.game.wallProof.header.shares,[clicked.share,'3'.repeat(64),null,null])
+  assert.equal(receipts.observe(first).status,'pending')
+  assert.equal(receipts.observe(await finish(2)).status,'verified')
+})

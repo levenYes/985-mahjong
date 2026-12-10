@@ -29,6 +29,8 @@ function patch(parent,index,spec) {
     if (a[name]==null) el.removeAttribute(name)
     else if (el.getAttribute(name)!==String(a[name])) el.setAttribute(name,String(a[name]))
   }
+  if (a.bindlongpress) el.dataset.hold=a.bindlongpress
+  else delete el.dataset.hold
   el.dataset.action=a.bindtap || (a.openType==='share'?'share':'')
   if (tag==='button' || tag==='input') el.disabled=Boolean(a.disabled)
   if (type==='input') {
@@ -77,6 +79,29 @@ export function connect(page) {
     Object.assign(page.data,values)
     if(!scheduled){scheduled=true;queueMicrotask(render)}
   }
+  let holdTimer, origin
+  function cancelHold() {
+    clearTimeout(holdTimer)
+    origin=null
+  }
+  root.addEventListener('pointerdown',e=>{
+    cancelHold()
+    const row=e.target.closest('[data-hold]')
+    if(!row || !e.isPrimary || e.button!==0 || e.target.closest('button')) return
+    const id=row.dataset.id
+    origin={x:e.clientX,y:e.clientY}
+    holdTimer=setTimeout(()=>{
+      cancelHold()
+      if(row.isConnected && row.dataset.id===id) page[row.dataset.hold]({currentTarget:row})
+    },500)
+  })
+  window.addEventListener('pointermove',e=>{
+    if(origin && Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>8) cancelHold()
+  })
+  for(const type of ['pointerup','pointercancel','blur','pagehide']) window.addEventListener(type,cancelHold)
+  root.addEventListener('contextmenu',e=>{
+    if(e.target.closest('[data-hold]')) e.preventDefault()
+  })
   root.addEventListener('click',e=>{
     const control=e.target.closest('button')
     if(control && !control.disabled && control.dataset.action) page[control.dataset.action]({currentTarget:control})

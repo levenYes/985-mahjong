@@ -2,9 +2,28 @@ const { TILE_IDS, tileIndex, countsFromTiles, knownPhysicalCounts, tileLabel } =
 const { calculateShanten } = require('./shanten')
 const { scoreWinningHand } = require('./scoring')
 
+function visibleCounts(g) {
+  const [self, ...others] = g.players
+  const seen = knownPhysicalCounts({
+    concealedTiles:self.hand, melds:self.melds, doraIndicators:g.indicators,
+    opponentDiscards:g.players.flatMap(p => p.river),
+    opponentMelds:others.flatMap(p => p.melds.filter(m => m.tile)),
+  })
+  // A rob offer identifies all four copies, whether the kong was concealed or added.
+  if (g.phase === 'rob' && g.pending) seen[tileIndex(g.pending.tile)] = 4
+  return seen
+}
+
+function unseenCopies(g) {
+  const seen = visibleCounts(g)
+  const remaining = {}
+  for (const tile of g.players[0].hand) remaining[tile] = Math.max(0, 4 - seen[tileIndex(tile)])
+  return remaining
+}
+
 function waitHint(g, selected, declaringRiichi) {
   if (!['turn', 'response', 'rob'].includes(g.phase)) return null
-  const [self, ...others] = g.players
+  const self = g.players[0]
   const base = self.hand.slice()
   const readyLength = 13 - 3 * self.melds.length
   let discard = ''
@@ -18,13 +37,7 @@ function waitHint(g, selected, declaringRiichi) {
   if (base.length !== readyLength || calculateShanten(countsFromTiles(base), self.melds.length) !== 0) return null
 
   const held = knownPhysicalCounts({concealedTiles:base, melds:self.melds})
-  const seen = knownPhysicalCounts({
-    concealedTiles:self.hand, melds:self.melds, doraIndicators:g.indicators,
-    opponentDiscards:g.players.flatMap(p => p.river),
-    opponentMelds:others.flatMap(p => p.melds.filter(m => m.tile)),
-  })
-  // A rob offer identifies all four copies, whether the kong was concealed or added.
-  if (g.phase === 'rob' && g.pending) seen[tileIndex(g.pending.tile)] = 4
+  const seen = visibleCounts(g)
   const cards = []
   let total = 0
   for (const [index, tile] of TILE_IDS.entries()) {
@@ -58,4 +71,4 @@ function discardHints(g, declaringRiichi) {
   })
 }
 
-module.exports = {waitHint, discardHints}
+module.exports = {waitHint, discardHints, unseenCopies}

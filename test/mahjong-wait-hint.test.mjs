@@ -73,3 +73,19 @@ test('同一手牌预览活听与绝听，立直后只标新摸的牌', () => {
   assert.equal(discardHints(g, false)[12], null)
   assert.equal(discardHints(g, false)[13].total, 3)
 })
+
+test('手牌余张只扣本人手牌、四家牌河、已亮副露和宝牌指示牌', () => {
+  const {unseenCopies} = require('../miniprogram/mahjong/engine/wait-hint')
+  const g = board('11m 2m 3m 4m')
+  g.players[0].river = ['1m']
+  g.players[1].river = ['2m']
+  g.indicators = ['2m']
+  g.players[2].melds = [{kind:'pon',tile:'3m'}, {kind:'concealedKan'}]
+  g.players[3].hand = ['4m','4m']
+  g.wall = ['1m','4m']
+  assert.deepEqual(unseenCopies(g), {'1m':1,'2m':1,'3m':0,'4m':3})
+  g.players[1].river = []
+  g.players[1].melds = [{kind:'pon',tile:'2m'}]
+  g.indicators = []
+  assert.equal(unseenCopies(g)['2m'], 0)
+})

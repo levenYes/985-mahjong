@@ -533,6 +533,12 @@ button.drawer-row {
   height: 100%;
   transition: transform .13s;
 }
+.unseen-count {
+  position:absolute; left:46%; top:0; transform:translate(-50%,-78%); z-index:3;
+  padding:1px 4px; border-radius:4px; background:#143d34; border:1px solid #bda873;
+  color:#fff2c9; font:bold clamp(10px,2.8vh,16px)/1.15 sans-serif; white-space:nowrap; pointer-events:none;
+}
+.unseen-count.exhausted { background:#483b39; color:#ffd0bb; }
 .stone.drawn { margin-left: 1vw; }
 .stone.picked .tile-body {
   transform: translateY(-8px);

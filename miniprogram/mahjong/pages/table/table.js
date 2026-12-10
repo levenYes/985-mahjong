@@ -3,7 +3,7 @@ const {avatarUrl}=require('../../../profile-avatar')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
-const { waitHint, discardHints } = require('../../engine/wait-hint')
+const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
@@ -312,6 +312,7 @@ Page({
   onLoad(query) {
     this.emoteAfter = 0
     this.emoteSendCount = 0
+    this.showUnseenCopies = readSetting('mahjong-show-unseen-copies', false) === true
     this.id = query.id
     this.watchMode=query.watch==='1'
     this.watchGeneration=0
@@ -1220,6 +1221,8 @@ Page({
       }).join(''),
       wind: winds[(4 - g.dealer) % 4],
       event: g.event,
+      remainingByTile: this.showUnseenCopies && !this.watchMode && !this.replayRound && phase !== 'ended'
+        ? unseenCopies(g) : null,
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
           waitBadge: waits[i] ? (waits[i].total ? 'live' : 'empty') : '',
@@ -1486,6 +1489,13 @@ Page({
     this.winPrompt = {id, submit, version:this.version, round:g.round, phase:g.phase, offer:g.pending?.sinceVersion}
     this.setData({passWinDialog:{id, tile:tile || '', title:selfDraw ? '放弃这次自摸？' : '放弃这次胡牌？',
       context:tile ? source + ' · ' + tileLabel(tile) : '', confirmText}})
+  },
+  toggleUnseenCopies() {
+    if (!this.g || this.watchMode || this.replayRound || this.g.phase === 'ended' ||
+        this.data.motionStage || this.data.exchangeFaces || (this.data.sheet && this.data.sheet !== 'waits')) return
+    this.showUnseenCopies = !this.showUnseenCopies
+    this.setData({remainingByTile: this.showUnseenCopies ? unseenCopies(this.g) : null})
+    try { wx.setStorageSync('mahjong-show-unseen-copies', this.showUnseenCopies) } catch (_) {}
   },
   pick(e) {
     const i = Number(e.currentTarget.dataset.index),

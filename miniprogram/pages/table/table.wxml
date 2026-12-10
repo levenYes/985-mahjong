@@ -43,15 +43,16 @@
   </view>
   <view wx:if="{{unpaidOnly && room.handCount && !room.hands.length}}" class="emptyHands">每一把都交过茶水了</view>
   <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="offerTea">
-    <view class="handTitle"><text class="flowTitle">第 {{hand.number}} 把</text><text class="small muted">{{hand.teaPaid ? '已交茶水 · ' : ''}}{{hand.start}}</text></view>
+    <view class="handTitle"><text class="flowTitle">第 {{hand.number}} 把</text><text class="small muted">{{hand.teaPaid ? '已交茶水' : '未交茶水'}}</text></view>
     <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
       <view class="sources">
         <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">
-          <text class="sourceName">{{item.name}}{{item.supplement ? ' · 补交' : ''}}</text><text>−{{item.score}}</text>
+          <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text>{{item.supplement ? ' · 补交' : ''}}</text><text class="flowAmount">{{item.score}} 分</text>
         </view>
         <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
       </view>
-      <view class="subtotal"><text>{{summary.name}}</text><text class="subtotalScore">{{summary.total}}</text>
+      <view wx:if="{{summary.name}}" class="subtotal"><text class="flowFocus">{{summary.name}}<text wx:if="{{summary.isMe}}" class="flowMe">（我）</text></text><text class="subtotalScore {{summary.isMe ? 'ownNet' : ''}}">{{summary.total}}</text>
+        <text wx:if="{{summary.feeLabel}}" class="feeDetail">{{summary.feeLabel}}</text><text wx:if="{{summary.actual}}" class="actualScore">实得 {{summary.actual}} 分</text>
         <button wx:if="{{!room.closed && !room.spectator && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
       </view>
     </view>

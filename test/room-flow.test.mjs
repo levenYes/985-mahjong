@@ -482,11 +482,18 @@ test('快捷茶水只按本把牌友间净赢计，收100再分20只交8',async 
   const {code}=current(me), handId=current(me).hands[0].id
   const body={code,handId,to:'tea',mode:'quick',key:randomUUID()}
   await me.pay(bId,'20')
+  const groups=current(me).hands[0].summaries
+  assert.deepEqual(plain(groups.map(g=>[g.id,g.total,g.lines.map(l=>[l.sender,l.recipient,l.score])])),
+    [[myId,'+80',[[aId,myId,'100'],[myId,bId,'20']]],[bId,'+20',[[myId,bId,'20']]]])
   const quote=await me.page.call('state',{code})
   assert.equal(quote.quickTea[handId][myId],8)
   assert.equal(quote.quickTea[handId][aId],0)
   await assert.rejects(me.page.call('quicktea',{...body,amount:'10'}),/已更新/)
   const paid=await me.page.call('quicktea',{...body,amount:'8'})
+  me.page.showRoom(paid)
+  const mine=current(me).hands[0].summaries[0]
+  assert.deepEqual([mine.total,mine.feeLabel,mine.actual],['+80','已交 8 分','72'])
+  assert.equal(mine.lines[2].recipient,'tea')
   assert.equal(paid.tea,800)
   assert.equal(paid.seats.find(s=>s.id===myId).points,7200)
   table.advance(quote.handGapMs+1)

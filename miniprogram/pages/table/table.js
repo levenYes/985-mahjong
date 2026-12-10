@@ -17,6 +17,48 @@ function timestamp(value) {
 }
 // Stored entries arrive newest first. A hand starts with its oldest entry.
 const sourcePreviewLimit = 3
+function summarizeHand(hand, accounts, expandedSources, myId, quickTea) {
+  const net = new Map()
+  const fees = new Map()
+  for (const {sender,recipient,value} of hand.entries) {
+    if (recipient === 'tea') fees.set(sender,(fees.get(sender) || 0)+value)
+    else if (sender === 'tea') fees.set(recipient,(fees.get(recipient) || 0)-value)
+    else {
+      net.set(sender,(net.get(sender) || 0)-value)
+      net.set(recipient,(net.get(recipient) || 0)+value)
+    }
+  }
+
+  const groups = new Map()
+  for (const [id,value] of [...net].sort((a,b)=>b[1]-a[1])) {
+    if (value <= 0) continue
+    const fee = fees.get(id) || 0
+    groups.set(id,{id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
+      quickTea:id===myId ? quickTea?.[hand.id]?.[id] : 0,
+      feeLabel:fee>0 ? '已交 '+fee/100+' 分' : fee<0 ? '退回 '+(-fee)/100+' 分' : '',
+      actual:fees.has(id) ? String((value-fee)/100) : '', lines:[]})
+  }
+
+  const other = {id:'other',lines:[]}
+  for (const entry of hand.entries) {
+    const line = {id:entry.id,sender:entry.sender,recipient:entry.recipient,
+      from:accounts.get(entry.sender).name,to:accounts.get(entry.recipient).name,
+      score:String(entry.value/100),supplement:entry.recordedAt!=null && !entry.quickTea}
+    const from = groups.get(entry.sender), to = groups.get(entry.recipient)
+    if (from) from.lines.push(line)
+    if (to) to.lines.push(line)
+    if (!from && !to) other.lines.push(line)
+  }
+  if (other.lines.length) groups.set(other.id,other)
+  const summaries = Array.from(groups.values(), group=>{
+    const groupId = hand.id+':'+group.id
+    const expanded = expandedSources.has(groupId)
+    return {...group,groupId,expanded,extraCount:Math.max(0,group.lines.length-sourcePreviewLimit),
+      lines:expanded ? group.lines : group.lines.slice(0,sourcePreviewLimit)}
+  })
+  const teaPaid = hand.entries.some(e=>e.recipient==='tea')
+  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,summaries}
+}
 function buildHands(entries, accounts, expandedSources, myId, quickTea) {
   const hands = []
   let current
@@ -29,27 +71,7 @@ function buildHands(entries, accounts, expandedSources, myId, quickTea) {
     current.entries.push(entry)
     current.lastStamp = entry.stamp
   }
-  return hands.reverse().map(hand => {
-    const totals = new Map()
-    for (const entry of hand.entries.reverse()) {
-      const sender = accounts.get(entry.sender)
-      const recipient = accounts.get(entry.recipient)
-      const score = String(entry.value / 100)
-      if (!totals.has(entry.recipient)) {
-        const groupId = hand.id + ':' + entry.recipient
-        totals.set(entry.recipient, {id: entry.recipient, groupId, expanded: expandedSources.has(groupId),
-          name: recipient.name, total: 0, count: 0, lines: []})
-      }
-      const receipt = totals.get(entry.recipient)
-      receipt.total += entry.value
-      receipt.count++
-      if (receipt.expanded || receipt.lines.length < sourcePreviewLimit) receipt.lines.push({id: entry.id, name: sender.name, score, supplement:entry.recordedAt!=null && !entry.quickTea})
-    }
-    const summaries = Array.from(totals.values(), r => ({
-      ...r, quickTea:r.id===myId ? quickTea?.[hand.id]?.[myId] : 0, total: points(r.total), extraCount: Math.max(0, r.count - sourcePreviewLimit)
-    }))
-    return {id: hand.id, number: hand.number, start: hand.start, lastStamp:hand.lastStamp, teaPaid: totals.has('tea'), summaries}
-  })
+  return hands.reverse().map(hand=>summarizeHand(hand,accounts,expandedSources,myId,quickTea))
 }
 function request(action, body, token) {
   return new Promise((resolve,reject)=>wx.request({

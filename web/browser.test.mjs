@@ -117,7 +117,7 @@ test('三个独立网页与小程序四人同桌：邀请、双向记分、分�
   for(const amount of ['4','5','6']) await host.pay(guestId,amount)
   await click(c,'展开其余 1 笔')
   const group=c.locator('.receiptGroup').filter({has:c.getByRole('button',{name:'收起'})})
-  assert.deepEqual(await group.locator('.sourceLine > :last-child').allTextContents(),['−6','−5','−4','−2'])
+  assert.deepEqual(await group.locator('.sourceLine > :last-child').allTextContents(),['2 分','4 分','5 分','6 分'])
   await click(c,'收起')
   c.once('dialog',d=>d.accept());await click(c,'结束本场')
   await click(c,'回首页');await c.locator('.summary').click()

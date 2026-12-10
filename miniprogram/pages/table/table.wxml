@@ -42,7 +42,11 @@
   </view>
   <view wx:if="{{abnormalTeaOnly && room.handCount && !room.hands.length}}" class="emptyHands">没有异常茶水</view>
   <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="offerTea">
-    <view class="handTitle"><text class="flowTitle">第 {{hand.number}} 把</text><text class="small muted">{{hand.shortfall ? '少交 ' + hand.shortfall + ' 分' : hand.teaPaid ? '已交茶水' : '未交茶水'}}</text></view>
+    <view class="handTitle">
+      <text class="flowTitle">第 {{hand.number}} 把</text>
+      <text class="handTime small muted">{{hand.start}}</text>
+      <text class="small muted">{{hand.shortfall ? '少交 ' + hand.shortfall + ' 分' : hand.teaPaid ? '已交茶水' : '未交茶水'}}</text>
+    </view>
     <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
       <view class="sources">
         <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">

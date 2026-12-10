@@ -93,6 +93,7 @@ button::after {border:0}
 .ownNet {color:#894627}
 .actualScore {font-size:25rpx;font-weight:600}
 .quickTea {align-self:flex-start;margin:7rpx 0 0;padding:12rpx 14rpx;background:#ac4934;border-radius:12rpx;color:white;font-size:25rpx;font-weight:600;line-height:1.4}
+.handTime {margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .handTitle {display:flex;align-items:center;justify-content:space-between;gap:12rpx;padding-bottom:15rpx;border-bottom:1rpx solid #eae6e2}
 
 .emptyHands {padding:28rpx 8rpx;text-align:center;color:#656565;font-size:26rpx}

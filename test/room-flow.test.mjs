@@ -412,3 +412,33 @@ test('920封顶边界、多个输家、茶水补零和百分位尾差',()=>{
     assert.deepEqual(seats.map(s=>s.points),points)
   }
 })
+
+test('补交茶水归原把，超过分把间隔才可补，并发和重试只扣一次',async t=>{
+  const table=await localTable(t), [a,b,c]=await table.four()
+  await a.pay(b.page.profile.id,'10')
+  const id=current(a).hands[0].id, code=current(a).code
+  const request={code,to:'tea',amount:'1.25',key:randomUUID(),handId:id}
+  const pay=(device,body=request)=>device.page.call('supplementTea',body)
+  table.advance(140000)
+  await assert.rejects(pay(a),/间隔/)
+  table.advance(1)
+  await b.pay(a.page.profile.id,'3')
+  const second=current(b).hands[0].id
+  table.advance(100000)
+  const other={...request,key:randomUUID()}
+  const both=await Promise.allSettled([pay(a),pay(c,other)])
+  assert.equal(both.filter(x=>x.status==='fulfilled').length,1)
+  assert.match(both.find(x=>x.status==='rejected').reason.message,/已交过茶水/)
+  const aWon=both[0].status==='fulfilled', payer=aWon?a:c, body=aWon?request:other
+  await table.restart()
+  assert.equal((await pay(payer,body)).tea,125)
+  await assert.rejects(pay(payer,{...body,handId:second}),/重新发起/)
+  await sync([a,b,c])
+  assert.deepEqual(plain(current(a).hands.map(h=>[h.id,h.teaPaid])),[[second,false],[id,true]])
+  assert.equal(current(a).seats.find(s=>s.id===payer.page.profile.id).points,(aWon?-700:0)-125)
+  table.advance(40001)
+  await a.pay(b.page.profile.id,'2')
+  assert.equal(current(a).handCount,3)
+  a.page.filterTea(toggle(true))
+  assert.deepEqual(plain(current(a).hands.map(h=>h.number)),[3,2])
+})

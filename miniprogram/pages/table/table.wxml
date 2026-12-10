@@ -22,15 +22,15 @@
     <button class="roomIdentity" data-sheet="settings" bindtap="openSheet" disabled="{{room.closed || room.spectator}}" aria-label="{{room.locked ? '已锁房 · 设置' : '房间设置'}}">
       <text class="roomLabel">房间号</text><text class="roomNo">{{room.number}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="roomGear">{{room.locked ? '🔒' : '⚙'}}</text>
     </button>
-    <view wx:if="{{opponentsOnly && room.self && !room.spectator}}" class="ownScores">
-      <view>我 <text class="{{room.self.scoreTone}}">{{room.self.score}}</text></view>
-      <view>结算 <text class="{{room.self.settlementTone}}">{{room.self.settlementScore}}</text></view>
+    <view wx:if="{{opponentsOnly && room.ownScores && !room.spectator}}" class="ownScores">
+      <view>我 <text class="{{room.ownScores.scoreTone}}">{{room.ownScores.score}}</text></view>
+      <view>结算 <text class="{{room.ownScores.settlementTone}}">{{room.ownScores.settlementScore}}</text></view>
     </view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
     <button wx:else class="opponentsToggle" bindtap="toggleOpponents">{{opponentsOnly ? '展示全部玩家' : '只展示对手玩家'}}</button>
   </view>
-  <view wx:if="{{displaySeats.length}}" class="seats panel">
-    <view class="playerRow" wx:for="{{displaySeats}}" wx:key="id">
+  <view class="seats panel">
+    <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
       <view class="seat">
         <button class="seatMain" bindlongpress="{{room.host && !item.isMe && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
           <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>

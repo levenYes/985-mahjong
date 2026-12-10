@@ -250,6 +250,7 @@ Page({
       settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
     }))
     const seats = members.filter(seat=>!seat.spectator)
+    const opponents = seats.filter(seat=>!seat.isMe)
     const self = members.find(seat=>seat.isMe)
     const accounts = new Map(members.map(seat => [seat.id, seat]))
     accounts.set('tea', {name: '茶水'})
@@ -259,7 +260,7 @@ Page({
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      self,host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
+      self,host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, opponents, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid || hand.shortfall > 0) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw

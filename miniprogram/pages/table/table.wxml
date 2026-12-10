@@ -29,8 +29,8 @@
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
     <button wx:else class="opponentsToggle" bindtap="toggleOpponents">{{opponentsOnly ? '展示全部玩家' : '只展示对手玩家'}}</button>
   </view>
-  <view wx:if="{{!opponentsOnly || room.spectator || room.seats.length > 1}}" class="seats panel">
-    <view class="playerRow" wx:for="{{room.seats}}" wx:key="id" wx:if="{{!opponentsOnly || !item.isMe}}">
+  <view wx:if="{{!opponentsOnly || room.opponents.length}}" class="seats panel">
+    <view class="playerRow" wx:for="{{opponentsOnly ? room.opponents : room.seats}}" wx:key="id">
       <view class="seat">
         <button class="seatMain" bindlongpress="{{room.host && !item.isMe && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
           <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>

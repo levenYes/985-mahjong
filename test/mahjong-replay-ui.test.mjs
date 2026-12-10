@@ -106,6 +106,11 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
 })
 
 test('开房先选局数再确认，加入直接进桌，所有真人在桌上准备后原地换牌', {skip:!existsSync(compiler)}, async t=>{
+  // Required modules in the mounted page execute in Node's context.
+  const receipts=new Map()
+  globalThis.wx={getStorageSync:k=>structuredClone(receipts.get(k)),
+    setStorageSync:(k,v)=>receipts.set(k,structuredClone(v))}
+  t.after(()=>delete globalThis.wx)
   const h=await localTable(t), host=h.device(), guest=h.device()
   await Promise.all([host.boot(),guest.boot()])
   const screens=[]

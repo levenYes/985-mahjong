@@ -54,15 +54,6 @@ Page({
     })
   },
   watch() { wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+encodeURIComponent(this.data.number)}) },
-  pasteSeatInvite() {
-    if (this.data.busy || this.data.room) return
-    wx.getClipboardData({success:({data})=>{
-      if (!this.active || this.data.room) return
-      const id=require('../../seat-invite').invitationId(data)
-      if (!id) return this.setData({error:'请先复制牌友发来的 985 麻将邀请链接'})
-      wx.navigateTo({url:'/table-audio/invite/invite?id='+id})
-    },fail:()=>this.setData({error:'无法读取邀请链接，也可输入房号加入'})})
-  },
   join() { return this.send('mjjoin',{number:this.data.number}) },
   enter() {
     if (!this.entering && this.data.room) {

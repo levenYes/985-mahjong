@@ -370,17 +370,6 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         one("SELECT id FROM mahjong_rooms WHERE id=? AND json_extract(data,'$.previousMatch')=?",mine,body.id)) {
       return handle('mjcurrent',me,{},now)
     }
-    if (action==='mjseatpreview') {
-      const row = typeof body.id === 'string' && one('SELECT number,data FROM mahjong_rooms WHERE id=?',body.id)
-      if (!row) fail('这张邀请对应的房间已结束',404)
-      const room = JSON.parse(row.data), member = mine === body.id
-      const emptySeats = room.people.filter(person => !person).length
-      if (!member && room.game) fail('这桌已经开局',409)
-      if (!member && !emptySeats) fail('房间已满',409)
-      if (!member && mine) fail('请先退出当前麻将房间',409)
-      return {number:row.number, host:seatName(room,room.host), emptySeats, member,
-        roundLimit:room.roundLimit, minDealerMa:room.minDealerMa ?? match.legacyMinDealerMa}
-    }
     let id = body.id, changed = false
     const solo = action==='mjsolo'
     const creating = action==='mjcreate' || solo
@@ -406,7 +395,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     } else if (action==='mjjoin') {
       if (typeof body.number!=='string' || !/^[1-9]\d$/.test(body.number)) fail('请输入两位房间号')
       id = one('SELECT id FROM mahjong_rooms WHERE number=?',body.number)?.id
-      if (body.id !== undefined && id !== body.id) fail('这张邀请对应的房间已结束',404)
+      if (body.id !== undefined) fail('请在麻将大厅输入两位房间号加入',410)
       if (!id) fail('没有找到这个麻将房间',404)
       if (mine && mine!==id) fail('请先退出当前麻将房间',409)
     } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {

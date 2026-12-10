@@ -248,11 +248,7 @@ Page({
     } catch(error) { if(this.active) wx.showToast({title:error.message,icon:'none'}) }
     finally { this.watchDeciding=false }
   },
-  onShareAppMessage(event) {
-    if (this.data.waiting && !this.watchMode && !this.replayRound && event?.target?.dataset?.invite === 'seat') {
-      return {title:'来打 985 麻将 · '+this.data.roundLimit+' 局 · '+this.data.minDealerMa+' 码起',
-        path:'/pages/table/table?seatRoom='+encodeURIComponent(this.id)}
-    }
+  onShareAppMessage() {
     if (!this.watchMode && !this.replayRound && this.data.watchTarget) return {
       title:'申请看'+this.data.watchOwner+'的985麻将牌桌',
       path:'/pages/table/table?watchRoom='+encodeURIComponent(this.id)+'&watchTarget='+encodeURIComponent(this.data.watchTarget)}
@@ -938,11 +934,6 @@ Page({
       if (current!==count) return this.confirmBots(action,current)
       return this.send(action,{confirmedBots:count})
     })
-  },
-  copySeatInvite() {
-    if (!this.data.waiting || !this.data.emptySeats || this.watchMode) return
-    wx.setClipboardData({data:require('../../seat-invite').base+this.id,
-      success:()=>wx.showToast({title:'邀请链接已复制，可发给牌友',icon:'none'})})
   },
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
   dissolveRoom() {

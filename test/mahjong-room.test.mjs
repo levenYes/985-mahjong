@@ -327,19 +327,6 @@ test('牌桌和大厅的成员轮询保持房间在线，停止轮询后照常�
   assert.equal((await call('mjcurrent',{})).room,null)
 })
 
-test('分享邀请可先看空位再入座，两位房号复用时旧邀请失效',async t=>{
-  const h=await localTable(t), host=h.device(), guest=h.device()
-  await Promise.all([host.boot(),guest.boot()])
-  const {room}=await host.page.call('mjcreate',{roundLimit:8})
-  const info=await guest.page.call('mjseatpreview',{id:room.id})
-  assert.equal(info.emptySeats,3)
-  assert.equal(info.member,false)
-  assert.equal((await guest.page.call('mjcurrent')).room,null)
-  await assert.rejects(guest.page.call('mjjoin',{number:room.number,id:'expired-room'}),/邀请对应的房间已结束/)
-  assert.equal((await guest.page.call('mjjoin',{id:room.id,number:info.number})).room.id,room.id)
-  assert.equal((await guest.page.call('mjseatpreview',{id:room.id})).member,true)
-})
-
 test('两人开局后都不能单退，只有房主能直接解散，保留已结算各局',async t=>{
   const h=await localTable(t), host=h.device(), guest=h.device()
   await Promise.all([host.boot(),guest.boot()])
@@ -388,22 +375,13 @@ test('好友桌机器人补位须按当前人数由房主确认，练习桌即�
   assert.equal((await start(2)).room.game.phase,'exchange')
 })
 
-test('普通邀请链接可复制入座，桌已关闭时拒绝旧邀请',async t=>{
-  const {base,invitationId}=(await import('../miniprogram/mahjong/seat-invite.js')).default
+test('好友通过房号入座，已分享的旧链接不能预览或入座',async t=>{
   const h=await localTable(t),host=h.device(),guest=h.device()
-  await host.boot();await guest.boot()
-  const {room:{id,number}}=await host.page.call('mjcreate',{roundLimit:4,minDealerMa:0})
-  assert.equal(invitationId(base+id+'?from=chat'),id)
-  assert.equal(invitationId('https://example.com/'+id),null)
-  const url=h.api()+'seat-invite/'+id
-  const html=await (await fetch(url)).text()
-  assert.match(html,new RegExp(number+' 号房'))
-  assert.ok(html.includes('4 局 · 0 码起 · 1/4 人已入座'))
-  assert.match(html,/复制入座邀请/)
-  const info=await guest.page.call('mjseatpreview',{id})
-  assert.equal(info.number,number)
-  await guest.page.call('mjjoin',{id,number})
-  await guest.page.call('mjleave',{id});await host.page.call('mjleave',{id})
-  assert.equal((await fetch(url)).status,404)
-  await assert.rejects(guest.page.call('mjseatpreview',{id}),e=>e.status===404)
+  await Promise.all([host.boot(),guest.boot()])
+  const {room:{id,number}}=await host.page.call('mjcreate')
+  assert.equal((await fetch(h.api()+'seat-invite/'+id)).status,404)
+  await assert.rejects(guest.page.call('mjseatpreview',{id}),e=>e.status===403 || e.status===404)
+  await assert.rejects(guest.page.call('mjjoin',{id,number}),e=>e.status===410)
+  assert.equal((await guest.page.call('mjcurrent')).room,null)
+  assert.equal((await guest.page.call('mjjoin',{number})).room.id,id)
 })

@@ -87,7 +87,6 @@ Page({
   },
   onLoad(query) {
     this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true})
-    this.seatInvite=query && query.seatRoom
     this.watchInvite=query && query.watchRoom && {id:query.watchRoom,target:query.watchTarget || ''}
     this.invite = query && query.room || ''
     this.inviteNumber = query && query.number || ''
@@ -166,12 +165,6 @@ Page({
   async bootstrap() {
     await this.act(async()=>{
       await this.ensureProfile()
-      if (this.seatInvite) {
-        const id=this.seatInvite
-        this.seatInvite=null
-        wx.navigateTo({url:'/table-audio/invite/invite?id='+encodeURIComponent(id)})
-        return
-      }
       if (this.watchInvite) {
         const {id,target}=this.watchInvite
         this.watchInvite=null

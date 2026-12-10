@@ -3494,23 +3494,6 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     if (mine && body.id && body.id !== mine && (action === "mjstate" || action === "mjrematch") && one("SELECT id FROM mahjong_rooms WHERE id=? AND json_extract(data,'$.previousMatch')=?", mine, body.id)) {
       return handle("mjcurrent", me, {}, now);
     }
-    if (action === "mjseatpreview") {
-      const row2 = typeof body.id === "string" && one("SELECT number,data FROM mahjong_rooms WHERE id=?", body.id);
-      if (!row2) fail("\u8FD9\u5F20\u9080\u8BF7\u5BF9\u5E94\u7684\u623F\u95F4\u5DF2\u7ED3\u675F", 404);
-      const room = JSON.parse(row2.data), member = mine === body.id;
-      const emptySeats = room.people.filter((person) => !person).length;
-      if (!member && room.game) fail("\u8FD9\u684C\u5DF2\u7ECF\u5F00\u5C40", 409);
-      if (!member && !emptySeats) fail("\u623F\u95F4\u5DF2\u6EE1", 409);
-      if (!member && mine) fail("\u8BF7\u5148\u9000\u51FA\u5F53\u524D\u9EBB\u5C06\u623F\u95F4", 409);
-      return {
-        number: row2.number,
-        host: seatName(room, room.host),
-        emptySeats,
-        member,
-        roundLimit: room.roundLimit,
-        minDealerMa: room.minDealerMa ?? import_match.default.legacyMinDealerMa
-      };
-    }
     let id = body.id, changed = false;
     const solo = action === "mjsolo";
     const creating = action === "mjcreate" || solo;
@@ -3536,7 +3519,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
     } else if (action === "mjjoin") {
       if (typeof body.number !== "string" || !/^[1-9]\d$/.test(body.number)) fail("\u8BF7\u8F93\u5165\u4E24\u4F4D\u623F\u95F4\u53F7");
       id = one("SELECT id FROM mahjong_rooms WHERE number=?", body.number)?.id;
-      if (body.id !== void 0 && id !== body.id) fail("\u8FD9\u5F20\u9080\u8BF7\u5BF9\u5E94\u7684\u623F\u95F4\u5DF2\u7ED3\u675F", 404);
+      if (body.id !== void 0) fail("\u8bf7\u5728\u9ebb\u5c06\u5927\u5385\u8f93\u5165\u4e24\u4f4d\u623f\u95f4\u53f7\u52a0\u5165", 410);
       if (!id) fail("\u6CA1\u6709\u627E\u5230\u8FD9\u4E2A\u9EBB\u5C06\u623F\u95F4", 404);
       if (mine && mine !== id) fail("\u8BF7\u5148\u9000\u51FA\u5F53\u524D\u9EBB\u5C06\u623F\u95F4", 409);
     } else if (action !== "mjcurrent" && !creating && (!mine || id !== mine)) {

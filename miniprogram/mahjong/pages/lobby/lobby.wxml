@@ -36,7 +36,7 @@
           <view class="join-area">
             <label for="room-number" class="pg-label">已有房间号</label>
             <input id="room-number" class="pg-input" type="number" maxlength="2" placeholder="输入两位房间号" value="{{number}}" bindinput="input" confirm-type="go" bindconfirm="join"/>
-            <view class="join-buttons"><button class="pg-outline" bindtap="pasteSeatInvite" disabled="{{busy}}">粘贴邀请</button><button class="pg-primary" bindtap="join" disabled="{{busy || number.length!==2}}">加入房间</button><button class="pg-outline" bindtap="watch" disabled="{{busy || number.length!==2}}">申请观战</button></view>
+            <view class="join-buttons"><button class="pg-primary" bindtap="join" disabled="{{busy || number.length!==2}}">加入房间</button><button class="pg-outline" bindtap="watch" disabled="{{busy || number.length!==2}}">申请观战</button></view>
           </view>
         </block>
         <view wx:else class="lobby-loading" aria-live="polite">

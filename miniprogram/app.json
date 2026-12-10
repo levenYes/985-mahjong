@@ -24,9 +24,7 @@
     {
       "root": "table-audio",
       "name": "tableAudio",
-      "pages": [
-        "invite/invite"
-      ]
+      "pages": []
     }
   ],
   "preloadRule": {

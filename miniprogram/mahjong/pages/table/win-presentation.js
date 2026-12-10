@@ -52,6 +52,16 @@ class WinPresentation {
           this.introDone = true
           this.afterLanding()
         },0)
+        // Contact precedes the final rebound in win-tile-claim and rack-slap.
+        if (page.data.sound && page.data.effectsVolume && this.platform.createInnerAudioContext) {
+          const impact=this.platform.createInnerAudioContext()
+          this.impact=impact
+          impact.onError(()=>this.releaseImpact())
+          impact.onEnded(()=>this.releaseImpact())
+          impact.src='/assets/tile-slap.wav'
+          const contactMs=flights.length ? duration*.92 : 720*.90
+          this.impactTimer=setTimeout(()=>this.playImpact(),Math.round(contactMs))
+        }
       })
     }
     if (!this.platform.createSelectorQuery) return launch([])
@@ -66,6 +76,20 @@ class WinPresentation {
     for (const w of this.winners) q.select(rack(w.seat)+' .winning-piece').boundingClientRect()
     q.exec(boxes=>launch(source===null ? [null,null,...boxes] : boxes))
   }
+  playImpact() {
+    if (!this.impact || this.closed || this.impactPlayed) return
+    this.impactPlayed=true
+    const {sound,effectsVolume}=this.page.data
+    if (!sound || !effectsVolume) return this.releaseImpact()
+    this.impact.volume=effectsVolume/100
+    this.impact.play()
+  }
+  releaseImpact() {
+    clearTimeout(this.impactTimer)
+    const audio=this.impact
+    this.impact=null
+    if (audio) audio.destroy()
+  }
   landed(seat) {
     if (this.closed || this.tileDown) return
     if (seat!==undefined) {
@@ -73,6 +97,7 @@ class WinPresentation {
       if (this.pendingSeats.size) return
     }
     clearTimeout(this.landTimer)
+    this.playImpact()
     this.tileDown = true
     this.page.setData({winStage:'landed',winFlights:[],winFallback:false},()=>this.afterLanding())
   }
@@ -124,6 +149,7 @@ class WinPresentation {
   }
   stop() {
     this.closed=true
+    this.releaseImpact()
     clearTimeout(this.landTimer)
     clearTimeout(this.cueTimer)
     if (this.audio) this.audio.destroy()

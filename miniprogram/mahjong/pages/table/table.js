@@ -1465,7 +1465,7 @@ Page({
     if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
     this.setData({[channel]:value})
     if (channel==='musicVolume') this.syncMusic()
-    else for (const audio of [this.audio,this.winShow?.audio,this.countAudio,this.diceAudio,...(this.socialAudio?.keys() || [])]) {
+    else for (const audio of [this.audio,this.winShow?.audio,this.winShow?.impact,this.countAudio,this.diceAudio,...(this.socialAudio?.keys() || [])]) {
       if (audio) audio.volume=value/100
     }
     if (e.type==='change') {
@@ -1481,7 +1481,7 @@ Page({
     } catch (_) {}
     this.syncMusic()
     if (sound) this.play('draw')
-    else { this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
+    else { this.winShow?.releaseImpact(); this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
   },
   sameWinOffer(g) {
     const prompt = this.winPrompt

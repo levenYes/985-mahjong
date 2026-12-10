@@ -2931,6 +2931,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       return { frames };
     }
     const mine = one("SELECT room FROM mahjong_members WHERE person=?", me.id)?.room;
+    if (mine && body.id && body.id !== mine && (action === "mjstate" || action === "mjrematch") && one("SELECT id FROM mahjong_rooms WHERE id=? AND json_extract(data,'$.previousMatch')=?", mine, body.id)) {
+      return handle("mjcurrent", me, {}, now);
+    }
     if (action === "mjseatpreview") {
       const row2 = typeof body.id === "string" && one("SELECT number,data FROM mahjong_rooms WHERE id=?", body.id);
       if (!row2) fail("\u8FD9\u5F20\u9080\u8BF7\u5BF9\u5E94\u7684\u623F\u95F4\u5DF2\u7ED3\u675F", 404);
@@ -3094,6 +3097,30 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       if (!allReady(r.people)) fail("\u7B49\u6240\u6709\u771F\u4EBA\u70B9\u51C6\u5907\u540E\u518D\u5F00\u59CB", 409);
       startRound(r);
       changed = true;
+    } else if (action === "mjrematch") {
+      if (!matchFinished(r) || r.formerPlayers?.length) fail("\u539F\u73ED\u7EED\u684C\u9700\u8981\u539F\u573A\u7ED3\u675F\u4E14\u6240\u6709\u724C\u53CB\u4ECD\u5728\u684C\u4E0A", 409);
+      r.people[self].rematchReady = true;
+      if (r.people.every((p) => !p || p.rematchReady)) {
+        const nextId = randomUUID2();
+        const next = {
+          host: r.host,
+          roundLimit: r.roundLimit,
+          minDealerMa: r.minDealerMa,
+          previousMatch: id,
+          people: r.people.map((p) => p && memberWithSpeaker({ id: p.id, name: p.name, ready: true }))
+        };
+        startRound(next);
+        for (const p of r.people) if (p) watch.leaving(id, p.id);
+        run("UPDATE mahjong_rooms SET id=?,data=?,updated=?,version=1 WHERE id=?", nextId, JSON.stringify(next), now, id);
+        run("UPDATE mahjong_members SET room=? WHERE room=?", nextId, id);
+        record(next, nextId, 1, now);
+        return handle("mjcurrent", me, {}, now);
+      }
+      const saved = JSON.stringify(r);
+      if (saved !== row.data) {
+        row.version++;
+        run("UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?", saved, now, row.version, id);
+      }
     } else if (action === "mjnext") {
       if (g?.phase !== "ended") fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       if (matchFinished(r)) fail("\u672C\u573A\u5DF2\u7ED3\u675F", 409);
@@ -3193,6 +3220,11 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       leaveLocked: !!r.game && multiplayerMatch(r),
       canDissolve: self === r.host && multiplayerMatch(r),
       replayAvailable: !!r.recordReplay && r.game?.phase === "ended",
+      ...matchFinished(r) && !r.formerPlayers?.length ? { rematch: {
+        mine: !!r.people[self].rematchReady,
+        count: r.people.filter((p) => p?.rematchReady).length,
+        total: r.people.filter(Boolean).length
+      } } : {},
       ...r.game?.phase === "ended" && !matchFinished(r) ? {
         selfNextReady: r.people[self].nextReadyRound === r.game.round,
         nextReadyCount: nextReadyCount(r),

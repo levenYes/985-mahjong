@@ -26,6 +26,10 @@
     <text>下一局</text><text class="next-round-count">{{nextReadyCount}}/4 就绪</text>
   </button>
 </template>
+<template name="match-end-control">
+  <button class="secondary" bindtap="finishMatch">离桌</button>
+  <button wx:if="{{rematch}}" class="next-round-button" bindtap="rematch" disabled="{{rematch.mine}}" hover-class="next-round-pressed">{{rematch.mine?'已确认续桌':'原班再来一场'}}<text wx:if="{{rematch.count}}" class="next-round-count">{{rematch.count}}/{{rematch.total}}</text></button>
+</template>
 <template name="loading-table">
   <view class="table-intro">
     <image class="intro-cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
@@ -83,6 +87,7 @@
                   aria-label="音效音量" data-channel="effectsVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
               </view>
               <navigator wx:if="{{!replayMode && !watchMode}}" class="drawer-row" url="/pages/profile/profile"><text>个人信息</text><text class="drawer-value">›</text></navigator>
+              <button class="drawer-row" bindtap="toggleVibration"><text>轮到我时振动</text><text class="drawer-value">{{vibration?'开启':'关闭'}}</text></button>
               <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
             </block>
             <block wx:else>
@@ -360,6 +365,7 @@
           </view>
         </block>
       </block>
+      <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" class="stone {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?'drawn':''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{phase==='exchange' && item.dim?'，不可选':''}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
@@ -413,7 +419,7 @@
       <view wx:elif="{{watchMode}}"></view>
       <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
-        <view wx:if="{{matchFinished}}" class="primary" bindtap="finishMatch">结束并离桌</view>
+        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyCount}}"/>
       </view>
       <view class="actions tactical {{autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices}}">
@@ -560,7 +566,7 @@
     </scroll-view>
     <view wx:if="{{!replayMode && !watchMode}}" class="result-footer">
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
-      <view wx:if="{{matchFinished}}" class="primary next" bindtap="finishMatch">结束并离桌</view>
+      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyCount}}"/>
     </view>
   </view>

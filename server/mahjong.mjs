@@ -343,6 +343,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       return {frames}
     }
     const mine = one('SELECT room FROM mahjong_members WHERE person=?',me.id)?.room
+    if (mine && body.id && body.id!==mine && (action==='mjstate' || action==='mjrematch') &&
+        one("SELECT id FROM mahjong_rooms WHERE id=? AND json_extract(data,'$.previousMatch')=?",mine,body.id)) {
+      return handle('mjcurrent',me,{},now)
+    }
     if (action==='mjseatpreview') {
       const row = typeof body.id === 'string' && one('SELECT number,data FROM mahjong_rooms WHERE id=?',body.id)
       if (!row) fail('这张邀请对应的房间已结束',404)
@@ -491,6 +495,26 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (!allReady(r.people)) fail('等所有真人点准备后再开始',409)
       startRound(r)
       changed = true
+    } else if (action==='mjrematch') {
+      if (!matchFinished(r) || r.formerPlayers?.length) fail('原班续桌需要原场结束且所有牌友仍在桌上',409)
+      r.people[self].rematchReady=true
+      if (r.people.every(p=>!p || p.rematchReady)) {
+        const nextId=randomUUID()
+        const next={host:r.host,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,previousMatch:id,
+          people:r.people.map(p=>p && memberWithSpeaker({id:p.id,name:p.name,ready:true}))}
+        startRound(next)
+        for (const p of r.people) if (p) watch.leaving(id,p.id)
+        run('UPDATE mahjong_rooms SET id=?,data=?,updated=?,version=1 WHERE id=?',nextId,JSON.stringify(next),now,id)
+        run('UPDATE mahjong_members SET room=? WHERE room=?',nextId,id)
+        record(next,nextId,1,now)
+        return handle('mjcurrent',me,{},now)
+      }
+      // A confirmation updates the waiting seats, never the archived final board.
+      const saved=JSON.stringify(r)
+      if (saved!==row.data) {
+        row.version++
+        run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',saved,now,row.version,id)
+      }
     } else if (action==='mjnext') {
       if (g?.phase!=='ended') fail('牌桌已更新',409)
       if (matchFinished(r)) fail('本场已结束',409)
@@ -585,6 +609,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     return {emotes,emoteCooldownMs:cooldown,room:{missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
+      ...(matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,
+        count:r.people.filter(p=>p?.rematchReady).length,total:r.people.filter(Boolean).length}} : {}),
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),
         nextReadySeats:nextReadySeats(r),

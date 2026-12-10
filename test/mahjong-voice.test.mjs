@@ -412,3 +412,32 @@ test('跨两次出牌按事件号补报，重发、切后台和过期事件不�
   assert.deepEqual((await read(cursor)).missedVoices,[])
   clearTimeout(p.flashTimer)
 })
+
+test('本人倒计时结束只提醒一次，回桌提示随操作消失',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout']})
+  const cues=[], buzz=[]
+  const p={...page,active:true,g:{round:1,eventNumber:8,actor:0,phase:'turn',drawn:'7p'},
+    data:{sound:true,effectsVolume:100,turnSeconds:null},setData(v){Object.assign(this.data,v)},
+    playCountVoice(n){cues.push(n)},vibrateTurn(){buzz.push(this.g.eventNumber)}}
+  p.syncTurnClock(3000)
+  for (let i=0;i<3;i++) t.mock.timers.tick(1000)
+  assert.deepEqual(cues,[3,2,1,0])
+  p.syncTurnClock(0)
+  p.showReturnNotice(p.g)
+  assert.match(p.data.returnNotice,/7筒.*出牌/)
+  assert.deepEqual(buzz,[8])
+  t.mock.timers.tick(3500)
+  assert.equal(p.data.returnNotice,'')
+  p.g={round:1,eventNumber:9,actor:0,phase:'response',pending:{source:3,tile:'4m'}}
+  p.syncTurnClock(null)
+  p.showReturnNotice(p.g)
+  assert.match(p.data.returnNotice,/上家.*4万.*选择/)
+  assert.deepEqual(buzz,[8,9])
+  p.clearReturnNotice()
+  p.g={round:1,eventNumber:10,actor:0,phase:'turn'}
+  p.syncTurnClock(1000)
+  p.g={...p.g,eventNumber:11,actor:1}
+  p.syncTurnClock(1000)
+  t.mock.timers.tick(1000)
+  assert.deepEqual(cues.filter(n=>n===0),[0])
+})

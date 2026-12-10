@@ -325,6 +325,7 @@ Page({
     this.version = 0
     this.setData({
       sound:readSetting('practice-sound',true),
+      vibration:readSetting('mahjong-turn-vibration',true),
       musicVolume:readSetting('practice-music-volume',30),
       effectsVolume:readSetting('practice-effects-volume',100),
     })
@@ -363,6 +364,9 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    this.resumePending=!!this.g && !this.watchMode && !this.replayRound
+    this.visibilityEpoch=(this.visibilityEpoch || 0)+1
+    this.clearReturnNotice()
     this.cancelAutoDiscard()
     this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
     this.cancelWinShow()
@@ -414,9 +418,10 @@ Page({
     try {
       if (this.watchMode) return await this.readWatch()
       const version=this.needsSnapshot ? 0 : this.version
+      const epoch=this.visibilityEpoch
       const sendCount=this.emoteSendCount
       const result = await api.call('mjstate',{id:this.id,version,...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
-      if (this.leftRoom) return
+      if (this.leftRoom || epoch!==this.visibilityEpoch) return
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
       if (this.active) {
         if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
@@ -629,10 +634,18 @@ Page({
     }
   },
   accept(room) {
+    if (room.id && this.id && room.id!==this.id) {
+      if (!this.redirecting) {
+        this.redirecting=true
+        wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id),
+          fail:()=>{this.redirecting=false}})
+      }
+      return
+    }
     if (room.version<this.version) return
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({canDissolve:!!room.canDissolve})
+    this.setData({canDissolve:!!room.canDissolve,rematch:room.rematch || null})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     this.viewSeat=self
@@ -706,10 +719,16 @@ Page({
     if ((g.phase==='turn' && g.actor===0) || g.phase==='ended' ||
         previous?.players[0].hand[this.inspectedIndex]!==g.players[0].hand[this.inspectedIndex]) this.inspectedIndex=-1
     this.g=g
+    if (this.data.returnNotice && (g.phase!==previous?.phase || g.round!==previous?.round ||
+        g.eventNumber!==previous?.eventNumber || g.actor!==previous?.actor)) this.clearReturnNotice()
     if (g.kokushiRoll && previous?.phase !== 'kokushiRoll') this.setData({sheet:''})
     if (g.kokushiRoll?.dice && previous?.eventNumber !== g.eventNumber && this.active && this.data.sound)
       this.playDice(0)
     this.syncTurnClock(room.turnRemainingMs)
+    if (this.resumePending) {
+      this.resumePending=false
+      this.showReturnNotice(g)
+    }
     const baseline = this.needRiichiBaseline ? null : previous
     const spokenRiichi = new Set()
     if (this.active && this.data.sound && baseline && baseline.round === g.round && g.phase !== 'ended') {
@@ -782,6 +801,15 @@ Page({
         this.lastCount=seconds
         if (seconds>=1 && seconds<=3 && this.data.sound) this.playCountVoice(seconds,g.actor)
       }
+      if (!seconds && g.actor===0 && this.expiredTurn!==key) {
+        if (this.sending) {
+          this.turnTimer=setTimeout(tick,200)
+          return
+        }
+        this.expiredTurn=key
+        if (this.data.sound && this.data.effectsVolume) this.playCountVoice(0,0)
+        this.vibrateTurn()
+      }
       if (seconds>0) this.turnTimer=setTimeout(tick,Math.max(1,left-(seconds-1)*1000))
     }
     tick()
@@ -799,8 +827,35 @@ Page({
     const finish=()=>{if (this.countAudio===audio) this.stopCountVoice()}
     audio.onEnded(finish)
     audio.onError(finish)
-    audio.src='/mahjong/assets/voice/'+this.speakerAt(seat)+'/count-'+seconds+'.mp3'
+    const clip=seconds ? 'count-'+seconds : 'turn-reminder'
+    audio.src='/mahjong/assets/voice/'+this.speakerAt(seat)+'/'+clip+'.mp3'
     audio.play()
+  },
+  vibrateTurn() {
+    if (this.data.vibration) wx.vibrateShort?.({type:'light',fail:()=>{}})
+  },
+  toggleVibration() {
+    const vibration=!this.data.vibration
+    this.setData({vibration})
+    wx.setStorageSync('mahjong-turn-vibration',vibration)
+  },
+  clearReturnNotice() {
+    clearTimeout(this.returnNoticeTimer)
+    if (this.data.returnNotice) this.setData({returnNotice:''})
+  },
+  showReturnNotice(g) {
+    if (g.actor!==0 || !this.active || this.watchMode || this.replayRound) return
+    let text
+    if (g.phase==='turn') {
+      text=g.drawn ? '你摸到'+tileLabel(g.drawn)+'，轮到你出牌' : '轮到你出牌'
+    } else if (g.pending && (g.phase==='response' || g.phase==='rob')) {
+      text=seatPositions[g.pending.source]+(g.phase==='rob'?'杠':'打出')+tileLabel(g.pending.tile)+'，等你选择'
+    }
+    if (!text) return
+    this.clearReturnNotice()
+    this.setData({returnNotice:text})
+    this.returnNoticeTimer=setTimeout(()=>this.clearReturnNotice(),3500)
+    if (g.phase!=='turn' || this.data.turnSeconds>0) this.vibrateTurn()
   },
   showNextMeldWarning() {
     const notice = this.meldQueue.shift()
@@ -1640,6 +1695,9 @@ Page({
 
   finishMatch() {
     if (this.g?.matchFinished) return this.send('mjleave',{})
+  },
+  rematch() {
+    if (this.g?.matchFinished && this.data.rematch && !this.data.rematch.mine) return this.send('mjrematch',{})
   },
   next() {
     if (!this.replayRound && !this.data.selfNextReady && this.g?.phase==='ended' && !this.g.matchFinished) return this.send('mjnext',{})

@@ -408,8 +408,8 @@ Page({
     if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
     this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
   },
-  toggleOpponents() {
-    const opponentsOnly = !this.data.opponentsOnly
+  toggleOpponents(event) {
+    const opponentsOnly = event.detail.value
     this.showRoom(this.lastSnapshot,this.data.abnormalTeaOnly,opponentsOnly)
     wx.setStorageSync(local.opponentsOnly, opponentsOnly)
   },

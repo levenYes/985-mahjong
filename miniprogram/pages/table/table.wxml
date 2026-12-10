@@ -27,7 +27,7 @@
       <view>结算 <text class="{{room.ownScores.settlementTone}}">{{room.ownScores.settlementScore}}</text></view>
     </view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
-    <button wx:else class="opponentsToggle" bindtap="toggleOpponents">{{opponentsOnly ? '展示全部玩家' : '只展示对手玩家'}}</button>
+    <label wx:else class="filterControl"><text>只展示对手玩家</text><switch checked="{{opponentsOnly}}" bindchange="toggleOpponents" color="#bd4c3c" aria-label="只展示对手玩家"/></label>
   </view>
   <view class="seats panel">
     <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">

@@ -5,6 +5,9 @@ const local = {
   showSettlement: 'score985-show-settlement', opponentsOnly: 'score985-opponents-only'
 }
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
+function visibleSeats(seats, opponentsOnly) {
+  return opponentsOnly ? seats.filter(seat => !seat.isMe) : seats
+}
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
   if (value < 0) return 'scoreNegative'
@@ -110,7 +113,7 @@ Page({
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',nameInput:'',
-    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
+    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false,displaySeats:[]
   },
   onLoad(query) {
     this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true,
@@ -250,7 +253,6 @@ Page({
       settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
     }))
     const seats = members.filter(seat=>!seat.spectator)
-    const opponents = seats.filter(seat=>!seat.isMe)
     const self = members.find(seat=>seat.isMe)
     const accounts = new Map(members.map(seat => [seat.id, seat]))
     accounts.set('tea', {name: '茶水'})
@@ -260,13 +262,13 @@ Page({
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      self,host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, opponents, handCount: hands.length,
+      self,host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid || hand.shortfall > 0) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
     const seconds=raw.handGapMs/1000
     const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
-    const patch={room,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
+    const patch={room,displaySeats:visibleSeats(seats,this.data.opponentsOnly),gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
       const recorded = raw.entries.some(e=>e.id===pending.key)
@@ -409,7 +411,7 @@ Page({
   },
   toggleOpponents() {
     const opponentsOnly = !this.data.opponentsOnly
-    this.setData({opponentsOnly})
+    this.setData({opponentsOnly,displaySeats:visibleSeats(this.data.room.seats,opponentsOnly)})
     wx.setStorageSync(local.opponentsOnly, opponentsOnly)
   },
   toggleSettlement(event) {

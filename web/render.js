@@ -24,11 +24,14 @@ function patch(parent,index,spec) {
     el=node
   }
   const a=spec.attr || {}
+  const label=a.ariaLabel ?? a['aria-label']
   el.className=a.class || ''
-  for (const name of ['data-id','data-amount','data-name','data-mode','data-sheet','data-field','data-code','aria-label','aria-expanded','src','placeholder','maxlength']) {
+  for (const name of ['data-id','data-amount','data-name','data-mode','data-sheet','data-field','data-code','aria-expanded','src','placeholder','maxlength']) {
     if (a[name]==null) el.removeAttribute(name)
     else if (el.getAttribute(name)!==String(a[name])) el.setAttribute(name,String(a[name]))
   }
+  if (label==null) el.removeAttribute('aria-label')
+  else el.setAttribute('aria-label',label)
   if (a.bindlongpress) el.dataset.hold=a.bindlongpress
   else delete el.dataset.hold
   el.dataset.action=a.bindtap || (a.openType==='share'?'share':'')
@@ -36,7 +39,7 @@ function patch(parent,index,spec) {
   if (type==='input') {
     el.type='text'
     el.inputMode=a.type==='digit'?'decimal':a.type==='number'?'numeric':'text'
-    el.setAttribute('aria-label',a['aria-label'] || a.placeholder || (a['data-field']==='nameInput'?'昵称':'房间人数'))
+    el.setAttribute('aria-label',label || a.placeholder || (a['data-field']==='nameInput'?'昵称':'房间人数'))
     const value=String(a.value ?? '')
     if (el.value!==value) el.value=value
   }

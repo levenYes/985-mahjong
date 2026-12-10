@@ -50,10 +50,11 @@ async function joinRoom(p,link){
   await p.goto(link);await click(p,'加入')
   await p.locator('.roomNo').waitFor()
 }
-async function pay(p,id,amount,action='确认'){
+async function pay(p,id,amount,action){
   await p.locator('button[data-id="'+id+'"]').first().click()
+  const name=action ? '' : await p.locator('.seatMain[data-id="'+id+'"] .who > span').first().textContent()
   await sheet(p).locator('input').fill(amount)
-  await click(p,action);await sheet(p).waitFor({state:'hidden'})
+  await click(p,action || '给'+name+' '+amount+' 分');await sheet(p).waitFor({state:'hidden'})
 }
 
 test('三个独立网页与小程序四人同桌：邀请、双向记分、分把、筛选、结算、刷新、结场与历史',async t=>{
@@ -147,6 +148,8 @@ test('三个独立网页与小程序四人同桌：邀请、双向记分、分�
   const group=c.locator('.receiptGroup').filter({has:c.getByRole('button',{name:'收起'})})
   assert.deepEqual(await group.locator('.sourceLine > :last-child').allTextContents(),['2 分','4 分','5 分','6 分'])
   await click(c,'收起')
+  assert.equal(await c.locator('.bar .primary,.bar .endRoom').count(),0)
+  await click(c,'邀请好友');await click(c,'房间设置')
   c.once('dialog',d=>d.accept());await click(c,'结束本场')
   await click(c,'回首页');await c.locator('.summary').click()
   await c.locator('.past').click();await c.getByText('房间已结束',{exact:true}).waitFor()
@@ -172,10 +175,12 @@ test('网页开房、锁房、错误房号、二维码、掉线重试和回包�
   await b.locator('.roomNo').waitFor()
   const id=await p.locator('.playerRow:has(.edit) .seatMain').getAttribute('data-id')
   await b.locator('button[data-id="'+id+'"]').first().click()
-  await sheet(b).locator('input').fill('0');await click(b,'确认');await b.getByText('请输入大于零的分数，最多两位小数').waitFor()
+  const recipient=await b.locator('.seatMain[data-id="'+id+'"] .who > span').first().textContent()
+  await sheet(b).getByText('给'+recipient+'记分',{exact:true}).first().waitFor()
+  await sheet(b).locator('input').fill('0');await click(b,'给'+recipient+' 0 分');await b.getByText('请输入大于零的分数，最多两位小数').waitFor()
   await sheet(b).locator('input').fill('4')
   await b.route('**/api/transfer',r=>r.abort(),{times:1})
-  await click(b,'确认');await b.getByRole('button',{name:'重试',exact:true}).waitFor()
+  await click(b,'给'+recipient+' 4 分');await b.getByRole('button',{name:'重试',exact:true}).waitFor()
   await b.reload();await b.getByRole('button',{name:'重试',exact:true}).waitFor()
   await b.route('**/api/transfer',async r=>{await r.fetch();await r.abort()},{times:1})
   await Promise.all([b.waitForEvent('requestfailed',r=>r.url().endsWith('/api/transfer')),click(b,'重试')]);await b.reload()
@@ -284,6 +289,7 @@ test('四人同桌按920封顶：无茶水与有茶水的括号分、实时分�
   await pay(d,'tea','200','付')
   const raw=['900','600','-1100','-600'], settled=['+852','+568','-920','-500']
   await checkScores(raw,settled)
+  await click(d,'邀请好友');await click(d,'房间设置')
   d.once('dialog',dialog=>dialog.accept());await click(d,'结束本场')
   await click(d,'回首页')
   await d.getByRole('button',{name:/战绩.*近 1 场.*胜 0.*-500 分/}).click()
@@ -305,7 +311,7 @@ test('网页长按旧流水补交茶水并同步到小程序，退款入口不�
   await joinRoom(p,url+a.page.inviteQuery())
   await a.page.refresh()
   const guest=a.page.data.room.seats.find(s=>!s.isMe)
-  await a.pay(guest.id,'5')
+  await a.pay(guest.id,'38')
   api.advance(140001)
   await a.pay(guest.id,'1')
   const row=p.locator('.flow').filter({hasText:'第 1 把'})
@@ -321,6 +327,13 @@ test('网页长按旧流水补交茶水并同步到小程序，退款入口不�
   await a.page.refresh()
   assert.equal(a.page.data.room.tea,125)
   assert.deepEqual(Array.from(a.page.data.room.hands,h=>[h.number,h.teaPaid]),[[2,false],[1,true]])
+  await row.getByText('少交 1.75 分',{exact:true}).first().waitFor()
+  await click(p,'补足 1.75 分')
+  await row.locator('.teaStatus').getByText('已交茶水',{exact:true}).waitFor()
+  assert.equal(await row.getByRole('button',{name:/补足/}).count(),0)
+  assert.ok(await row.locator('.handTime').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12))
+  await a.page.refresh()
+  assert.equal(a.page.data.room.tea,300)
 })
 
 test('网页版本人收到 38 分，点击「交茶水 3 分」直接记入本把',async t=>{

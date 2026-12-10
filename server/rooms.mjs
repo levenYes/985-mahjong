@@ -34,7 +34,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       FROM seats s LEFT JOIN score_spectators o ON o.code=s.code AND o.id=s.id;
     CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
     CREATE TABLE IF NOT EXISTS tea_supplements(code TEXT NOT NULL, hand_id TEXT NOT NULL, entry_key TEXT NOT NULL,
-      PRIMARY KEY(code,hand_id), UNIQUE(code,entry_key));
+      quick INTEGER NOT NULL DEFAULT 0, topup INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
     CREATE TABLE IF NOT EXISTS entries(code TEXT, key TEXT, sender TEXT, recipient TEXT, value INTEGER, stamp INTEGER, PRIMARY KEY(code,key));`)
   const one = (sql,...args) => db.prepare(sql).get(...args)
   const all = (sql,...args) => db.prepare(sql).all(...args)
@@ -43,9 +43,17 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
   // Only active rooms reserve a two-digit number.
   db.exec('BEGIN IMMEDIATE')
   try {
-    if (!all('PRAGMA table_info(tea_supplements)').some(column => column.name === 'quick')) {
-      db.exec('ALTER TABLE tea_supplements ADD COLUMN quick INTEGER NOT NULL DEFAULT 0')
+    const columns = all('PRAGMA table_info(tea_supplements)').map(column=>column.name)
+    if (!columns.includes('topup')) {
+      // Older databases allow only one attached payment per hand. Preserve its mode and entry key.
+      db.exec(`ALTER TABLE tea_supplements RENAME TO old_tea_supplements;
+        CREATE TABLE tea_supplements(code TEXT NOT NULL, hand_id TEXT NOT NULL, entry_key TEXT NOT NULL,
+          quick INTEGER NOT NULL DEFAULT 0, topup INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
+        INSERT INTO tea_supplements(code,hand_id,entry_key,quick)
+          SELECT code,hand_id,entry_key,${columns.includes('quick') ? 'quick' : '0'} FROM old_tea_supplements;
+        DROP TABLE old_tea_supplements;`)
     }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS first_attached_tea ON tea_supplements(code,hand_id) WHERE topup=0')
     if (!all('PRAGMA table_info(rooms)').some(column => column.name === 'number')) {
       db.exec('ALTER TABLE rooms ADD COLUMN number TEXT')
     }
@@ -157,16 +165,16 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return {...account,token:session}
   }
   function ledgerHands(code) {
-    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,s.hand_id AS supplementFor,s.quick
+    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,s.hand_id AS supplementFor,s.quick,s.topup
       FROM entries e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
       WHERE e.code=? ORDER BY e.rowid`,code)
     const hands = new Map()
     let current
-    for (const {supplementFor,quick,...entry} of rows) {
+    for (const {supplementFor,quick,topup,...entry} of rows) {
       if (supplementFor) {
         const hand = hands.get(supplementFor)
         // Old clients group by stamp. Present this payment at the end of its original hand.
-        hand.entries.push({...entry,handId:hand.id,recordedAt:entry.stamp,...(quick ? {quickTea:true} : {}),stamp:hand.lastStamp})
+        hand.entries.push({...entry,handId:hand.id,recordedAt:entry.stamp,...(quick ? {quickTea:true} : {}),...(topup ? {topup:true} : {}),stamp:hand.lastStamp})
         hand.teaPaid = true
         continue
       }
@@ -300,19 +308,20 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     if(['transfer','supplementtea','quicktea'].includes(action)) {
       const quick = action==='quicktea'
       const supplement = action!=='transfer'
+      const topup = action==='supplementtea' && body.mode==='topup'
       if(supplement && (typeof body.handId!=='string' || !body.handId || body.to!=='tea' || body.mode==='refund'))
         fail('请选择要补交茶水的牌局')
       const key=body.key, refund=body.mode==='refund', target=refund ? me.id : body.to, sender=refund ? 'tea' : me.id, amount=body.amount
       if(refund && body.to!=='tea') fail('只能从茶水退给自己')
       if(typeof key!=='string' || !/^[\w-]{16,80}$/.test(key)) fail('记分请求无效')
-      const amountPattern=quick ? /^\d{1,13}$/ : /^\d{1,7}(\.\d{1,2})?$/
+      const amountPattern=quick ? /^\d{1,13}$/ : topup ? /^\d{1,13}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/
       if(typeof amount!=='string' || !amountPattern.test(amount)) fail('请输入正分数，最多两位小数')
       const value=Math.round(Number(amount)*100)
       if(value<=0) fail('分数必须大于零')
-      const prior=one(`SELECT e.*,s.hand_id,s.quick FROM entries e LEFT JOIN tea_supplements s
+      const prior=one(`SELECT e.*,s.hand_id,s.quick,s.topup FROM entries e LEFT JOIN tea_supplements s
         ON s.code=e.code AND s.entry_key=e.key WHERE e.code=? AND e.key=?`,room.code,key)
       if(prior) {
-        if(prior.sender!==sender || prior.recipient!==target || prior.value!==value || Boolean(prior.quick)!==quick || prior.hand_id!==(supplement ? body.handId : null)) fail('请重新发起记分',409)
+        if(prior.sender!==sender || prior.recipient!==target || prior.value!==value || Boolean(prior.quick)!==quick || Boolean(prior.topup)!==topup || prior.hand_id!==(supplement ? body.handId : null)) fail('请重新发起记分',409)
         return snapshot(room)
       }
       if(room.closed) fail('房间已结束',409)
@@ -321,13 +330,20 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       if(supplement) {
         const hand=ledgerHands(room.code).get(body.handId)
         if(!hand) fail('找不到要补交的那一把',404)
-        if(hand.teaPaid) fail('这一把已交过茶水',409)
+        if(topup) {
+          const payments=hand.entries.filter(e=>e.recipient==='tea' && e.sender===me.id)
+          if(!payments.length) fail('只能补足本人已交的茶水',409)
+          const paid=payments.reduce((sum,e)=>sum+e.value,0)
+          const refunded=hand.entries.reduce((sum,e)=>sum+(e.sender==='tea' && e.recipient===me.id ? e.value : 0),0)
+          const due=quickTeaPoints(hand.netPoints.get(me.id) || 0)*100
+          if(!due || value!==due-paid+refunded) fail('茶水差额已更新，请核对后重试',409)
+        } else if(hand.teaPaid) fail('这一把已交过茶水',409)
         if(quick) {
           const due=quickTeaPoints(hand.netPoints.get(me.id) || 0)
           if(!due) fail('本人这把净赢不足 10 分，无需交茶水',409)
           if(value!==due*100) fail('这把净赢分已更新，请核对最新茶水金额',409)
-        } else if(stamp-hand.lastStamp<=handGapMs) fail('还没超过分把间隔，暂不能补交',409)
-        run('INSERT INTO tea_supplements(code,hand_id,entry_key,quick) VALUES(?,?,?,?)',room.code,hand.id,key,Number(quick))
+        } else if(!topup && stamp-hand.lastStamp<=handGapMs) fail('还没超过分把间隔，暂不能补交',409)
+        run('INSERT INTO tea_supplements(code,hand_id,entry_key,quick,topup) VALUES(?,?,?,?,?)',room.code,hand.id,key,Number(quick),Number(topup))
       }
       run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,sender,target,value,stamp)
       run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)

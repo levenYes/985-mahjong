@@ -530,3 +530,46 @@ test('异常茶水按实际付款人分别核对，处理分次交水、退款�
   await b.pay('tea','5');await me.page.refresh()
   assert.deepEqual(visible(),[[2,true,2],[1,true,0.25]])
 })
+
+test('原付款人可补足旧把差额，重复请求和同时付款只入账一次',async t=>{
+  const table=await localTable(t),[payer,other]=await table.four()
+  await other.pay(payer.page.profile.id,'100')
+  await payer.page.refresh()
+  const {code,hands}=current(payer), handId=hands[0].id
+  table.advance(140001)
+  await other.pay(payer.page.profile.id,'20')
+  const request={code,handId,to:'tea',key:randomUUID(),amount:'6.25'}
+  await payer.page.call('supplementtea',request)
+  const topup={...request,key:randomUUID(),mode:'topup',amount:'3.75'}
+  await assert.rejects(other.page.call('supplementtea',topup),/只能补足本人/)
+  await assert.rejects(payer.page.call('supplementtea',{...topup,amount:'4'}),/差额已更新/)
+  const requests=[topup,{...topup,key:randomUUID()}]
+  const results=await Promise.allSettled(requests.map(body=>payer.page.call('supplementtea',body)))
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+  const saved=requests[results.findIndex(r=>r.status==='fulfilled')]
+  const snap=await payer.page.call('supplementtea',saved)
+  assert.equal(snap.tea,1000)
+  assert.equal(snap.entries.filter(e=>e.topup).length,1)
+  assert.equal(snap.entries.find(e=>e.topup).handId,handId)
+  await assert.rejects(payer.page.call('supplementtea',{...saved,mode:'give'}),/重新发起/)
+  payer.page.showRoom(snap,true)
+  assert.deepEqual(Array.from(current(payer).hands,h=>h.number),[2])
+})
+
+test('旧版已绑定的茶水记录迁移后保留归属和原有付款方式',async t=>{
+  const {DatabaseSync}=await import('node:sqlite')
+  let path
+  await localTable(t,file=>{
+    path=file
+    const db=new DatabaseSync(file)
+    try {
+      db.exec("CREATE TABLE tea_supplements(code TEXT,hand_id TEXT,entry_key TEXT,quick INTEGER DEFAULT 0,PRIMARY KEY(code,hand_id),UNIQUE(code,entry_key)); INSERT INTO tea_supplements VALUES('room','hand','first',1)")
+    } finally {db.close()}
+  })
+  const db=new DatabaseSync(path)
+  try {
+    assert.deepEqual({...db.prepare("SELECT hand_id,quick,topup FROM tea_supplements WHERE entry_key='first'").get()},{hand_id:'hand',quick:1,topup:0})
+    assert.throws(()=>db.exec("INSERT INTO tea_supplements VALUES('room','hand','manual',0,0)"),/UNIQUE/)
+    db.exec("INSERT INTO tea_supplements VALUES('room','hand','delta',0,1)")
+  } finally {db.close()}
+})

@@ -39,7 +39,7 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
     if (value <= 0) continue
     const fee = fees.get(id) || 0
     const due = teaDue[id] || 0
-    const shortfall = payers.has(id) ? Math.max(0,due*100-Math.max(0,fee)) : 0
+    const shortfall = payers.has(id) && due>0 ? Math.max(0,due*100-fee) : 0
     missingCents += shortfall
     groups.set(id,{shortfall:shortfall/100,id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
       quickTea:!teaPaid && id===myId ? due : 0,
@@ -51,7 +51,7 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   for (const entry of hand.entries) {
     const line = {id:entry.id,sender:entry.sender,recipient:entry.recipient,
       from:accounts.get(entry.sender).name,to:accounts.get(entry.recipient).name,
-      score:String(entry.value/100),supplement:entry.recordedAt!=null && !entry.quickTea}
+      score:String(entry.value/100),topup:!!entry.topup,supplement:entry.recordedAt!=null && !entry.quickTea}
     const from = groups.get(entry.sender), to = groups.get(entry.recipient)
     if (from) from.lines.push(line)
     if (to) to.lines.push(line)
@@ -272,7 +272,7 @@ Page({
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
       ownScores:self && {score:self.score,scoreTone:self.scoreTone,settlementScore:self.settlementScore,settlementTone:self.settlementTone},
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
-      seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
+      multiPlayer:seats.length>1,seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid || hand.shortfall > 0) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
@@ -287,7 +287,7 @@ Page({
         wx.removeStorageSync(local.transfer)
         Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : unavailable ? '成员已转为观战，上次记分未入账。' : '房间已结束，上次记分未入账。'})
       } else {
-        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick'} : null,...(pending.handId ? {scorePlayer:null} : {})})
+        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick',topup:pending.mode==='topup'} : null,...(pending.handId ? {scorePlayer:null} : {})})
       }
     }
     if(room.closed && this.data.sheet!=='history' || room.spectator ||
@@ -441,11 +441,13 @@ Page({
   quickTea(event) {
     const {room,busy,pending,sheet}=this.data
     if(!room || room.spectator || room.closed || busy || pending || sheet) return
-    const {id,amount}=event.currentTarget.dataset
+    const {id,amount,mode}=event.currentTarget.dataset
+    const topup=mode==='topup'
     const hand=room.hands.find(h=>h.id===id)
-    const due=hand?.summaries.find(s=>s.id===this.profile.id)?.quickTea
-    if(hand?.teaPaid || !due || Number(amount)!==due) return
-    return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:'quick'}))
+    const summary=hand?.summaries.find(s=>s.id===this.profile.id)
+    const due=topup ? summary?.shortfall : summary?.quickTea
+    if(!due || Number(amount)!==due) return
+    return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:topup?'topup':'quick'}))
   },
   async submitPayment(body) {
     wx.setStorageSync(local.transfer,body)
@@ -456,7 +458,7 @@ Page({
       if(e.status>=400 && e.status<500) {
         wx.removeStorageSync(local.transfer)
         this.setData({pending:false,...(body.handId && e.status===409 ? {sheet:''} : {})})
-      } else if(body.mode==='quick' && this.lastSnapshot) this.showRoom(this.lastSnapshot)
+      } else if((body.mode==='quick' || body.mode==='topup') && this.lastSnapshot) this.showRoom(this.lastSnapshot)
       throw e
     }
   },

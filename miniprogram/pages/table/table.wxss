@@ -65,6 +65,7 @@ button::after {border:0}
 .bar button {flex:1;line-height:78rpx;font-size:26rpx;border-radius:18rpx}
 .bar .primary {flex:1.35}
 .outline,.leaveRoom {background:#f3f2ef;color:#363633}
+.endInSettings {width:100%;padding:20rpx;color:#a63c32;border-top:1rpx solid #eee}
 .endRoom {background:white;color:#a63c32;border:1rpx solid #e5bfb9}
 .flow {padding:20rpx}.flowTitle {font-weight:650;font-size:30rpx}
 .mask {position:fixed;inset:0;z-index:4;background:rgba(0,0,0,.47);display:flex;align-items:flex-start;justify-content:center;padding:12vh 22rpx 0;box-sizing:border-box}.mask.center {align-items:center;padding-top:0}
@@ -100,6 +101,9 @@ button::after {border:0}
 .ownNet {color:#894627}
 .actualScore {font-size:25rpx;font-weight:600}
 .quickTea {align-self:flex-start;margin:7rpx 0 0;padding:12rpx 14rpx;background:#ac4934;border-radius:12rpx;color:white;font-size:25rpx;font-weight:600;line-height:1.4}
+.handTime,.teaStatus {font-size:max(12px,23rpx)}
+.teaUnpaid {color:#79502f}
+.teaShort {color:#a23d29;font-weight:650}
 .handTime {margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .handTitle {display:flex;align-items:center;justify-content:space-between;gap:12rpx;padding-bottom:15rpx;border-bottom:1rpx solid #eae6e2}
 

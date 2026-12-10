@@ -535,10 +535,13 @@ button.drawer-row {
 }
 .unseen-count {
   position:absolute; left:46%; top:0; transform:translate(-50%,-28%); z-index:3;
-  padding:1px 4px; border-radius:4px; background:#143d34; border:1px solid #bda873;
-  color:#fff2c9; font:bold clamp(10px,2.8vh,16px)/1.15 sans-serif; white-space:nowrap; pointer-events:none;
+  padding:1px 4px; border-radius:4px; border:1px solid #bda873;
+  color:#fff; font:bold clamp(10px,2.8vh,16px)/1.15 sans-serif; white-space:nowrap; pointer-events:none;
 }
-.unseen-count.exhausted { background:#483b39; color:#ffd0bb; }
+.unseen-count-3 { background:#197343; }
+.unseen-count-2 { background:#f4cd4c; color:#292315; }
+.unseen-count-1 { background:#b32e32; }
+.unseen-count-0 { background:#151515; }
 .stone.drawn { margin-left: 1vw; }
 .stone.picked .tile-body {
   transform: translateY(-8px);

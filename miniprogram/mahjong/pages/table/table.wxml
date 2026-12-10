@@ -372,7 +372,7 @@
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
             <template is="standing-face" data="{{tile:item.tile}}"/>
-            <text wx:if="{{remainingByTile && !motionStage && !exchangeFaces}}" class="unseen-count {{remainingByTile[item.tile]===0?'exhausted':''}}">余{{remainingByTile[item.tile]}}</text>
+            <text wx:if="{{remainingByTile && !motionStage && !exchangeFaces}}" class="unseen-count unseen-count-{{remainingByTile[item.tile]}}">余{{remainingByTile[item.tile]}}</text>
             <text wx:if="{{handDora[item.tile]}}" class="dora-badge">宝</text>
             <text wx:if="{{item.waitBadge}}" class="discard-wait {{item.waitBadge}}">听</text>
           </view>

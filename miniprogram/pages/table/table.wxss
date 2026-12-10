@@ -30,10 +30,14 @@ button::after {border:0}
 .roomTop,.tea,.switchLine,.inputRow,.actions,.seat,.bar,.past {display:flex;align-items:center}
 .roomTop,.sectionHead,.tableTools {display:flex;align-items:center;justify-content:space-between}
 .roomTop {margin:0 4rpx;min-height:80rpx;gap:12rpx}
-.roomIdentity {display:flex;align-items:baseline;gap:12rpx}
+.roomIdentity {display:flex;align-items:baseline;gap:6rpx;flex-shrink:0}
+.roomGear {font-size:22rpx;color:#69645f}
+.ownScores {flex:1;min-width:0;padding:4rpx 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2rpx 12rpx;font-size:22rpx;color:#69645f;font-variant-numeric:tabular-nums}
+.ownScores view {max-width:100%;overflow-wrap:anywhere}
+.ownScores text {font-size:26rpx;font-weight:650}
 .roomLabel {font-size:23rpx;color:#69645f}
 .roomNo {font-size:40rpx;font-weight:700;letter-spacing:2rpx;font-variant-numeric:tabular-nums}
-.roomTop button {padding:12rpx 18rpx;border:1rpx solid #dcd8d3;border-radius:16rpx;font-size:24rpx;background:white}
+.opponentsToggle {flex-shrink:0;padding:12rpx 18rpx;border:1rpx solid #dcd8d3;border-radius:16rpx;font-size:24rpx;background:white}
 .muted {color:#787879}
 .tableTools {padding:0 16rpx;background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
 .tea {flex:1;min-width:0;min-height:115.76rpx;gap:12rpx;text-align:left;color:#664126;font-size:26rpx}

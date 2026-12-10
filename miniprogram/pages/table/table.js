@@ -2,7 +2,7 @@ const { api } = require('../../config')
 const local = {
   profile: 'score985-cloud-profile-v1', room: 'score985-cloud-code-v1',
   create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1',
-  showSettlement: 'score985-show-settlement'
+  showSettlement: 'score985-show-settlement', opponentsOnly: 'score985-opponents-only'
 }
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
@@ -110,10 +110,11 @@ Page({
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',nameInput:'',
-    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false
+    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
   },
   onLoad(query) {
-    this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true})
+    this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true,
+      opponentsOnly: wx.getStorageSync(local.opponentsOnly) === true})
     this.watchInvite=query && query.watchRoom && {id:query.watchRoom,target:query.watchTarget || ''}
     this.invite = query && query.room || ''
     this.inviteNumber = query && query.number || ''
@@ -258,7 +259,7 @@ Page({
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
+      self,host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid || hand.shortfall > 0) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
@@ -404,6 +405,11 @@ Page({
     const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
     if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
     this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
+  },
+  toggleOpponents() {
+    const opponentsOnly = !this.data.opponentsOnly
+    this.setData({opponentsOnly})
+    wx.setStorageSync(local.opponentsOnly, opponentsOnly)
   },
   toggleSettlement(event) {
     const showSettlement = event.detail.value

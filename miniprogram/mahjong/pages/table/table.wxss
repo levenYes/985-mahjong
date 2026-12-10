@@ -11,7 +11,7 @@ page {
 .felt {
   --dial-y:44%;
   --controls-foot: max(35px, 9.6vh, env(safe-area-inset-bottom));
-  --foot: calc(var(--controls-foot) + var(--ma-shelf-height, 0px));
+  --foot: var(--controls-foot);
   --standing-height: clamp(46px, 19.1vh, 119px);
   --hand-zone: calc(var(--foot) + var(--standing-height));
   --far-meld-width: min(2.25vw,4.6vh);
@@ -137,8 +137,7 @@ button.drawer-row {
   align-self:center; margin-top:2px; padding:1px 5px; border-radius:4px; white-space:nowrap;
   font:600 clamp(10px,2.8vh,14px)/1.25 sans-serif; color:#ffdfae; background:#553b28;
 }
-.progress-chosen,.progress-ready,.progress-auto { color:#d9ffdf; background:#215841; }
-.score-seat .seat-progress { grid-column: 1 / -1; justify-self: start; }
+.progress-chosen,.progress-auto { color:#d9ffdf; background:#215841; }
 .seat-identity .seat-progress { position:absolute; left:calc(100% + 3px); top:50%; transform:translateY(-50%); margin:0; }
 .seat-1 .seat-identity .seat-progress { left:auto; right:calc(100% + 3px); }
 .seat-identity { position:relative; display:flex; align-items:center; gap:4px; }
@@ -888,9 +887,7 @@ button.secondary[disabled] { color:#c0c9b6; }
 .waiting-identity { display:flex; align-items:baseline; justify-content:center; gap:3px; min-width:0; max-width:100%; }
 .self-mark { flex:none; font-size:11px; font-weight:600; }
 .wait-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:clamp(12px,3.7vh,17px); font-weight:600; text-shadow:0 1px 3px #032e2c; }
-.vacant .wait-name,.wait-status,.wait-hint { font-size:clamp(11px,3.2vh,15px); color:#c3d9ca; }
-.wait-status { padding:1px 7px; border-radius:10px; background:#123c39; }
-.wait-status.is-ready { color:#ffdf91; background:#264a37; }
+.vacant .wait-name,.wait-hint { font-size:clamp(11px,3.2vh,15px); color:#c3d9ca; }
 .wait-center { left:50%; top:50%; transform:translate(-50%,-50%); gap:5px; }
 button.wait-number { margin:0; padding:3px 8px; border:0; background:transparent; color:#fff0c8; font:bold clamp(16px,5vh,24px)/1.4 "Songti SC",serif; white-space:nowrap; }
 .wait-number text { font:11px sans-serif; color:#d1ddc6; }
@@ -1107,6 +1104,7 @@ button.next-round-button {
 }
 .next-round-button::after { border: 0; }
 .next-round-count {
+  max-width:14vw; overflow:hidden; text-overflow:ellipsis;
   padding-left: 9px; border-left: 1px solid #aa752d;
   color: #583a17; font-size: clamp(11px,2.7vh,14px); font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1182,28 +1180,10 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
   font:700 clamp(14px,4.6vh,25px)/1.2 -apple-system,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums;
 }
 .ma-dense .ma-score { font-size:clamp(9px,2.7vh,14px); }
-.ma-shelf {
-  position:absolute; box-sizing:border-box; display:flex; align-items:center; gap:6px;
-  padding:3px 6px 5px; border:1px solid #ae8c548c; border-radius:7px;
-  background:linear-gradient(180deg,#274238,#1b342b); box-shadow:inset 0 -3px #826547,0 2px 3px #08242280;
-}
-.ma-shelf-title { flex:none; display:flex; flex-direction:column; align-items:center; gap:2px; white-space:nowrap; color:#f8dfac; }
-.ma-shelf-title text:first-child { font:700 clamp(13px,3.8vh,18px)/1.1 "Songti SC",serif; }
-.ma-shelf-title text:last-child { color:#d9c9a9; font-size:clamp(10px,2.7vh,13px); }
-.ma-shelf-scroll { flex:0 1 auto; min-width:0; width:auto; max-width:100%; height:100%; overflow:hidden; }
-.ma-shelf-row { height:100%; width:max-content; display:flex; gap:3px; }
-.ma-shelf-tile { flex:none; width:clamp(33px,10.5vh,54px); border-radius:4px; }
-.ma-shelf-tile .ma-score { font-size:clamp(11px,3.2vh,17px); }
-.ma-live { --controls-foot:max(74px,20vh,calc(70px + env(safe-area-inset-bottom))); }
-.ma-live .ma-shelf { left:max(21%,calc(18% + env(safe-area-inset-left))); right:max(33%,calc(30% + env(safe-area-inset-right) + 5px)); bottom:max(5px,env(safe-area-inset-bottom)); height:clamp(60px,17.6vh,92px); justify-content:center; }
-.ma-live .win-receipt { left:max(2.5%,env(safe-area-inset-left)); width:17.5%; }
-.ma-live .end-actions { right:max(2.5%,env(safe-area-inset-right)); max-width:29.5%; bottom:max(7px,env(safe-area-inset-bottom)); }
-.ma-replay { --ma-shelf-height:clamp(52px,15.5vh,80px); }
-.ma-replay .ma-shelf { left:16%; right:16%; justify-content:center; bottom:var(--controls-foot); height:calc(var(--ma-shelf-height) - 4px); }
-@media (max-width:760px) {
-  .ma-live .end-actions { flex-direction:column-reverse; align-items:flex-end; height:auto; gap:2px; }
-  .ma-live .next-round-button { min-height:33px; min-width:0; padding:0 10px; font-size:17px; }
-  .ma-live .end-actions .secondary { padding:1px 6px; line-height:1.2; }
+button.ma-summary {
+  position:absolute; left:41%; bottom:max(4px,env(safe-area-inset-bottom)); margin:0;
+  padding:5px 9px; border:1px solid #c5ad7270; border-radius:6px; background:#143f35;
+  color:#f8dfac; font-size:clamp(11px,3vh,15px); line-height:1.4;
 }
 @media (prefers-reduced-motion:reduce) { .flying-face { animation:none; }.flying-face { transform:translate(-50%,-50%) rotate(var(--angle)); }.ma-turn { animation:none;transform:rotateY(180deg); } }
 
@@ -1229,12 +1209,6 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 .table-ended .seat-1,.table-ended .seat-3 { top:31%; --side-inset-trim:min(7vh,28px); }
 .table-ended .seat-2 { left:auto; right:calc(var(--rack-right) + 5.5vh + .75vw); width:min(var(--score-width),8vw); }
 .table-ended .rack-2.revealed-rack { left:48%; }
-/* Put readiness below the score, clear of the round counter and exposed hands. */
-.table-ended .seat .seat-identity { position:static; }
-.table-ended .seat .seat-progress {
-  left:50%; right:auto; top:calc(100% + 2px); bottom:auto; transform:translateX(-50%);
-}
-
 /* Side melds and names stay in separate lanes, including on short landscape screens. */
 .rack-1.with-melds:not(.revealed-rack), .rack-3.with-melds:not(.revealed-rack) {
   z-index: 2;
@@ -1292,9 +1266,6 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
   color:#ffe2a0;font-weight:650;font-size:clamp(12px,3.5vh,18px);line-height:1.2;
 }
 .win-receipt text { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-.ma-live .win-receipt > text {
-  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal;
-}
 .win-receipt .receipt-pattern { font-size:clamp(11px,3vh,15px);font-weight:500;color:#e0eae2; }
 
 .score-seat.bill-selected { border-color:#ffda84; box-shadow:inset 0 -2px #ffda84; }

@@ -21,10 +21,10 @@
   <view wx:if="{{player.progress}}" class="seat-progress progress-{{player.progressKind}}" aria-label="{{player.name}}，{{player.progress}}">{{player.progress}}</view>
 </template>
 <template name="next-round-control">
-  <text wx:if="{{selfNextReady}}" class="next-wait">已确认 {{nextReadyCount}}/4</text>
+  <text wx:if="{{selfNextReady}}" class="next-wait">已确认 · {{nextReadyLabel}}</text>
   <button wx:else class="next-round-button" bindtap="next" hover-class="next-round-pressed"
-    aria-label="下一局，已有 {{nextReadyCount}} 人就绪">
-    <text>下一局</text><text class="next-round-count">{{nextReadyCount}}/4 就绪</text>
+    aria-label="下一局，{{nextReadyLabel}}">
+    <text>下一局</text><text class="next-round-count">{{nextReadyLabel}}</text>
   </button>
 </template>
 <template name="match-end-control">
@@ -60,7 +60,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait && dealerMa.count?(replayMode?'has-opened-ma ma-replay':'has-opened-ma ma-live'):''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet"><text class="prompt-name">{{watchPending[0].name}}</text><text>申请看你的手牌 ›</text></button>
@@ -152,11 +152,10 @@
           </view>
           <view class="waiting-identity"><text class="wait-name">{{item.name || '空位'}}</text><text wx:if="{{item.self && !watchMode}}" class="self-mark">我</text></view>
           <text wx:if="{{watchCounts[item.position]}}" class="watch-count">◉ {{watchCounts[item.position]}}人观战</text>
-          <text wx:if="{{item.name}}" class="wait-status {{item.ready?'is-ready':''}}">{{item.ready?'已就绪':'未就绪'}}</text>
         </view>
         <view class="wait-center">
           <text>等待第 {{round+1}} 局</text>
-          <text class="wait-hint">{{syncError || ('已就绪 '+nextReadyCount+'/4')}}</text>
+          <text class="wait-hint">{{syncError || nextReadyLabel}}</text>
         </view>
       </block>
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
@@ -385,16 +384,7 @@
         </view>
         <template is="seat-melds" data="{{player:players[0]}}"/>
       </view>
-      <view wx:if="{{phase==='ended' && dealerMa.count && sheet!=='winReveal' && sheet!=='indicatorReveal' && sheet!=='maReveal'}}" class="ma-shelf">
-        <view class="ma-shelf-title"><text>庄码</text><text>{{dealerMa.count}} 张</text></view>
-        <scroll-view scroll-x class="ma-shelf-scroll">
-          <view class="ma-shelf-row">
-            <view class="ma-shelf-tile" wx:for="{{dealerMa.cards}}" wx:key="key" bindtap="viewWinResult">
-              <template is="opened-ma-face" data="{{card:item}}"/>
-            </view>
-          </view>
-        </scroll-view>
-      </view>
+      <button wx:if="{{!replayMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
       <view wx:if="{{kokushiRoll}}" class="kokushi-panel" catchtap="noop" aria-live="polite">
         <text class="kokushi-title">国士无双</text>
         <text class="kokushi-owner">{{kokushiRoll.name}} · 胡牌摇骰</text>
@@ -422,13 +412,14 @@
         <button class="replay-play" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>
         <button class="replay-step" bindtap="stepReplay" data-delta="1" disabled="{{replayIndex===replayLast}}" aria-label="下一步">下一步</button>
         <button class="replay-key" bindtap="jumpReplay" data-delta="1" disabled="{{!canJumpForward}}" aria-label="下一个关键动作">关键 ›</button>
+        <button wx:if="{{phase==='ended' && dealerMa.count}}" class="replay-key" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
         <button wx:if="{{phase==='ended'}}" class="replay-key" bindtap="showSheet" data-sheet="result">结算</button>
       </view>
-      <view wx:elif="{{watchMode}}"></view>
+      <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
       <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
         <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
-        <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyCount}}"/>
+        <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
       </view>
       <view class="actions tactical {{autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices}}">
         <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}}" bindtap="action" data-index="{{index}}"
@@ -529,7 +520,6 @@
         <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && multiWin?' ›':''}}</text></view>
         <text class="round-change score-{{matchFinished?item.scoreTone:item.roundTone}}">{{matchFinished?item.score:item.roundChange}}</text>
         <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
-        <template is="seat-progress" data="{{player:item}}"/>
       </view>
     </view>
     <view wx:if="{{bills[billSeat]}}" class="round-bill">
@@ -575,7 +565,7 @@
     <view wx:if="{{!replayMode && !watchMode}}" class="result-footer">
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
       <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
-      <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyCount}}"/>
+      <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
     </view>
   </view>
   <view wx:elif="{{sheet==='rules' || sheet==='record'}}" class="shade" bindtap="closeSheet"><view class="sheet" catchtap="noop">

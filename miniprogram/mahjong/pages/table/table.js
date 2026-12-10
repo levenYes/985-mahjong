@@ -25,7 +25,7 @@ const labels = {
   pon: '碰',
   pass: '过',
 }
-const progressLabels = {choosing:'未选好', chosen:'已选好', auto:'自动换牌', unready:'未就绪', ready:'已就绪'}
+const progressLabels = {choosing:'未选好', chosen:'已选好', auto:'自动换牌'}
 const clock = require('../../exchange-clock')
 const {buildMotion} = require('./exchange-motion')
 const winds = ['东', '南', '西', '北']
@@ -686,6 +686,14 @@ Page({
       this.clearMeldWarnings()
       this.stopSocialAudio()
     }
+    let nextReadyLabel = ''
+    if (room.game?.phase === 'ended' && !room.game.matchFinished) {
+      const ready = room.nextReadySeats
+      const last = ready ? ready.indexOf(false) : room.game.players.findIndex(p => p.progress === 'unready')
+      const count = room.nextReadyCount ?? room.game.players.filter(p => p.progress === 'ready').length
+      const name = ready ? room.seats[last]?.name : room.game.names[last]
+      nextReadyLabel = count === 3 && name ? '等' + name : count + '/4 就绪'
+    }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
     if (!room.game || nextWait) {
       this.cancelAutoDiscard()
@@ -708,7 +716,7 @@ Page({
         this.g=room.game
         this.syncTurnClock(null)
         this.setData({waiting:false,nextSeatWait:true,selfNextReady:true,phase:'ended',round:room.game.round,
-          number:room.number,waitSeats,nextReadyCount:room.nextReadyCount,syncError:''})
+          number:room.number,waitSeats,nextReadyLabel,syncError:''})
         return
       }
       this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? legacyMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
@@ -775,7 +783,7 @@ Page({
     if (playCurrentVoice) this.play(g.event.voice, g.event.seat)
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
-      nextReadyCount:room.nextReadyCount ?? 0,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
+      nextReadyLabel,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
     this.roundReplayAvailable = !!room.replayAvailable
     if (g.received.length && this.feedbackRound!==g.round) {
       this.feedbackRound=g.round

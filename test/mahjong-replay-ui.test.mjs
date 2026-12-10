@@ -373,7 +373,7 @@ test('宝牌角标随当前帧指示牌变化，数字和字牌循环，同牌�
   expect(['white'],1,1,0)
 })
 
-test('多响亮牌后所有码同时翻开，逐张标记胡杠净分，回桌常驻并在下一局清空', {skip:!existsSync(compiler)}, async t=>{
+test('多响亮牌后所有码同时翻开，逐张标记胡杠净分，自动收起后可点庄码查看', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
   let {room}=await me.page.call('mjcreate')
@@ -418,16 +418,19 @@ test('多响亮牌后所有码同时翻开，逐张标记胡杠净分，回桌�
   verifyCards(table.find(table.draw(),'class','ma-reveal-grid '))
   t.mock.timers.tick(1800)
   assert.equal(p.data.sheet,'')
-  verifyCards(table.find(table.draw(),'class','ma-shelf-row'))
-  p.viewWinResult()
+  assert.ok(!table.find(table.draw(),'class','ma-reveal-grid '))
+  assert.ok(table.find(table.draw(),'data-sheet','maReveal'))
+  p.showSheet({currentTarget:{dataset:{sheet:'maReveal'}}})
+  verifyCards(table.find(table.draw(),'class','ma-reveal-grid '))
   await table.use('openMaResult')
-  verifyCards(table.find(table.draw(),'class','ma-shelf-row'))
   p.replayRound=0
+  p.setData({replayMode:false})
+  assert.ok(table.find(table.draw(),'class','ma-summary'))
   p.accept({...room,game:{...room.game,round:g.round+1}})
-  assert.ok(!table.find(table.draw(),'class','ma-shelf-row'))
+  assert.ok(!table.find(table.draw(),'class','ma-summary'))
 })
 
-test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后恢复等待并在开局时发牌', {skip:!existsSync(compiler)},async t=>{
+test('牌友确认后进入空牌桌，统一就绪提示随快照更新，重进后恢复等待并在开局时发牌', {skip:!existsSync(compiler)},async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
   const {room:{id}}=await me.page.call('mjcreate')
@@ -448,11 +451,11 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
     const statusSurface=sheet?table.find(table.draw(),'class','scoreboard'):table.draw()
     for(let seat=0;seat<4;seat++) {
       const label=room.game.names[seat]+'，'+(seat%2?'已就绪':'未就绪')
-      assert.ok(table.find(statusSurface,'ariaLabel',label),label)
+      assert.ok(!table.find(statusSurface,'ariaLabel',label),label)
     }
     const next=table.find(surface,'bindtap','next')
     assert.equal(next.tag,'wx-button')
-    assert.equal(next.attr.ariaLabel,'下一局，已有 2 人就绪')
+    assert.equal(next.attr.ariaLabel,'下一局，2/4 就绪')
   }
   page.openReplay()
   assert.deepEqual(routes,[])
@@ -463,7 +466,7 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
   const seats=['甲','乙','丙',''].map((name,i)=>({name,self:i===1,host:i===0}))
   const waiting={...ended,seats,selfNextReady:true,nextReadyCount:2,nextReadySeats:[false,true,false,true]}
   page.accept(waiting)
-  function check(screen, expected) {
+  function check(screen, label) {
     const tree=screen.draw()
     assert.ok(!screen.find(tree,'class','settlement'))
     assert.ok(!screen.find(tree,'class','hand'))
@@ -473,15 +476,16 @@ test('牌友确认后进入空牌桌，各席就绪随快照更新，重进后�
       const seat=screen.find(tree,'class','wait-seat wait-seat-'+i+' occupied')
       assert.ok(seat)
       assert.match(JSON.stringify(seat),new RegExp(['乙','丙','机器人4','甲'][i]))
-      assert.match(JSON.stringify(seat),new RegExp(expected[i]?'已就绪':'未就绪'))
+      assert.doesNotMatch(JSON.stringify(seat),/已就绪|未就绪/)
     }
+    assert.match(JSON.stringify(screen.find(tree,'class','wait-hint')),new RegExp(label))
   }
-  check(table,[true,false,true,false])
+  check(table,'2/4 就绪')
   const updated={...waiting,nextReadyCount:3,nextReadySeats:[true,true,false,true]}
   page.accept(updated)
-  check(table,[true,false,true,true])
+  check(table,'等丙')
   const rejoin=mounted('table',{},{});rejoin.page.onLoad({id});rejoin.page.accept(updated)
-  check(rejoin,[true,false,true,true])
+  check(rejoin,'等丙')
   await page.next()
   assert.equal(sent.length,1)
   page.accept({...room,game:{...room.game,round:2}})

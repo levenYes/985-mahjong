@@ -32,20 +32,21 @@ button::after {border:0}
 .roomTop,.sectionHead,.tableTools {display:flex;align-items:center;justify-content:space-between}
 .roomTop {margin:0 4rpx 0 0;padding-left:var(--tools-inset);border-left:1rpx solid transparent;min-height:80rpx;gap:12rpx}
 .roomNative .roomTop {position:sticky;top:0;z-index:1;box-sizing:content-box;margin-right:-24rpx;padding-top:var(--status-top,env(safe-area-inset-top));padding-right:var(--menu-inset,100px);min-height:var(--nav-height,44px);gap:6rpx;background:#f7f6f3}
-.roomNative .ownScores {padding:0;gap:0 6rpx}
 .roomIdentity {display:flex;align-items:baseline;gap:6rpx;flex-shrink:0}
-.ownScores {flex:1;min-width:0;padding:4rpx 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2rpx 12rpx;font-size:22rpx;color:#69645f;font-variant-numeric:tabular-nums}
+.ownScores {flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2rpx;font-size:22rpx;color:#69645f;font-variant-numeric:tabular-nums}
 .ownScores view {max-width:100%;overflow-wrap:anywhere}
 .ownScores text {font-size:26rpx;font-weight:650}
 .roomLabel {font-size:23rpx;color:#69645f}
 .roomNo {font-size:40rpx;font-weight:700;letter-spacing:2rpx;font-variant-numeric:tabular-nums}
 .muted {color:#787879}
 .tableTools {margin-bottom:12rpx;padding:0 var(--tools-inset);background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
-.tea {flex:1;min-width:0;min-height:115.76rpx;gap:12rpx;text-align:left;color:#664126;font-size:26rpx}
-.teaTotal {min-width:0;font-size:32rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
-.plus {color:#965d37;font-size:28rpx}
+.tea {flex:1;min-width:0;min-height:115.76rpx;gap:12rpx;text-align:left;color:#664126;font-size:32rpx}
+.teaName {flex:none}
+.teaTotal {min-width:0;font-size:40rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
+.plus {flex:none;color:#965d37;font-size:36rpx}
 .settlementControl,.filterControl {display:flex;align-items:center;gap:4rpx;flex:none;font-size:24rpx;font-weight:400;color:#514d48}
-.tableTools label {align-self:stretch}
+.toolSwitches {align-self:stretch;display:flex;flex-direction:column;flex:none}
+.toolSwitches label {flex:1;height:0;min-height:0;justify-content:space-between}
 .tableTools switch {margin-left:-8rpx}
 .settlementControl switch,.filterControl switch {transform:scale(.78);transform-origin:right center}
 .sectionHead {min-height:80rpx;gap:12rpx;padding:6rpx 4rpx 0;font-size:29rpx;font-weight:650}

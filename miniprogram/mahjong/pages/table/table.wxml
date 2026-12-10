@@ -318,6 +318,7 @@
       <view wx:if="{{sheet==='winReveal' && winStage}}">
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>
+          <view class="win-wrist" aria-hidden="true"><image class="win-grip" src="/assets/win-grip.png" mode="scaleToFill"/></view>
         </view>
         <view wx:if="{{winPattern}}" class="win-pattern-call" aria-live="polite">
           <text wx:if="{{multiWin}}" class="win-pattern-owner">{{winPattern.name}}</text>

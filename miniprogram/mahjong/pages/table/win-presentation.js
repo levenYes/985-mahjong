@@ -35,13 +35,17 @@ class WinPresentation {
         const lift = source===null ? Math.max(22,box.height*.65) : 22
         const mx = dx*.48 + (source===null ? dir[0]*lift : 0)
         const my = dy*.48 + (source===null ? dir[1]*lift : -lift)
+        const rise = Math.max(18,Math.min(38,box.height*.7))
+        const gripHeight = Math.round(Math.min(144, Math.max(48, (w.seat%2 ? box.width : box.height)*3)))
         const fromAngle = source===null ? angle[w.seat] : [0,-90,180,90][source]
         const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
         const side = w.seat===1 || w.seat===3
         const style = 'left:'+end.x+'px;top:'+end.y+'px;width:'+box.width+'px;height:'+box.height+'px;'+
           '--art-width:'+(side ? box.height : box.width)+'px;--art-height:'+(side ? box.width : box.height)+'px;'+
           '--dx:'+dx+'px;--dy:'+dy+'px;--mx:'+Math.round(mx)+'px;--my:'+Math.round(my)+'px;'+
-          '--start-scale:'+startScale+';--from-angle:'+fromAngle+'deg;--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
+          '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise-8)+'px;'+
+          '--grip-height:'+gripHeight+'px;--grip-width:'+Math.round(gripHeight*1312/1199)+'px;'+
+          '--wrist-angle:'+([0,-90,180,90][w.seat])+'deg;--start-scale:'+startScale+';--from-angle:'+fromAngle+'deg;--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,style})
         this.pendingSeats.add(w.seat)
       })
@@ -59,7 +63,7 @@ class WinPresentation {
           impact.onError(()=>this.releaseImpact())
           impact.onEnded(()=>this.releaseImpact())
           impact.src='/assets/tile-slap.wav'
-          const contactMs=flights.length ? duration*.92 : 720*.90
+          const contactMs=flights.length ? duration*.78 : 720*.90
           this.impactTimer=setTimeout(()=>this.playImpact(),Math.round(contactMs))
         }
       })

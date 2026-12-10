@@ -1206,6 +1206,7 @@ test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身�
   verify('wait-face')
   ui.page.setData({phase:'ended',sheet:'winReveal',winStage:'claim',winFlights:[card],winReveal:card})
   verify('face win-flight-face')
+  assert.ok(ui.find(ui.draw(),'src','/assets/win-grip.png'))
   ui.page.setData({winStage:''})
   verify('face win-call-tile')
   ui.page.setData({sheet:'result',results:[{tile,groups:[{cards:[card]}]}],dealerMa:{groups:[{cards:[card]}]}})

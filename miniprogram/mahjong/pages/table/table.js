@@ -1386,6 +1386,7 @@ Page({
     })
   },
   winTileLanded(e) {
+    if (e.target && e.target.dataset?.seat !== e.currentTarget.dataset.seat) return
     this.winShow?.landed(Number(e.currentTarget.dataset.seat))
   },
   cancelWinShow() {

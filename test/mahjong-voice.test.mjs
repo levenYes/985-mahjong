@@ -74,7 +74,9 @@ test('先落胡牌，再随每段音频的实际播放显示对应牌型，结�
   assert.equal(tracks[1].src,'/assets/tile-slap.wav')
   let strikes=0
   tracks[1].play=()=>strikes++
-  t.mock.timers.tick(809)
+  p.winTileLanded({target:{dataset:{}},currentTarget:{dataset:{seat:0}}})
+  assert.equal(p.data.winStage,'claim')
+  t.mock.timers.tick(685)
   assert.equal(strikes,0)
   t.mock.timers.tick(1)
   assert.equal(strikes,1)

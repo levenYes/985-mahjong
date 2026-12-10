@@ -365,7 +365,7 @@ Page({
   },
   score(e) {
     const {id,name}=e.currentTarget.dataset
-    if(this.data.sheet || this.data.room.spectator || id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
+    if(this.data.sheet==='spectate' || this.data.room.spectator || id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
     const scorePlayer = this.data.room.seats.find(seat => seat.id === id) || null
     this.setData({sheet:'score',teaHand:null,selected:id,selectedName:name,scorePlayer,amount:'',error:''})
   },

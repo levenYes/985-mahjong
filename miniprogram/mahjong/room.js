@@ -1,6 +1,6 @@
 const receipts=require('./fair/receipts')
 const prepares=['mjsolo','mjready','mjnext','mjrematch']
-async function call(action,data={}) {
+async function call(action,data={},prefetch) {
   const home=getCurrentPages().find(page=>page.route==='pages/table/table')
   if (!home) {
     wx.reLaunch({url:'/pages/table/table'})
@@ -9,7 +9,7 @@ async function call(action,data={}) {
   const request=(a,b)=>home.call(a,b)
   let offer
   if (prepares.includes(action)) {
-    offer=await receipts.contribution(request,action,data)
+    offer=await receipts.contribution(request,action,data,prefetch)
     if (offer) data={...data,wallShare:{ticket:offer.ticket,share:offer.share}}
   }
   const result=await request(action,data)

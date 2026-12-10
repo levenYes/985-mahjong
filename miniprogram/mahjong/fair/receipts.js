@@ -8,9 +8,11 @@ function expectedScope(action,data) {
   if (action==='mjrematch') return data.id+'/rematch'
   return data.id+'/'+(action==='mjnext'?data.round+1:1)
 }
-async function contribution(call,action,data) {
-  const offer=await call('mjwalloffer',{for:action,id:data.id})
-  if (offer.existing) return null
+async function contribution(call,action,data,prefetch) {
+  const cached=action==='mjnext' && prefetch?.id===data.id && prefetch.round===data.round
+    ? await prefetch.offer : null
+  const offer=cached || await call('mjwalloffer',{for:action,id:data.id,...(action==='mjnext'?{round:data.round}:{})})
+  if (action==='mjsolo' && offer.existing) return null
   if (!offer.ticket || !/^[a-f0-9]{64}$/.test(offer.commit)) throw Error('无法取得洗牌封条')
   const scope=expectedScope(action,data),rows=read(pendingKey)
   const old=rows.find(o=>o.ticket===offer.ticket)

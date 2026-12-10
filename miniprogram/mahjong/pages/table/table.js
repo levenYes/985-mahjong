@@ -421,9 +421,10 @@ Page({
       const version=this.needsSnapshot ? 0 : this.version
       const epoch=this.visibilityEpoch
       const sendCount=this.emoteSendCount
-      const wait=waitForChange && !!this.g && this.g.phase!=='ended' && !this.needsSnapshot && !this.data.syncError
+      const wait=waitForChange && !!version && !this.needsSnapshot && !this.data.syncError
       const result = await api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom || epoch!==this.visibilityEpoch) return
+      if (!waitForChange && (result.room || result.unchanged)) delay=0
       if (result.liveWait) {
         this.paceCursor=result.cursor
         delay=0
@@ -635,7 +636,7 @@ Page({
     this.sending=true
     if (this.data.waiting) this.setData({roomBusy:true})
     try {
-      const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round})
+      const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},this.nextOffer)
       if (this.active) {
         if (result.room) this.accept(result.room)
         else {
@@ -644,6 +645,7 @@ Page({
         }
       }
     } catch (error) {
+      if (action==='mjnext') this.nextOffer=null
       if (this.active) wx.showToast({title:error.message,icon:'none'})
     } finally {
       this.sending=false
@@ -791,6 +793,13 @@ Page({
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyLabel,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
+    if (this.active && !this.watchMode && !this.replayRound && g.phase==='ended' && !g.matchFinished && !room.selfNextReady) {
+      if (!this.nextOffer || this.nextOffer.id!==this.id || this.nextOffer.round!==g.round) {
+        // Only fetch the commitment. Generating and submitting our share requires a tap.
+        const offer=api.call('mjwalloffer',{id:this.id,for:'mjnext',round:g.round}).catch(()=>null)
+        this.nextOffer={id:this.id,round:g.round,offer}
+      }
+    } else this.nextOffer=null
     this.roundReplayAvailable = !!room.replayAvailable
     if (g.received.length && this.feedbackRound!==g.round) {
       this.feedbackRound=g.round

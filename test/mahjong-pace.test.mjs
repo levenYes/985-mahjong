@@ -72,3 +72,24 @@ test('重启后无客户端查询，机器人仍按截止时间出牌且只记�
   assert.equal(get().version,previous+1)
   assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE room=? AND version=?').get(id,previous+1).n,1)
 })
+
+test('公开部署快照嵌入小程序实际使用的整段换牌时钟',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const source=await readFile(new URL('../miniprogram/mahjong/exchange-clock.js',import.meta.url),'utf8')
+  const bundle=await readFile(new URL('../deployed/mahjong.mjs',import.meta.url),'utf8')
+  assert.ok(bundle.includes(source.trim().split('\n').map(line=>'    '+line).join('\n')))
+})
+
+test('准备桌及局间同版本读取都等待房间变化，首次快照后立即订阅',async t=>{
+  const api=require('../miniprogram/mahjong/room')
+  const calls=[],delays=[]
+  t.mock.method(api,'call',async(_,body)=>{calls.push(body);return {unchanged:true,liveWait:body.wait}})
+  const p={...page,id:'test',version:1,active:true,data:{waiting:true},schedule:ms=>delays.push(ms),setData(){},updateWatchInfo(){},updateDrawConsent(){}}
+  await p.refresh(false)
+  assert.equal(delays[0],0)
+  await p.refresh(true)
+  assert.equal(calls[1].wait,true)
+  p.g={phase:'ended',matchFinished:false};p.data.waiting=false
+  await p.refresh(true)
+  assert.equal(calls[2].wait,true)
+})

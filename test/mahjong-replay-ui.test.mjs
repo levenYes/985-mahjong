@@ -168,6 +168,8 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
     const table=mounted('table',api,wx)
     screens.push(table)
     table.page.onLoad({id:lobby.page.data.room.id})
+    // This scenario advances both devices with explicit refresh calls.
+    table.page.schedule=()=>{}
     table.page.active=true
     await table.page.refresh()
     assert.equal(table.page.data.waitSeats[0].self,true)

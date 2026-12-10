@@ -463,6 +463,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     const g = r.game
     const nextScope=id+'/'+(g ? g.round+1 : 1), rematchScope=id+'/rematch'
     if (action==='mjwalloffer') {
+      if (body.for==='mjnext' && body.round!==undefined && body.round!==g?.round) fail('牌桌已更新',409)
       if (body.for==='mjready' && !g || body.for==='mjnext' && g?.phase==='ended' && !matchFinished(r))
         return offers.prepare(nextScope,now)
       if (body.for==='mjrematch' && matchFinished(r)) return offers.prepare(rematchScope,now)

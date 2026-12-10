@@ -3346,6 +3346,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
     CREATE TABLE IF NOT EXISTS mahjong_members(person TEXT PRIMARY KEY,room TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS mahjong_members_room ON mahjong_members(room);
+    CREATE TABLE IF NOT EXISTS mahjong_emote_usage (
+      day TEXT NOT NULL, room TEXT NOT NULL, round INTEGER NOT NULL, seat INTEGER NOT NULL,
+      kind TEXT NOT NULL, person TEXT NOT NULL, humans INTEGER NOT NULL, sends INTEGER NOT NULL,
+      PRIMARY KEY(day,room,round,seat,kind)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS mahjong_frames (
       room TEXT, round INTEGER, person TEXT, version INTEGER, frame TEXT NOT NULL,
       finished INTEGER, outcome TEXT, PRIMARY KEY(room,round,person,version));
@@ -3599,6 +3603,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       r.emoteSequence = (r.emoteSequence || 0) + 1;
       r.emotes = [...recent, { id: r.emoteSequence, kind, from: self, to: (self + target) % 4, at: now }];
       run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
+      run(`INSERT INTO mahjong_emote_usage(day,room,round,seat,kind,person,humans,sends)
+        VALUES(date(? / 1000, 'unixepoch', '+8 hours'),?,?,?,?,?,?,1)
+        ON CONFLICT(day,room,round,seat,kind) DO UPDATE SET sends=sends+1`,
+        now,id,g.round,self,kind,me.id,r.people.filter(Boolean).length)
       return { sent: true, cooldownMs:emoteCooldownMs };
     }
     const before = { pending: g?.pending, round: g?.round, turn: g?.turn, discards: g?.discards };

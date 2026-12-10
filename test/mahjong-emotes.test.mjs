@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
 
 test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作独立', async t => {
-  const table = await localTable(t)
+  let file
+  const table = await localTable(t, path => { file=path })
   const [host, guest, outsider] = Array.from({length:3}, () => table.device())
   await Promise.all([host, guest, outsider].map(device => device.boot()))
   const {room:{id, number}} = await host.page.call('mjcreate')
@@ -44,4 +46,24 @@ test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作�
   table.advance(5000)
   assert.equal((await read(guest)).emoteCooldownMs,0)
   assert.deepEqual((await read(host)).emotes, [])
+  await send(guest,'heartburn',0)
+  await assert.rejects(guest.page.call('mjemote',{id,round:2,kind:'clap',target:0}),e=>e.status===409)
+  const {room:vote}=await host.page.call('mjdrawrequest',{id,round:1,revision:0})
+  await guest.page.call('mjdrawvote',{id,round:1,agree:true,proposal:vote.drawConsent.proposal})
+  await assert.rejects(send(guest,'clap',0),e=>e.status===409)
+  for (const device of [host,guest]) await device.page.call('mjnext',{id,round:1})
+  await host.page.call('mjemote',{id,round:2,kind:'clap',target:0})
+  await table.restart()
+  const solo=(await outsider.page.call('mjsolo')).room
+  await outsider.page.call('mjemote',{id:solo.id,round:1,kind:'clap',target:0})
+  const db=new DatabaseSync(file,{readOnly:true})
+  try {
+    const rows=db.prepare('SELECT day,round,humans,seat,kind,sends FROM mahjong_emote_usage ORDER BY humans,round,seat,kind').all()
+    assert.deepEqual(rows.map(r=>[r.humans,r.round,r.seat,r.kind,r.sends]),[
+      [1,1,0,'clap',1],[2,1,0,'clap',1],[2,1,1,'bomb',1],[2,1,1,'flower',1],
+      [2,1,1,'heartburn',2],[2,2,0,'clap',1]
+    ])
+    assert.ok(rows.every(r=>r.day==='2026-01-01'))
+    assert.equal(db.prepare('SELECT COUNT(DISTINCT person) AS n FROM mahjong_emote_usage').get().n,3)
+  } finally {db.close()}
 })

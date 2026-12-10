@@ -181,13 +181,28 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `d165f05c22662e20188236b66308746b4fc139cfe6cee2fe9ff0737c4119c6e3`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs` 和 `wechat.mjs` 五个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `9301cf040a7bcd6cdd933e26310d0284c687f69f62ed13f8910bf851db08d75f`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs` 和 `wechat.mjs` 五个文件与部署文件逐字节一致。
 
 用仓库锁定的 esbuild 将开发源码重新打包后，仍有历史差异，包括换牌动画高亮时长（线上 23 秒，开发源码 3 秒）及出牌倒计时字段。洗牌、发牌和结算部分相同。核对此次线上版本的行为，请以线上打包文件为准。
 
 ## 音乐署名
 
 牌桌使用 Kevin MacLeod（incompetech.com）的《Shenyang》，ISRC USUAN1600066。小程序保留全曲，已调整音量并转为单声道 AAC。[录音来源](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600066) · [CC BY 3.0 许可](https://creativecommons.org/licenses/by/3.0/)
+
+## 后台查询表情和快捷语音用量
+
+服务端从本次部署起按北京时间日期、房间、局、固定座位和条目累计成功发送次数。条目包括表情、对其他玩家的互动和快捷语音，名称见 [emotes.js](miniprogram/mahjong/emotes.js)。每行保留发送者的既有内部账号引用和当时的真人席数，可在房间结束后去重统计。冷却拦截、无效请求、接收轮询均不计数。
+
+在 `rooms.sqlite` 上只读执行以下查询。需要比较两个时期时，在分组前按 `day` 筛选日期；表中没有记录的条目在该范围内发送次数为零。
+
+```sql
+SELECT CASE WHEN humans = 1 THEN '单人练习' ELSE '多人牌局' END AS table_type,
+       kind, SUM(sends) AS sends, COUNT(DISTINCT person) AS senders,
+       COUNT(DISTINCT room || '/' || round) AS rounds
+FROM mahjong_emote_usage
+GROUP BY table_type, kind
+ORDER BY table_type, sends DESC, kind;
+```
 
 ## 排查同一张牌的胡、碰、杠
 

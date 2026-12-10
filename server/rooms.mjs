@@ -8,7 +8,7 @@ import QRCode from 'qrcode'
 import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
 
-const quickTeaPoints = receivedCents => Math.floor(receivedCents / 1000)
+const quickTeaPoints = netCents => Math.floor(Math.max(0,netCents) / 1000)
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }) }
@@ -167,13 +167,17 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         continue
       }
       if (!current || entry.stamp-current.lastStamp>handGapMs) {
-        current = {id:entry.id,entries:[],teaPaid:false,received:new Map()}
+        current = {id:entry.id,entries:[],teaPaid:false,netPoints:new Map()}
         hands.set(current.id,current)
       }
       current.lastStamp = entry.stamp
       current.entries.push({...entry,handId:current.id})
       if (entry.recipient==='tea') current.teaPaid = true
-      else if (entry.sender!=='tea') current.received.set(entry.recipient,(current.received.get(entry.recipient) || 0)+entry.value)
+      else if (entry.sender!=='tea') {
+        const net=current.netPoints
+        net.set(entry.recipient,(net.get(entry.recipient) || 0)+entry.value)
+        net.set(entry.sender,(net.get(entry.sender) || 0)-entry.value)
+      }
     }
     return hands
   }
@@ -182,7 +186,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const hands = Array.from(ledgerHands(room.code).values())
     const entries = hands.flatMap(hand=>hand.entries).reverse()
     const quickTea = Object.fromEntries(hands.filter(hand=>!hand.teaPaid).map(hand=>[
-      hand.id,Object.fromEntries(Array.from(hand.received,([id,received])=>[id,quickTeaPoints(received)]))
+      hand.id,Object.fromEntries(Array.from(hand.netPoints,([id,net])=>[id,quickTeaPoints(net)]))
     ]))
     const scores = new Map(seats.map(p => [p.id,0]))
     scores.set('tea',0)
@@ -303,9 +307,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         if(!hand) fail('找不到要补交的那一把',404)
         if(hand.teaPaid) fail('这一把已交过茶水',409)
         if(quick) {
-          const due=quickTeaPoints(hand.received.get(me.id) || 0)
-          if(!due) fail('本人这把收分不足 10 分，无需交茶水',409)
-          if(value!==due*100) fail('这把收分已更新，请核对最新茶水金额',409)
+          const due=quickTeaPoints(hand.netPoints.get(me.id) || 0)
+          if(!due) fail('本人这把净赢不足 10 分，无需交茶水',409)
+          if(value!==due*100) fail('这把净赢分已更新，请核对最新茶水金额',409)
         } else if(stamp-hand.lastStamp<=handGapMs) fail('还没超过分把间隔，暂不能补交',409)
         run('INSERT INTO tea_supplements(code,hand_id,entry_key,quick) VALUES(?,?,?,?)',room.code,hand.id,key,Number(quick))
       }

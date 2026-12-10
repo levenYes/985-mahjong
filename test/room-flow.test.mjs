@@ -454,7 +454,7 @@ test('本人快捷交茶水按多家给分合计向下取整，退款不计，�
   await c.pay(me,'0.01'); await winner.page.refresh()
   assert.equal(current(winner).hands[0].summaries[0].quickTea,1)
   await b.pay(me,'28')
-  await assert.rejects(pay(winner,'1'),/收分已更新/)
+  await assert.rejects(pay(winner,'1'),/净赢分已更新/)
   await assert.rejects(pay(b,'3'),/不足 10/)
   await winner.page.refresh()
   const tap=event({id,amount:'3'})
@@ -472,4 +472,27 @@ test('本人快捷交茶水按多家给分合计向下取整，退款不计，�
   const next=current(winner).hands[0]
   assert.equal(next.summaries.find(s=>s.id===me).quickTea,0)
   assert.equal(current(winner).handCount,2)
+})
+
+test('快捷茶水只按本把牌友间净赢计，收100再分20只交8',async t=>{
+  const table=await localTable(t), [me,a,b]=await table.four()
+  const [myId,aId,bId]=ids([me,a,b])
+  await a.pay(myId,'100')
+  await me.page.refresh()
+  const {code}=current(me), handId=current(me).hands[0].id
+  const body={code,handId,to:'tea',mode:'quick',key:randomUUID()}
+  await me.pay(bId,'20')
+  const quote=await me.page.call('state',{code})
+  assert.equal(quote.quickTea[handId][myId],8)
+  assert.equal(quote.quickTea[handId][aId],0)
+  await assert.rejects(me.page.call('quicktea',{...body,amount:'10'}),/已更新/)
+  const paid=await me.page.call('quicktea',{...body,amount:'8'})
+  assert.equal(paid.tea,800)
+  assert.equal(paid.seats.find(s=>s.id===myId).points,7200)
+  table.advance(quote.handGapMs+1)
+  await b.pay(myId,'19.99')
+  await me.pay(aId,'10')
+  const next=await me.page.call('state',{code})
+  assert.notEqual(next.entries[0].handId,handId)
+  assert.equal(next.quickTea[next.entries[0].handId][myId],0)
 })

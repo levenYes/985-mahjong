@@ -3,6 +3,23 @@ const center = box => ({x:box.left + box.width/2, y:box.top + box.height/2})
 const angle = [0,-90,0,90]
 const inward = [[0,-1],[-1,0],[0,1],[1,0]]
 
+// Swing the wrist along the edge if the usual grip would disappear into a corner.
+function wristAngle(seat, point, handHeight, viewport) {
+  const preferred = [0,-90,180,90][seat]
+  if (!viewport?.windowWidth || !viewport.windowHeight) return preferred
+  const reach = handHeight * .82
+  function overflow(degrees) {
+    const radians = (degrees + 45) * Math.PI / 180
+    const x = point.x + reach * Math.cos(radians), y = point.y + reach * Math.sin(radians)
+    return Math.max(0,-x,x-viewport.windowWidth) + Math.max(0,-y,y-viewport.windowHeight)
+  }
+  let best = preferred
+  for (const alternative of [preferred-45,preferred+45]) {
+    if (overflow(alternative) < overflow(best)) best = alternative
+  }
+  return best
+}
+
 class WinPresentation {
   constructor(page, platform) {
     this.page = page
@@ -17,8 +34,9 @@ class WinPresentation {
   start(cue) {
     const page = this.page, first = this.winners[0], source = first.source
     const speaker = page.speakerAt(first.seat)
-    // Match the travel time to the four locally bundled opening calls.
-    const duration = page.data.sound ? (cue==='self-draw' ? (speaker==='dylan'?930:1080) : (speaker==='dylan'?880:1760)) : 760
+    const selfDraw = source===null
+    // The self-draw stays beside the rack; the opening call can finish after contact.
+    const duration = selfDraw ? 600 : page.data.sound ? (speaker==='dylan'?880:1760) : 760
     const launch = boxes => {
       if (this.closed || this.launched) return
       this.launched = true
@@ -45,13 +63,13 @@ class WinPresentation {
           '--dx:'+dx+'px;--dy:'+dy+'px;--mx:'+Math.round(mx)+'px;--my:'+Math.round(my)+'px;'+
           '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise-8)+'px;'+
           '--grip-height:'+gripHeight+'px;--grip-width:'+Math.round(gripHeight*1312/1199)+'px;'+
-          '--wrist-angle:'+([0,-90,180,90][w.seat])+'deg;--start-scale:'+startScale+';--from-angle:'+fromAngle+'deg;--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
-        flights.push({seat:w.seat,tile:w.tile,style})
+          '--wrist-angle:'+wristAngle(w.seat,end,gripHeight,page.tableSize)+'deg;--start-scale:'+startScale+';--from-angle:'+fromAngle+'deg;--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
+        flights.push({seat:w.seat,tile:w.tile,selfDraw,style})
         this.pendingSeats.add(w.seat)
       })
       page.setData({winFlights:flights,winFallback:!flights.length},()=>{
         if (this.closed) return
-        this.landTimer = setTimeout(()=>this.landed(),duration + 100)
+        this.landTimer = setTimeout(()=>this.landed(),(flights.length ? duration : 720) + 100)
         this.playCue(cue,first.seat,()=>{},()=>{
           this.introDone = true
           this.afterLanding()

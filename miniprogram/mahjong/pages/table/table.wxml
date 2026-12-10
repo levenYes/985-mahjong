@@ -316,7 +316,7 @@
       <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
       <view wx:if="{{flashTile && !discardFlight.length && !motionStage}}" class="discard-flash flash-{{discardSeat}}"><view class="face flash-face"><template is="discard-face" data="{{tile:flashTile}}"/><text wx:if="{{publicDora[flashTile]}}" class="dora-badge">宝</text></view><text>{{players[discardSeat].name}}打出</text></view>
       <view wx:if="{{sheet==='winReveal' && winStage}}">
-        <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
+        <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight {{item.selfDraw?'win-self-draw':''}}" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>
           <view class="win-wrist" aria-hidden="true"><image class="win-grip" src="/assets/win-grip.png" mode="scaleToFill"/></view>
         </view>

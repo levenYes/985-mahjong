@@ -98,6 +98,26 @@ test('先落胡牌，再随每段音频的实际播放显示对应牌型，结�
   assert.equal(tracks.length,4)
 })
 
+test('小屏右上角自摸从本人手边短提，小屏左下角腕部也朝可见空间伸展',t=>{
+  const {WinPresentation}=require('../miniprogram/mahjong/pages/table/win-presentation')
+  t.mock.timers.enable({apis:['setTimeout']})
+  for (const [seat,left,top] of [[1,540,5],[3,80,292]]) {
+    const box={left,top,width:21,height:14}
+    const platform={createSelectorQuery:()=>({in(){return this},select(){return this},boundingClientRect(){return this},exec(done){done([box])}})}
+    const p={...page,tableSize:{windowWidth:667,windowHeight:320},data:{sound:false},
+      g:{event:{},names:['我','下家','对家','上家'],results:[{seat,source:null,tile:'red',result:{qualifications:[]}}]},
+      setData(v,done){Object.assign(this.data,v);done?.()}}
+    const show=new WinPresentation(p,platform)
+    show.start('self-draw')
+    const flight=p.data.winFlights[0]
+    assert.equal(flight.selfDraw,true)
+    assert.match(flight.style,/--dx:0px;--dy:0px;/)
+    assert.match(flight.style,/--travel:600ms/)
+    assert.match(flight.style,seat===1?/--wrist-angle:-45deg/:/--wrist-angle:135deg/)
+    show.stop()
+  }
+})
+
 test('静音多响等到所有胡牌落定，再用中央文字逐家报型',t=>{
   t.mock.timers.enable({apis:['setTimeout']})
   const {WinPresentation}=require('../miniprogram/mahjong/pages/table/win-presentation')

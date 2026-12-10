@@ -1,3 +1,4 @@
+const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
 const {avatarUrl}=require('../../../profile-avatar')
 const {WinPresentation} = require('./win-presentation')
@@ -585,6 +586,7 @@ Page({
     if (error.status===403 || error.status===404) {
       wx.showToast({title:error.message,icon:'none'})
       if (error.status===404 || error.message.includes('不在')) {
+        try { receipts.abandon(this.id) } catch (_) {}
         this.leftRoom=true
         return this.returnToScore()
       }
@@ -623,6 +625,8 @@ Page({
     this.send('mjdrawvote',{proposal,agree:decision==='agree'})
   },
   async send(action, body) {
+    if (this.wallReceipt?.conflict && ['mjexchange','mjturn','mjrespond','mjkokushiroll'].includes(action))
+      return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
     if (this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
     this.sending=true
     if (this.data.waiting) this.setData({roomBusy:true})
@@ -658,6 +662,15 @@ Page({
     this.setData({canDissolve:!!room.canDissolve,rematch:room.rematch || null})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
+    if (!this.watchMode && !this.replayRound && room.game) {
+      try {
+        this.wallReceipt=receipts.observe(room)
+        this.setData({wallStatus:receipts.report(this.wallReceipt).title})
+      } catch (_) {
+        this.wallReceipt=room.game.wallProof ? {conflict:true,status:'incomplete',message:'本机凭证无法读取或保存'} : null
+        this.setData({wallStatus:'未完成验证'})
+      }
+    }
     this.viewSeat=self
     this.socialSeats=room.seats.map((_,i)=>room.seats[(self+i)%4]?.playerId || '')
     const owner=this.socialSeats[0]
@@ -1579,6 +1592,22 @@ Page({
     } else if (this.roundReplayAvailable) {
       wx.navigateTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(this.id)+'&replay='+this.g.round+'&fourth='+seat})
     }
+  },
+  showWallProof() {
+    if (this.watchMode) return
+    if (this.replayRound) {
+      const last=this.frames?.[this.frames.length-1]
+      if (!last) return
+      const local=receipts.lookup(this.id,this.replayRound,last.viewSeat)
+      if (local?.opened && last.wallProof) {
+        try {
+          const count=require('../../fair/verify').verify(local,last)
+          return receipts.show({...local,status:'verified',count})
+        } catch(e) {return receipts.show({...local,status:'failed',message:e.message})}
+      }
+      return receipts.show(local)
+    }
+    receipts.show(this.wallReceipt)
   },
   async loadReplay() {
     if (this.reading) return

@@ -1624,3 +1624,5 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .draw-vote button.draw-agree { background:#e5c885; color:#203932; }
 
 .seat-invite{margin:4px 0;padding:0 14px;font-size:13px;line-height:30px;color:#173e35;background:#f2dbab;border-radius:6px}
+
+button.wall-audit-link { margin:0 8px 0 auto; padding:2px 8px; font:600 12px/1.6 sans-serif; background:#214a46; color:#ffe3a1; border-radius:5px; }

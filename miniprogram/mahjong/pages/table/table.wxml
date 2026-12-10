@@ -97,6 +97,7 @@
               <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet"><text class="drawer-icon">◎</text>观战管理</button>
               <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings"><text class="drawer-icon">⚙</text>设置</button>
               <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw"><text class="drawer-icon">◇</text>申请流局</button>
+              <button wx:if="{{phase && !watchMode}}" class="drawer-row" bindtap="showWallProof"><text class="drawer-icon">◇</text>本局验牌</button>
               <button class="drawer-row" bindtap="showSheet" data-sheet="rules"><text class="drawer-icon">≡</text>规则</button>
               <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" bindtap="dissolveRoom">强制解散房间</button>
               <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch"><text class="drawer-icon">‹</text>退出观战</button>
@@ -520,7 +521,7 @@
     </view>
   </view>
   <view wx:elif="{{sheet==='result'}}" class="settlement">
-    <view class="result-bar sheet-head"><text>{{matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{multiWin?' · 一炮多响':''}}</text><view bindtap="closeSheet">看牌桌 ›</view></view>
+    <view class="result-bar sheet-head"><text>{{matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{multiWin?' · 一炮多响':''}}</text><button wx:if="{{!watchMode}}" class="wall-audit-link" bindtap="showWallProof">{{replayMode?'本局验牌':wallStatus || '本局验牌'}}</button><view bindtap="closeSheet">看牌桌 ›</view></view>
     <view class="scoreboard">
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>

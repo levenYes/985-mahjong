@@ -18,6 +18,7 @@ const { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require
 const SEATS = [0, 1, 2, 3]
 const names = ['你', '下家', '对家', '上家']
 const count = (hand, tile) => hand.filter((t) => t === tile).length
+const fair = require('../fair/protocol')
 const die = () => 1 + Math.floor(Math.random() * 6)
 const sorted = (hand) =>
   hand.slice().sort((a, b) => tileIndex(a) - tileIndex(b))
@@ -32,10 +33,10 @@ function without(hand, tile, n = 1) {
   return copy
 }
 
-function firstDealer() {
+function firstDealer(roll = die) {
   let eligible = SEATS.slice()
   while (eligible.length > 1) {
-    const rolls = eligible.map(() => die() + die())
+    const rolls = eligible.map(() => roll() + roll())
     eligible = eligible.filter((_, i) => rolls[i] === Math.max(...rolls))
   }
   return eligible[0]
@@ -57,10 +58,11 @@ function dealerAfterRound(round) {
   return round.dealer
 }
 
-function newRound(previous, minDealerMa = previous ? previous.minDealerMa ?? legacyMinDealerMa : defaultMinDealerMa) {
+function newRound(previous, minDealerMa = previous ? previous.minDealerMa ?? legacyMinDealerMa : defaultMinDealerMa, proof) {
   clearShantenCache()
-  const wall = shuffledWall()
-  const dealer = previous ? dealerAfterRound(previous) : firstDealer()
+  const wall = proof ? fair.wall(proof.key) : shuffledWall()
+  const dealerRng = proof && fair.integers(proof.key,'dealer')
+  const dealer = proof?.dealer ?? (previous ? dealerAfterRound(previous) : firstDealer(dealerRng ? ()=>1+dealerRng(6) : die))
   const dealerMaCount = previous && Number.isInteger(previous.dealerMaCount)
     ? Math.max(minDealerMa, previous.dealerMaCount + (dealer === previous.dealer ? 2 : -2))
     : minDealerMa
@@ -76,6 +78,7 @@ function newRound(previous, minDealerMa = previous ? previous.minDealerMa ?? leg
   }))
   return {
     players,
+    ...(proof ? {wallKey:proof.key} : {}),
     openingScores: players.map((p) => p.score),
     dealer,
     dealerMaCount,
@@ -142,7 +145,7 @@ function exchangeAll(g, chosen) {
   const rest = g.players.map((p, i) =>
     chosen[i].reduce((h, t) => without(h, t), p.hand),
   )
-  g.dice = [die(), die()]
+  g.dice = g.wallKey ? fair.dice(g.wallKey,'exchange') : [die(), die()]
   const offset = Math.ceil(g.dice[0] / 2)
   g.players.forEach((p, i) => {
     p.hand = sorted(rest[i].concat(chosen[(i + offset) % 4]))
@@ -335,7 +338,10 @@ function settleDealerMa(g, winPayments) {
   if (!count) return
   const fresh = g.wall.length < count
   const drawn = fresh ? [] : g.wall.splice(0, count)
-  while (drawn.length < count) drawn.push(...shuffledWall().slice(0, count - drawn.length))
+  while (drawn.length < count) {
+    const deck = g.wallKey ? fair.wall(g.wallKey,'ma'+drawn.length) : shuffledWall()
+    drawn.push(...deck.slice(0, count - drawn.length))
+  }
   const hits = [0, 0, 0, 0]
   const cards = drawn.map(tile => {
     const index = tileIndex(tile)
@@ -402,7 +408,7 @@ function declareWins(g, winners, source, tile) {
 function rollKokushi(g) {
   if (g.phase !== 'kokushiRoll' || actor(g) === null) throw Error('当前不能摇骰子')
   const roll = g.kokushi.rolls[g.kokushi.index]
-  roll.dice = [die(), die()]
+  roll.dice = g.wallKey ? fair.dice(g.wallKey,'kokushi'+g.kokushi.index) : [die(), die()]
   g.event = {seat:roll.seat, text:'国士无双，摇得 ' + roll.dice.join('、') + ' 点'}
 }
 
@@ -662,7 +668,7 @@ function actor(g) {
     return activeResponses(g)[0]?.seat ?? null
   return null
 }
-function autoStep(g, seat = actor(g)) {
+function autoStep(g, seat = actor(g), recordChoice) {
   if (g.phase === 'kokushiRoll') return actor(g) === null ? advanceKokushi(g) : rollKokushi(g)
   if (seat === null) {
     // Rooms saved by the sequential responder may already have a winning vote
@@ -675,6 +681,7 @@ function autoStep(g, seat = actor(g)) {
     ? responseOptions(g, seat).map(kind => ({kind}))
     : turnOptions(g)
   const action = chooseAction(g, seat, options, responding)
+  if (recordChoice) recordChoice(responding ? ['respond',action.kind,seat] : ['takeTurn',action])
   return responding ? respond(g, action.kind, seat) : takeTurn(g, action)
 }
 module.exports = {

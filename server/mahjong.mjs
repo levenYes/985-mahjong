@@ -2,7 +2,9 @@ import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
-import game from '../miniprogram/mahjong/engine/table.js'
+import engine from '../miniprogram/mahjong/engine/table.js'
+import {auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
+const game = auditEngine(engine)
 import scoring from '../miniprogram/mahjong/engine/scoring.js'
 
 import match from '../miniprogram/mahjong/match.js'
@@ -76,10 +78,10 @@ function nextReadySeats(room) {
 function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length
 }
-function startRound(room) {
+function startRound(room,offers,id,scope,now) {
   delete room.privateDraw
   delete room.drawVote
-  room.game = game.newRound(room.game, room.minDealerMa)
+  room.game = offers.start(room,id,scope,now)
   room.emotes = []
   room.recordReplay = true
   room.pickIndices = seats.map(()=>null)
@@ -134,7 +136,8 @@ function board(room, self, recording = false) {
   }
   const roll = g.kokushi?.rolls[g.kokushi.index]
   const response = game.activeResponses(g).find(entry => entry.seat === self)
-  return {
+  const view = {
+    wallProof:wallPublic(g),
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
     dealerMaCount:g.dealerMaCount,
     kongPayments:(g.kongPayments || []).map(({kind,to,payers,amount})=>({kind,to:rel(to),payers:payers.map(rel),amount})),
@@ -175,6 +178,8 @@ function board(room, self, recording = false) {
       ...(r.riichiPayment ? {riichiPayment:{...r.riichiPayment,payers:r.riichiPayment.payers.map(rel)}} : {}),
       ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
   }
+  if (!recording && view.wallProof) view.wallWitness=wallWitness(g,view)
+  return view
 }
 // Old archives did not record this public relationship. Consult the caller's
 // contemporaneous private frame only for scoring; return only the relative payer.
@@ -234,6 +239,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       SELECT m.person, json_extract(p.value,'$.speaker'), 0 FROM mahjong_members m
       JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
       WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`)
+  const offers = wallOffers({db,one,run,fail})
   const responses = responseHistory(db)
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
   function memberWithSpeaker(me) {
@@ -248,6 +254,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       WHERE excluded.chosen_at > mahjong_speaker_preferences.chosen_at`,to,from)
   }
   function expire(before) {
+    offers.expire(before-86400000)
     run(`DELETE FROM mahjong_frames AS f WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)
       AND NOT EXISTS (SELECT 1 FROM mahjong_frames end WHERE end.person=f.person AND end.room=f.room
         AND end.round=f.round AND end.finished IS NOT NULL)`,before)
@@ -355,6 +362,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       return {frames}
     }
     const mine = one('SELECT room FROM mahjong_members WHERE person=?',me.id)?.room
+    const soloScope='solo/'+me.id
+    if (action==='mjwalloffer' && body.for==='mjsolo') {
+      return mine ? {existing:true} : offers.prepare(soloScope,now)
+    }
     if (mine && body.id && body.id!==mine && (action==='mjstate' || action==='mjrematch') &&
         one("SELECT id FROM mahjong_rooms WHERE id=? AND json_extract(data,'$.previousMatch')=?",mine,body.id)) {
       return handle('mjcurrent',me,{},now)
@@ -386,7 +397,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (!solo && body.confirmBotFill===true) room.confirmBotFill=true
       if (solo) {
         room.people[0].ready = true
-        startRound(room)
+        offers.contribute(soloScope,me.id,body.wallShare,now)
+        startRound(room,offers,id,soloScope,now)
       }
       run('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)',id,availableNumber(),now,1,JSON.stringify(room))
       run('INSERT INTO mahjong_members VALUES(?,?)',me.id,id)
@@ -418,6 +430,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     if (self<0) fail('请先加入房间',403)
     const g = r.game
+    const nextScope=id+'/'+(g ? g.round+1 : 1), rematchScope=id+'/rematch'
+    if (action==='mjwalloffer') {
+      if (body.for==='mjready' && !g || body.for==='mjnext' && g?.phase==='ended' && !matchFinished(r))
+        return offers.prepare(nextScope,now)
+      if (body.for==='mjrematch' && matchFinished(r)) return offers.prepare(rematchScope,now)
+      fail('准备阶段已结束，请刷新牌桌',409)
+    }
     if (g?.pending) g.pending.sinceVersion ??= row.version
     if (action==='mjemote') {
       if (!g || g.round!==body.round || g.phase==='ended') fail('这一局已结束',409)
@@ -513,6 +532,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       }
     } else if (action==='mjready') {
       if (g) fail('这桌已经开局',409)
+      offers.contribute(nextScope,me.id,body.wallShare,now)
       if (!r.people[self].ready) {
         r.people[self].ready = true
         changed = true
@@ -523,18 +543,19 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (!allReady(r.people)) fail('等所有真人点准备后再开始',409)
       const bots=r.people.filter(p=>!p).length
       if ((r.confirmBotFill && bots || body.confirmedBots!==undefined) && body.confirmedBots!==bots) fail('入座人数已变，请重新确认',409)
-      startRound(r)
+      startRound(r,offers,id,nextScope,now)
       changed = true
     } else if (action==='mjrematch') {
       if (!matchFinished(r) || r.formerPlayers?.length) fail('原班续桌需要原场结束且所有牌友仍在桌上',409)
       const bots=r.people.filter(p=>!p).length
       if (self===r.host && r.roundLimit!==1 && bots && body.confirmedBots!==bots) fail('请确认补位机器人的人数',409)
+      offers.contribute(rematchScope,me.id,body.wallShare,now)
       r.people[self].rematchReady=true
       if (r.people.every(p=>!p || p.rematchReady)) {
         const nextId=randomUUID()
         const next={host:r.host,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,previousMatch:id,
           people:r.people.map(p=>p && memberWithSpeaker({id:p.id,name:p.name,ready:true}))}
-        startRound(next)
+        startRound(next,offers,nextId,rematchScope,now)
         for (const p of r.people) if (p) watch.leaving(id,p.id)
         run('UPDATE mahjong_rooms SET id=?,data=?,updated=?,version=1 WHERE id=?',nextId,JSON.stringify(next),now,id)
         run('UPDATE mahjong_members SET room=? WHERE room=?',nextId,id)
@@ -552,9 +573,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (matchFinished(r)) fail('本场已结束',409)
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
+      offers.contribute(nextScope,me.id,body.wallShare,now)
       if (person.nextReadyRound!==g.round) {
         person.nextReadyRound = g.round
-        if (nextReadyCount(r)===4) startRound(r)
+        if (nextReadyCount(r)===4) startRound(r,offers,id,nextScope,now)
         changed = true
       }
     } else if (action==='mjexchange') {

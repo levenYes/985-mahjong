@@ -21,6 +21,7 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
   }
   function snapshot(row,r,seat,now) {
     const game=r.game ? board(r,seat,true) : null
+    if (game) delete game.wallProof
     if (game && game.phase!=='ended') {
       // An observer follows this seat only, including during another seat's concealed kong.
       for (const player of game.players.slice(1)) player.melds=player.melds.map(m=>m.kind==='concealedKan' ? {kind:m.kind} : m)

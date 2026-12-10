@@ -6,6 +6,7 @@
     <view class="pg-bar">
       <navigator class="pg-back" open-type="navigateBack" aria-label="返回985记分">返回记分</navigator>
       <navigator wx:if="{{loaded}}" class="pg-link profile-link" aria-label="个人信息" url="/pages/profile/profile"><image wx:if="{{profilePhoto}}" src="{{profilePhoto}}" mode="aspectFill"/><text>{{profileName}}</text><text> · 个人信息</text></navigator>
+      <button wx:if="{{loaded}}" class="pg-link" bindtap="recentProofs">验牌记录</button>
       <button wx:if="{{loaded}}" class="pg-link" bindtap="history">战绩与回放 ›</button>
     </view>
     <view class="pg-grid">

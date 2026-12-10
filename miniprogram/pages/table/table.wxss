@@ -29,9 +29,9 @@ button::after {border:0}
 .room {box-sizing:border-box;min-height:100vh;background:#f7f6f3;padding:18rpx 24rpx calc(146rpx + env(safe-area-inset-bottom))}
 .roomTop,.tea,.switchLine,.inputRow,.actions,.seat,.bar,.past {display:flex;align-items:center}
 .roomTop,.sectionHead,.tableTools {display:flex;align-items:center;justify-content:space-between}
-.roomTop {margin:0 4rpx 20rpx;gap:12rpx}
+.roomTop {margin:0 4rpx;min-height:80rpx;gap:12rpx}
 .roomIdentity {display:flex;align-items:baseline;gap:12rpx}
-.roomLabel,.seatCount {font-size:23rpx;color:#69645f}
+.roomLabel {font-size:23rpx;color:#69645f}
 .roomNo {font-size:40rpx;font-weight:700;letter-spacing:2rpx;font-variant-numeric:tabular-nums}
 .roomTop button {padding:12rpx 18rpx;border:1rpx solid #dcd8d3;border-radius:16rpx;font-size:24rpx;background:white}
 .muted {color:#787879}
@@ -43,7 +43,6 @@ button::after {border:0}
 .settlementControl {align-self:stretch}
 .settlementControl switch,.filterControl switch {transform:scale(.78);transform-origin:right center}
 .sectionHead {min-height:80rpx;gap:12rpx;padding:6rpx 4rpx 0;font-size:29rpx;font-weight:650}
-.seatCount {font-weight:400}
 .panel {background:white;border:1rpx solid #e6e3df;border-radius:20rpx;margin-bottom:14rpx}
 .playerRow + .playerRow {border-top:1rpx solid #edeae6}
 .seat {align-items:stretch;padding:0 12rpx 0 18rpx;gap:4rpx}

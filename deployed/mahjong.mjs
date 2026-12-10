@@ -32,13 +32,22 @@ var require_emotes = __commonJS({
       { kind: "giggle", label: "\u5077\u7B11", icon: "\u{1F92D}" },
       { kind: "sweat", label: "\u6D41\u6C57", icon: "\u{1F605}" },
       { kind: "angry", label: "\u6124\u6012", icon: "\u{1F621}" },
-      { kind: "speechless", label: "\u65E0\u8BED", icon: "\u{1F611}" }
+      { kind: "speechless", label: "\u65E0\u8BED", icon: "\u{1F611}" },
+      { kind: "ponder", label: "\u60F3\u4E00\u60F3", icon: "\u{1F914}" },
+      { kind: "startled", label: "\u5413\u4E00\u8DF3", icon: "\u{1F631}" },
+      { kind: "wish", label: "\u6C42\u597D\u724C", icon: "\u{1F64F}" },
+      { kind: "confident", label: "\u62FF\u634F\u4E86", icon: "\u{1F60E}" },
+      { kind: "peek", label: "\u4E0D\u6562\u770B", icon: "\u{1F648}" }
     ];
     var interactions = [
       { kind: "flower", label: "\u9001\u82B1", icon: "\u{1F339}" },
       { kind: "toast", label: "\u78B0\u676F", icon: "\u{1F942}" },
       { kind: "egg", label: "\u6254\u9E21\u86CB", icon: "\u{1F95A}" },
-      { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" }
+      { kind: "bomb", label: "\u6254\u70B8\u5F39", icon: "\u{1F4A3}" },
+      { kind: "tea", label: "\u9012\u676F\u8336", icon: "\u{1F375}" },
+      { kind: "high-five", label: "\u51FB\u4E2A\u638C", icon: "\u{1F64C}" },
+      { kind: "clover", label: "\u9001\u597D\u8FD0", icon: "\u{1F340}" },
+      { kind: "trophy", label: "\u9881\u4E2A\u5956", icon: "\u{1F3C6}" }
     ];
     var quickPhrases = [
       { kind: "inspect", label: "\u6211\u8981\u9A8C\u724C", recording: "/table-audio/quick-voice/movie/inspect.mp3" },

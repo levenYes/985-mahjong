@@ -450,7 +450,7 @@
           <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote">{{item.label}}</button>
         </view>
       </scroll-view>
-      <view wx:else class="emote-options">
+      <view wx:else class="emote-options {{emoteTarget===0?'emote-expressions':'emote-interactions'}}">
         <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote" aria-label="{{item.label}}">
           <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
         </button>

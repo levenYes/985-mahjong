@@ -1056,7 +1056,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(a.page.data.emoteTab,'phrases')
   assert.ok(a.find(a.draw(),'data-kind','bad-swap'))
   await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
-  assert.equal(a.page.data.emoteOptions.length,5)
+  assert.equal(a.page.data.emoteOptions.length,10)
   await a.use('sendEmote',{match:{'data-kind':'clap'}})
   await a.use('openEmotes',{match:{'data-seat':0}})
   assert.equal(a.page.data.emoteCooldownSeconds,4)
@@ -1073,7 +1073,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(b.played.length,1)
   await b.use('openEmotes',{match:{'data-seat':3}})
   assert.equal(b.page.data.emoteName,b.page.g.names[3])
-  assert.equal(b.page.data.emoteOptions.length,4)
+  assert.equal(b.page.data.emoteOptions.length,8)
   await b.use('sendEmote',{match:{'data-kind':'flower'}})
   await a.page.refresh()
   const effect=a.page.data.emoteEffects.find(e=>e.kind==='flower')
@@ -1120,7 +1120,8 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     assert.equal(a.page.data.quickBubble.seat,1)
     assert.equal(a.played.at(-1),'/table-audio/quick-voice/movie/'+kind+'.mp3')
   }
-  for (const [kind,decoration] of [['angry','anger-steam'],['speechless','quiet-dots']]) {
+  for (const [kind,decoration] of [['angry','anger-steam'],['speechless','quiet-dots'],
+    ...['ponder','startled','wish','confident','peek'].map(k=>[k,'emote-glyph glyph-'+k])]) {
     await advanceCooldown()
     await a.use('openEmotes',{match:{'data-seat':0}})
     assert.equal(a.page.data.emoteTab,'phrases')
@@ -1129,6 +1130,16 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     await b.page.refresh()
     assert.ok(b.find(b.draw(),'class',decoration))
     assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
+  }
+  for (const kind of ['tea','high-five','clover','trophy']) {
+    await advanceCooldown()
+    await b.use('openEmotes',{match:{'data-seat':3}})
+    await b.use('sendEmote',{match:{'data-kind':kind}})
+    await a.page.refresh()
+    const received=a.page.data.emoteEffects.find(e=>e.kind===kind)
+    assert.equal(received.travel,true)
+    assert.equal(received.target,0)
+    assert.equal(a.played.at(-1),'/assets/emotes/'+kind+'.mp3')
   }
   // Guest mutes host while their expression is still on screen.
   for (const {page} of screens) page.clearQuickPhrases()

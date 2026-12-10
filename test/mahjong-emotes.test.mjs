@@ -67,3 +67,26 @@ test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作�
     assert.equal(db.prepare('SELECT COUNT(DISTINCT person) AS n FROM mahjong_emote_usage').get().n,3)
   } finally {db.close()}
 })
+
+test('新增表情和互动分别按目标发送并计数', async t=>{
+  let file
+  const table=await localTable(t,path=>{file=path})
+  const host=table.device()
+  await host.boot()
+  const {room:{id}}=await host.page.call('mjsolo')
+  const items=[
+    ...['ponder','startled','wish','confident','peek'].map(kind=>({kind,target:0})),
+    ...['tea','high-five','clover','trophy'].map(kind=>({kind,target:1}))
+  ]
+  for(const {kind,target} of items) {
+    const send=to=>host.page.call('mjemote',{id,round:1,kind,target:to})
+    await assert.rejects(send(1-target),/表情/)
+    assert.equal((await send(target)).sent,true)
+    table.advance(4000)
+  }
+  const db=new DatabaseSync(file,{readOnly:true})
+  try {
+    assert.deepEqual(db.prepare('SELECT kind FROM mahjong_emote_usage WHERE room=? AND sends=1 ORDER BY kind')
+      .all(id).map(r=>r.kind),items.map(r=>r.kind).sort())
+  } finally {db.close()}
+})

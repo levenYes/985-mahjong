@@ -4,12 +4,21 @@ const expressions = [
   {kind:'sweat', label:'流汗', icon:'😅'},
   {kind:'angry', label:'愤怒', icon:'😡'},
   {kind:'speechless', label:'无语', icon:'😑'},
+  {kind:'ponder', label:'想一想', icon:'🤔'},
+  {kind:'startled', label:'吓一跳', icon:'😱'},
+  {kind:'wish', label:'求好牌', icon:'🙏'},
+  {kind:'confident', label:'拿捏了', icon:'😎'},
+  {kind:'peek', label:'不敢看', icon:'🙈'},
 ]
 const interactions = [
   {kind:'flower', label:'送花', icon:'🌹'},
   {kind:'toast', label:'碰杯', icon:'🥂'},
   {kind:'egg', label:'扔鸡蛋', icon:'🥚'},
   {kind:'bomb', label:'扔炸弹', icon:'💣'},
+  {kind:'tea', label:'递杯茶', icon:'🍵'},
+  {kind:'high-five', label:'击个掌', icon:'🙌'},
+  {kind:'clover', label:'送好运', icon:'🍀'},
+  {kind:'trophy', label:'颁个奖', icon:'🏆'},
 ]
 const quickPhrases = [
   {kind:'inspect', label:'我要验牌', recording:'/table-audio/quick-voice/movie/inspect.mp3'},

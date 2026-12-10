@@ -16,20 +16,18 @@ function timestamp(value) {
   return (date.getMonth()+1) + '/' + date.getDate() + ' ' + [date.getHours(), date.getMinutes()].map(n => ('0'+n).slice(-2)).join(':')
 }
 // Stored entries arrive newest first. A hand starts with its oldest entry.
-const handGap = 140 * 1000
 const sourcePreviewLimit = 3
 function buildHands(entries, accounts, expandedSources) {
   const hands = []
   let current
-  let previousStamp
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i]
-    if (!current || entry.stamp - previousStamp > handGap) {
+    if (!current || entry.handId !== current.id) {
       current = {id: entry.id, number: hands.length + 1, start: timestamp(entry.stamp), entries: []}
       hands.push(current)
     }
     current.entries.push(entry)
-    previousStamp = entry.stamp
+    current.lastStamp = entry.stamp
   }
   return hands.reverse().map(hand => {
     const totals = new Map()
@@ -45,12 +43,12 @@ function buildHands(entries, accounts, expandedSources) {
       const receipt = totals.get(entry.recipient)
       receipt.total += entry.value
       receipt.count++
-      if (receipt.expanded || receipt.lines.length < sourcePreviewLimit) receipt.lines.push({id: entry.id, name: sender.name, score})
+      if (receipt.expanded || receipt.lines.length < sourcePreviewLimit) receipt.lines.push({id: entry.id, name: sender.name, score, supplement:entry.recordedAt!=null})
     }
     const summaries = Array.from(totals.values(), r => ({
       ...r, total: points(r.total), extraCount: Math.max(0, r.count - sourcePreviewLimit)
     }))
-    return {id: hand.id, number: hand.number, start: hand.start, teaPaid: totals.has('tea'), summaries}
+    return {id: hand.id, number: hand.number, start: hand.start, lastStamp:hand.lastStamp, teaPaid: totals.has('tea'), summaries}
   })
 }
 function request(action, body, token) {
@@ -231,8 +229,11 @@ Page({
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
       capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
       hands: unpaidOnly ? hands.filter(hand => !hand.teaPaid) : hands}
+    if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
-    const patch={room,unpaidOnly,screen:'room',syncError:''}
+    const seconds=raw.handGapMs/1000
+    const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
+    const patch={room,gapLabel,unpaidOnly,screen:'room',syncError:''}
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
       const recorded = raw.entries.some(e=>e.id===pending.key)
@@ -240,7 +241,7 @@ Page({
         wx.removeStorageSync(local.transfer)
         Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : '房间已结束，上次记分未入账。'})
       } else {
-        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount})
+        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? hands.find(h=>h.id===pending.handId) : null})
       }
     }
     if(room.closed && this.data.sheet!=='history') patch.sheet=''
@@ -346,7 +347,14 @@ Page({
     const {id,name}=e.currentTarget.dataset
     if(id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
     const scorePlayer = this.data.room.seats.find(seat => seat.id === id) || null
-    this.setData({sheet:'score',selected:id,selectedName:name,scorePlayer,amount:'',error:''})
+    this.setData({sheet:'score',teaHand:null,selected:id,selectedName:name,scorePlayer,amount:'',error:''})
+  },
+  offerTea(e) {
+    const {room,busy,pending,sheet}=this.data
+    if(!room || room.closed || busy || pending || sheet) return
+    const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
+    if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
+    this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
   },
   toggleSettlement(event) {
     const showSettlement = event.detail.value
@@ -364,13 +372,13 @@ Page({
   },
   send(event) {
     return this.act(async()=>{
-      const {amount,selected,room}=this.data
+      const {amount,selected,room,teaHand}=this.data
       if(!/^\d{1,7}(\.\d{1,2})?$/.test(amount) || Number(amount)<=0) throw new Error('请输入大于零的分数，最多两位小数')
-      const body=this.data.pending ? wx.getStorageSync(local.transfer) : {code:room.code,to:selected,amount,key:key(),mode:event.currentTarget.dataset.mode || 'give'}
+      const body=this.data.pending ? wx.getStorageSync(local.transfer) : {code:room.code,to:selected,amount,key:key(),...(teaHand ? {handId:teaHand.id} : {}),mode:event.currentTarget.dataset.mode || 'give'}
       wx.setStorageSync(local.transfer,body);this.setData({pending:true})
-      try {this.showRoom(await this.call('transfer',body))}
+      try {this.showRoom(await this.call(body.handId ? 'supplementtea' : 'transfer',body))}
       catch(e) {
-        if(e.status>=400 && e.status<500){wx.removeStorageSync(local.transfer);this.setData({pending:false})}
+        if(e.status>=400 && e.status<500){wx.removeStorageSync(local.transfer);this.setData({pending:false,...(body.handId && e.status===409 ? {sheet:''} : {})})}
         throw e
       }
     })

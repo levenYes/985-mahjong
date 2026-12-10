@@ -174,7 +174,7 @@ test('抢暗杠两家国士：机器人先胡，真人重连后过，诊断按�
   const {room:{id,number}}=await host.page.call('mjcreate',{})
   const a=(op,body={})=>host.page.call(op,{id,...body})
   const b=(op,body={})=>guest.page.call(op,{id,...body})
-  await b('mjjoin',{number}); await a('mjready'); await b('mjready')
+  await guest.page.call('mjjoin',{number}); await a('mjready'); await b('mjready')
   await a('mjstart',{version:(await a('mjcurrent')).room.version})
   const db=new DatabaseSync(file)
   t.after(()=>db.close())

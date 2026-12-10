@@ -80,6 +80,8 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   assert.equal(sourceScores().length,5)
   await host.use('bindtap','toggleSources')
   assert.equal(sourceScores().length,4)
+  await host.use('bindtap','openSheet',{'data-sheet':'invite'})
+  await host.use('bindtap','openSheet',{'data-sheet':'settings'})
   await host.use('bindtap','end')
   await host.use('bindtap','home')
   await host.use('bindtap','openSheet',{'data-sheet':'history'})

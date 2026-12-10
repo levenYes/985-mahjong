@@ -1,3 +1,4 @@
+<view wx:if="{{screen==='home' && !webClient}}" class="homeNav" style="{{navStyle}}">985记分</view>
 <view wx:if="{{screen==='home'}}" class="home {{webClient?'':'home-wechat'}}">
   <view class="profile">
     <button class="identity" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet"><image wx:if="{{avatarUrl && !webClient}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
@@ -11,13 +12,7 @@
   </view>
   <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">{{webClient?'加入房间':'加入记分房'}}</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
 </view>
-<view wx:elif="{{room}}" class="room">
-  <view class="tableTools">
-    <button class="tea" data-id="tea" data-name="茶水" bindtap="score" disabled="{{room.closed || room.spectator}}">
-      <text>茶水</text><text class="teaTotal">{{room.teaScore}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="plus">＋</text>
-    </button>
-    <label class="settlementControl"><text>显示结算分</text><switch checked="{{showSettlement}}" bindchange="toggleSettlement" color="#bd4c3c" aria-label="显示结算分"/></label>
-  </view>
+<view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}" style="{{navStyle}}">
   <view class="roomTop">
     <button class="roomIdentity" data-sheet="settings" bindtap="openSheet" disabled="{{room.closed || room.spectator}}" aria-label="{{room.locked ? '已锁房 · 设置' : '房间设置'}}">
       <text class="roomLabel">房间号</text><text class="roomNo">{{room.number}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="roomGear">{{room.locked ? '🔒' : '⚙'}}</text>
@@ -28,6 +23,12 @@
     </view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
     <label wx:else class="filterControl"><text>只展示对手玩家</text><switch checked="{{opponentsOnly}}" bindchange="toggleOpponents" color="#bd4c3c" aria-label="只展示对手玩家"/></label>
+  </view>
+  <view class="tableTools">
+    <button class="tea" data-id="tea" data-name="茶水" bindtap="score" disabled="{{room.closed || room.spectator}}">
+      <text>茶水</text><text class="teaTotal">{{room.teaScore}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="plus">＋</text>
+    </button>
+    <label class="settlementControl"><text>显示结算分</text><switch checked="{{showSettlement}}" bindchange="toggleSettlement" color="#bd4c3c" aria-label="显示结算分"/></label>
   </view>
   <view class="seats panel">
     <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">

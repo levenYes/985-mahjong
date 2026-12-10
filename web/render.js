@@ -58,11 +58,13 @@ function update(parent,children) {
 }
 export function connect(page) {
   const root=document.getElementById('app')
+  const header=document.querySelector('header')
   const template=window.$gwx('pages/table/table.wxml')
   let scheduled=false,oldSheet,returnFocus
   function render() {
     scheduled=false
     const data=page.data
+    header.hidden=data.screen==='room'
     if (!oldSheet && data.sheet) returnFocus=document.activeElement
     const tree=template(data)
     // Browser-only instructions and the manual copy fallback belong inside the existing sheet.

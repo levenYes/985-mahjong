@@ -68,6 +68,8 @@ test('三个独立网页与小程序四人同桌：邀请、双向记分、分�
     const target=player.locator('.seatMain[data-id="'+host.page.profile.id+'"]')
     const plus=player.locator('.giveScore[data-id="'+host.page.profile.id+'"]')
     const edit=player.locator('.edit')
+    assert.equal(await player.locator('header').isVisible(),false)
+    assert.equal(await player.locator('.room > :first-child').getAttribute('class'),'roomTop')
     const teaHeight=await player.locator('.tableTools').evaluate(el=>el.getBoundingClientRect().height)
     const rpx=await player.locator('.tea').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)/26)
     assert.ok(Math.abs(teaHeight-117.76*rpx)<2, '茶水整栏含边框高 117.76rpx')

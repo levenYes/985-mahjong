@@ -112,7 +112,18 @@ Page({
     amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',nameInput:'',
     selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
   },
+  updateNavLayout() {
+    if (!wx.getMenuButtonBoundingClientRect) return
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    const menu = wx.getMenuButtonBoundingClientRect()
+    const status = info.statusBarHeight || 0
+    const height = menu.height > 0 ? menu.height + 2 * Math.max(0,menu.top-status) : 44
+    const inset = menu.left > 0 ? info.windowWidth-menu.left+6 : 100
+    this.setData({navStyle:'--status-top:'+status+'px;--nav-height:'+height+'px;--menu-inset:'+inset+'px'})
+  },
+  onResize() { this.updateNavLayout() },
   onLoad(query) {
+    this.updateNavLayout()
     this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true,
       opponentsOnly: wx.getStorageSync(local.opponentsOnly) === true})
     this.watchInvite=query && query.watchRoom && {id:query.watchRoom,target:query.watchTarget || ''}

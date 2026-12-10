@@ -26,10 +26,13 @@ button::after {border:0}
 .home.home-wechat .homeFoot button {color:#47644e;font-size:14px}
 .homeFoot,.bar {position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;background:white;padding:16rpx 18rpx calc(16rpx + env(safe-area-inset-bottom))}
 .homeFoot button {padding:16rpx 34rpx;font-size:25rpx}.textBtn {color:#a64535;padding:16rpx}
-.room {box-sizing:border-box;min-height:100vh;background:#f7f6f3;padding:18rpx 24rpx calc(146rpx + env(safe-area-inset-bottom))}
+.homeNav {padding-top:var(--status-top,env(safe-area-inset-top));line-height:var(--nav-height,44px);text-align:center;background:white;font-size:17px;font-weight:600}
+.room {box-sizing:border-box;min-height:100vh;background:#f7f6f3;padding:0 24rpx calc(146rpx + env(safe-area-inset-bottom))}
 .roomTop,.tea,.switchLine,.inputRow,.actions,.seat,.bar,.past {display:flex;align-items:center}
 .roomTop,.sectionHead,.tableTools {display:flex;align-items:center;justify-content:space-between}
 .roomTop {margin:0 4rpx;min-height:80rpx;gap:12rpx}
+.roomNative .roomTop {position:sticky;top:0;z-index:1;box-sizing:content-box;margin:0 -24rpx;padding:var(--status-top,env(safe-area-inset-top)) var(--menu-inset,100px) 0 18rpx;min-height:var(--nav-height,44px);gap:6rpx;background:#f7f6f3}
+.roomNative .ownScores {padding:0;gap:0 6rpx}
 .roomIdentity {display:flex;align-items:baseline;gap:6rpx;flex-shrink:0}
 .roomGear {font-size:22rpx;color:#69645f}
 .ownScores {flex:1;min-width:0;padding:4rpx 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2rpx 12rpx;font-size:22rpx;color:#69645f;font-variant-numeric:tabular-nums}
@@ -38,7 +41,7 @@ button::after {border:0}
 .roomLabel {font-size:23rpx;color:#69645f}
 .roomNo {font-size:40rpx;font-weight:700;letter-spacing:2rpx;font-variant-numeric:tabular-nums}
 .muted {color:#787879}
-.tableTools {padding:0 16rpx;background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
+.tableTools {margin-bottom:12rpx;padding:0 16rpx;background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
 .tea {flex:1;min-width:0;min-height:115.76rpx;gap:12rpx;text-align:left;color:#664126;font-size:26rpx}
 .teaTotal {min-width:0;font-size:32rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
 .plus {color:#965d37;font-size:28rpx}

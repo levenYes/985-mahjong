@@ -118,7 +118,6 @@ button.drawer-row {
 }
 .avatar image { width: 100%; height: 100%; border-radius: 3px; }
 .active .avatar { border-color: #ffd96c; box-shadow: 0 0 0 1px #cc8b38,0 0 8px #efb749; }
-.wind { position: absolute; bottom: -2px; right: -4px; padding: 0 3px; border-radius: 3px; background: #efd49a; color: #533718; font: bold 10px serif; }
 .seat-id { display: flex; gap: 4px; align-items: baseline; margin-top: 3px; padding: 1px 5px 2px; border-radius: 3px; color: #f9e7b1; background: #092f2ed9; font-size: 10px; }
 .points { font-family: Georgia,serif; font-weight: bold; font-size: 12px; }
 .felt:not(.table-ended) .seat-id { box-sizing:border-box; max-width:19vw; flex-wrap:wrap; gap:1px 4px; }

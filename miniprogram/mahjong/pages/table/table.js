@@ -808,7 +808,7 @@ Page({
         }
         this.expiredTurn=key
         if (this.data.sound && this.data.effectsVolume) this.playCountVoice(0,0)
-        this.vibrateTurn()
+        this.vibrateTurn(true)
       }
       if (seconds>0) this.turnTimer=setTimeout(tick,Math.max(1,left-(seconds-1)*1000))
     }
@@ -831,8 +831,10 @@ Page({
     audio.src='/mahjong/assets/voice/'+this.speakerAt(seat)+'/'+clip+'.mp3'
     audio.play()
   },
-  vibrateTurn() {
-    if (this.data.vibration) wx.vibrateShort?.({type:'light',fail:()=>{}})
+  vibrateTurn(long = false) {
+    if (!this.data.vibration) return
+    if (long && wx.vibrateLong) wx.vibrateLong({fail:()=>{}})
+    else wx.vibrateShort?.({type:'heavy',fail:()=>{}})
   },
   toggleVibration() {
     const vibration=!this.data.vibration

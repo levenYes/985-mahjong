@@ -73,7 +73,11 @@ test('三个独立网页与小程序四人同桌：邀请、双向记分、分�
     const teaHeight=await player.locator('.tableTools').evaluate(el=>el.getBoundingClientRect().height)
     const rpx=await player.locator('.tea').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)/26)
     assert.ok(Math.abs(teaHeight-117.76*rpx)<2, '茶水整栏含边框高 117.76rpx')
+    const opponentLabel=await player.locator('.tableTools .filterControl').boundingBox()
     const switchLabel=await player.locator('.settlementControl').boundingBox()
+    const teaButton=await player.locator('.tea').boundingBox()
+    assert.ok(Math.abs(opponentLabel.y-switchLabel.y)<1 && teaButton.x+teaButton.width<=opponentLabel.x+1 && opponentLabel.x+opponentLabel.width<=switchLabel.x+1)
+    assert.ok(switchLabel.x+switchLabel.width<=player.viewportSize().width)
     assert.ok(switchLabel.height>=44 && Math.abs(switchLabel.height-teaHeight)<=2,'结算分开关的标签占满整栏高度')
     for(const button of [target,plus,edit]){
       const box=await button.boundingBox()

@@ -46,7 +46,8 @@ button::after {border:0}
 .teaTotal {min-width:0;font-size:32rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
 .plus {color:#965d37;font-size:28rpx}
 .settlementControl,.filterControl {display:flex;align-items:center;gap:4rpx;flex:none;font-size:24rpx;font-weight:400;color:#514d48}
-.settlementControl {align-self:stretch}
+.tableTools label {align-self:stretch}
+.tableTools switch {margin-left:-8rpx}
 .settlementControl switch,.filterControl switch {transform:scale(.78);transform-origin:right center}
 .sectionHead {min-height:80rpx;gap:12rpx;padding:6rpx 4rpx 0;font-size:29rpx;font-weight:650}
 .panel {background:white;border:1rpx solid #e6e3df;border-radius:20rpx;margin-bottom:14rpx}

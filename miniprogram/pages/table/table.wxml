@@ -22,12 +22,12 @@
       <view>结算 <text class="{{room.ownScores.settlementTone}}">{{room.ownScores.settlementScore}}</text></view>
     </view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
-    <label wx:else class="filterControl"><text>只展示对手玩家</text><switch checked="{{opponentsOnly}}" bindchange="toggleOpponents" color="#bd4c3c" aria-label="只展示对手玩家"/></label>
   </view>
   <view class="tableTools">
     <button class="tea" data-id="tea" data-name="茶水" bindtap="score" disabled="{{room.closed || room.spectator}}">
       <text>茶水</text><text class="teaTotal">{{room.teaScore}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="plus">＋</text>
     </button>
+    <label wx:if="{{!room.spectator}}" class="filterControl"><text>只展示对手玩家</text><switch checked="{{opponentsOnly}}" bindchange="toggleOpponents" color="#bd4c3c" aria-label="只展示对手玩家"/></label>
     <label class="settlementControl"><text>显示结算分</text><switch checked="{{showSettlement}}" bindchange="toggleSettlement" color="#bd4c3c" aria-label="显示结算分"/></label>
   </view>
   <view class="seats panel">

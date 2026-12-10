@@ -1,3 +1,6 @@
+<template name="proof-purpose">
+  <view class="pf-purpose"><text class="pf-promise">服务器不能随意改牌</text><text class="pf-why">手机在开局时就保存牌序凭证。服务器中途换掉发给你的牌，就过不了本机验牌。</text></view>
+</template>
 <template name="proof-guide">
   <view class="pf-guide">
     <view><text class="pf-stage">开局</text><text>手机先保存整副牌顺序的凭证。</text></view>
@@ -16,7 +19,7 @@
       <text class="pf-code" user-select>{{item.code}}</text>
       <text class="pf-hint">同桌同一局的校验码应当相同，可和牌友对照。</text>
     </view>
-    <button class="pf-question" bindtap="toggleProofGuide" aria-expanded="{{guide}}"><text>手机是怎么验牌的？</text><text>{{guide?'收起 −':'展开 ＋'}}</text></button>
+    <button class="pf-question" bindtap="toggleProofGuide" aria-expanded="{{guide}}"><text>手机怎么发现改牌？</text><text>{{guide?'收起 −':'展开 ＋'}}</text></button>
     <template wx:if="{{guide}}" is="proof-guide"/>
   </view>
 </template>

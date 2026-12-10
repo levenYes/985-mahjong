@@ -14,3 +14,6 @@
 .pf-hint{font-size:12px;line-height:1.5;color:#58655b}
 .pf-question{margin-top:8px;padding:8px 0;width:100%;text-align:left}.pf-question text:last-child{font-weight:400}
 .pf-guide{font-size:13px;line-height:1.55}.pf-guide view{display:flex;align-items:baseline;gap:10px;margin:6px 0}.pf-stage{color:#406349;font-weight:650;white-space:nowrap}
+
+.pf-purpose{min-width:0;text-align:left;font-family:-apple-system,"PingFang SC",sans-serif}
+.pf-promise,.pf-why{display:block}.pf-promise{font-weight:700;font-size:16px;line-height:1.4}.pf-why{margin-top:2px;font-size:13px;line-height:1.45}

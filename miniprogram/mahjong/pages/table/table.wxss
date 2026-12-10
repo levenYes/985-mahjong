@@ -1633,3 +1633,4 @@ button.wall-audit-link { margin:0 8px 0 auto; padding:2px 8px; font:600 12px/1.6
 .pf-sheet-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d8cfbb;padding:7px 16px;background:#efe9da;font:700 18px/1.4 "Songti SC",serif}
 .pf-sheet-head button{margin:0;padding:5px 8px;background:transparent;color:#285a44;font:600 13px/1.4 -apple-system,"PingFang SC",sans-serif}.pf-sheet-head button::after{border:0}
 .pf-sheet-scroll{min-height:0;max-height:calc(88vh - 45px);height:calc(76vh - 45px)}
+.pf-sheet .pf-purpose{padding:10px 20px;background:#e5eddf;color:#27523b;border-bottom:1px solid #cedbc7}

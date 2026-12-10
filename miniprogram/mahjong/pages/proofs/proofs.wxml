@@ -3,7 +3,7 @@
   <image class="felt" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
   <navigator class="back" open-type="navigateBack">‹ 返回大厅</navigator>
   <view class="body">
-    <view class="heading"><text class="title">验牌记录</text><text class="intro">查一局发到你手里的牌，是否符合开局定下的牌序。</text></view>
+    <view class="heading"><text class="title">验牌记录</text><template is="proof-purpose"/></view>
     <view class="ledger" wx:if="{{rows.length}}">
       <view class="index"><view class="index-head"><text>本机记录</text><text>{{rows.length}} 局</text></view>
         <scroll-view class="scroll" scroll-y>

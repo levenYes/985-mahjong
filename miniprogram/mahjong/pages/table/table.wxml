@@ -28,7 +28,9 @@
 </template>
 <template name="match-end-control">
   <button class="secondary" bindtap="finishMatch">离桌</button>
-  <button wx:if="{{rematch}}" class="next-round-button" bindtap="rematch" disabled="{{rematch.mine}}" hover-class="next-round-pressed">{{rematch.mine?'已确认续桌':'原班再来一场'}}<text wx:if="{{rematch.count}}" class="next-round-count">{{rematch.count}}/{{rematch.total}}</text></button>
+  <button wx:if="{{rematch}}" class="secondary" bindtap="rematch" disabled="{{rematch.mine}}">
+    <text>{{rematch.mine?'已确认续桌':'原班再来一场'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
+  </button>
 </template>
 <template name="loading-table">
   <view class="table-intro">

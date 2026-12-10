@@ -850,6 +850,12 @@ button.swap-confirm[disabled] { background:#344d42; color:#bac4b5; border-color:
 .replay-controls button[disabled] { color:#93a59a; background:transparent; }
 .history-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid #d5d6c5; font-size: 14px; }
 .result-footer { gap: 10px; align-items: center; }
+.result-footer button.secondary, .end-actions button.secondary {
+  flex:none; margin:0; font-family:inherit; white-space:nowrap;
+}
+.result-footer button.secondary::after, .end-actions button.secondary::after { border:0; }
+button.secondary[disabled] { color:#c0c9b6; }
+.rematch-count { margin-left:4px; font-variant-numeric:tabular-nums; }
 
 .ma-line { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; }
 .ma-line > text:first-child { width: 22%; }

@@ -189,9 +189,11 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const seats = all('SELECT p.id,p.name,pr.avatar,s.spectator FROM score_room_members s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE s.code=? ORDER BY s.seat_order',room.code)
     const hands = Array.from(ledgerHands(room.code).values())
     const entries = hands.flatMap(hand=>hand.entries).reverse()
-    const quickTea = Object.fromEntries(hands.filter(hand=>!hand.teaPaid).map(hand=>[
+    const teaDue = Object.fromEntries(hands.map(hand=>[
       hand.id,Object.fromEntries(Array.from(hand.netPoints,([id,net])=>[id,quickTeaPoints(net)]))
     ]))
+    // Older clients use membership in quickTea to identify an unpaid hand.
+    const quickTea = Object.fromEntries(hands.filter(hand=>!hand.teaPaid).map(hand=>[hand.id,teaDue[hand.id]]))
     const scores = new Map(seats.map(p => [p.id,0]))
     scores.set('tea',0)
     for(const e of entries) {
@@ -200,7 +202,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     const players = seats.map(p=>({...p,spectator:!!p.spectator,host:p.id===room.opener,points:scores.get(p.id)}))
     const settled = settlementScores(players,scores.get('tea'))
-    return {quickTea,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+    return {quickTea,teaDue,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       seats:players.map((p,i)=>({...p,settledPoints:settled[i]})),tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (

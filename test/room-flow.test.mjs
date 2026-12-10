@@ -503,3 +503,30 @@ test('快捷茶水只按本把牌友间净赢计，收100再分20只交8',async 
   assert.notEqual(next.entries[0].handId,handId)
   assert.equal(next.quickTea[next.entries[0].handId][myId],0)
 })
+
+test('异常茶水按实际付款人分别核对，处理分次交水、退款与历史把补交',async t=>{
+  const table=await localTable(t),[me,a,b]=await table.four()
+  const [myId,,bId]=ids([me,a,b])
+  await a.pay(myId,'100');await me.pay(bId,'20')
+  me.page.filterTea(toggle(true))
+  const visible=()=>Array.from(current(me).hands,h=>[h.number,h.teaPaid,h.shortfall])
+  assert.deepEqual(visible(),[[1,false,0]])
+  await me.pay('tea','6')
+  assert.deepEqual(visible(),[[1,true,2]])
+  // B's excess payment cannot cover my shortage. Each payer owes only for their own net.
+  await b.pay('tea','5');await me.page.refresh()
+  assert.deepEqual(visible(),[[1,true,2]])
+  assert.equal(current(me).hands[0].summaries.find(s=>s.id===bId).shortfall,0)
+  await me.pay('tea','2')
+  assert.deepEqual(visible(),[])
+  await me.pay('tea','0.25','refund')
+  assert.deepEqual(visible(),[[1,true,0.25]])
+  table.advance(140001);await a.pay(myId,'80');await me.page.refresh()
+  const handId=current(me).hands[0].id
+  table.advance(140001);await a.pay(bId,'50');await me.page.refresh()
+  const body={code:current(me).code,handId,key:randomUUID(),to:'tea',amount:'6'}
+  me.page.showRoom(await me.page.call('supplementtea',body))
+  assert.deepEqual(visible(),[[3,false,0],[2,true,2],[1,true,0.25]])
+  await b.pay('tea','5');await me.page.refresh()
+  assert.deepEqual(visible(),[[2,true,2],[1,true,0.25]])
+})

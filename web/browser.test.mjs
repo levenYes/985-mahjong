@@ -95,7 +95,7 @@ test('三个独立网页与小程序四人同桌：邀请、双向记分、分�
   await a.locator('.settledScore').first().waitFor()
   assert.equal(await a.locator('.flow').count(),2)
   if(process.env.SCORE985_ROOM_SCREENSHOT) await a.screenshot({path:process.env.SCORE985_ROOM_SCREENSHOT})
-  await a.getByRole('switch',{name:'只看未交茶水'}).check()
+  await a.getByRole('switch',{name:'只看异常茶水'}).check()
   await a.locator('.flow').filter({hasText:'第 2 把'}).waitFor({state:'hidden'})
   assert.equal(await a.locator('.flow').count(),1)
   await a.reload();await a.locator('.roomNo').waitFor()

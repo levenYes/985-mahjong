@@ -17,24 +17,32 @@ function timestamp(value) {
 }
 // Stored entries arrive newest first. A hand starts with its oldest entry.
 const sourcePreviewLimit = 3
-function summarizeHand(hand, accounts, expandedSources, myId, quickTea) {
+function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   const net = new Map()
   const fees = new Map()
+  const payers = new Set()
   for (const {sender,recipient,value} of hand.entries) {
-    if (recipient === 'tea') fees.set(sender,(fees.get(sender) || 0)+value)
-    else if (sender === 'tea') fees.set(recipient,(fees.get(recipient) || 0)-value)
+    if (recipient === 'tea') {
+      payers.add(sender)
+      fees.set(sender,(fees.get(sender) || 0)+value)
+    } else if (sender === 'tea') fees.set(recipient,(fees.get(recipient) || 0)-value)
     else {
       net.set(sender,(net.get(sender) || 0)-value)
       net.set(recipient,(net.get(recipient) || 0)+value)
     }
   }
 
+  const teaPaid = payers.size > 0
+  let missingCents = 0
   const groups = new Map()
   for (const [id,value] of [...net].sort((a,b)=>b[1]-a[1])) {
     if (value <= 0) continue
     const fee = fees.get(id) || 0
-    groups.set(id,{id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
-      quickTea:id===myId ? quickTea?.[hand.id]?.[id] : 0,
+    const due = teaDue[id] || 0
+    const shortfall = payers.has(id) ? Math.max(0,due*100-Math.max(0,fee)) : 0
+    missingCents += shortfall
+    groups.set(id,{shortfall:shortfall/100,id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
+      quickTea:!teaPaid && id===myId ? due : 0,
       feeLabel:fee>0 ? '已交 '+fee/100+' 分' : fee<0 ? '退回 '+(-fee)/100+' 分' : '',
       actual:fees.has(id) ? String((value-fee)/100) : '', lines:[]})
   }
@@ -56,10 +64,9 @@ function summarizeHand(hand, accounts, expandedSources, myId, quickTea) {
     return {...group,groupId,expanded,extraCount:Math.max(0,group.lines.length-sourcePreviewLimit),
       lines:expanded ? group.lines : group.lines.slice(0,sourcePreviewLimit)}
   })
-  const teaPaid = hand.entries.some(e=>e.recipient==='tea')
-  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,summaries}
+  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,shortfall:missingCents/100,summaries}
 }
-function buildHands(entries, accounts, expandedSources, myId, quickTea) {
+function buildHands(entries, accounts, expandedSources, myId, teaDue) {
   const hands = []
   let current
   for (let i = entries.length - 1; i >= 0; i--) {
@@ -71,7 +78,7 @@ function buildHands(entries, accounts, expandedSources, myId, quickTea) {
     current.entries.push(entry)
     current.lastStamp = entry.stamp
   }
-  return hands.reverse().map(hand=>summarizeHand(hand,accounts,expandedSources,myId,quickTea))
+  return hands.reverse().map(hand=>summarizeHand(hand,accounts,expandedSources,myId,teaDue?.[hand.id] || {}))
 }
 function request(action, body, token) {
   return new Promise((resolve,reject)=>wx.request({
@@ -103,7 +110,7 @@ Page({
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',nameInput:'',
-    selected:'',selectedName:'',unpaidOnly:false,showSettlement:false
+    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false
   },
   onLoad(query) {
     this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true})
@@ -235,7 +242,7 @@ Page({
     this.setData({managingHistory:this.data.managingHistory && list.length>0,history:list.map(r=>({...r,label:timestamp(r.stamp),score:points(r.points)})),
       wins:list.filter(r=>r.points>0).length,total:points(list.reduce((n,r)=>n+r.points,0))})
   },
-  showRoom(raw, unpaidOnly = this.data.unpaidOnly) {
+  showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly) {
     const members = raw.seats.map((seat, index) => ({
        ...seat, photo:!this.data.webClient && seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
@@ -247,17 +254,17 @@ Page({
     accounts.set('tea', {name: '茶水'})
     if (this.data.room?.code !== raw.code) {
       this.expandedSources = new Set()
-      unpaidOnly = false
+      abnormalTeaOnly = false
     }
-    const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.quickTea)
+    const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100), seats, handCount: hands.length,
-      hands: unpaidOnly ? hands.filter(hand => !hand.teaPaid) : hands}
+      hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid || hand.shortfall > 0) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
     const seconds=raw.handGapMs/1000
     const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
-    const patch={room,gapLabel,unpaidOnly,screen:'room',syncError:''}
+    const patch={room,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
       const recorded = raw.entries.some(e=>e.id===pending.key)

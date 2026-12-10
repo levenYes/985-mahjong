@@ -55,7 +55,7 @@ export function responseHistory(db) {
         detail.decision = {seat:respondingSeat, kind:answer?.choice || 'pass',
           by:action==='mjrespond' ? 'human' : room.people[respondingSeat] ? 'automaticPass' : 'robot'}
       }
-      if (!g.pending) detail.outcome = resolution(g, prior, action==='mjdrawrequest' || action==='mjdrawvote')
+      if (!g.pending) detail.outcome = resolution(g, prior, g.event.drawReason==='consent')
       insert.run(row.id,row.number,g.round,g.discards,row.version,pending?.sinceVersion ?? row.version,now,JSON.stringify(detail))
     },
   }

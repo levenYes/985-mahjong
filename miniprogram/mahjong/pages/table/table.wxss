@@ -75,6 +75,13 @@ button.menu-trigger {
   background:linear-gradient(90deg,#071a1bf5,#102927ef 92%,#173331e8);
   border-right:1px solid #bca37465; box-shadow:4px 0 18px #031e1e55;
 }
+.drawer-settings { height:calc(100% - var(--menu-size) - 3vh); }
+.private-draw-status {
+  position:absolute; z-index:5; left:var(--safe-left); top:calc(var(--menu-top) + var(--menu-size) + 7vh);
+  display:flex; align-items:center; gap:4px; padding:2px 3px 2px 6px;
+  background:#123832; border-radius:8px; color:#f2e6c2; font-size:11px;
+}
+.private-draw-status button.secondary { margin:0; padding:2px 6px; }
 .menu-context {
   height:var(--menu-size); padding-left:calc(var(--menu-size) + 10px); display:flex;
   align-items:center; white-space:nowrap; font-size:14px; color:#ebd9af; margin-bottom:3vh;

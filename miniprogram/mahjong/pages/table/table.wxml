@@ -75,7 +75,8 @@
           <view class="menu-scrim" catchtap="closeSheet" catchtouchmove="noop"></view>
           <view class="menu-drawer" catchtap="noop" catchtouchmove="noop">
             <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':'房间 '+number}}</text>
-            <block wx:if="{{sheet==='settings'}}">
+            <scroll-view wx:if="{{sheet==='settings'}}" class="drawer-settings" scroll-y>
+              <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}"><text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text></button>
               <button class="drawer-row" bindtap="toggleSound"><text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text></button>
               <view class="drawer-volume">
                 <view class="volume-label"><text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text></view>
@@ -91,7 +92,7 @@
               <navigator wx:if="{{!replayMode && !watchMode}}" class="drawer-row" url="/pages/profile/profile"><text>个人信息</text><text class="drawer-value">›</text></navigator>
               <button class="drawer-row" bindtap="toggleVibration"><text>轮到我时振动</text><text class="drawer-value">{{vibration?'开启':'关闭'}}</text></button>
               <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
-            </block>
+            </scroll-view>
             <block wx:else>
               <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet"><text class="drawer-icon">◎</text>观战管理</button>
               <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings"><text class="drawer-icon">⚙</text>设置</button>
@@ -160,6 +161,9 @@
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
       <block wx:else>
       <view class="round-label">第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
+      <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
+        <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
+      </view>
       <view class="table-counters">
         <text wx:if="{{wallCount!=null}}" class="wall-count" aria-label="牌墙剩余 {{wallCount}} 张">{{wallCount}}</text>
         <view class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">

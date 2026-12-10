@@ -593,10 +593,19 @@ Page({
   },
   updateDrawConsent(consent) {
     const before=this.data.drawConsent
-    if (consent && before?.round===consent.round && before.revision>=consent.revision) return
+    if (consent && before?.round===consent.round && before.revision>=consent.revision &&
+        (before.privateDraw?.revision || 0)>=(consent.privateDraw?.revision || 0)) return
     if (consent?.rejected && before?.proposal && before.round===consent.round)
       wx.showToast({title:'有玩家拒绝，本局继续',icon:'none'})
     if (before || consent) this.setData({drawConsent:consent || null})
+  },
+  setPrivateDraw(e) {
+    const current=this.data.drawConsent?.privateDraw
+    if (!current || this.sending || this.watchMode || this.replayRound) return
+    const enabled=e.currentTarget.dataset.enabled
+    if (current.enabled===enabled) return
+    this.setData({sheet:''})
+    return this.send('mjprivatedraw',{enabled,revision:current.revision})
   },
   requestDraw() {
     const consent=this.data.drawConsent

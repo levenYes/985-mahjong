@@ -77,6 +77,7 @@ function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length
 }
 function startRound(room) {
+  delete room.privateDraw
   delete room.drawVote
   room.game = game.newRound(room.game, room.minDealerMa)
   room.emotes = []
@@ -100,10 +101,21 @@ function remainingEmoteCooldown(room, seat, now) {
   return last ? Math.max(0, last.at + emoteCooldownMs - now) : 0
 }
 
+function privateDrawFor(room, seat) {
+  return room.privateDraw?.[seat] || {enabled:false, revision:0}
+}
+
+function finishAgreedDraw(room, seat, now) {
+  step(room,now,()=>game.endDraw(room.game,seat))
+  room.game.event.drawReason = 'consent'
+  delete room.drawVote
+  delete room.privateDraw
+}
+
 function drawConsent(room, self) {
   if (!canRequestDraw(room.game)) return null
   const vote = room.drawVote
-  const state = {round:room.game.round,revision:vote?.revision || 0}
+  const state = {privateDraw:privateDrawFor(room,self), round:room.game.round,revision:vote?.revision || 0}
   if (!vote) return state
   if (vote.rejected) return {...state,rejected:true}
   return {...state,proposal:vote.id,requester:seatName(room,vote.seat),
@@ -423,7 +435,24 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
     }
     const before = {pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
     let respondingSeat
-    if (action==='mjdrawrequest' || action==='mjdrawvote') {
+    if (action==='mjprivatedraw') {
+      if (!canRequestDraw(g) || body.round!==g.round) fail('这一局已结束或已有玩家确认胡牌',409)
+      if (typeof body.enabled!=='boolean') fail('请选择开启或关闭')
+      const prior=privateDrawFor(r,self)
+      if (body.revision!==prior.revision && !(body.revision===prior.revision-1 && body.enabled===prior.enabled))
+        fail('你的弃胡可流局状态已更新',409)
+      if (prior.enabled!==body.enabled) {
+        r.privateDraw ??= {}
+        r.privateDraw[self]={enabled:body.enabled,revision:prior.revision+1}
+        if (r.people.every((person,i)=>!person || privateDrawFor(r,i).enabled)) {
+          // The public draw event must not identify who enabled the setting last.
+          finishAgreedDraw(r,g.turn,now)
+          changed=true
+        } else {
+          run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
+        }
+      }
+    } else if (action==='mjdrawrequest' || action==='mjdrawvote') {
       if (!canRequestDraw(g) || body.round!==g.round) fail('本局已结束或已有玩家确认胡牌',409)
       let vote=r.drawVote
       if (action==='mjdrawrequest') {
@@ -440,9 +469,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
         }
       }
       if (vote.yes.every(Boolean)) {
-        step(r,now,()=>game.endDraw(g,vote.seat))
-        g.event.drawReason = 'consent'
-        delete r.drawVote
+        finishAgreedDraw(r,vote.seat,now)
         changed=true
       } else {
         // Ballot updates do not invalidate a discard or create extra replay frames.

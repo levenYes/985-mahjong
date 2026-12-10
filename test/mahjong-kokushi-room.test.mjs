@@ -16,6 +16,7 @@ for (const manual of [true,false]) test(manual ? '胡家按钮只生效一次，
   const state=async i=>(await call(i,'mjcurrent',{})).room
   for (const i of [0,1]) await call(i,'mjready',{id})
   await call(0,'mjstart',{id,version:(await state(0)).version})
+  if (manual) await call(1,'mjprivatedraw',{id,round:1,revision:0,enabled:true})
   const db=new DatabaseSync(file)
   t.after(()=>db.close())
   const room=JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(id).data)

@@ -14,9 +14,7 @@
 </view>
 <view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}" style="{{navStyle}}">
   <view class="roomTop">
-    <button class="roomIdentity" data-sheet="settings" bindtap="openSheet" disabled="{{room.closed || room.spectator}}" aria-label="{{room.locked ? '已锁房 · 设置' : '房间设置'}}">
-      <text class="roomLabel">房间号</text><text class="roomNo">{{room.number}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="roomGear">{{room.locked ? '🔒' : '⚙'}}</text>
-    </button>
+    <view class="roomIdentity"><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></view>
     <view wx:if="{{opponentsOnly && room.ownScores && !room.spectator}}" class="ownScores">
       <view>我 <text class="{{room.ownScores.scoreTone}}">{{room.ownScores.score}}</text></view>
       <view>结算 <text class="{{room.ownScores.settlementTone}}">{{room.ownScores.settlementScore}}</text></view>
@@ -81,6 +79,7 @@
       <image wx:if="{{qr}}" class="qr" mode="aspectFit" src="{{qr}}"/><text class="inviteCode">房间号 {{room.number}}</text>
       <button class="primary" open-type="share">分享给微信好友</button>
       <button wx:if="{{!webClient}}" class="textBtn" bindtap="copyWebInvite">复制网页版邀请链接</button>
+      <button wx:if="{{!room.closed && !room.spectator}}" class="textBtn" data-sheet="settings" bindtap="openSheet">{{room.locked ? '已锁房 · 设置' : '房间设置'}}</button>
     </view><button class="dismiss" bindtap="closeSheet">关闭</button></block>
     <block wx:elif="{{sheet==='score'}}">
       <view class="pad">

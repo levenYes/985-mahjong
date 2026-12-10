@@ -45,7 +45,7 @@ Page({
     const minDealerMa = this.data.minDealerMa
     this.setData({busy:true,error:''})
     try {
-      const {room}=await api.call('mjcreate',{roundLimit:this.data.roundLimit,minDealerMa})
+      const {room}=await api.call('mjcreate',{roundLimit:this.data.roundLimit,minDealerMa,confirmBotFill:true})
       this.room=room
       this.getOpenerEventChannel().emit('roomCreated',room)
       this.setData({created:true})

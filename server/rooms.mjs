@@ -3,6 +3,7 @@ import { randomInt, randomUUID, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 
 import { mahjongRooms } from './mahjong.mjs'
+import {seatInvitationPage} from './seat-invite.mjs'
 import QRCode from 'qrcode'
 import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
@@ -278,6 +279,17 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         res.setHeader('X-Content-Type-Options','nosniff')
         res.setHeader('Cache-Control','public, max-age=31536000, immutable')
         return res.end(row.image)
+      }
+      if(req.method==='GET' && req.url.startsWith('/api/seat-invite/')) {
+        const id=new URL(req.url,'http://localhost').pathname.slice('/api/seat-invite/'.length)
+        const room=one(`SELECT number,coalesce(json_extract(data,'$.roundLimit'),8) AS rounds,
+          coalesce(json_extract(data,'$.minDealerMa'),6) AS ma,json_type(data,'$.game')='object' AS started,
+          (SELECT count(*) FROM json_each(data,'$.people') WHERE type='object') AS seated
+          FROM mahjong_rooms WHERE id=? AND updated>?`,id,now()-idle)
+        res.statusCode=room ? 200 : 404
+        res.setHeader('Content-Type','text/html; charset=utf-8')
+        res.setHeader('Referrer-Policy','no-referrer')
+        return res.end(seatInvitationPage(room))
       }
       if(req.url==='/api/health') return res.end('{"ok":true}')
       if(req.method!=='POST' || !/^\/api\/[a-z]+$/.test(req.url)) fail('没有这个操作',404)

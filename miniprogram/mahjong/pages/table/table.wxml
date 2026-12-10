@@ -113,7 +113,7 @@
             <view class="ready-info">
               <text class="ready-label">房间号</text>
               <button class="ready-number" bindtap="copyRoom" aria-label="复制房间号 {{number}}"><text>{{number}}</text><text class="ready-copy">复制</text></button>
-              <button wx:if="{{!watchMode && emptySeats}}" class="seat-invite" open-type="share" data-invite="seat">邀请入座</button>
+              <button wx:if="{{!watchMode && emptySeats}}" class="seat-invite" bindtap="copySeatInvite">复制邀请链接</button>
               <text class="ready-note">{{4-emptySeats}} / 4 人入座</text>
             </view>
             <view class="ready-seats">

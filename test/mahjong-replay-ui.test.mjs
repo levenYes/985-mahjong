@@ -176,6 +176,11 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
   await first.page.refresh()
   assert.equal(first.page.data.allReady,true)
   await first.use('startRoom')
+  assert.match(first.page.data.choiceCard.content,/2 位真人和 2 位机器人/)
+  await first.use('closeChoice')
+  assert.equal((await host.page.call('mjcurrent')).room.started,false)
+  await first.use('startRoom')
+  await first.page.submitChoice({currentTarget:{dataset:{id:first.page.data.choiceCard.id}}})
   await second.page.refresh()
   const roomLobby=screens[0]
   assert.ok(roomLobby.find(roomLobby.draw(),'bindtap','leave'))

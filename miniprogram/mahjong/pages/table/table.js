@@ -898,7 +898,24 @@ Page({
     if (this.data.waiting && !this.data.selfReady) return this.send('mjready',{})
   },
   startRoom() {
-    if (this.data.waiting && this.data.host && this.data.allReady) return this.send('mjstart',{})
+    if (this.data.waiting && this.data.host && this.data.allReady) return this.confirmBots('mjstart',this.data.emptySeats)
+  },
+  confirmBots(action,count) {
+    if (!count) return this.send(action,{})
+    this.openChoice({title:'由 '+count+' 位机器人补齐？',content:'本场将由 '+(4-count)+' 位真人和 '+count+' 位机器人一起打牌。',
+      cancelText:'再等等',confirmText:action==='mjstart'?'确认开局':'确认续桌'},()=>{
+      if (!this.active || !this.data.host) return
+      if (action==='mjstart' && (!this.data.waiting || !this.data.allReady)) return
+      if (action==='mjrematch' && !this.data.rematch) return
+      const current=action==='mjstart' ? this.data.emptySeats : 4-this.data.rematch.total
+      if (current!==count) return this.confirmBots(action,current)
+      return this.send(action,{confirmedBots:count})
+    })
+  },
+  copySeatInvite() {
+    if (!this.data.waiting || !this.data.emptySeats || this.watchMode) return
+    wx.setClipboardData({data:require('../../seat-invite').base+this.id,
+      success:()=>wx.showToast({title:'邀请链接已复制，可发给牌友',icon:'none'})})
   },
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
   dissolveRoom() {
@@ -1697,7 +1714,9 @@ Page({
     if (this.g?.matchFinished) return this.send('mjleave',{})
   },
   rematch() {
-    if (this.g?.matchFinished && this.data.rematch && !this.data.rematch.mine) return this.send('mjrematch',{})
+    if (!this.g?.matchFinished || !this.data.rematch || this.data.rematch.mine) return
+    const bots=this.data.host && this.g.roundLimit!==1 ? 4-this.data.rematch.total : 0
+    return this.confirmBots('mjrematch',bots)
   },
   next() {
     if (!this.replayRound && !this.data.selfNextReady && this.g?.phase==='ended' && !this.g.matchFinished) return this.send('mjnext',{})

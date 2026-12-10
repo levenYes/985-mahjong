@@ -2964,6 +2964,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       const { minDealerMa = import_match.default.defaultMinDealerMa } = body;
       if (!import_match.default.validMinDealerMa(minDealerMa)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u521D\u59CB\u6700\u4F4E\u7801\u91CF");
       const room = { host: 0, roundLimit, minDealerMa, people: [memberWithSpeaker(me), null, null, null], game: null };
+      if (!solo && body.confirmBotFill === true) room.confirmBotFill = true;
       if (solo) {
         room.people[0].ready = true;
         startRound(room);
@@ -3095,10 +3096,14 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       if (self !== r.host) fail("\u7531\u623F\u4E3B\u5F00\u5C40", 403);
       if (body.version !== row.version || g) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       if (!allReady(r.people)) fail("\u7B49\u6240\u6709\u771F\u4EBA\u70B9\u51C6\u5907\u540E\u518D\u5F00\u59CB", 409);
+      const bots = r.people.filter((p) => !p).length;
+      if ((r.confirmBotFill && bots || body.confirmedBots !== void 0) && body.confirmedBots !== bots) fail("\u5165\u5EA7\u4EBA\u6570\u5DF2\u53D8\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4", 409);
       startRound(r);
       changed = true;
     } else if (action === "mjrematch") {
       if (!matchFinished(r) || r.formerPlayers?.length) fail("\u539F\u73ED\u7EED\u684C\u9700\u8981\u539F\u573A\u7ED3\u675F\u4E14\u6240\u6709\u724C\u53CB\u4ECD\u5728\u684C\u4E0A", 409);
+      const bots = r.people.filter((p) => !p).length;
+      if (self === r.host && r.roundLimit !== 1 && bots && body.confirmedBots !== bots) fail("\u8BF7\u786E\u8BA4\u8865\u4F4D\u673A\u5668\u4EBA\u7684\u4EBA\u6570", 409);
       r.people[self].rematchReady = true;
       if (r.people.every((p) => !p || p.rematchReady)) {
         const nextId = randomUUID2();

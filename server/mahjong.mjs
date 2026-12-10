@@ -371,6 +371,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       const {minDealerMa = match.defaultMinDealerMa} = body
       if (!match.validMinDealerMa(minDealerMa)) fail('请选择有效的初始最低码量')
       const room = {host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
+      if (!solo && body.confirmBotFill===true) room.confirmBotFill=true
       if (solo) {
         room.people[0].ready = true
         startRound(room)
@@ -493,10 +494,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber}) {
       if (self!==r.host) fail('由房主开局',403)
       if (body.version!==row.version || g) fail('牌桌已更新',409)
       if (!allReady(r.people)) fail('等所有真人点准备后再开始',409)
+      const bots=r.people.filter(p=>!p).length
+      if ((r.confirmBotFill && bots || body.confirmedBots!==undefined) && body.confirmedBots!==bots) fail('入座人数已变，请重新确认',409)
       startRound(r)
       changed = true
     } else if (action==='mjrematch') {
       if (!matchFinished(r) || r.formerPlayers?.length) fail('原班续桌需要原场结束且所有牌友仍在桌上',409)
+      const bots=r.people.filter(p=>!p).length
+      if (self===r.host && r.roundLimit!==1 && bots && body.confirmedBots!==bots) fail('请确认补位机器人的人数',409)
       r.people[self].rematchReady=true
       if (r.people.every(p=>!p || p.rematchReady)) {
         const nextId=randomUUID()

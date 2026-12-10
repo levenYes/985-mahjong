@@ -372,3 +372,38 @@ test('两人开局后都不能单退，只有房主能直接解散，保留已�
   await assert.rejects(call(host,'mjdissolve',{id}))
   assert.equal((await call(guest,'mjcurrent')).room.id,fresh.id)
 })
+
+test('好友桌机器人补位须按当前人数由房主确认，练习桌即开',async t=>{
+  const h=await localTable(t),host=h.device(),guest=h.device()
+  await host.boot(); await guest.boot()
+  const {room:{id,number}}=await host.page.call('mjcreate',{confirmBotFill:true})
+  const start=async count=>{
+    const {room}=await host.page.call('mjcurrent')
+    return host.page.call('mjstart',{id,version:room.version,confirmedBots:count})
+  }
+  await host.page.call('mjready',{id})
+  await assert.rejects(start(),e=>e.status===409)
+  await guest.page.call('mjjoin',{number}); await guest.page.call('mjready',{id})
+  await assert.rejects(start(3),e=>e.status===409)
+  assert.equal((await start(2)).room.game.phase,'exchange')
+})
+
+test('普通邀请链接可复制入座，桌已关闭时拒绝旧邀请',async t=>{
+  const {base,invitationId}=(await import('../miniprogram/mahjong/seat-invite.js')).default
+  const h=await localTable(t),host=h.device(),guest=h.device()
+  await host.boot();await guest.boot()
+  const {room:{id,number}}=await host.page.call('mjcreate',{roundLimit:4,minDealerMa:0})
+  assert.equal(invitationId(base+id+'?from=chat'),id)
+  assert.equal(invitationId('https://example.com/'+id),null)
+  const url=h.api()+'seat-invite/'+id
+  const html=await (await fetch(url)).text()
+  assert.match(html,new RegExp(number+' 号房'))
+  assert.ok(html.includes('4 局 · 0 码起 · 1/4 人已入座'))
+  assert.match(html,/复制入座邀请/)
+  const info=await guest.page.call('mjseatpreview',{id})
+  assert.equal(info.number,number)
+  await guest.page.call('mjjoin',{id,number})
+  await guest.page.call('mjleave',{id});await host.page.call('mjleave',{id})
+  assert.equal((await fetch(url)).status,404)
+  await assert.rejects(guest.page.call('mjseatpreview',{id}),e=>e.status===404)
+})

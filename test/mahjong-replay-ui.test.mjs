@@ -985,7 +985,7 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
     [[win(2,0,['9m','9m']),win(1,0,['3m'])],[2,0],[[2,'9m','胡家立直',2],[2,'9m','放铳者立直',0],[1,'3m','放铳者立直',0]],true],
     [[win(0,null,[])],[0],[],true],
   ]){
-    const ui=mounted('table',{},{}), p=ui.page
+    const ui=mounted('table',{call:async()=>({})},{}), p=ui.page
     p.onLoad({id}); p.active=true
     const g={...room.game,phase:'ended',actor:null,results,indicators:['south'],
       players:room.game.players.map((v,i)=>({...v,riichi:ready.includes(i)})),

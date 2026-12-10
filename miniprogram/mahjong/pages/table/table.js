@@ -424,12 +424,12 @@ Page({
       const wait=waitForChange && !!version && !this.needsSnapshot && !this.data.syncError
       const result = await api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (this.leftRoom || epoch!==this.visibilityEpoch) return
-      if (!waitForChange && (result.room || result.unchanged)) delay=0
       if (result.liveWait) {
         this.paceCursor=result.cursor
         delay=0
       }
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
+      if (!waitForChange && (this.data.waiting || this.g?.phase==='ended')) delay=0
       if (this.active) {
         if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
         this.updateWatchInfo(result.watchInfo)

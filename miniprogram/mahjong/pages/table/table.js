@@ -15,6 +15,7 @@ const {newMeldWarnings, activeMeldWarning, assignedHonorPayer, assignedFourthPay
 const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
+  isTileId,
   tileIndex,
   tileFromIndex,
   countsFromTiles,
@@ -872,13 +873,14 @@ Page({
     const baseline = this.needRiichiBaseline ? null : previous
     const spokenRiichi = new Set()
     if (this.active && this.data.sound && baseline && baseline.round === g.round && g.phase !== 'ended') {
-      for (const e of room.missedVoices || []) {
-        if (e.number <= baseline.eventNumber || e.number >= g.eventNumber) continue
+      const missed = (room.missedVoices || []).filter(e => e.number > baseline.eventNumber && e.number < g.eventNumber)
+      const latestMissed = missed[missed.length-1]
+      for (const e of missed) {
         if (e.riichi) {
           this.play('riichi', e.seat)
           spokenRiichi.add(e.seat)
         }
-        this.play(e.voice, e.seat)
+        if (!isTileId(e.voice) || (!g.event?.voice && e === latestMissed)) this.play(e.voice, e.seat)
       }
     }
     if (this.active && !this.watchMode && g.variant!=='sichuan') {
@@ -1711,12 +1713,14 @@ Page({
   play(voice, seat = 0) {
     const win = voice==='win' || voice==='discard-win' || voice==='self-draw'
     const folder = win ? '/table-audio/win-voice/' : '/mahjong/assets/voice/'
-    this.playClip(folder + this.speakerAt(seat) + '/' + voice + '.mp3')
+    this.playClip(folder + this.speakerAt(seat) + '/' + voice + '.mp3', isTileId(voice))
   },
-  playClip(clip) {
+  playClip(clip, tileName = false) {
     if (this.audio) {
-      if (!this.voiceQueue) this.voiceQueue = []
-      this.voiceQueue.push(clip)
+      const queue = this.voiceQueue || (this.voiceQueue = [])
+      // A pending tile name is always last. Any newer cue supersedes it.
+      if (queue[queue.length-1]?.tileName) queue.pop()
+      queue.push({clip, tileName})
       return
     }
     const audio = wx.createInnerAudioContext()
@@ -1727,7 +1731,7 @@ Page({
       const next = this.voiceQueue?.shift()
       this.audio = null
       audio.destroy()
-      if (next && this.active && this.data.sound) this.playClip(next)
+      if (next && this.active && this.data.sound) this.playClip(next.clip, next.tileName)
     }
     audio.onEnded(finished)
     audio.onError(finished)

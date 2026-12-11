@@ -22,30 +22,39 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
     }
   }
 })
-test('语音排队时保留出声者，切成静音后忽略迟到的回调',t=>{
+test('快打时只保留最新待报牌名，动作告警依次播放，静音后迟到回调无效',t=>{
   const tracks=[]
   t.after(()=>{delete globalThis.wx})
   globalThis.wx={createInnerAudioContext(){
-    const a={onEnded(fn){this.ended=fn},onError(fn){this.error=fn},onStop(){},play(){},destroy(){this.destroyed=true}}
+    const a={onEnded(fn){this.ended=fn},onError(fn){this.error=fn},onStop(fn){this.stopped=fn},play(){},destroy(){}}
     tracks.push(a);return a
   }}
   const p={...page,g:{viewSeat:1},active:true,data:{sound:true}}
   p.play('3m',3)
-  p.play('3m',0)
-  p.play('riichi',3)
-  p.play('pon',0)
+  p.play('4m',2)
+  p.play('5m',0)
   assert.equal(tracks.length,1)
   tracks[0].ended()
   assert.match(tracks[0].src,/serena\/3m\.mp3$/)
-  assert.match(tracks[1].src,/dylan\/3m\.mp3$/)
-  tracks[1].ended()
-  assert.match(tracks[2].src,/serena\/riichi\.mp3$/)
-  tracks[2].ended()
-  assert.match(tracks[3].src,/dylan\/pon\.mp3$/)
-  p.play('pon',1)
+  assert.match(tracks[1].src,/dylan\/5m\.mp3$/)
+  p.play('white',0)
+  p.play('pon',0)
+  p.play('east',0)
+  p.play('kong',1)
+  p.play('riichi',3)
+  p.playClip('/assets/meld-warnings/nine.mp3')
+  p.play('red',2)
+  p.play('green',3)
+  const expected=['dylan/pon','serena/kong','serena/riichi','meld-warnings/nine','serena/green']
+  for(const [i,clip] of expected.entries()){
+    tracks[i+1].error()
+    assert.ok(tracks[i+2].src.endsWith(clip+'.mp3'))
+  }
+  p.play('9p',0)
   p.stopVoice()
-  tracks[3].ended()
-  assert.equal(tracks.length,4)
+  tracks.at(-1).ended()
+  tracks.at(-1).stopped()
+  assert.equal(tracks.length,7)
   assert.deepEqual(p.voiceQueue,[])
 })
 
@@ -397,7 +406,7 @@ test('回放按当时的座位音色报牌，旧帧沿用原有默认音色',asy
   assert.equal(speaker({viewSeat:1},3),'serena')
 })
 
-test('跨两次出牌按事件号补报，重发、切后台和过期事件不会补播', async t => {
+test('一次刷新跨过两张牌只报最新牌名，重发、切后台和过期事件不会补播', async t => {
   const {localTable} = await import('./local-room.mjs')
   const {mounted} = await import('./wechat-page.mjs')
   const engine = require('../miniprogram/mahjong/engine/table')
@@ -441,12 +450,12 @@ test('跨两次出牌按事件号补报，重发、切后台和过期事件不�
   assert.deepEqual(latest.missedVoices.map(e => [e.voice,e.seat]),events.slice(0,-1))
   p.accept(latest)
   p.accept(latest)
-  assert.deepEqual(calls,events)
+  assert.deepEqual(calls,events.slice(-1))
   p.needRiichiBaseline = true
   p.g = baseline.game
   assert.deepEqual({...p.voiceCursor()},{})
   p.accept(latest)
-  assert.deepEqual(calls,events)
+  assert.deepEqual(calls,events.slice(-1))
   assert.equal((await read({...cursor,round:2})).missedVoices,undefined)
   table.advance(4000)
   assert.deepEqual((await read(cursor)).missedVoices,[])

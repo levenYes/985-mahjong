@@ -1595,3 +1595,20 @@ test('选牌自动展开原听牌面板，换选、收起和确认弃牌互不�
   pick(13)
   assert.deepEqual(JSON.parse(JSON.stringify(sent)), [['mjturn',{kind:'discard',index:13}]])
 })
+
+test('周末赛牌桌预告下一次超时扣分，结算和旧赛期不预告', {skip:!existsSync(compiler)}, async()=>{
+  const {recordWeekendTimeout}=await import('../server/mahjong-weekend.mjs')
+  const ui=mounted('table',{},{}), event={timeouts:0,penalty:0}
+  const label=()=>ui.find(ui.draw(),'class','next-timeout-cost')?.children.join('') || ''
+  ui.page.setData({phase:'turn',weekend:{}})
+  assert.equal(label(),'')
+  for(let i=0;i<8;i++){
+    ui.page.setData({weekend:{...event}})
+    const before=event.penalty
+    recordWeekendTimeout(event)
+    const cost=event.penalty-before
+    assert.equal(label(),cost?'下次扣 '+cost+' 分':'下次免扣')
+  }
+  ui.page.setData({phase:'ended'})
+  assert.equal(label(),'')
+})

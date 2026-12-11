@@ -250,6 +250,7 @@ Page({
     passWinDialog: null,
     waiting: false,
     turnSeconds: null,
+    weekendTimeoutHints: ['下次免扣', '下次免扣', '下次扣 1 分', '下次扣 2 分', '下次扣 4 分'],
     noPon: false,
     sevenPairsMode: false,
     pendingDiscard: null,

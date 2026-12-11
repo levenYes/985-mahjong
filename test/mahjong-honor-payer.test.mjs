@@ -103,12 +103,13 @@ test('第四副成立后才向四席点名，历史回放按当步还原且不�
     '$.players[0].fourthSetByWait','$.players[1].fourthSetByWait','$.players[2].fourthSetByWait','$.players[3].fourthSetByWait',
     '$.players[0].fourthSetPayer','$.players[1].fourthSetPayer','$.players[2].fourthSetPayer','$.players[3].fourthSetPayer')
     WHERE room=?`).run(id)
-  db.prepare('UPDATE mahjong_frames SET finished=1 WHERE room=? AND version=(SELECT MAX(version) FROM mahjong_frames WHERE room=?)').run(id,id)
+  const {updated:finished}=db.prepare('SELECT updated FROM mahjong_rooms WHERE id=?').get(id)
+  db.prepare('UPDATE mahjong_frames SET finished=? WHERE room=? AND version=(SELECT MAX(version) FROM mahjong_frames WHERE room=?)').run(finished,id,id)
   const original = await Promise.all(devices.map((_,i)=>call(i,'mjreplay',{id,round:1})))
   db.prepare('DELETE FROM mahjong_rooms WHERE id=?').run(id)
-  const pending = archiveBatch(db, Date.now())
+  const pending = archiveBatch(db, finished+60001)
   assert.equal(pending.length,4)
-  for (const entry of pending) assert.ok(archiveView(db,entry,Date.now()))
+  for (const entry of pending) assert.ok(archiveView(db,entry,finished+60001))
   for (let i=0;i<4;i++){
     const {frames}=await call(i,'mjreplay',{id,round:1})
     assert.deepEqual(frames,original[i].frames)

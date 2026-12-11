@@ -720,7 +720,9 @@ test('单人入口一键发牌，重复请求回到同一局，已有朋友房�
   const lobby=mounted('lobby',{call},{navigateTo:o=>{url=o.url;o.complete?.()}})
   lobby.page.active=true;lobby.page.setData({loaded:true})
   t.after(()=>lobby.page.onHide())
-  await Promise.all([lobby.use('solo'),lobby.use('solo')])
+  await lobby.use('openPractice')
+  const choice={currentTarget:{dataset:{id:lobby.page.data.choiceCard.id,value:'985'}}}
+  await Promise.all([lobby.use('submitChoice',{match:{'data-value':'985'}}),lobby.page.submitChoice(choice)])
   const {room}=await call('mjcurrent')
   assert.equal(room.game.phase,'exchange');assert.equal(room.roundLimit,1)
   assert.ok(url.endsWith(room.id));assert.equal((await call('mjsolo')).room.id,room.id)

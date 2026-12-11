@@ -16,7 +16,6 @@
 }
 .friends-arrow { position:absolute; right:18px; width:8px; height:8px; border-top:2px solid; border-right:2px solid; transform:rotate(45deg); }
 .pg button.friends-pressed { background:#883324; transform:translateY(2px); box-shadow:none; }
-.pg button.solo-link { min-height:34px; padding:4px 12px; background:transparent; color:#375749; font-size:14px; }
 .join-buttons { display:flex; gap:8px; }
 .join-buttons button { flex:1; min-width:0; }
 .join-area {margin-top:3px;padding-top:clamp(10px,3.5vh,22px);border-top:1px solid #c8d0be;}
@@ -33,9 +32,9 @@
 
 .profile-link text:first-of-type{max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.practice-links {display:flex;align-items:center;width:100%;margin-top:4px}
-.tutorial-link,.pg .practice-links button.solo-link {flex:1;text-align:center;line-height:34px;padding:0;font-size:15px}
-.tutorial-link {color:#90432f;font-weight:650}
-.practice-links .tutorial-link {border-right:1px solid #b7b69f}
-.pg .practice-links button.sc-solo {border-left:1px solid #b7b69f;color:#90432f;font-weight:650}
+.pg button.practice-entry { width:100%; margin:3px 0 0; min-height:38px; background:transparent; color:#375749; font-size:16px; font-weight:600; }
+.practice-entry text { padding-left:4px; color:#756540; }
+.tutorial-link { display:block; text-align:center; line-height:34px; color:#90432f; font-size:15px; font-weight:650; }
+.lobby .choice-options { flex-direction:column; gap:6px; }
+.lobby .choice-card button.choice-option { flex:none; min-height:36px; }
 .lobby .brand-name {font-size:clamp(22px,7vh,44px);letter-spacing:.03em}

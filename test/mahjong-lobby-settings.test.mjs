@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
+import {compiler,mounted} from './wechat-page.mjs'
+
+const skip=!existsSync(compiler)
+test('大厅教学与练习面板可取消，三个选项各自打开正确入口',{skip},async t=>{
+  const calls=[],urls=[]
+  const api={call:async(a,b)=>{calls.push([a,b]);return {room:{id:'test'}}}}
+  const wx={navigateTo:o=>{urls.push(o.url);o.complete?.()}}
+  for(const value of ['cancel','learn','985','sichuan']){
+    const lobby=mounted('lobby',api,wx)
+    t.after(()=>lobby.page.onHide())
+    lobby.page.active=true
+    lobby.page.setData({loaded:true})
+    assert.ok(!lobby.find(lobby.draw(),'bindtap','submitChoice'))
+    await lobby.use('openPractice')
+    if(value==='cancel')await lobby.use('closeChoice')
+    else await lobby.use('submitChoice',{match:{'data-value':value}})
+    assert.ok(!lobby.page.data.choiceCard)
+  }
+  assert.deepEqual(urls,['/mahjong/pages/learn/learn','/mahjong/pages/table/table?id=test','/mahjong/pages/table/table?id=test'])
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['mjsolo',{}],['mjsolo',{variant:'sichuan',cap:5}]])
+})
+
+test('好友桌按玩法复用上次成功建房的选项，保留零码，取消和失败不覆盖',{skip},async()=>{
+  const storage=new Map()
+  const wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,structuredClone(v)),navigateBack(){}}
+  let fail=false
+  const open=()=>{
+    const s=mounted('setup',{call:async(a,b)=>{
+      assert.equal(a,'mjcreate')
+      if(fail)throw Error('稍后重试')
+      return {room:{id:'room',...b}}
+    }},wx)
+    s.page.getOpenerEventChannel=()=>({emit(){}})
+    s.page.onLoad()
+    return s
+  }
+  const variant=(s,v)=>s.use('chooseVariant',{match:{'data-variant':v}})
+  const limit=(s,n)=>s.use('chooseRoundLimit',{match:{'data-limit':n}})
+  let s=open()
+  assert.equal(s.page.data.roundLimit,8)
+  await limit(s,12); await s.use('openMaWheel')
+  await s.use('changeMa',{event:'bindchange',value:[0]});await s.use('confirmMa')
+  await s.use('confirmCreate')
+  s=open()
+  assert.deepEqual([s.page.data.blood,s.page.data.roundLimit,s.page.data.minDealerMa],[false,12,0])
+  await variant(s,'sichuan');await limit(s,16);await s.use('chooseCap',{match:{'data-cap':7}})
+  await s.use('confirmCreate')
+  s=open()
+  assert.deepEqual([s.page.data.blood,s.page.data.roundLimit,s.page.data.cap],[true,16,7])
+  await variant(s,'985')
+  assert.deepEqual([s.page.data.roundLimit,s.page.data.minDealerMa],[12,0])
+  await limit(s,4);await s.use('cancel')
+  s=open();await limit(s,32);fail=true;await s.use('confirmCreate')
+  s=open();assert.equal(s.page.data.roundLimit,16);await variant(s,'985');assert.equal(s.page.data.roundLimit,12)
+  const key=[...storage.keys()][0]
+  storage.set(key,{variant:'sichuan',sichuan:{roundLimit:99,cap:4},'985':{minDealerMa:'0'}})
+  s=open(); assert.deepEqual([s.page.data.roundLimit,s.page.data.cap,s.page.data.minDealerMa],[8,5,20])
+})

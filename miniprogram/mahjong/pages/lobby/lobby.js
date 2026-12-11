@@ -43,8 +43,18 @@ Page({
       if (this.active) this.timer = setTimeout(()=>this.refresh(),1500)
     }
   },
-  bloodSolo() { return this.send('mjsolo',{variant:'sichuan',cap:bloodCaps[0]}) },
-  solo() { return this.send('mjsolo',{}) },
+  openPractice() {
+    if (this.data.busy || this.data.room) return
+    this.openChoice({title:'教学与练习',options:[
+      {value:'learn',label:'985 新手入门'},
+      {value:'985',label:'985 人机练习'},
+      {value:'sichuan',label:'川麻人机练习'},
+    ]}, value=>{
+      if (this.data.room || this.data.busy) return
+      if (value==='learn') return wx.navigateTo({url:'/mahjong/pages/learn/learn'})
+      return this.send('mjsolo',value==='sichuan' ? {variant:'sichuan',cap:bloodCaps[0]} : {})
+    })
+  },
   create() {
     if (this.entering || this.data.busy || this.data.room) return
     this.entering=true

@@ -238,7 +238,7 @@
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
       <block wx:else>
       <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/48
-        <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时 {{weekend.timeouts}} 次{{weekend.penalty?' · −'+weekend.penalty+' 分':''}}</view>
+        <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时{{weekend.timeouts}}{{weekend.penalty?' · −'+weekend.penalty:'次'}}</view>
       </view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
@@ -539,6 +539,7 @@
       </view>
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
       <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">
+        <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
         <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
@@ -648,7 +649,7 @@
         <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
       </view>
     </view>
-    <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次　技术分 {{-weekend.penalty}}　周末赛净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>
+    <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次，扣 {{weekend.penalty}} 分<text wx:if="{{weekend.finishOrder}}">　第 {{weekend.finishOrder}} 位完赛，奖励 {{weekend.bonus}} 分</text>　本局净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>
     <view wx:if="{{bills[billSeat]}}" class="round-bill">
       <view><text>{{billSeat===0?'我的':players[billSeat].name+'的'}}本局账单</text><block wx:for="{{bills[billSeat].amounts}}" wx:key="label">　{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></block></view>
       <text wx:if="{{bills[billSeat].peers}}" class="bill-peers">{{bills[billSeat].peers}}</text>

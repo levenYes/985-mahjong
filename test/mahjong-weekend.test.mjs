@@ -111,31 +111,36 @@ async function play(h,call,room) {
   return room
 }
 
-test('相同牌跨场次保持起手、庄位与骰子，同分由先完赛者获胜',async t=>{
-  const {h,db,call,other,start}=await event(t)
-  h.advance(24*hour)
-  const first=await start()
-  const second=await other('mjweekendstart',{startsAt:friday,roundLimit:16,played:0})
-  // Put both players at the last hand, with the same remaining deal.
-  const order=db.prepare('SELECT sequence FROM mahjong_weekend_entries WHERE room=?').get(first.room.id).sequence
+function prepareFinish(db,entries) {
+  const order=db.prepare('SELECT sequence FROM mahjong_weekend_entries WHERE room=?').get(entries[0].room.id).sequence
   db.prepare('UPDATE mahjong_weekend_entries SET sequence=?,played=47,target=48').run(order)
-  for(const {room} of [first,second]){
+  for(const {room} of entries){
     const r=JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(room.id).data)
     r.weekend.offset=48-r.roundLimit
     r.game.round=r.roundLimit-1
     r.game.phase='ended'
     db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(r),room.id)
   }
+}
+
+test('相同牌跨场次保持起手、庄位与骰子，同分由先完赛者获胜',async t=>{
+  const {h,db,call,other,start}=await event(t)
+  h.advance(24*hour)
+  const first=await start()
+  const second=await other('mjweekendstart',{startsAt:friday,roundLimit:16,played:0})
+  prepareFinish(db,[first,second])
   const results=[]
   for(const [player,{room}] of [[other,second],[call,first]]){
     const last=(await player('mjnext',{id:room.id,round:room.roundLimit-1})).room
     const final=await play(h,player,last)
     assert.equal(final.game.matchFinished,true)
     assert.equal(final.rematch,undefined)
+    assert.equal(final.weekend.bonus,undefined)
     results.push([last.game.players[0].hand,last.game.wallProof.header.wallHash,last.game.dealer,
       final.game.dice,final.game.players[0].score])
   }
   assert.deepEqual(results[0],results[1])
+  assert.ok((await call('mjweekend')).rows.every(row=>row.score===results[0][4]))
   await assert.rejects(start(),/已完赛/)
   h.advance(54*hour)
   assert.deepEqual((await other('mjweekend')).rows.map(r=>[r.mine,r.champion,r.rank]),[[true,true,1],[false,false,2]])
@@ -201,3 +206,43 @@ for (const day of [11,18]) {
     assert.equal(next.weekend.net,undefined)
   })
 }
+
+test('周末赛按第 48 局结算顺序一次性奖励前三位，技术加扣分共同决定冠军',async t=>{
+  const startsAt=Date.UTC(2026,11,18,10)
+  const {h,db,call,other}=await event(t,startsAt)
+  h.advance(24*hour)
+  const players=[other,call]
+  for(let i=0;i<2;i++){
+    const d=h.device()
+    await d.boot()
+    players.push((action,body)=>d.page.call(action,body))
+  }
+  const entries=[]
+  for(const player of players)
+    entries.push(await player('mjweekendstart',{startsAt,roundLimit:8,played:0}))
+  prepareFinish(db,entries)
+  // The fastest player already lost 19 points in earlier hands.
+  db.prepare('UPDATE mahjong_weekend_entries SET score=-19,penalty=19 WHERE room=?').run(entries[0].room.id)
+  const awards=[20,16,12,0]
+  let raw
+  for(const [i,player] of players.entries()){
+    const {id}=entries[i].room
+    const last=(await player('mjnext',{id,round:7})).room
+    assert.equal(last.weekend.bonus,undefined)
+    const final=await play(h,player,last)
+    raw=final.game.players[0].score
+    assert.equal(final.weekend.finishOrder,i+1)
+    assert.equal(final.weekend.bonus,awards[i])
+    assert.equal(final.weekend.net,raw+awards[i])
+    await player('mjstate',{id})
+    await assert.rejects(player('mjnext',{id,round:7}))
+  }
+  await h.restart()
+  const live=await call('mjweekend')
+  assert.deepEqual(live.rows.map(r=>r.technical),[16,12,1,0])
+  assert.deepEqual(live.rows.map(r=>r.score),[raw+16,raw+12,raw+1,raw])
+  h.advance(54*hour)
+  const final=await call('mjweekend')
+  assert.ok(final.rows[0].mine && final.rows[0].champion)
+  assert.deepEqual(final.rows.map(r=>r.score),live.rows.map(r=>r.score))
+})

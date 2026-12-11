@@ -9,9 +9,10 @@
       <view class="pg-hero">
         <text class="pg-title">周末挑战赛</text>
         <text class="schedule" wx:if="{{board}}">{{schedule}}</text>
-        <text class="pg-lead">一人对战三个机器人，48 副牌相同，顺序随机。每局独立定庄，庄买 20 码。</text>
-        <text class="pg-lead">打满 48 局，净分最高者赢得大奖。同分时先完赛者胜。</text>
-        <text class="pg-lead timing" wx:if="{{board.timed}}">出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。技术扣分计入净分。</text>
+        <text class="pg-lead">一人对战三个机器人。共用 48 副牌，顺序随机。每局独立定庄，庄买 20 码。</text>
+        <text class="pg-lead">打满 48 局，净分最高者赢得大奖。同分先完赛者胜。</text>
+        <text class="pg-lead timing" wx:if="{{board.timed}}">出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。</text>
+        <text class="pg-lead timing" wx:if="{{board.timed}}">最先打满 48 局的前三人依次加 20、16、12 分。</text>
         <view class="personal" wx:if="{{mine}}">
           <text>我 · {{mine.played}}/48 局</text>
           <text>{{mine.score>0?'+':''}}{{mine.score}} 分</text>
@@ -38,12 +39,12 @@
             <text>{{item.champion?'冠军':item.rank || '—'}}</text>
             <text class="name">{{item.name}}</text>
             <text>{{item.played}}/48</text>
-            <text wx:if="{{board.timed}}">{{-item.penalty}}</text>
+            <text wx:if="{{board.timed}}">{{item.technical>0?'+':''}}{{item.technical}}</text>
             <text class="score {{item.score>0?'gain':''}}">{{item.score>0?'+':''}}{{item.score}}</text>
           </view>
         </scroll-view>
         <view wx:else class="standings empty">{{!board?'正在读取榜单…':board.open?'还没人参赛，来打第一场吧':'上期暂无参赛记录'}}</view>
-        <text class="pg-note">{{board.open?'每局结算后更新 · 未完赛也可上榜':'仅排定完赛名次 · 未完赛者保留成绩'}}</text>
+        <text class="pg-note">{{board.timed?'净分已含技术分（完赛奖励 − 超时扣分）':board.open?'每局结算后更新 · 未完赛也可上榜':'仅排定完赛名次 · 未完赛者保留成绩'}}</text>
       </view>
     </view>
   </view>

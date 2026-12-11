@@ -3289,6 +3289,11 @@ var firstFriday = Date.UTC(1970, 0, 2, 10);
 var weekendTotal = 48;
 var timedFrom = Date.UTC(2026, 11, 18, 10);
 var deductions = [0, 0, 1, 2, 4];
+var finishBonuses = [20, 16, 12];
+function finishBonus(startsAt, place) {
+  if (startsAt < timedFrom || !place) return 0;
+  return finishBonuses[place - 1] ?? 0;
+}
 function resetWeekendTimer(event) {
   if (!event || event.startsAt < timedFrom) return;
   event.timeouts = 0;
@@ -3327,12 +3332,13 @@ function weekendContest({ db, one, all, run, fail }) {
   }
   function standings(me, now) {
     const { startsAt, endsAt, open } = period(now);
-    const entries = all(`SELECT name,score,penalty,played,target,person=? AS mine FROM mahjong_weekend_entries
+    const entries = all(`SELECT name,score,penalty,finish_order,played,target,person=? AS mine FROM mahjong_weekend_entries
       WHERE event=? ORDER BY (played=48 OR ?) DESC,score DESC,finish_order IS NULL,finish_order,rowid`, me.id, startsAt, Number(open));
     const self = entries.find((e) => e.mine);
-    const rows = entries.map(({ name, score, penalty, played, mine }, i) => {
+    const rows = entries.map(({ name, score, penalty, finish_order, played, mine }, i) => {
+      const technical = finishBonus(startsAt, finish_order) - penalty;
       const ranked = open || played === weekendTotal;
-      return { position: i, name, score, penalty, played, mine: !!mine, rank: ranked ? i + 1 : null, champion: !open && ranked && i === 0 };
+      return { position: i, name, score, penalty, technical, played, mine: !!mine, rank: ranked ? i + 1 : null, champion: !open && ranked && i === 0 };
     });
     return { startsAt, endsAt, open, timed: startsAt >= timedFrom, rows, played: self?.played || 0, target: self?.target || 0 };
   }
@@ -3377,11 +3383,18 @@ function weekendContest({ db, one, all, run, fail }) {
     const g = room.game;
     const played = room.weekend.offset + g.round;
     if (now >= room.weekend.endsAt) fail("\u672C\u671F\u5468\u672B\u8D5B\u5DF2\u7ED3\u675F", 409);
-    const penalty = room.weekend.penalty ?? 0;
-    const delta = g.players[0].score - g.openingScores[0] - penalty;
-    if (room.weekend.timeouts != null) room.weekend.net = delta;
     const finishOrder = played === weekendTotal ? one(`SELECT COUNT(*)+1 AS place FROM mahjong_weekend_entries
       WHERE event=? AND played=48`, room.weekend.startsAt).place : null;
+    const bonus = finishBonus(room.weekend.startsAt, finishOrder);
+    const penalty = room.weekend.penalty ?? 0;
+    const delta = g.players[0].score - g.openingScores[0] - penalty + bonus;
+    if (room.weekend.timeouts != null) {
+      room.weekend.net = delta;
+      if (finishOrder) {
+        room.weekend.finishOrder = finishOrder;
+        room.weekend.bonus = bonus;
+      }
+    }
     const result = run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,penalty=penalty+?,finish_order=?
       WHERE room=? AND played=? AND played<target`, played, delta, penalty, finishOrder, id, played - 1);
     if (!result.changes) fail("\u672C\u5C40\u5DF2\u7ED3\u7B97", 409);

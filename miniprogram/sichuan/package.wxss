@@ -1,0 +1,5 @@
+page {background:#123b32;color:#f1eddd}
+.guide {max-width:750px;margin:auto;padding:5vh 9vw 10vh;font-size:15px;line-height:1.8}
+.headline {font-size:24px;color:#ffe2a6;font-weight:bold}
+.row {margin-top:18px;border-top:1px solid #ffffff24;padding-top:12px}
+.row text {display:block;color:#ffdc94;font-weight:600;font-size:17px}

@@ -1737,3 +1737,18 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .why-title {margin:3vh 0}
 .why-tile {width:10vh;height:14vh;flex:none}
 .why-hint {margin-top:2vh;color:#d1e7dc}
+
+.sc-label {pointer-events:auto;color:#ffdda2;font-size:clamp(10px,3vh,15px);padding:4px 7px;background:#0a312bd9;border:1px solid #dabd7e73;border-radius:5px;white-space:nowrap}
+.suits,.blood-win {position:absolute;z-index:38;left:50%;top:44%;transform:translate(-50%,-50%);border:1px solid #f1d28c9c;border-radius:14px;background:linear-gradient(#143e35,#092d28);box-shadow:0 6px 24px #001b17aa;color:#ffe8af;text-align:center}
+.suits {padding:3vh 2.3vw;display:flex;align-items:center;flex-direction:column;gap:1vh}
+.sc-title {font-size:clamp(17px,5vh,24px);font-weight:bold;letter-spacing:2px}
+.sc-help {color:#d1dfcf;font-size:clamp(11px,3.1vh,15px)}
+.suit-options {display:flex;gap:1.1vw;margin-top:1.3vh}
+.suits button.suit {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.25;padding:0;width:clamp(67px,10.5vw,116px);height:clamp(52px,15vh,87px);background:linear-gradient(#fffdf2,#eee5c7);box-shadow:0 3px #b8a87d;border-radius:8px;font-size:clamp(17px,4.8vh,25px);font-weight:700}
+.suit-m {color:#a72e21}.suit-p {color:#235594}.suit-s {color:#186343}.sc-qty {font:500 clamp(11px,3.2vh,16px)/1.1 sans-serif;color:#526156}
+.seat-progress.progress-won {background:#ffe4a0;color:#6d2914;border-color:#ffe5b8}
+.seat-progress.progress-lack-m {background:#8b2b20;color:#fff0da}
+.seat-progress.progress-lack-p {background:#1b5087;color:#fff}
+.seat-progress.progress-lack-s {background:#176243;color:#fff}
+.blood-win {pointer-events:none;white-space:nowrap;padding:1.8vh 2.4vw;font-weight:700;font-size:clamp(15px,4.4vh,22px);animation:sc-show 1.6s both}
+@keyframes sc-show {0%{opacity:0;top:47%}15%,75%{opacity:1;top:44%}100%{opacity:0;top:41%}}

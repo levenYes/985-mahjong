@@ -1,0 +1,4 @@
+<view class="guide">
+  <view class="headline">血战到底 · {{cap}} 番封顶</view>
+  <view wx:for="{{guide}}" wx:key="title" class="row"><text>{{item.title}}</text>{{item.body}}</view>
+</view>

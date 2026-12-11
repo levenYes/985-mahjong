@@ -25,6 +25,11 @@
       ]
     },
     {
+      "root": "sichuan",
+      "name": "sichuan",
+      "pages": ["package"]
+    },
+    {
       "root": "table-audio",
       "name": "tableAudio",
       "pages": ["package"]

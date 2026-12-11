@@ -26,7 +26,7 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
       // An observer follows this seat only, including during another seat's concealed kong.
       for (const player of game.players.slice(1)) player.melds=player.melds.map(m=>m.kind==='concealedKan' ? {kind:m.kind} : m)
     }
-    return {version:row.version,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,
+    return {...(r.variant?{variant:r.variant,cap:r.cap}:{}),version:row.version,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,
       seats:r.people.map((p,i)=>({avatar:p?.avatar || '',self:i===seat,name:p?.name || '',speaker:p?.speaker,ready:!!p?.ready,host:i===r.host})),
       game,exchangeAge:r.exchangedAt==null ? null : now-r.exchangedAt}
   }

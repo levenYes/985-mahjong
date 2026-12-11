@@ -50,14 +50,14 @@ function observe(room) {
     if (offer && (!h || offer.ticket!==h.ticket || offer.commit!==h.commit || h.shares?.[seat]!==offer.share)) item.conflict=true
   }
   const previousStatus=item.status
-  if (!h || h.id!==room.id || h.round!==g.round || h.format!==format || g.viewSeat!==seat ||
+  if (!h || h.id!==room.id || h.round!==g.round || h.variant!==g.variant || h.cap!==g.cap || h.format!==format || g.viewSeat!==seat ||
       fingerprint(h)!==item.lock) item.conflict=true
   else {
     const pos=merkle.position(g)
     if (!pos && g.phase==='turn' && g.actor===0 &&
         !(g.dealer===0 && g.event.text==='换牌完成') &&
         !(g.drawn==null && g.event.seat===0 && g.event.voice==='pon')) item.conflict=true
-    if (pos && (!merkle.check(h.wallHash,pos.start,pos.tiles,g.wallWitness,pos.deal) ||
+    if (pos && (!merkle.check(h.wallHash,pos.start,pos.tiles,g.wallWitness,pos.deal,g.variant==='sichuan'?108:136) ||
         (!pos.deal && g.players[0].hand[g.players[0].hand.length-1]!==g.drawn) ||
         (pos.deal && pos.tiles.length!==(g.dealer===0?14:13)))) item.conflict=true
     const index=g.wallProof.index

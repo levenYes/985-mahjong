@@ -1,10 +1,10 @@
 // Re-run the actual rules from the sealed wall. Positions for draws, kongs,
 // indicators and ma are consumed by the engine, never chosen by the transcript.
-const rules = require('../engine/table')
+const standard = require('../engine/table')
 const {hash,format,commitment,derive} = require('./protocol')
 
 function fingerprint(h) {
-  return hash([format,h.id,h.round,h.ticket,h.commit,h.shares,h.dealer,h.minimum,h.ma,h.scores,h.wallHash])
+  return hash([format,h.id,h.round,h.ticket,h.commit,h.shares,h.dealer,h.minimum,h.ma,h.scores,h.wallHash,...(h.variant?[h.variant,h.cap]:[])])
 }
 function face(p,ended) {
   return [p.handCount??p.hand.length,p.score,!!p.riichi,p.river,
@@ -14,18 +14,24 @@ function stateDigest(g,seat,fromEngine) {
   const abs=i=>fromEngine || i==null ? i : (i+seat)%4
   const players=fromEngine ? [0,1,2,3].map(i=>g.players[(seat+i)%4]) : g.players
   const drawn=fromEngine ? (g.phase==='turn' && g.turn===seat ? g.drawn : null) : g.drawn
+  const bills=rows=>rows.map(r=>[r.label||r.kind,abs(r.to),r.payers.map(abs),r.amount])
+  const blood=g.variant==='sichuan' ? [g.variant,g.cap,
+    players.map((p,i)=>[g.phase==='dingque' && i!==0?null:p.missing,p.won]),
+    g.results.map(w=>[w.payers.map(abs),w.result.totalFan,w.result.pointsPerPayer,w.result.totalIncome]),
+    bills(g.adjustments),bills(g.kongPayments)] : []
   return hash([format,'view',seat,g.round,g.phase,abs(g.turn),abs(g.dealer),
     fromEngine?g.wall.length:g.wallCount,players[0].hand,drawn,g.dice,g.indicators,
     fromEngine?g.receivedBySeat?.[seat]||[]:g.received||[],
     players.map(p=>face(p,g.phase==='ended')),
     [abs(g.event.seat),g.event.text,g.event.tile??null],
     g.results.map(w=>[abs(w.seat),abs(w.source),w.tile,w.extra]),
-    g.dealerMa?.cards.map(c=>[c.tile,abs(c.seat)])||[]])
+    g.dealerMa?.cards.map(c=>[c.tile,abs(c.seat)])||[],...blood])
 }
 const hex=s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s)
-function replayMove(g,m) {
+function replayMove(g,m,rules) {
   if (!Array.isArray(m)) throw Error('无效操作记录')
   switch(m[0]){
+    case 'chooseSuit': return rules.chooseSuit(g,m[1],m[2])
     case 'exchangeAll': return rules.exchangeAll(g,m[1])
     case 'takeTurn': return rules.takeTurn(g,m[1])
     case 'respond': return rules.respond(g,m[1],m[2],m[3])
@@ -44,11 +50,13 @@ function verify(record,final) {
   if (record.conflict || !h || fingerprint(h)!==record.lock || h.format!==format) throw Error('开局凭证不一致')
   if (!hex(proof.secret) || commitment(h.ticket,proof.secret)!==h.commit) throw Error('洗牌随机数封条不一致')
   if (!Array.isArray(h.shares) || h.shares.length!==4 || !h.shares.every(s=>s===null || hex(s))) throw Error('随机数清单异常')
+  if(h.variant!==final.variant || h.cap!==final.cap || h.variant && (h.variant!=='sichuan'||![3,4,5].includes(h.cap))) throw Error('玩法与开局凭证不符')
+  const rules=h.variant==='sichuan'?require('../sichuan').get():standard
   const key=derive(h.ticket,proof.secret,h.shares)
-  if (require('./wall-tree').build(key).nodes[1]!==h.wallHash) throw Error('牌墙与开局承诺不一致')
+  if (require('./wall-tree').build(key,undefined,h.variant).nodes[1]!==h.wallHash) throw Error('牌墙与开局承诺不一致')
   if (final.phase!=='ended' || !Array.isArray(proof.moves) || proof.moves.length!==proof.index ||
       proof.index>1024 || record.high>proof.index) throw Error('终局记录不完整')
-  const g=rules.newRound(null,h.minimum,h.round===1?{key}:{key,dealer:h.dealer})
+  const g=rules.newRound(null,h.cap??h.minimum,h.round===1?{key}:{key,dealer:h.dealer})
   if (g.dealer!==h.dealer) throw Error('庄位与开局骰点不符')
   Object.assign(g,{round:h.round,dealerMaCount:h.ma,openingScores:h.scores.slice()})
   g.players.forEach((p,i)=>{p.score=h.scores[i]})
@@ -57,7 +65,7 @@ function verify(record,final) {
     if (digest && digest!==stateDigest(g,record.seat,true)) throw Error('第 '+i+' 步与本机收到的牌面不符')
     if (i<proof.index) {
       if (g.phase==='ended') throw Error('结算后仍有操作')
-      replayMove(g,proof.moves[i])
+      replayMove(g,proof.moves[i],rules)
     }
   }
   if (g.phase!=='ended' || stateDigest(g,record.seat,true)!==stateDigest(final,record.seat,false))

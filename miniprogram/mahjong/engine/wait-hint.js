@@ -36,6 +36,14 @@ function waitHint(g, selected, declaringRiichi) {
   }
   if (base.length !== readyLength || calculateShanten(countsFromTiles(base), self.melds.length) !== 0) return null
 
+  if (g.variant==='sichuan') {
+    const seen=visibleCounts(g)
+    const cards=require('../sichuan').get().waits(self,base,g.cap).map(({tile,fan})=>({
+      tile,label:tileLabel(tile),remaining:Math.max(0,4-seen[tileIndex(tile)]),
+      fan:'自摸'+Math.min(g.cap,fan+1)+'番 / 点胡'+fan+'番'
+    }))
+    return cards.length?{cards,discard:discard && tileLabel(discard),total:cards.reduce((n,c)=>n+c.remaining,0)}:null
+  }
   const held = knownPhysicalCounts({concealedTiles:base, melds:self.melds})
   const seen = visibleCounts(g)
   const cards = []

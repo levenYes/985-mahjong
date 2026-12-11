@@ -2,7 +2,7 @@ const api = require('../../room')
 const {roundLimits, defaultRoundLimit, defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa} = require('../../match')
 
 Page({
-  data: {roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maColumns:[{unit:" 码", values:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i)}],
+  data: {blood:false, caps:[3,4,5], cap:3, roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maColumns:[{unit:" 码", values:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i)}],
     wheelOpen:false, wheelValue:[defaultMinDealerMa], wheelMoving:false, busy:false, created:false, error:''},
 
   onShow() {
@@ -12,6 +12,13 @@ Page({
   onHide() { this.active=false },
   onUnload() { this.active=false },
 
+  chooseVariant(e) {
+    if (!this.data.busy && !this.room) this.setData({blood:e.currentTarget.dataset.variant==='sichuan',error:''})
+  },
+  chooseCap(e) {
+    const cap=Number(e.currentTarget.dataset.cap)
+    if (!this.data.busy && !this.room && this.data.caps.includes(cap)) this.setData({cap})
+  },
   chooseRoundLimit(e) {
     const limit=Number(e.currentTarget.dataset.limit)
     if (!this.data.busy && !this.room && roundLimits.includes(limit)) {
@@ -45,7 +52,8 @@ Page({
     const minDealerMa = this.data.minDealerMa
     this.setData({busy:true,error:''})
     try {
-      const {room}=await api.call('mjcreate',{roundLimit:this.data.roundLimit,minDealerMa,confirmBotFill:true})
+      const {room}=await api.call('mjcreate',{roundLimit:this.data.roundLimit,confirmBotFill:true,
+        ...(this.data.blood?{variant:'sichuan',cap:this.data.cap}:{minDealerMa})})
       this.room=room
       this.getOpenerEventChannel().emit('roomCreated',room)
       this.setData({created:true})

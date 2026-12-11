@@ -4,19 +4,23 @@ import engine from '../miniprogram/mahjong/engine/table.js'
 
 // Offers exist before a modern client supplies any entropy. Old clients can
 // still sit down; their seats contribute null and are disclosed as such.
+import registry from '../miniprogram/mahjong/sichuan.js'
+import createRules from '../miniprogram/sichuan/engine.js'
+export const sichuan=registry.install(createRules)
 const treeCache=new Map()
 import merkle from '../miniprogram/mahjong/fair/wall-tree.js'
-function treeFor(key) {
-  if (!treeCache.has(key)) {
+function treeFor(key,variant) {
+  const id=(variant || '985')+key
+  if (!treeCache.has(id)) {
     if (treeCache.size>=64) treeCache.delete(treeCache.keys().next().value)
-    treeCache.set(key,merkle.build(key,a=>createHash('sha256').update(JSON.stringify(a)).digest('hex')))
+    treeCache.set(id,merkle.build(key,a=>createHash('sha256').update(JSON.stringify(a)).digest('hex'),variant))
   }
-  return treeCache.get(key)
+  return treeCache.get(id)
 }
 export function wallWitness(g,view) {
   if (!g.wallAudit) return
   const pos=merkle.position(view)
-  if(pos) return merkle.open(treeFor(g.wallKey),pos.start,pos.tiles.length)
+  if(pos) return merkle.open(treeFor(g.wallKey,g.variant),pos.start,pos.tiles.length)
 }
 export function wallOffers({db,one,run,fail}) {
   db.exec('CREATE TABLE IF NOT EXISTS mahjong_wall_offers(scope TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL)')
@@ -46,7 +50,7 @@ export function wallOffers({db,one,run,fail}) {
       const shares=room.people.map(p=>p && byPlayer[p.id] || null)
       const key=protocol.derive(ticket,secret,shares)
       // Contest hands have independent dealer rolls and ma. Only the match score carries over.
-      const g=engine.newRound(deal ? null : room.game,room.minDealerMa,{key})
+      const g=room.variant==='sichuan' ? sichuan.newRound(room.game,room.cap,{key}) : engine.newRound(deal ? null : room.game,room.minDealerMa,{key})
       if (deal && room.game) {
         g.round=room.game.round+1
         g.openingScores=room.game.players.map(p=>p.score)
@@ -54,7 +58,8 @@ export function wallOffers({db,one,run,fail}) {
       }
       const header={format:protocol.format,id,round:g.round,ticket,commit:protocol.commitment(ticket,secret),shares,
         dealer:g.dealer,minimum:g.minDealerMa,ma:g.dealerMaCount,scores:g.openingScores,
-        wallHash:treeFor(key).nodes[1]}
+        ...(g.variant ? {variant:g.variant,cap:g.cap} : {}),
+        wallHash:treeFor(key,g.variant).nodes[1]}
       g.wallAudit={header,secret,moves:[]}
       if (!deal) run('DELETE FROM mahjong_wall_offers WHERE scope=?',scope)
       return g
@@ -64,7 +69,7 @@ export function wallOffers({db,one,run,fail}) {
 }
 export function auditEngine(base) {
   const api={...base}
-  for (const method of ['exchangeAll','takeTurn','respond','rollKokushi','endDraw','autoStep']) {
+  for (const method of ['exchangeAll','chooseSuit','takeTurn','respond','rollKokushi','endDraw','autoStep']) {
     api[method]=(g,...args)=>{
       if (!g.wallAudit) return base[method](g,...args)
       let move=[method,...args]

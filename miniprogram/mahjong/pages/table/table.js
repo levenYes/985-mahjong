@@ -70,7 +70,9 @@ function doraByTile(indicators) {
 }
 const seatPositions = ['我','下家','对家','上家']
 
+const suitName={m:'万',p:'筒',s:'索'}
 function winSummary(g) {
+  if (g.variant==='sichuan') return null
   const first = g.results[0]
   if (!first) return null
   const selfDraw = first.source === null
@@ -116,8 +118,11 @@ function replayLandmarks(frames) {
   for (let i = 1; i < frames.length; i++) {
     const before = frames[i-1], after = frames[i]
     let label
-    if (before.phase === 'exchange' && after.phase === 'turn') label = '换三张'
-    else if (before.phase !== 'ended' && after.phase === 'ended') label = winSummary(after)?.headline || drawLabel(after)
+    if (before.phase === 'exchange' && ['turn','dingque'].includes(after.phase)) label = '换三张'
+    else if (before.phase==='dingque' && after.phase==='turn') label='定缺完成'
+    else if (after.variant==='sichuan' && after.results.length>before.results.length)
+      label=after.results.slice(before.results.length).map(w=>after.names[w.seat]+(w.source===null?'自摸':'胡牌')).join('、')
+    else if (before.phase !== 'ended' && after.phase === 'ended') label = after.variant==='sichuan'?'血战结算':winSummary(after)?.headline || drawLabel(after)
     else if (before.eventNumber !== after.eventNumber &&
       ['碰','明杠','加杠','暗杠','立直'].includes(after.event.text)) {
       label = after.names[after.event.seat] + after.event.text
@@ -173,15 +178,17 @@ function visibleWall(g) {
     0,
   )
   const extra = g.results.reduce((n, win) => n + win.extra.length, 0)
-  const end = 136 - g.indicators.length - supplements - extra
+  const blood=g.variant==='sichuan'
+  const end = (blood?108:136) - g.indicators.length - supplements - extra
   const start = end - g.wallCount
   return [1, 0, 3, 2].map((absoluteSeat, side) => {
     const seat = (absoluteSeat + 4 - g.viewSeat) % 4
     // Slots are painted left-to-right or top-to-bottom. The near and left walls
     // are traversed in the opposite direction when following the head of the wall.
-    const stacks = Array.from({ length: 17 }, (_, key) => {
-      const offset = seat === 0 || seat === 3 ? 16 - key : key
-      const first = side * 34 + offset * 2
+    const length = blood?14-side%2:17
+    const stacks = Array.from({ length }, (_, key) => {
+      const offset = seat === 0 || seat === 3 ? length-1-key : key
+      const first = (blood?[0,28,54,82][side]:side*34) + offset * 2
       return {
         key,
         layers: Math.max(0, Math.min(end, first + 2) - Math.max(start, first)),
@@ -191,14 +198,14 @@ function visibleWall(g) {
   })
 }
 
-function exchangeChoices(hand, picks) {
+function exchangeChoices(hand, picks, rules) {
   const selectable = new Set(picks)
   if (picks.length === 3) return selectable
   for (let a = 0; a < hand.length - 2; a++) {
     for (let b = a + 1; b < hand.length - 1; b++) {
       for (let c = b + 1; c < hand.length; c++) {
         if (picks.every(i => i === a || i === b || i === c) &&
-            game.validExchange([hand[a], hand[b], hand[c]])) {
+            rules.validExchange([hand[a], hand[b], hand[c]])) {
           selectable.add(a)
           selectable.add(b)
           selectable.add(c)
@@ -422,8 +429,9 @@ Page({
     clearTimeout(this.turnTimer)
     this.stopCountVoice()
     this.needRiichiBaseline = true
+    clearTimeout(this.bloodTimer)
     clearTimeout(this.riichiTimer)
-    this.setData({riichiNotice:''})
+    this.setData({riichiNotice:'',bloodWin:''})
     clearTimeout(this.timer)
     this.stopVoice()
     if (this.replayRound) return this.pauseReplay()
@@ -670,7 +678,7 @@ Page({
     this.send('mjdrawvote',{proposal,agree:decision==='agree'})
   },
   async send(action, body) {
-    if (this.wallReceipt?.conflict && ['mjexchange','mjturn','mjrespond','mjkokushiroll'].includes(action))
+    if (this.wallReceipt?.conflict && ['mjexchange','mjdingque','mjturn','mjrespond','mjkokushiroll'].includes(action))
       return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
     if (this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
     this.sending=true
@@ -712,7 +720,7 @@ Page({
     if (room.version<this.version) return
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({weekend:room.weekend || null,canDissolve:!!room.canDissolve,rematch:room.rematch || null})
+    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,canDissolve:!!room.canDissolve,rematch:room.rematch || null})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     if (!this.watchMode && !this.replayRound && room.game) {
@@ -776,13 +784,13 @@ Page({
           number:room.number,waitSeats,nextReadyLabel,syncError:''})
         return
       }
-      this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? legacyMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
+      this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,...(room.variant==='sichuan'?{guide:require('../../sichuan').get().guide}:{}),roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? legacyMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
         allReady:room.allReady,waitSeats,emptySeats:waitSeats.filter(seat=>!seat.name).length,syncError:''})
       return
     }
     const previous = this.g, g = room.game
     // Only mjsolo creates a one-round room. Friend rooms start at four rounds.
-    this.practice=!this.replayRound && !this.watchMode && room.roundLimit===1 &&
+    this.practice=g.variant!=='sichuan' && !this.replayRound && !this.watchMode && room.roundLimit===1 &&
       room.seats.every(seat=>seat.self || !seat.playerId)
     if (!previous || g.round!==previous.round) {
       this.cancelWinShow()
@@ -822,7 +830,7 @@ Page({
     this.g=g
     if (!this.watchMode && !this.replayRound && (!previous || previous.round!==g.round ||
         previous.phase!==g.phase || previous.eventNumber!==g.eventNumber || previous.actor!==g.actor)) {
-      const issue=teaching.diagnosis(g)
+      const issue=g.variant!=='sichuan' && teaching.diagnosis(g)
       if (issue) this.lastIssue=this.issue=issue
       else if (g.phase==='ended' || g.event?.seat===0 || g.options?.some(o=>o.kind==='win')) this.issue=null
       if (this.data.sheet==='why' && g.actor===0) this.setData({sheet:''})
@@ -849,7 +857,7 @@ Page({
         this.play(e.voice, e.seat)
       }
     }
-    if (this.active && !this.watchMode) {
+    if (this.active && !this.watchMode && g.variant!=='sichuan') {
       const notices = newMeldWarnings(baseline, g)
       if (notices.length) {
         this.meldQueue = (this.meldQueue || []).concat(notices)
@@ -860,6 +868,11 @@ Page({
     const playCurrentVoice = this.active && this.data.sound && baseline && baseline.round === g.round &&
       baseline.eventNumber !== g.eventNumber && g.event?.voice && g.event.voice !== 'win'
     if (playCurrentVoice) this.play(g.event.voice, g.event.seat)
+    if (g.variant==='sichuan' && this.active && baseline?.round===g.round && g.results.length>baseline.results.length) {
+      const wins=g.results.slice(baseline.results.length)
+      if(this.data.sound) this.play(wins[0].source===null?'self-draw':'discard-win',wins[0].seat)
+      this.showBloodWin(g,wins)
+    }
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyLabel,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
@@ -874,7 +887,7 @@ Page({
     if (g.received.length && this.feedbackRound!==g.round) {
       this.feedbackRound=g.round
       const age = Math.max(0,room.exchangeAge || 0)
-      const fresh = g.eventNumber===1 && g.phase==='turn'
+      const fresh = g.eventNumber===1 && ['turn','dingque'].includes(g.phase)
       if (fresh && age<clock.landed) {
         const old = previous && previous.round===g.round && previous.phase==='exchange' ? previous.players[0].hand : []
         const window = typeof wx.getWindowInfo==='function' ? wx.getWindowInfo() : {windowWidth:844,windowHeight:390}
@@ -1144,7 +1157,7 @@ Page({
     if (!showButton || this.watchMode || this.replayRound || !g ||
         !['turn','response','rob'].includes(g.phase)) return false
     const player=g.players[0]
-    return !player.riichi && countsFromTiles(player.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
+    return !player.won && !player.riichi && countsFromTiles(player.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
   },
   toggleNoPonButton() {
     const showNoPonButton=!this.data.showNoPonButton
@@ -1202,7 +1215,7 @@ Page({
   },
   syncAutoDiscard(ready) {
     const g = this.g
-    const playing = this.data.showAutoDiscardButton && !this.watchMode && !this.replayRound && !g.players[0].riichi &&
+    const playing = this.data.showAutoDiscardButton && !this.watchMode && !this.replayRound && !g.players[0].won && !g.players[0].riichi &&
       ['turn','response','rob'].includes(g.phase)
     const ownTurn = g.phase === 'turn' && g.actor === 0
     const afterCall = ownTurn && (!g.drawn || (g.event.seat === 0 && g.event.voice === 'kong'))
@@ -1242,6 +1255,8 @@ Page({
       p = g.players[0],
       actor = g.actor,
       phase = g.phase
+    const blood=g.variant==='sichuan'
+    const rules=blood?require('../../sichuan').get():game
     const awaitingResponse = phase === 'response' || phase === 'rob'
     const publicSeat = awaitingResponse ? g.turn : actor
     const isExchange = phase === 'exchange',
@@ -1283,9 +1298,10 @@ Page({
       photo:avatarUrl(player.avatar,i),
       riverGroups: riverGroups[i],
       seat: i,
-      progress: !this.replayRound && progressLabels[player.progress] || '',
-      progressKind: player.progress || '',
-      warning: activeMeldWarning(g, i),
+      progress: blood && phase!=='ended' && player.missing ? (player.won?'已胡':'缺'+suitName[player.missing]) :
+        !this.replayRound && progressLabels[player.progress] || '',
+      progressKind: player.won && phase!=='ended'?'won':player.missing && phase!=='ended'?'lack-'+player.missing:player.progress || '',
+      warning: blood?null:activeMeldWarning(g, i),
       honorPayer: assignedHonorPayer(g, i),
       fourthPayer: assignedFourthPayer(g, i),
       name: g.names[i],
@@ -1302,7 +1318,7 @@ Page({
       reveal: reveals[i],
       showReveal: reveals[i].length > 0,
       resultRole: wins.has(i) ? (wins.get(i).source === null ? '自摸' : '胡') :
-        firstWin && firstWin.source === i ? summary.sourceAction : '',
+        blood ? (g.results.some(w=>w.source===i)?'点炮':'') : firstWin && firstWin.source === i ? summary.sourceAction : '',
       roundTone: scoreTone(player.score - g.openingScores[i]),
       backs: Array.from({ length: player.handCount }, (_, i) => i),
       river: tiles(player.river).map((card, index, river) => ({
@@ -1311,7 +1327,7 @@ Page({
         afterDeclaration: Number.isInteger(player.riichiRiverIndex) &&
           Math.floor(index / riverLineSize) === Math.floor(player.riichiRiverIndex / riverLineSize) && index > player.riichiRiverIndex,
         ...riverCell(i, index, riverGroups[i]),
-        losing: !!firstWin && firstWin.source === i && g.event.fromDiscard === true &&
+        losing: blood ? g.results.some(w=>w.source===i && w.riverIndex===index) : !!firstWin && firstWin.source === i && g.event.fromDiscard === true &&
           index === river.length - 1 && card.tile === firstWin.tile,
         latest: i === discardSeat && index === river.length - 1,
       })),
@@ -1335,6 +1351,9 @@ Page({
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
     if (phase === 'ended')
       hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : drawLabel(g)+(this.data.weekend?'':'，庄家连庄')
+    else if (p.won) hint='你已胡牌，等待其他牌友打完'
+    else if (phase==='dingque') hint=p.missing?'已选缺'+suitName[p.missing]+'，等待其他牌友':'请选择定缺花色'
+    else if (blood && own && phase==='turn' && p.hand.some(t=>t[1]===p.missing)) hint='请先打完'+suitName[p.missing]+'牌'
     else if (g.kokushiRoll) hint = g.names[g.kokushiRoll.seat] + '国士无双'
     else if (awaitingResponse && !own) hint = '等待响应'
     else if (own && awaitingResponse)
@@ -1347,7 +1366,7 @@ Page({
     else if (own && p.riichi) hint = choices.length ? '请选择操作，或打出新摸的牌' : '已立直，自动打出新摸的牌'
     const stage = this.data.motionStage
     const oldHand = this.motion && (stage==='dice' || stage==='flight')
-    const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks) : null
+    const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks,rules) : null
     const shownHand = oldHand && this.motion.before.every(Boolean) ? this.motion.before : p.hand
     const received = g.received ? g.received.map(tileLabel).join('、') : ''
     const showWaits = !this.watchMode && !this.replayRound && !stage
@@ -1370,6 +1389,10 @@ Page({
     const sevenPairsMode=noPon && this.data.sevenPairsMode
     const slots=sevenPairsMode ? sevenPairsOrder(p.hand) : null
     const output = {
+      blood,cap:g.cap||0,
+      ...(blood?{guide:rules.guide,missing:suitName[p.missing]||'',
+        suitChoices:phase==='dingque'?Object.keys(suitName).map(s=>({s,name:suitName[s],count:p.hand.filter(t=>t[1]===s).length})):[],
+        checks:g.adjustments.map((a,key)=>({key,label:a.label,from:g.names[a.payers[0]],to:g.names[a.to],amount:a.amount}))}:{}),
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
       hasIssue:!!this.lastIssue && !this.watchMode && !this.replayRound,
@@ -1456,6 +1479,7 @@ Page({
             p.hand[i] === g.drawn,
           dim:
             (selectable && !selectable.has(i)) ||
+            (blood && phase==='turn' && own && !oldHand && !rules.mustDiscard(p,t.tile)) ||
             (!isExchange && own && p.riichi && i !== p.hand.length-1) ||
             (this.choosingRiichi &&
               !options.some((o) => o.kind === 'riichi' && o.tile === t.tile)),
@@ -1463,7 +1487,7 @@ Page({
       ),
       exchangeSlots: isExchange && !g.submitted ? [0,1,2].map(slot => ({ slot, tile: p.hand[this.picks[slot]] || '' })) : [],
       picked: this.picks.length,
-      canExchange: game.validExchange(this.picks.map((i) => p.hand[i])),
+      canExchange: rules.validExchange(this.picks.map((i) => p.hand[i])),
       hasChoices: choices.length > 0,
       actions: choices.map((o) => ({
         key: o.kind + (o.tile || ''),
@@ -1491,7 +1515,7 @@ Page({
         ? g.event.text
         : '',
       hint,
-      multiWin: wins.size > 1,
+      multiWin: !blood && wins.size > 1,
       winReveal: summary && {...summary, isDora: !!(wins.size===1 ? seatDora[firstWin.seat] : publicDora)[firstWin.tile]},
       results: g.results.map((r) => ({
         seat: r.seat,
@@ -1508,11 +1532,11 @@ Page({
           '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
         delta: r.result.totalIncome,
         incomeTone: scoreTone(r.result.totalIncome),
-        paymentLabel: winPaymentLabel(r,g.names),
+        paymentLabel: winPaymentLabel(r,g.names,blood),
         tileName: tileLabel(r.tile),
         sourceLabel:
-          r.source === null ? '自己摸入' : summary.sourcePosition + ' ' + summary.sourceName + summary.sourceAction,
-        groups: winningGroups(r).map((group, key) => ({ ...group, key })),
+          r.source === null ? '自己摸入' : blood ? seatPositions[r.source]+' '+g.names[r.source]+(r.result.bonuses.some(b=>b.code==='robbing-kan')?'被抢杠':'点炮') : summary.sourcePosition + ' ' + summary.sourceName + summary.sourceAction,
+        groups: phase!=='ended'?[]:winningGroups(r).map((group, key) => ({ ...group, key })),
         qualifications: r.result.qualifications,
         bonuses: r.result.bonuses,
         hasBonuses: r.result.bonuses.length > 0,
@@ -1546,7 +1570,7 @@ Page({
         output.flashTile=null
       } else output.pendingDiscard=null
     }
-    if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = firstWin ? 'winReveal' : ''
+    if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = blood?'result':firstWin ? 'winReveal' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent
     const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
@@ -1861,6 +1885,15 @@ Page({
   rollKokushi() {
     if (this.g?.kokushiRoll && this.g.actor === 0 && !this.g.kokushiRoll.dice) return this.send('mjkokushiroll',{})
   },
+  chooseSuit(e) {
+    if (this.g?.phase==='dingque' && !this.g.players[0].missing && !this.data.motionStage)
+      return this.send('mjdingque',{suit:e.currentTarget.dataset.suit})
+  },
+  showBloodWin(g,wins) {
+    clearTimeout(this.bloodTimer)
+    this.setData({bloodWin:wins.map(w=>seatPositions[w.seat]+(w.source===null?'自摸':'胡')+' · +'+w.result.totalIncome).join('　')})
+    this.bloodTimer=setTimeout(()=>this.setData({bloodWin:''}),1600)
+  },
   confirmExchange() {
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
     return this.send('mjexchange',{indices:this.picks.slice()})
@@ -1948,11 +1981,12 @@ Page({
     const g = this.frames[i], previous = this.frames[i-1], e = g.event
     this.cancelWinShow()
     if (this.g?.phase==='ended' && i!==this.data.replayIndex) this.stopVoice()
-    const exchanged = previous && previous.phase==='exchange' && g.phase==='turn'
+    const exchanged = previous && previous.phase==='exchange' && ['turn','dingque'].includes(g.phase)
     let caption = g.names[e.seat] + e.text
     if (g.phase==='exchange') caption = g.submitted ? '已确认换牌' : '开局换三张'
+    else if (g.phase==='dingque' && !exchanged) caption=g.players[0].missing?'定缺 · 缺'+suitName[g.players[0].missing]:'等待定缺'
     else if (exchanged) caption = '换入 ' + g.received.map(tileLabel).join('、')
-    else if (g.phase==='ended') caption = winSummary(g)?.headline || drawLabel(g)
+    else if (g.phase==='ended') caption = g.variant==='sichuan'?'血战结算':winSummary(g)?.headline || drawLabel(g)
     else if (previous && previous.wallCount>g.wallCount && previous.eventNumber===g.eventNumber) caption = g.names[g.turn]+'摸牌'
     else if (previous && previous.eventNumber===g.eventNumber && (g.phase==='response' || g.phase==='rob')) caption = '等待响应'
     else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(e.text==='立直'?'立直，打出':'打出')+tileLabel(e.tile)
@@ -1960,10 +1994,12 @@ Page({
     this.g = g
     this.setData({canJumpBack: marks.some(mark => mark.index < i),
       canJumpForward: marks.some(mark => mark.index > i),
-      discardFlight:[],sheet:g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
+      discardFlight:[],sheet:g.phase==='ended' && g.variant==='sichuan'?'result':g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
     this.render()
     if (this.data.playing && this.data.sound && previous && previous.eventNumber!==g.eventNumber && e.voice && e.voice!=='win')
       this.play(e.voice,e.seat)
+    if (this.data.playing && g.variant==='sichuan' && previous && g.results.length>previous.results.length)
+      this.showBloodWin(g,g.results.slice(previous.results.length))
     if (this.data.playing && this.data.winReveal && previous?.phase!=='ended') {
       this.playWin(this.data.winReveal, g.results[0].seat)
     }
@@ -2066,7 +2102,7 @@ Page({
     const seat = Number(e.currentTarget.dataset.seat)
     if (!this.data.bills?.[seat]) return
     this.setData({billSeat:seat})
-    if (this.data.multiWin && this.data.players[seat].winner) {
+    if ((this.data.multiWin || this.data.blood) && this.data.players[seat].winner) {
       this.setData({ winnerAnchor: 'winner-' + seat })
     }
   },

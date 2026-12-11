@@ -6,7 +6,8 @@ function nominalWinPayers(win) {
   return win.source === null ? [0,1,2,3].filter(seat => seat !== win.seat) : [win.source]
 }
 
-function winPaymentLabel(win, names) {
+function winPaymentLabel(win, names, blood=false) {
+  if (blood) return win.payers.map(i=>names[i]).join('、')+(win.payers.length>1?'各付':'付')+win.result.pointsPerPayer+' 分'
   const supplement = win.riichiPayment
   if (win.liability) {
     const who = win.liability.payerName || names[win.liability.payer]
@@ -60,12 +61,15 @@ function roundBills(game) {
     if (win.riichiPayment) payment('win', {to:win.seat, ...win.riichiPayment})
   }
   for (const kong of game.kongPayments || []) payment('kong', kong)
+  const labels=['查花猪','查大叫','退税']
+  for(const b of bills) for(const label of labels) b[label]=0
+  for(const a of game.adjustments || []) for(const from of a.payers) transfer(a.label,from,a.to,a.amount)
   const signed = value => value > 0 ? '+' + value : String(value)
   return bills.map((bill, seat) => {
     const total = game.players[seat].score - game.openingScores[seat]
     const ma = game.dealerMa?.delta[seat] || 0
-    const remainder = total - bill.win - bill.kong - ma
-    const parts = [['胡牌',bill.win], ['杠分',bill.kong], ['买码',ma], ['其他已记分',remainder]]
+    const remainder = total - bill.win - bill.kong - ma - labels.reduce((n,k)=>n+bill[k],0)
+    const parts = [['胡牌',bill.win], ['杠分',bill.kong], ['买码',ma], ...labels.map(k=>[k,bill[k]]), ['其他已记分',remainder]]
     const peers = []
     if (!remainder && bill.ma === ma) {
       bill.peers.forEach((net, other) => {

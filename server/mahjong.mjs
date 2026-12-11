@@ -6,8 +6,10 @@ import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
 import bot from '../miniprogram/mahjong/engine/bot.js'
-import {auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
-const game = auditEngine(engine)
+import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
+const standard=auditEngine(engine), blood=auditEngine(sichuan)
+const rulesFor=g=>g?.variant==='sichuan'?blood:standard
+const variantOf=r=>r.variant==='sichuan'?{variant:r.variant,cap:r.cap}:{}
 import scoring from '../miniprogram/mahjong/engine/scoring.js'
 
 import match from '../miniprogram/mahjong/match.js'
@@ -42,7 +44,9 @@ export function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
 }
 function moveDelay(room) {
   const g=room.game
+  const game=rulesFor(g)
   delete room.botReply
+  if (game===blood) return g.phase==='turn'?450:botDelay
   if (g.phase==='kokushiRoll' && game.actor(g)===null) return kokushiRevealMs
   if (g.phase==='turn' && !room.people[g.turn] && !game.turnOptions(g).length)
     return room.practice ? 400 : 450
@@ -82,7 +86,11 @@ function missedVoices(room, body, self, now) {
 function finishExchange(room, now) {
   const g = room.game
   if (room.people.some((person, i) => person && !room.picks[i])) return
+  const game=rulesFor(g)
   game.exchangeAll(g, g.players.map((p, i) => room.picks[i] || game.suggestExchange(p.hand)))
+  if (game===blood) g.players.forEach((p,i)=>{
+    if (!room.people[i]) game.chooseSuit(g,i,game.suggestSuit(p.hand))
+  })
   room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]))
   room.exchangedAt = now
   room.due = now + exchangeClock.landed
@@ -113,7 +121,7 @@ function startRound(room,offers,id,scope,now,deal) {
 const seatName = (room,i) => room.people[i]?.name || '机器人' + (i+1)
 
 function canRequestDraw(g) {
-  return !!g && ['exchange','turn','response','rob'].includes(g.phase) &&
+  return !!g && g.variant!=='sichuan' && ['exchange','turn','response','rob'].includes(g.phase) &&
     !g.pending?.answers.some(answer=>answer.choice==='win')
 }
 const emoteCooldownMs = 4000
@@ -127,7 +135,7 @@ function privateDrawFor(room, seat) {
 }
 
 function finishAgreedDraw(room, seat, now) {
-  step(room,now,()=>game.endDraw(room.game,seat))
+  step(room,now,()=>standard.endDraw(room.game,seat))
   room.game.event.drawReason = 'consent'
   delete room.drawVote
   delete room.privateDraw
@@ -144,7 +152,7 @@ function drawConsent(room, self) {
 }
 
 function board(room, self, recording = false) {
-  const g = room.game, acting = game.actor(g)
+  const g = room.game, game=rulesFor(g), acting = game.actor(g)
   const rel = i => i === null ? null : (i + 4 - self) % 4
   const order = seats.map(i => (self + i) % 4)
   let progress
@@ -156,6 +164,8 @@ function board(room, self, recording = false) {
   const roll = g.kokushi?.rolls[g.kokushi.index]
   const response = game.activeResponses(g).find(entry => entry.seat === self)
   const view = {
+    ...variantOf(g),
+    ...(g.adjustments ? {adjustments:g.adjustments.map(b=>({...b,to:rel(b.to),payers:b.payers.map(rel)}))} : {}),
     wallProof:wallPublic(g),
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
     dealerMaCount:g.dealerMaCount,
@@ -169,16 +179,17 @@ function board(room, self, recording = false) {
     round:g.round, phase:g.phase, dealer:rel(g.dealer), turn:rel(g.turn), actor:response ? 0 : g.phase === 'turn' || roll ? rel(acting) : null,
     ...(roll ? {kokushiRoll:{seat:rel(roll.seat), dice:roll.dice}} : {}),
     wallCount:g.wall.length, viewSeat:self, dice:g.dice, indicators:g.indicators,
-    event:{...g.event, seat:rel(g.event.seat)}, eventNumber:room.eventNumber,
+    event:{...g.event, seat:rel(g.event.seat),...(g.event.winners?{winners:g.event.winners.map(rel)}:{})}, eventNumber:room.eventNumber,
     names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
     players:order.map(i => {
       const p = g.players[i]
       return {avatar:room.people[i]?.avatar || '',...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
+        ...(game===blood ? {won:p.won,missing:g.phase==='dingque' && i!==self?null:p.missing} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
         ...(g.phase==='ended' && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer)
           ? {fourthSetReview:{source:rel(p.fourthSetSource ?? p.fourthSetPayer), waits:p.fourthSetWaits}} : {}),
         ...(Array.isArray(p.fourthSetWaits) ? {fourthSetByWait:true} : {}),
-        ...(p.melds.length === 4 ? {fourthSetPayer:Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null} : {}),
+        ...(game===standard && p.melds.length === 4 ? {fourthSetPayer:Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null} : {}),
         ...(p.honorLiability ? {honorLiability:{...p.honorLiability,payer:rel(p.honorLiability.payer)}} : {}),
         score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}
     }),
@@ -193,6 +204,7 @@ function board(room, self, recording = false) {
       ? {indices:room.pickIndices[self],tiles:room.picks[self]} : null,
     received:g.receivedBySeat?.[self] || [], marks:room.marks[self],
     results:g.results.map(r => ({...r,seat:rel(r.seat),source:rel(r.source),
+      ...(game===blood && g.phase!=='ended'?{concealed:undefined,result:{...r.result,decomposition:undefined}}:{}),
       ...(r.liability ? {liability:{...r.liability,payer:rel(r.liability.payer)}} : {}),
       ...(r.riichiPayment ? {riichiPayment:{...r.riichiPayment,payers:r.riichiPayment.payers.map(rel)}} : {}),
       ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
@@ -203,6 +215,7 @@ function board(room, self, recording = false) {
 // Old archives did not record this public relationship. Consult the caller's
 // contemporaneous private frame only for scoring; return only the relative payer.
 function restoreFourthSetPayers(frames, versions, readHand) {
+  if (frames[0]?.variant==='sichuan') return
   const pending = new Map(), assigned = new Map()
   for (let index = 1; index < frames.length; index++) {
     const frame = frames[index], before = frames[index - 1]
@@ -226,13 +239,13 @@ function restoreFourthSetPayers(frames, versions, readHand) {
         else {
           const hand = readHand(before, versions[index - 1], seat)
           if (hand?.length === 4 && hand.filter(t => t === meld.tile).length === 3 &&
-              game.qualifiesFourthSet(hand.filter(t => t !== meld.tile), caller.melds, before.indicators))
+              standard.qualifiesFourthSet(hand.filter(t => t !== meld.tile), caller.melds, before.indicators))
             assigned.set(seat, discard.seat)
         }
       }
       if (pending.has(seat) && event.tile && event.voice === event.tile) {
         const hand = readHand(frame, versions[index], seat)
-        if (hand && game.qualifiesFourthSet(hand, caller.melds, frame.indicators))
+        if (hand && standard.qualifiesFourthSet(hand, caller.melds, frame.indicators))
           assigned.set(seat, pending.get(seat))
         pending.delete(seat)
       }
@@ -305,7 +318,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
       WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`)
   const offers = wallOffers({db,one,run,fail})
-  const responses = responseHistory(db)
+  const responses = responseHistory(db,sichuan)
   const weekend=weekendContest({db,one,all,run,fail})
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
   function memberWithSpeaker(me) {
@@ -338,9 +351,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!person) continue
       const frame = board(room, seat, true)
       frame.seatSpeakers = room.people.map(seatSpeaker)
-      const outcome = ended && frame.results.length
+      const outcome = (room.variant==='sichuan'?'血战 · ':'')+(ended && frame.results.length
         ? frame.results.map(r => frame.names[r.seat] + (r.source === null ? '自摸' : '胡牌')).join('、')
-        : '流局'
+        : '流局')
       run('INSERT INTO mahjong_frames VALUES(?,?,?,?,?,?,?)',
         id,frame.round,person,version,JSON.stringify(frame),ended ? now : null,ended ? outcome : null)
     }
@@ -348,7 +361,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   function automaticMove(r) {
     const g=r.game
     if (!g || g.phase==='ended') return null
-    const actor=game.actor(g)
+    const game=rulesFor(g),actor=game.actor(g)
     const response=game.activeResponses(g).find(entry=>!r.people[entry.seat] || !entry.options.length)
     if (response && r.botReply?.seat===response.seat && !r.people[response.seat]) {
       const {kind,seat}=r.botReply
@@ -414,7 +427,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (action==='mjmatches') {
       const byRound = body.byRound === true
       const rows=all(`SELECT f.room AS id,f.round,f.finished,
-        json_extract(f.frame,'$.names') AS names,
+        json_extract(f.frame,'$.names') AS names,json_extract(f.frame,'$.variant') AS variant,
         ${byRound ? "json_extract(f.frame,'$.openingScores') AS opening, f.outcome," : ''}
         (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
         (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
@@ -435,7 +448,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
           key:people[i] || (/^机器人[1-4]$/.test(name) ? 'bot:'+name : 'seat:'+row.id+':'+i),
           name,score:points[i]
         }))
-        return {id:row.id,round:row.round,finished:row.finished,names,total:points[0],participants,
+        return {...variantOf(row),id:row.id,round:row.round,finished:row.finished,names,total:points[0],participants,
           ...(byRound ? {humansOnly:Object.keys(people).length===4,outcome:row.outcome} : {})}
       })}
     }
@@ -480,9 +493,12 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       const {roundLimit: requestedLimit = match.defaultRoundLimit} = body
       const roundLimit = solo ? 1 : requestedLimit
       if (!solo && !match.roundLimits.includes(roundLimit)) fail('请选择有效局数')
-      const {minDealerMa = match.defaultMinDealerMa} = body
-      if (!match.validMinDealerMa(minDealerMa)) fail('请选择有效的初始最低码量')
-      const room = {host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
+      const {variant='985',cap=3}=body
+      if (!['985','sichuan'].includes(variant)) fail('请选择有效的麻将玩法')
+      if (variant==='sichuan' && ![3,4,5].includes(cap)) fail('请选择有效的封顶番数')
+      const minDealerMa=variant==='sichuan'?0:(body.minDealerMa===undefined?match.defaultMinDealerMa:body.minDealerMa)
+      if (variant==='985' && !match.validMinDealerMa(minDealerMa)) fail('请选择有效的初始最低码量')
+      const room = {...variantOf({variant,cap}),host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
       if (!solo && body.confirmBotFill===true) room.confirmBotFill=true
       if (solo) {
         room.practice = true
@@ -516,6 +532,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     r.minDealerMa ??= match.legacyMinDealerMa
     let self = r.people.findIndex(p => p?.id===me.id)
     if (action==='mjjoin' && self===-1) {
+      if (r.variant==='sichuan' && body.supportsSichuan!==true) fail('请更新小程序后加入川麻房间',409)
       if (r.game) fail('这桌已经开局',409)
       watch.joining(id,me.id)
       self = r.people.indexOf(null)
@@ -525,7 +542,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       changed = true
     }
     if (self<0) fail('请先加入房间',403)
-    const g = r.game
+    const g = r.game,game=rulesFor(g)
     const nextScope=id+'/'+(g ? g.round+1 : 1), rematchScope=id+'/rematch'
     if (action==='mjwalloffer') {
       if (body.for==='mjnext' && body.round!==undefined && body.round!==g?.round) fail('牌桌已更新',409)
@@ -654,7 +671,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       r.people[self].rematchReady=true
       if (r.people.every(p=>!p || p.rematchReady)) {
         const nextId=randomUUID()
-        const next={host:r.host,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,previousMatch:id,
+        const next={...variantOf(r),host:r.host,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,previousMatch:id,
           people:r.people.map(p=>p && memberWithSpeaker({id:p.id,name:p.name,ready:true}))}
         startRound(next,offers,nextId,rematchScope,now)
         for (const p of r.people) if (p) watch.leaving(id,p.id)
@@ -688,7 +705,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       const indices = body.indices, hand = g.players[self].hand
       if (!Array.isArray(indices) || indices.length!==3 || new Set(indices).size!==3 ||
         !indices.every(i=>Number.isInteger(i) && i>=0 && i<hand.length) ||
-        !game.validExchange(indices.map(i=>hand[i]))) fail('请选择同门三张或三张幺九字牌')
+        !game.validExchange(indices.map(i=>hand[i]))) fail(game===blood?'请选择同门三张':'请选择同门三张或三张幺九字牌')
       if (!r.picks[self]) {
         if (!r.pickIndices) r.pickIndices = seats.map(()=>null)
         r.pickIndices[self] = indices.slice()
@@ -696,6 +713,12 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         finishExchange(r,now)
         changed = true
       }
+    } else if (action==='mjdingque') {
+      if (game!==blood || g.phase!=='dingque' || g.round!==body.round || g.players[self].missing)
+        fail('定缺已结束',409)
+      if (!['m','p','s'].includes(body.suit)) fail('请选择万、筒或索')
+      step(r,now,()=>game.chooseSuit(g,self,body.suit))
+      changed=true
     } else if (action==='mjkokushiroll') {
       if (g?.phase!=='kokushiRoll' || body.round!==g.round || body.version!==row.version) fail('牌桌已更新',409)
       if (game.actor(g)!==self) fail('只能由本次胡牌的人摇骰子',403)
@@ -719,7 +742,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       }
       try {
         // Older clients have no roll button. Their confirmed win requests an automatic fresh roll.
-        if (kind==='win' && body.manualKokushiRoll!==true) {
+        if (game===standard && kind==='win' && body.manualKokushiRoll!==true) {
           g.autoRollSeats = [...(g.autoRollSeats || []), self]
         }
         if (responding) respondingSeat = self
@@ -751,7 +774,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{weekend:r.weekend,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(!r.weekend && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,

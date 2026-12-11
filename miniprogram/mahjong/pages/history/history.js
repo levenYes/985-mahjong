@@ -62,7 +62,7 @@ function groupRounds(rows) {
   for (const row of rows) {
     let match = matches.get(row.id)
     if (!match) {
-      match = {id:row.id, names:row.names, finished:row.finished, round:0, total:0}
+      match = {id:row.id, variant:row.variant, names:row.names, finished:row.finished, round:0, total:0}
       matches.set(row.id,match)
     }
     match.round++
@@ -85,7 +85,7 @@ function entries(items, rounds) {
 }
 
 Page({
-  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', humansOnly:false, playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
+  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', variant:'', humansOnly:false, playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
     return this.load()
@@ -120,6 +120,7 @@ Page({
     }
     const first = start + ' ' + startTime, last = end + ' ' + endTime
     const filtered = (this.matches || []).filter(row => {
+      if (this.data.variant && (row.variant || '985')!==this.data.variant) return false
       if (this.data.humansOnly && !row.humansOnly) return false
       if (!start) return true
       const date = new Date(row.finished)
@@ -146,6 +147,11 @@ Page({
       net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
       gainTone:scoreTone(gained), lossTone:scoreTone(lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:rows.length-wins-losses, rounds})
+  },
+  filterVariant(e) {
+    const variant=e.currentTarget.dataset.variant
+    this.setData({variant:variant===this.data.variant?'':variant})
+    this.applyRange(this.data.range)
   },
   toggleHumans() {
     this.setData({humansOnly:!this.data.humansOnly})

@@ -6,9 +6,16 @@
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">开房设置</text>
+        <view class="modes">
+          <button class="mode {{blood?'':'chosen'}}" data-variant="985" bindtap="chooseVariant">985麻将</button>
+          <button class="mode {{blood?'chosen':''}}" data-variant="sichuan" bindtap="chooseVariant">四川麻将</button>
+        </view>
+        <navigator wx:if="{{blood}}" class="pg-lead rules-link" url="/sichuan/package?cap={{cap}}">血战到底 · 查看规则 ›</navigator>
+        <text wx:else class="pg-lead">换三张 · 庄家买码</text>
         <view class="setup-ticket">
           <view><text class="ticket-value">{{roundLimit}}</text><text>局</text></view>
-          <view><text class="ticket-value">{{minDealerMa}}</text><text>码起</text></view>
+          <view wx:if="{{blood}}"><text class="ticket-value">{{cap}}</text><text>番封顶</text></view>
+          <view wx:else><text class="ticket-value">{{minDealerMa}}</text><text>码起</text></view>
         </view>
       </view>
       <view class="pg-card pg-surface">
@@ -16,7 +23,13 @@
         <view class="options">
           <button wx:for="{{roundLimits}}" wx:key="*this" data-limit="{{item}}" class="option {{item===roundLimit?'selected':''}}" disabled="{{busy || created}}" aria-label="{{item}}局{{item===roundLimit?'，已选':''}}" bindtap="chooseRoundLimit">{{item}}</button>
         </view>
-        <button class="ma-setting" disabled="{{busy || created}}" bindtap="openMaWheel" aria-label="初始最低码量 {{minDealerMa}} 码，点按修改">
+        <block wx:if="{{blood}}">
+          <text class="pg-label">封顶番数</text>
+          <view class="options caps">
+            <button wx:for="{{caps}}" wx:key="*this" data-cap="{{item}}" class="option {{item===cap?'selected':''}}" disabled="{{busy || created}}" bindtap="chooseCap">{{item}} 番</button>
+          </view>
+        </block>
+        <button wx:else class="ma-setting" disabled="{{busy || created}}" bindtap="openMaWheel" aria-label="初始最低码量 {{minDealerMa}} 码，点按修改">
           <text class="pg-label">初始最低码量</text><text class="ma-current">{{minDealerMa}} 码</text><view class="ma-chevron" aria-hidden="true"></view>
         </button>
         <text wx:if="{{error}}" class="pg-error">{{error}}</text>

@@ -23,7 +23,8 @@ function integers(key,domain) {
   }
 }
 function wall(key,domain='wall') {
-  const next=integers(key,domain), deck=TILE_IDS.flatMap(tile=>[tile,tile,tile,tile])
+  const ids=domain==='sichuan'?TILE_IDS.slice(0,27):TILE_IDS
+  const next=integers(key,domain), deck=ids.flatMap(tile=>[tile,tile,tile,tile])
   for (let i=deck.length-1;i>0;i--) {
     const j=next(i+1)
     ;[deck[i],deck[j]]=[deck[j],deck[i]]

@@ -11,7 +11,8 @@ function optionsBySeat(entries, includePass) {
 
 function resolution(g, pending, agreedDraw) {
   if (agreedDraw) return {kind:'agreedDraw', seats:[]}
-  const winners = g.kokushi?.winners || g.results.map(result => result.seat)
+  const winners = g.variant==='sichuan' ? (pending?.answers.filter(a=>a.choice==='win').map(a=>a.seat)||[]) :
+    g.kokushi?.winners || g.results.map(result => result.seat)
   if (winners.length) return {kind:'win', seats:winners}
   const claim = pending?.answers.find(a => a.choice === 'pon' || a.choice === 'openKan')
   if (claim) return {kind:claim.choice, seats:[claim.seat]}
@@ -19,7 +20,7 @@ function resolution(g, pending, agreedDraw) {
   return {kind:g.phase === 'ended' ? 'wallDraw' : 'nextTurn', seats:[]}
 }
 
-export function responseHistory(db) {
+export function responseHistory(db,sichuan) {
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_responses(
     room TEXT NOT NULL, number TEXT NOT NULL, round INTEGER NOT NULL, discard INTEGER NOT NULL,
     version INTEGER NOT NULL, offer_version INTEGER NOT NULL, at INTEGER NOT NULL, detail TEXT NOT NULL,
@@ -47,7 +48,7 @@ export function responseHistory(db) {
       const source = pending?.source ?? before.turn
       const detail = {source, kind:pending?.kind || 'discard',
         tile:pending?.tile || g.players[source].river.at(-1),
-        offers:optionsBySeat(game.activeResponses(g), true)}
+        offers:optionsBySeat((g.variant==='sichuan'?sichuan:game).activeResponses(g), true)}
       if (opened || discarded) detail.candidates = optionsBySeat(g.pending?.seats || [], false)
       if (respondingSeat != null) {
         // Passing the win stage can leave the same player eligible to meld, without a final answer yet.

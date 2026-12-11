@@ -12,7 +12,10 @@ async function call(action,data={},prefetch) {
     offer=await receipts.contribution(request,action,data,prefetch)
     if (offer) data={...data,wallShare:{ticket:offer.ticket,share:offer.share}}
   }
+  if (action==='mjjoin') data={...data,supportsSichuan:true}
   const result=await request(action,data)
+  const first=result.room || result.frames?.[0]
+  if (first?.variant==='sichuan' || first?.game?.variant==='sichuan') await require('./sichuan').load()
   if (action==='mjdissolve' || action==='mjleave') {
     try {receipts.abandon(data.id)} catch (_) {}
   }

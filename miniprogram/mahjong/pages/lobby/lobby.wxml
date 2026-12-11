@@ -11,7 +11,7 @@
     </view>
     <view class="pg-grid">
       <view class="pg-hero">
-        <view class="lobby-brand" aria-label="985麻将"><text class="brand-digits">985</text><text class="brand-name">麻将</text></view>
+        <view class="lobby-brand" aria-label="985麻将馆"><text class="brand-digits">985</text><text class="brand-name">麻将馆</text></view>
         <view class="tile-still" aria-hidden="true">
           <view class="tile-orbit"></view>
           <view class="display-tile tile-nine"><template is="tile-face" data="{{tile:'9m'}}"/></view>
@@ -24,9 +24,9 @@
       </view>
       <view class="pg-surface pg-card">
         <block wx:if="{{room}}">
-          <text class="pg-label">我的房间</text><text class="room-number">{{room.number}}</text>
+          <text class="pg-label">{{room.variant==='sichuan'?'血战到底':'985麻将'}} · 我的房间</text><text class="room-number">{{room.number}}</text>
           <button class="pg-primary" bindtap="enter">回到牌桌</button>
-          <navigator wx:if="{{room.roundLimit===1}}" class="tutorial-link" url="/mahjong/pages/learn/learn">新手教学</navigator>
+          <navigator wx:if="{{room.roundLimit===1 && !room.variant}}" class="tutorial-link" url="/mahjong/pages/learn/learn">新手教学</navigator>
           <button wx:if="{{!room.leaveLocked}}" class="leave" bindtap="leave">退出房间</button>
           <text wx:elif="{{room.canDissolve}}" class="pg-label">可在牌桌菜单解散房间</text>
         </block>
@@ -37,7 +37,8 @@
             </button>
             <view class="practice-links">
               <navigator class="tutorial-link" url="/mahjong/pages/learn/learn">新手教学</navigator>
-              <button class="solo-link" bindtap="solo" disabled="{{busy}}">单人练习</button>
+              <button class="solo-link" bindtap="solo" disabled="{{busy}}">985练习</button>
+              <button class="solo-link sc-solo" bindtap="bloodSolo" disabled="{{busy}}">川麻练习</button>
             </view>
           </view>
           <view class="join-area">

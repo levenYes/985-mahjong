@@ -27,6 +27,8 @@
       <view wx:if="{{!matchId && !loading && !error}}" class="filters">
         <view class="presets"><button wx:for="{{ranges}}" wx:key="key" class="preset {{range===item.key?'selected':''}}" data-range="{{item.key}}" bindtap="selectRange" aria-label="{{item.label}}{{range===item.key?'，已选择':''}}">{{item.label}}</button></view>
         <view wx:if="{{byRound}}" class="scope-options">
+          <button class="scope-option {{variant==='985'?'on':''}}" bindtap="filterVariant" data-variant="985">{{variant==='985'?'✓ ':''}}985</button>
+          <button class="scope-option {{variant==='sichuan'?'on':''}}" bindtap="filterVariant" data-variant="sichuan">{{variant==='sichuan'?'✓ ':''}}血战</button>
           <button class="scope-option {{humansOnly?'on':''}}" bindtap="toggleHumans" aria-label="只看真人桌，{{humansOnly?'已开启':'已关闭'}}">{{humansOnly?'✓ ':''}}只看真人桌</button>
           <button wx:if="{{playerKey}}" class="scope-option on" bindtap="selectPlayer" aria-label="清除牌友筛选">{{playerName}} ×</button>
         </view>
@@ -66,7 +68,7 @@
             <view class="money"><text class="sub">本局盈亏</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="play-icon"></view>
           </button>
           <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，已打{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
-            <view class="identity"><view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{byRound?'计入':'已打'}} {{item.round}} 局</text></view><text class="sub names">同桌 {{item.others}}</text></view>
+            <view class="identity"><view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{byRound?'计入':'已打'}} {{item.round}} 局</text></view><text class="sub names">同桌 {{item.others}}</text></view>
             <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
           </button>
           <block wx:if="{{!matchId && expandedId===item.id}}">

@@ -4,7 +4,7 @@
     <button class="identity" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet"><image wx:if="{{avatarUrl && !webClient}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
     <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">战绩</text><text>近 {{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
     <navigator wx:if="{{!webClient}}" class="practiceEntry" url="/mahjong/pages/lobby/lobby" aria-label="进入985麻将大厅">
-      <view class="practiceCopy"><text class="practiceTitle">985麻将</text><text class="practiceLink">进入大厅 ›</text></view>
+      <view class="practiceCopy"><text class="practiceTitle">985麻将馆</text><text class="practiceLink">进入大厅 ›</text></view>
       <image class="practiceMark" aria-hidden="true" src="/assets/hand/9m.png" mode="scaleToFill"/>
     </navigator>
     <button class="primary open" bindtap="create" disabled="{{busy}}">{{webClient?'开房间':'开记分房'}}</button>

@@ -42,6 +42,7 @@ Page({
       if (this.active) this.timer = setTimeout(()=>this.refresh(),1500)
     }
   },
+  bloodSolo() { return this.send('mjsolo',{variant:'sichuan',cap:3}) },
   solo() { return this.send('mjsolo',{}) },
   create() {
     if (this.entering || this.data.busy || this.data.room) return

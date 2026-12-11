@@ -1,6 +1,7 @@
 // Re-run the actual rules from the sealed wall. Positions for draws, kongs,
 // indicators and ma are consumed by the engine, never chosen by the transcript.
 const standard = require('../engine/table')
+const {bloodCaps,legacyBloodCaps}=require('../match')
 const {hash,format,commitment,derive} = require('./protocol')
 
 function fingerprint(h) {
@@ -50,7 +51,9 @@ function verify(record,final) {
   if (record.conflict || !h || fingerprint(h)!==record.lock || h.format!==format) throw Error('开局凭证不一致')
   if (!hex(proof.secret) || commitment(h.ticket,proof.secret)!==h.commit) throw Error('洗牌随机数封条不一致')
   if (!Array.isArray(h.shares) || h.shares.length!==4 || !h.shares.every(s=>s===null || hex(s))) throw Error('随机数清单异常')
-  if(h.variant!==final.variant || h.cap!==final.cap || h.variant && (h.variant!=='sichuan'||![3,4,5].includes(h.cap))) throw Error('玩法与开局凭证不符')
+  // Earlier tables keep their sealed 3/4/5-fan limit across client updates.
+  const validCap=legacyBloodCaps.includes(h.cap) || h.bloodVersion===2 && bloodCaps.includes(h.cap)
+  if(h.variant!==final.variant || h.cap!==final.cap || h.variant && (h.variant!=='sichuan'||!validCap)) throw Error('玩法与开局凭证不符')
   if ((h.bloodVersion??1)!==(final.bloodVersion??1) || h.bloodVersion!==undefined && (h.variant!=='sichuan'||h.bloodVersion!==2))
     throw Error('计番版本与开局凭证不符')
   const rules=h.variant==='sichuan'?require('../sichuan').get():standard

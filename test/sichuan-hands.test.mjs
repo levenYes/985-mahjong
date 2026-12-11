@@ -17,8 +17,8 @@ test('旧川麻牌桌仍显示原来的十九手牌和番数，不套用新加�
 test('血战图鉴全牌例按实战判胡，封顶只影响实收，龙七对扣去首根',async()=>{
   const engine=await registry.load()
   const items=atlas.groups.flatMap(g=>g.items)
-  const expected=[0,1,2,2,4, 2,3,4, 2,3,4,5, 1,3,1,1, 1,2,1, 5,5,1,1,6]
-  for(const cap of [3,4,5]){
+  for(const cap of [5,6,7]){
+    const expected=[0,1,2,2,4, 2,3,4, 2,3,4,5, 1,3,1,1, 1,2,1, cap,cap,1,1,6]
     const names=new Set()
     const results=items.map(item=>{
       const {groups,score,input}=atlas.evaluate(item,engine,cap)
@@ -38,7 +38,7 @@ test('血战图鉴全牌例按实战判胡，封顶只影响实收，龙七对�
 })
 
 test('川麻规则直达血战图鉴，按本桌封顶，能切换牌例和定缺，返回收起规则',{skip:!existsSync(compiler)},async()=>{
-  for(const cap of [3,4,5]){
+  for(const cap of [5,6,7]){
     let navigation
     const table=mounted('table',{}, {navigateTo:opts=>{navigation=opts}})
     table.page.setData({sheet:'rules',blood:true,phase:'turn',cap})
@@ -58,7 +58,9 @@ test('川麻规则直达血战图鉴，按本桌封顶，能切换牌例和定�
         assert.equal(p.data.items[j],item.label)
         await tap('selectItem',j)
         assert.equal(p.data.example.label,item.label)
-        if(item.label==='清龙七对') assert.ok(p.data.example.summary.includes(2**cap+' 分'))
+        if(item.label==='清龙七对') assert.ok(p.data.example.summary.includes('32 分'))
+        if(['天胡','地胡'].includes(item.label)) assert.ok(p.data.example.summary.includes(2**cap+' 分'))
+        if(item.label==='十八罗汉') assert.ok(p.data.example.summary.includes(2**Math.min(6,cap)+' 分'))
       }
     }
     await tap('switchTab',0)

@@ -79,7 +79,7 @@ module.exports=function createRules(tiles,shapes,fair) {
     let base=entry('plain','平胡',0)
     const expanded=!context.legacy
     const opening=expanded && context.self && (context.heavenly || context.earthly)
-    if(opening) base=context.heavenly?entry('heavenly','天胡',5):entry('earthly','地胡',5)
+    if(opening) base=context.heavenly?entry('heavenly','天胡',cap):entry('earthly','地胡',cap)
     else if(expanded && melds.length===4 && melds.every(m=>m.kind!=='pon')){
       base=entry('four-kongs','十八罗汉',6)
       roots=0

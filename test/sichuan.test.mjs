@@ -6,10 +6,10 @@ import {localTable} from './local-room.mjs'
 
 const sc=await rules.load()
 const hand=tiles.parseCompactTiles
-const start=(i=0)=>sc.newRound(null,3,{key:String(i),dealer:0})
+const start=(i=0)=>sc.newRound(null,5,{key:String(i),dealer:0})
 const winning='123456789m 34566p'
 function fixture(version=2) {
-  const g=sc.newRound(null,4,{key:'opening',dealer:0,bloodVersion:version})
+  const g=sc.newRound(null,version===2?7:4,{key:'opening',dealer:0,bloodVersion:version})
   g.phase='dingque'
   g.players.forEach((p,i)=>{
     p.hand=hand(i===0?winning:'123456789s 1234m')
@@ -23,7 +23,7 @@ test('庄家定缺后直接胡为天胡，暗杠后补牌不算天胡，旧桌�
     sc.takeTurn(g,{kind:'win',tile:g.drawn})
     const {result}=g.results[0]
     assert.equal(result.qualifications[0].label,version===2?'天胡':'平胡')
-    assert.equal(result.totalIncome,version===2?48:6)
+    assert.equal(result.totalIncome,version===2?384:6)
   }
   const g=fixture()
   g.players[0].hand=hand('1111m 345678m 2345p')
@@ -53,7 +53,7 @@ test('闲家首次自摸算地胡，其他人先碰、杠、胡不影响，也�
     const w=restored.results[1]
     assert.equal(w.result.qualifications[0].label,'地胡')
     assert.deepEqual(w.payers,[0,1])
-    assert.equal(w.result.totalIncome,32)
+    assert.equal(w.result.totalIncome,256)
   }
 })
 test('闲家第二次摸牌不算地胡，缺门未清也不能天胡地胡',()=>{
@@ -158,15 +158,16 @@ test('两种房间共存，四人独立定缺、重连、逐张验牌、结算�
   await Promise.all(clients.map(c=>c.boot()))
   const call=(i,action,args)=>clients[i].page.call(action,args)
   const seats=[0,1,2,3],variant='sichuan'
-  await assert.rejects(call(0,'mjcreate',{variant,cap:6}))
-  const {room:{id,number}}=await call(0,'mjcreate',{variant,cap:4,roundLimit:4,bloodVersion:2})
+  for(const cap of [3,4,8,'6',5.5])await assert.rejects(call(0,'mjcreate',{variant,cap,bloodVersion:2}),/封顶/)
+  const {room:{id,number}}=await call(0,'mjcreate',{variant,cap:7,roundLimit:4,bloodVersion:2})
   const state=async i=>(await call(i,'mjstate',{id})).room
   const old=(await call(4,'mjsolo')).room
   assert.equal(old.game.wallCount,83)
   assert.equal(old.game.variant,undefined)
   await assert.rejects(call(1,'mjjoin',{number}),/更新小程序/)
   await assert.rejects(call(1,'mjjoin',{number,supportsSichuan:true}),/更新小程序/)
-  for (const i of seats.slice(1))assert.equal((await call(i,'mjjoin',{number,supportsSichuan:true,bloodVersion:2})).room.variant,variant)
+  await assert.rejects(call(1,'mjjoin',{number,supportsSichuan:true,bloodVersion:2}),/更新小程序/)
+  for (const i of seats.slice(1))assert.equal((await call(i,'mjjoin',{number,supportsSichuan:true,bloodVersion:2,supportsHighCaps:true})).room.variant,variant)
   for (const i of seats)await call(i,'mjready',{id})
   await call(0,'mjstart',{id,version:(await state(0)).version})
   for (let round=1;round<=4;round++){
@@ -174,7 +175,7 @@ test('两种房间共存，四人独立定缺、重连、逐张验牌、结算�
     function observe(g,i){
       const {header,index}=g.wallProof
       const record=records[i]??={lock:verify.fingerprint(header),opened:true,observed:{},seat:i}
-      assert.equal(g.cap,4)
+      assert.equal(g.cap,7)
       assert.equal(header.bloodVersion,2)
       assert.equal(g.bloodVersion,2)
       assert.notEqual(verify.fingerprint({...header,bloodVersion:undefined}),record.lock)
@@ -231,7 +232,7 @@ test('两种房间共存，四人独立定缺、重连、逐张验牌、结算�
   }
   let next
   for(const i of seats)next=(await call(i,'mjrematch',{id})).room
-  assert.equal(next.game.cap,4)
+  assert.equal(next.game.cap,7)
   assert.equal(next.game.bloodVersion,2)
   assert.equal(next.game.variant,variant)
   assert.equal(next.game.phase,'exchange')
@@ -256,7 +257,7 @@ test('点胡、自摸、龙七对、封顶和听牌提示只采用川麻规则',
   const hint=hints.waitHint(g,-1)
   assert.match(hint.cards.find(c=>c.tile==='6p').fan,/自摸2番.*点胡1番/)
   g.dealer=1
-  assert.match(hints.waitHint(g,-1).cards.find(c=>c.tile==='6p').fan,/自摸3番.*点胡1番/)
+  assert.match(hints.waitHint(g,-1).cards.find(c=>c.tile==='6p').fan,/自摸5番.*点胡1番/)
   assert.ok(hint.cards.every(c=>!c.tile.endsWith('s')))
   p.won=true
   assert.equal(hints.waitHint(g,-1),null)
@@ -278,7 +279,7 @@ test('牌墙摸完查花猪、查大叫、退税，逐笔账单与实际净分�
   sc.takeTurn(g,{kind:'discard',tile:'1s'})
   assert.equal(g.phase,'ended')
   assert.deepEqual(g.adjustments.map(a=>a.label),['查花猪','查花猪','查花猪','查大叫','退税','退税','退税'])
-  assert.deepEqual(g.players.map(p=>p.score),[-24,6,10,8])
+  assert.deepEqual(g.players.map(p=>p.score),[-96,30,34,32])
   const rows=bills.roundBills(g)
   assert.ok(rows.every(row=>!row.summary.includes('其他已记分')))
   assert.match(rows[1].summary,/退税 -6/)

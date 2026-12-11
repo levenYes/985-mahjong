@@ -1,8 +1,8 @@
 const api = require('../../room')
-const {roundLimits, defaultRoundLimit, defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa} = require('../../match')
+const {roundLimits, defaultRoundLimit, defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa, bloodCaps} = require('../../match')
 
 Page({
-  data: {blood:false, caps:[3,4,5], cap:3, roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maColumns:[{unit:" 码", values:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i)}],
+  data: {blood:false, caps:bloodCaps, cap:bloodCaps[0], roundLimits, roundLimit:defaultRoundLimit, minDealerMa:defaultMinDealerMa, maColumns:[{unit:" 码", values:Array.from({length:maxInitialDealerMa+1}, (_, i)=>i)}],
     wheelOpen:false, wheelValue:[defaultMinDealerMa], wheelMoving:false, busy:false, created:false, error:''},
 
   onShow() {

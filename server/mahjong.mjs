@@ -500,12 +500,12 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       const {roundLimit: requestedLimit = match.defaultRoundLimit} = body
       const roundLimit = solo ? 1 : requestedLimit
       if (!solo && !match.roundLimits.includes(roundLimit)) fail('请选择有效局数')
-      const {variant='985',cap=3}=body
+      const {variant='985',cap=match.bloodCaps[0]}=body
       if (!['985','sichuan'].includes(variant)) fail('请选择有效的麻将玩法')
-      if (variant==='sichuan' && ![3,4,5].includes(cap)) fail('请选择有效的封顶番数')
+      if (variant==='sichuan' && !match.bloodCaps.includes(cap)) fail('请使用新版选择 5、6 或 7 番封顶')
       const minDealerMa=variant==='sichuan'?0:(body.minDealerMa===undefined?match.defaultMinDealerMa:body.minDealerMa)
       if (variant==='985' && !match.validMinDealerMa(minDealerMa)) fail('请选择有效的初始最低码量')
-      const room = {...variantOf({variant,cap,bloodVersion:body.bloodVersion}),host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
+      const room = {...variantOf({variant,cap,bloodVersion:cap>5?2:body.bloodVersion}),host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
       if (!solo && body.confirmBotFill===true) room.confirmBotFill=true
       if (solo) {
         room.practice = true
@@ -539,7 +539,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     r.minDealerMa ??= match.legacyMinDealerMa
     let self = r.people.findIndex(p => p?.id===me.id)
     if (action==='mjjoin' && self===-1) {
-      if (r.variant==='sichuan' && (body.supportsSichuan!==true || r.bloodVersion===2 && body.bloodVersion!==2))
+      if (r.variant==='sichuan' && (body.supportsSichuan!==true || r.bloodVersion===2 && body.bloodVersion!==2 ||
+          r.cap>5 && body.supportsHighCaps!==true))
         fail('请更新小程序后加入川麻房间',409)
       if (r.game) fail('这桌已经开局',409)
       watch.joining(id,me.id)

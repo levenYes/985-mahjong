@@ -1,4 +1,5 @@
 const api = require('../../room')
+const {bloodCaps}=require('../../match')
 Page({
   ...require('../choice/cards'),
   data:{room:null, number:'', loaded:false, busy:false, error:''},
@@ -42,7 +43,7 @@ Page({
       if (this.active) this.timer = setTimeout(()=>this.refresh(),1500)
     }
   },
-  bloodSolo() { return this.send('mjsolo',{variant:'sichuan',cap:3}) },
+  bloodSolo() { return this.send('mjsolo',{variant:'sichuan',cap:bloodCaps[0]}) },
   solo() { return this.send('mjsolo',{}) },
   create() {
     if (this.entering || this.data.busy || this.data.room) return

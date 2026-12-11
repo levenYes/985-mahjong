@@ -32,7 +32,9 @@ Page({
     this.showGroup(groups[group]?group:0)
   },
   async loadBlood(query) {
-    const cap=[3,4,5].includes(Number(query.cap))?Number(query.cap):3
+    const {bloodCaps,legacyBloodCaps}=require('../../match')
+    const limit=Number(query.cap)
+    const cap=legacyBloodCaps.includes(limit) || bloodCaps.includes(limit)?limit:bloodCaps[0]
     this.setData({blood:true,fromTable:query.from==='table',cap,tab:1,tabs:['怎么胡','牌型图鉴','加番与封顶'],
       groupTitles:[],tiles:['定缺万','定缺筒','定缺索']})
     this.atlas=require('./blood-examples').forVersion(Number(query.bloodVersion))

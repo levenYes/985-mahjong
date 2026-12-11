@@ -18,11 +18,16 @@ test('微信建房玩法互斥、定缺限制、机器人续打、血战结算�
   assert.ok(setup.find(setup.draw(),'bindtap','openMaWheel'))
   await setup.use('chooseVariant',{match:{'data-variant':'sichuan'}})
   assert.ok(!setup.find(setup.draw(),'bindtap','openMaWheel'))
-  await setup.use('chooseCap',{match:{'data-cap':5}})
+  assert.deepEqual([...setup.page.data.caps],[5,6,7])
+  assert.equal(setup.page.data.cap,5)
+  for(const cap of [7,5,6]){
+    await setup.use('chooseCap',{match:{'data-cap':cap}})
+    assert.equal(setup.page.data.cap,cap)
+  }
   setup.page.getOpenerEventChannel=()=>({emit(){}})
   await setup.use('confirmCreate')
   const {id,cap}=setup.page.room
-  assert.equal(cap,5)
+  assert.equal(cap,6)
   const ready=(await api.call('mjready',{id})).room
   let {room}=await api.call('mjstart',{id,version:ready.version,confirmedBots:3})
   const table=mounted('table',api,wx),p=table.page

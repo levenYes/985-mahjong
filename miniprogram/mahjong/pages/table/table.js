@@ -845,12 +845,6 @@ Page({
       }
       if (ownTurn || !sameHand || g.phase==='ended') this.inspectedIndex=-1
     }
-    if (this.data.noPon && previous?.round===g.round) {
-      // A confirmed claim adds a meld, or upgrades an existing pon in place.
-      const before=previous.players[0].melds
-      if (g.players[0].melds.some((meld,i)=>meld.kind!==before[i]?.kind))
-        this.setData({noPon:false,sevenPairsMode:false})
-    }
     this.g=g
     champion.sync(this,room)
     if (!this.watchMode && !this.replayRound && (!previous || previous.round!==g.round ||
@@ -1185,7 +1179,8 @@ Page({
     if (!showButton || this.watchMode || this.replayRound || !g ||
         !['turn','response','rob'].includes(g.phase)) return false
     const player=g.players[0]
-    return !player.won && !player.riichi && countsFromTiles(player.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
+    if (player.won || player.riichi || player.melds.length) return false
+    return countsFromTiles(player.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
   },
   toggleNoPonButton() {
     const showNoPonButton=!this.data.showNoPonButton

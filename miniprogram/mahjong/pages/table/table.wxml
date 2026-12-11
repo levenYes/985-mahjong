@@ -115,7 +115,7 @@
               <block wx:if="{{!watchMode && !replayMode}}">
                 <button class="drawer-row display-setting" bindtap="toggleNoPonButton">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/no-pon.png"/>
-                  <view>本局不碰按钮<text class="setting-hint">手牌满四对可用</text></view>
+                  <view>本局不碰按钮<text class="setting-hint">手牌满四对且本局未碰杠时可用</text></view>
                   <text class="drawer-value">{{showNoPonButton?'显示':'隐藏'}}</text>
                 </button>
                 <button class="drawer-row display-setting" bindtap="toggleAutoDiscardButton">

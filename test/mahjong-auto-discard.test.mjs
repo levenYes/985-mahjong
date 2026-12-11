@@ -166,24 +166,33 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
     const held=tiles.parseCompactTiles('1122m 3344p '+suit)
     const afterClaim=tiles.parseCompactTiles('1122m 3344p '+(kind==='pon'?'567s':'678s'))
     show({held,melds:previous})
-    await ui.use('toggleNoPon')
-    await ui.use('toggleSevenPairs')
-    show({held,melds:previous,opponentMelds:[{kind:'pon',tile:'9s'}]})
-    assert.ok(p.data.noPon && p.data.sevenPairsMode)
+    if (previous.length) {
+      assert.ok(!noPon(),'加杠前已碰过')
+    } else {
+      await ui.use('toggleNoPon')
+      await ui.use('toggleSevenPairs')
+      show({held,opponentMelds:[{kind:'pon',tile:'9s'}]})
+      assert.ok(p.data.noPon && p.data.sevenPairsMode)
+    }
     if (kind==='pon' || kind==='openKan') {
       show({held,actor:0,choices:['pon','openKan','pass']})
       assert.ok(p.data.noPon && p.data.sevenPairsMode)
     }
     const melds=[{kind,tile:'5s'}]
     show({held:afterClaim,melds})
-    assert.ok(noPon(),kind)
+    assert.ok(!noPon(),kind)
     assert.equal(p.data.noPon,false,kind)
     assert.equal(p.data.sevenPairsMode,false,kind)
     assert.ok(!sevenPairs())
-    await ui.use('toggleNoPon')
-    show({held:afterClaim,melds})
-    assert.ok(p.data.noPon)
-    await ui.use('toggleNoPon')
+    show({held:afterClaim,melds,actor:0,choices:['pon','pass']})
+    assert.ok(!noPon() && !p.data.autoPassing)
+    const resumed=mounted('table',{},wx)
+    resumed.page.onLoad({id:room.id})
+    resumed.page.g=p.g
+    resumed.page.render()
+    assert.ok(!resumed.find(resumed.draw(),'bindtap','toggleNoPon'),kind+'重进')
+    show({held:four,round:2})
+    assert.ok(noPon(),'下一局重新按手牌判断')
   }
   show({held:three});assert.ok(!noPon());assert.ok(!sevenPairs())
   const mixed=tiles.parseCompactTiles('122444m 3333p 667s')

@@ -441,7 +441,7 @@
         <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>
         </button>
-        <button wx:if="{{noPon}}" class="auto-discard seven-pairs {{sevenPairsOrder?'auto-on':''}}" bindtap="toggleSevenPairs" aria-label="{{sevenPairsOrder?'关闭七对模式':'开启七对模式，按刻子、对子、单张排牌'}}">
+        <button wx:if="{{noPon}}" class="auto-discard seven-pairs {{sevenPairsMode?'auto-on':''}}" bindtap="toggleSevenPairs" aria-label="{{sevenPairsMode?'关闭七对模式':'开启七对模式，按刻子、对子、单张排牌'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>七对模式</text>
         </button>
         <button wx:if="{{canToggleNoPon}}" class="auto-discard no-pon {{noPon?'auto-on':''}}" bindtap="toggleNoPon" aria-label="{{noPon?'关闭本局不碰':'开启本局不碰，仍可胡杠'}}">
@@ -473,8 +473,8 @@
       </block>
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
-        <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsOrder ? sevenPairsOrder[index] - hand.length : 0}}"
-          class="stone {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsOrder?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
+        <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsMode ? item.slot : 0}}"
+          class="stone {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
             <template is="standing-face" data="{{tile:item.tile}}"/>

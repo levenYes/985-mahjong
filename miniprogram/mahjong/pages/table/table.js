@@ -228,7 +228,7 @@ Page({
     waiting: false,
     turnSeconds: null,
     noPon: false,
-    sevenPairsOrder: null,
+    sevenPairsMode: false,
     pendingDiscard: null,
     autoDiscardOn: false,
     autoDiscardAvailable: false,
@@ -1146,19 +1146,20 @@ Page({
   },
   toggleNoPonButton() {
     const showNoPonButton=!this.data.showNoPonButton
-    this.setData({showNoPonButton,canToggleNoPon:this.canOfferNoPon(showNoPonButton),noPon:false,sevenPairsOrder:null})
+    this.setData({showNoPonButton,canToggleNoPon:this.canOfferNoPon(showNoPonButton),noPon:false,sevenPairsMode:false})
     this.scheduleNoPon()
     try { wx.setStorageSync('mahjong-show-no-pon',showNoPonButton) } catch (_) {}
   },
   toggleNoPon() {
     if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
-    this.setData({noPon:!this.data.noPon,sevenPairsOrder:null})
+    this.setData({noPon:!this.data.noPon,sevenPairsMode:false})
     this.scheduleNoPon()
   },
   toggleSevenPairs() {
     if (!this.active || !this.data.noPon || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
     this.cancelSwipe()
-    this.setData({sevenPairsOrder:this.data.sevenPairsOrder ? null : sevenPairsOrder(this.g.players[0].hand)})
+    this.setData({sevenPairsMode:!this.data.sevenPairsMode})
+    this.render()
   },
   scheduleNoPon() {
     clearTimeout(this.noPonTimer)
@@ -1364,6 +1365,8 @@ Page({
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const canToggleNoPon=this.canOfferNoPon(this.data.showNoPonButton)
     const noPon=canToggleNoPon && this.data.round===g.round && !!this.data.noPon
+    const sevenPairsMode=noPon && this.data.sevenPairsMode
+    const slots=sevenPairsMode ? sevenPairsOrder(p.hand) : null
     const output = {
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
@@ -1371,7 +1374,7 @@ Page({
       issueNow:!!this.issue && !this.watchMode && !this.replayRound,
       canToggleNoPon,
       noPon,
-      sevenPairsOrder:noPon && this.data.sevenPairsOrder ? sevenPairsOrder(p.hand) : null,
+      sevenPairsMode,
       ...this.syncAutoDiscard(showWaits && this.defaultWait),
       fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       selectedRiverTile,
@@ -1438,6 +1441,7 @@ Page({
       remainingByTile: this.remainingCounts(this.data.showUnseenCopies),
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
+          slot: slots ? slots[i] : i,
           waitBadge: waits[i] ? (waits[i].total ? 'live' : 'empty') : '',
           received: g.marks.includes(i),
           picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || selectedIndex===i,
@@ -1561,7 +1565,7 @@ Page({
     if (!this.active || !tile || g.actor!==0 || g.phase!=='turn') return
     const touch=this.discardTouch
     const tapped=touch && touch.round===g.round && touch.number===g.eventNumber && touch.tile===tile
-    const slot=this.data.sevenPairsOrder?.[index] ?? index
+    const slot=this.data.sevenPairsMode ? this.data.hand[index].slot : index
     const origin=tapped ? 'left:'+touch.x+'px;top:'+touch.y+'px' :
       'left:'+(6+88*(slot+.5)/g.players[0].hand.length)+'vw;top:88vh'
     const key=g.round+'-'+g.eventNumber

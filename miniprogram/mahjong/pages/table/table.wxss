@@ -473,6 +473,7 @@ button.display-setting { padding:6px 3px; }
 .table-piece { flex: none; width: var(--meld-w); height: var(--meld-h); }
 .table-piece.covered { background: linear-gradient(120deg,#47863f,#22642e); }
 .melds-0 {
+  order:15;
   --meld-w: min(4.6vw,8.8vh); --meld-h: calc(var(--meld-w) * 1.26);
   margin-left: clamp(6px,1.4vw,20px); margin-bottom: .9vh;
 }

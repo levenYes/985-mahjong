@@ -2063,9 +2063,10 @@ Page({
   },
   openSettings() { this.setData({sheet:'settings'}) },
   openHandGuide() {
-    if (this.data.blood || this.data.sheet!=='rules') return
+    if (this.data.sheet!=='rules') return
+    const variant=this.data.blood?'&variant=sichuan&cap='+this.data.cap:''
     wx.navigateTo({
-      url:'/mahjong/pages/hands/hands?tab=1&from=table',
+      url:'/mahjong/pages/hands/hands?tab=1&from=table'+variant,
       success:()=>{ if (this.data.sheet==='rules') this.setData({sheet:''}) },
       fail:()=>wx.showToast({title:'图鉴未打开，请重试',icon:'none'}),
     })

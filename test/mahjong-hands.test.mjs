@@ -6,7 +6,7 @@ import book from '../miniprogram/mahjong/pages/hands/examples.js'
 import tiles from '../miniprogram/mahjong/engine/tiles.js'
 import {scoreWinningHand} from '../miniprogram/mahjong/engine/scoring.js'
 
-test('985 桌从规则直达全部资格，返回牌桌收起规则，川麻和桌面记录不显示入口',{skip:!existsSync(compiler)},async()=>{
+test('985 桌从规则直达全部资格，返回牌桌收起规则，两种桌面记录都不显示入口',{skip:!existsSync(compiler)},async()=>{
   let navigation
   const table=mounted('table',{}, {navigateTo:opts=>{navigation=opts}})
   const {page,find,draw,use}=table
@@ -21,8 +21,8 @@ test('985 桌从规则直达全部资格，返回牌桌收起规则，川麻和�
   assert.ok(guide.find(guide.draw(),'openType','navigateBack'))
   navigation.success()
   assert.equal(page.data.sheet,'')
-  for(const [sheet,blood] of [['rules',true],['record',false]]){
-    page.setData({sheet,blood})
+  for(const blood of [true,false]){
+    page.setData({sheet:'record',blood})
     assert.ok(!find(draw(),'bindtap','openHandGuide'))
   }
 })

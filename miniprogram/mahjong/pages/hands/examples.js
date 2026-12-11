@@ -76,7 +76,7 @@ const drills=[
 ]
 
 
-function evaluate(item) {
+function prepare(item) {
   const fixed=item.fixed || []
   const groups=item.tiles.split(' ').map((part,key)=>{
     const tiles=parseCompactTiles(part)
@@ -86,6 +86,10 @@ function evaluate(item) {
   const input={concealedTiles,winTile:item.win || concealedTiles[concealedTiles.length-1],
     melds:fixed.map((kind,i)=>({kind,tile:groups[i].cards[0].tile})),
     context:item.context || {},doraIndicators:item.indicators || []}
+  return {groups,input}
+}
+function evaluate(item) {
+  const {groups,input}=prepare(item)
   const score=scoreWinningHand(input)
   const verdict=score.legal?2:score.shape==='none'?0:1
   return {groups,input,score,verdict}
@@ -97,4 +101,4 @@ function overview() {
     return evaluate(item).score.qualifications.find(q=>q.code===item.code).label
   }).join('　')}))
 }
-module.exports={groups,bonuses,compare,drills,evaluate,overview}
+module.exports={groups,bonuses,compare,drills,prepare,evaluate,overview}

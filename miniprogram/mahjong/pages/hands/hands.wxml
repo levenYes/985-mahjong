@@ -13,19 +13,29 @@
   <view class="nav">
     <navigator open-type="navigateBack">‹ {{fromTable?'返回牌桌':'返回'}}</navigator>
     <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===index?'active':''}}" bindtap="switchTab" data-index="{{index}}">{{item}}</button>
+    <text wx:if="{{blood}}" class="cap">血战 · {{cap}} 番封顶</text>
   </view>
-  <scroll-view scroll-y class="content" wx:if="{{tab===0}}">
+  <view wx:if="{{blood && !example}}" class="heading">{{loadError?'图鉴加载失败，请返回重试':'正在加载血战到底牌例'}}</view>
+  <scroll-view scroll-y class="content" wx:elif="{{tab===0}}">
     <view class="lesson">
-      <view class="heading">先拼成牌形，再找一项胡牌资格</view>
-      <view class="line">通常要四组牌和一对将（两张相同）。每组可以是顺子（同门连续三张）、刻子（三张相同）或杠。</view>
-      <view class="line">七对和国士无双另有拼法。门清、立直只加番。牌形齐了，还要满足「全部资格」里的至少一项。</view>
+      <block wx:if="{{blood}}">
+        <view class="heading">先打光缺门，再看牌形</view>
+        <view class="line">四组牌加一对将，或不碰不杠凑齐七对。每组可以是顺子、刻子或杠。</view>
+        <view class="line">血战到底可以碰、杠，不能吃。顺子要自己凑，最后一张可以接炮胡。</view>
+      </block>
+      <block wx:else>
+        <view class="heading">先拼成牌形，再找一项胡牌资格</view>
+        <view class="line">通常要四组牌和一对将（两张相同）。每组可以是顺子（同门连续三张）、刻子（三张相同）或杠。</view>
+        <view class="line">七对和国士无双另有拼法。门清、立直只加番。牌形齐了，还要满足「全部资格」里的至少一项。</view>
+      </block>
       <template is="grouped-hand" data="{{sets:demo.groups}}"/>
       <view class="buttons">
-        <text>换一张索子试试</text>
+        <text>{{blood?'同一手牌，换个定缺试试':'换一张索子试试'}}</text>
         <button wx:for="{{tiles}}" wx:key="*this" class="pick {{demo.index===index?'active':''}}" data-index="{{index}}" bindtap="compareTile">{{item}}</button>
       </view>
       <view class="explain" aria-live="polite"><text>{{demo.label}} · </text>{{demo.rule}}</view>
-      <view class="note">实战还要看时机。过胡后到下次自己摸牌前，只能吃胡更高番的牌。暗杠只有国士无双能抢。</view>
+      <view wx:if="{{blood}}" class="note">过胡后到下次自己摸牌前，只能接更高番的炮。有人胡了，其余玩家继续，直到三家胡或牌墙摸完。</view>
+      <view wx:else class="note">实战还要看时机。过胡后到下次自己摸牌前，只能吃胡更高番的牌。暗杠只有国士无双能抢。</view>
     </view>
   </scroll-view>
   <scroll-view scroll-y class="content" wx:elif="{{tab===1}}">
@@ -44,14 +54,16 @@
   </scroll-view>
   <scroll-view scroll-y class="content" wx:elif="{{tab===2}}">
     <view class="lesson">
-      <view class="heading">这些只能加番，单靠它们不能胡</view>
+      <view wx:if="{{blood}}" class="heading">基础牌型只取最高，再叠加下列番数</view>
+      <view wx:else class="heading">这些只能加番，单靠它们不能胡</view>
       <view class="bonus-list">
         <view wx:for="{{bonuses}}" wx:key="code" class="bonus">
           <view><text>{{item.label}}</text><text>{{item.fan}}</text></view>
           <view>{{item.rule}}</view>
         </view>
       </view>
-      <view class="note">同一手可能符合多项规则。七对、四暗刻等已包含门清，结算时不会重复加番。</view>
+      <view wx:if="{{blood}}" class="bill">0 番 1 分，每加 1 番翻倍。本桌 {{cap}} 番封顶，每份胡分最多 {{maxPoints}} 分，杠分另算。</view>
+      <view wx:else class="note">同一手可能符合多项规则。七对、四暗刻等已包含门清，结算时不会重复加番。</view>
     </view>
   </scroll-view>
   <scroll-view wx:else scroll-y class="content">

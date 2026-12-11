@@ -25,19 +25,38 @@ Page({
     tiles:['五索','四索','一索'],total:drills.length,
     tabs:['怎么胡','全部资格 '+groups.reduce((n,g)=>n+g.items.length,0),'只加番 '+bonuses.length,'练判胡']},
   onLoad(query) {
+    if(query.variant==='sichuan') return this.loadBlood(query)
     const tab=Number(query.tab)
     this.setData({fromTable:query.from==='table',tab:this.data.tabs[tab]?tab:0,demo:demo(2),...question(0)})
     const group=Number(query.group)
     this.showGroup(groups[group]?group:0)
   },
+  async loadBlood(query) {
+    const cap=[3,4,5].includes(Number(query.cap))?Number(query.cap):3
+    this.setData({blood:true,fromTable:query.from==='table',cap,tab:1,tabs:['怎么胡','牌型图鉴','加番与封顶'],
+      groupTitles:[],tiles:['定缺万','定缺筒','定缺索']})
+    this.atlas=require('./blood-examples')
+    try {
+      this.engine=await require('../../sichuan').load()
+    } catch {
+      this.setData({loadError:true})
+      return
+    }
+    this.setData({groupTitles:this.atlas.groups.map(g=>g.title),bonuses:this.atlas.bonuses,
+      demo:this.atlas.demo(2,this.engine,cap),maxPoints:2**cap})
+    this.showGroup(0)
+  },
   switchTab(e) {
     this.setData({tab:Number(e.currentTarget.dataset.index)})
   },
   compareTile(e) {
-    this.setData({demo:demo(Number(e.currentTarget.dataset.index))})
+    const index=Number(e.currentTarget.dataset.index)
+    this.setData({demo:this.atlas?this.atlas.demo(index,this.engine,this.data.cap):demo(index)})
   },
   showGroup(group) {
-    this.items=groups[group].items.map(example)
+    this.items=this.atlas
+      ? this.atlas.groups[group].items.map(item=>this.atlas.example(item,this.engine,this.data.cap))
+      : groups[group].items.map(example)
     this.setData({group,selected:0,items:this.items.map(i=>i.short),example:this.items[0]})
   },
   selectGroup(e) { this.showGroup(Number(e.currentTarget.dataset.index)) },

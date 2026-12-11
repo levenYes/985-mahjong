@@ -5,6 +5,7 @@ page {background:#093e36;color:#fff5dc;font-family:-apple-system,"PingFang SC",s
 .nav,.buttons,.groups,.set,.names,.categories,.bonus>view:first-child {display:flex;align-items:center;justify-content:center}
 .nav {position:relative;height:11vh;gap:1vw;padding-right:max(10vw,94px);justify-content:flex-start;border-bottom:1px solid #fff3c438}
 .nav navigator {margin-right:1vw;padding:2vh 0;white-space:nowrap}
+.cap {margin-left:auto;color:#ffdf9b;white-space:nowrap;font-size:.94em}
 button {margin:0;padding:0;font:inherit;line-height:1.25;border-radius:7px;background:transparent;color:inherit;white-space:nowrap}
 button::after {border:0}
 .nav,.category,.entry {font-size:clamp(12px,min(1.9vw,3.95vh),20px)}

@@ -98,7 +98,7 @@ button.drawer-row, navigator.drawer-row {
 }
 .drawer-icon { flex:none; width:22px; height:22px; }
 .drawer-value { margin-left:auto; color:#e5c885; font-size:13px; }
-button.no-pon-setting { padding:6px 3px; }
+button.display-setting { padding:6px 3px; }
 .setting-hint { display:block; color:#cfccbd; font-size:11px; }
 .drawer-volume { padding:9px 3px 0; border-bottom:1px solid #b6b39b30; }
 .music-credit { display:block; margin:0 0 6px; color:#cfccbd; font-size:11px; line-height:1.3; }

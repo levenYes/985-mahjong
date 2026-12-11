@@ -314,7 +314,6 @@ Page({
   onLoad(query) {
     this.emoteAfter = 0
     this.emoteSendCount = 0
-    this.showUnseenCopies = readSetting('mahjong-show-unseen-copies', false) === true
     this.id = query.id
     this.watchMode=query.watch==='1'
     this.watchGeneration=0
@@ -333,6 +332,8 @@ Page({
       sound:readSetting('practice-sound',true),
       vibration:readSetting('mahjong-turn-vibration',true),
       showNoPonButton:readSetting('mahjong-show-no-pon',true)!==false,
+      showAutoDiscardButton:readSetting('mahjong-show-auto-discard',true)!==false,
+      showUnseenCopies:readSetting('mahjong-show-unseen-copies',false)===true,
       musicVolume:readSetting('practice-music-volume',30),
       effectsVolume:readSetting('practice-effects-volume',100),
     })
@@ -1160,6 +1161,13 @@ Page({
       if (this.g===g && this.data.autoPassing) this.setData({autoPassing:false})
     },180)
   },
+  toggleAutoDiscardButton() {
+    const showAutoDiscardButton=!this.data.showAutoDiscardButton
+    this.cancelAutoDiscard()
+    this.setData({showAutoDiscardButton,autoDiscardOn:false,autoDiscardAvailable:false})
+    if (showAutoDiscardButton && this.g && !this.data.waiting && this.g.phase!=='ended') this.render()
+    try { wx.setStorageSync('mahjong-show-auto-discard',showAutoDiscardButton) } catch (_) {}
+  },
   toggleAutoDiscard() {
     if (!this.active || this.watchMode || this.replayRound || !this.data.autoDiscardAvailable) return
     this.cancelAutoDiscard()
@@ -1170,7 +1178,7 @@ Page({
   },
   syncAutoDiscard(ready) {
     const g = this.g
-    const playing = !this.watchMode && !this.replayRound && !g.players[0].riichi &&
+    const playing = this.data.showAutoDiscardButton && !this.watchMode && !this.replayRound && !g.players[0].riichi &&
       ['turn','response','rob'].includes(g.phase)
     const ownTurn = g.phase === 'turn' && g.actor === 0
     const afterCall = ownTurn && (!g.drawn || (g.event.seat === 0 && g.event.voice === 'kong'))
@@ -1404,8 +1412,7 @@ Page({
       }).join(''),
       wind: winds[(4 - g.dealer) % 4],
       event: g.event,
-      remainingByTile: this.showUnseenCopies && !this.watchMode && !this.replayRound && phase !== 'ended'
-        ? unseenCopies(g) : null,
+      remainingByTile: this.remainingCounts(this.data.showUnseenCopies),
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
           waitBadge: waits[i] ? (waits[i].total ? 'live' : 'empty') : '',
@@ -1777,9 +1784,16 @@ Page({
     this.cancelSwipe()
     if (!this.g || this.watchMode || this.replayRound || this.g.phase === 'ended' ||
         this.data.motionStage || this.data.exchangeFaces || (this.data.sheet && this.data.sheet !== 'waits')) return
-    this.showUnseenCopies = !this.showUnseenCopies
-    this.setData({remainingByTile: this.showUnseenCopies ? unseenCopies(this.g) : null})
-    try { wx.setStorageSync('mahjong-show-unseen-copies', this.showUnseenCopies) } catch (_) {}
+    this.toggleRemainingSetting()
+  },
+  remainingCounts(show) {
+    if (!show || !this.g || this.watchMode || this.replayRound || this.g.phase==='ended') return null
+    return unseenCopies(this.g)
+  },
+  toggleRemainingSetting() {
+    const showUnseenCopies=!this.data.showUnseenCopies
+    this.setData({showUnseenCopies,remainingByTile:this.remainingCounts(showUnseenCopies)})
+    try { wx.setStorageSync('mahjong-show-unseen-copies',showUnseenCopies) } catch (_) {}
   },
   pick(e,swiped=false) {
     if (!swiped && this.swipeTap?.index===Number(e.currentTarget.dataset.index) && Date.now()<this.swipeTap.until) return

@@ -57,6 +57,60 @@ test('默听摸打只作用于自己的下一次普通摸牌，保留选择和�
   t.mock.timers.tick(3000);assert.equal(calls.length,1)
 })
 
+test('设置可隐藏自动摸打并取消待出牌，剩余牌数与长按同步且重进桌保留', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), client=h.device()
+  await client.boot()
+  const {room}=await client.page.call('mjsolo')
+  t.mock.timers.enable({apis:['setTimeout']})
+  const storage=new Map([['mahjong-show-unseen-copies',true]])
+  const wx={getStorageSync:key=>storage.get(key) ?? '',setStorageSync:(key,value)=>storage.set(key,value)}
+  const ready=tiles.parseCompactTiles('1122m 3344p 5566s E')
+  const sent=[]
+  function enter() {
+    const ui=mounted('table',{},wx), p=ui.page
+    p.onLoad({id:room.id})
+    p.active=true
+    p.schedule=()=>{}
+    p.send=action=>sent.push(action)
+    p.g=structuredClone(room.game)
+    Object.assign(p.g,{phase:'turn',actor:1,drawn:null,options:[],event:{},eventNumber:1})
+    p.g.players[0].hand=ready.slice()
+    p.render()
+    return ui
+  }
+  const ui=enter(), p=ui.page
+  assert.ok(p.data.remainingByTile)
+  await ui.use('toggleAutoDiscard')
+  p.g=structuredClone(p.g)
+  Object.assign(p.g,{actor:0,drawn:'2m',eventNumber:2})
+  p.g.players[0].hand.push('2m')
+  p.render()
+  assert.ok(p.autoDiscardTimer)
+  await ui.use('toggleMenu')
+  await ui.use('openSettings')
+  await ui.use('toggleAutoDiscardButton')
+  await ui.use('toggleRemainingSetting')
+  await ui.use('toggleMenu')
+  assert.equal(p.data.autoDiscardOn,false)
+  assert.ok(!ui.find(ui.draw(),'bindtap','toggleAutoDiscard'))
+  assert.equal(p.data.remainingByTile,null)
+  t.mock.timers.tick(3000)
+  assert.deepEqual(sent,[])
+  const next=enter()
+  assert.ok(!next.find(next.draw(),'bindtap','toggleAutoDiscard'))
+  assert.equal(next.page.data.remainingByTile,null)
+  await next.use('toggleUnseenCopies',{event:'bindlongpress'})
+  assert.ok(next.page.data.remainingByTile)
+  await next.use('toggleMenu')
+  await next.use('openSettings')
+  assert.equal(next.page.data.showUnseenCopies,true)
+  await next.use('toggleAutoDiscardButton')
+  await next.use('toggleMenu')
+  assert.ok(next.find(next.draw(),'bindtap','toggleAutoDiscard'))
+  assert.equal(next.page.data.autoDiscardOn,false)
+  assert.ok(enter().page.data.remainingByTile)
+})
+
 test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留胡杠和手动出牌', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), client=h.device()
   await client.boot()

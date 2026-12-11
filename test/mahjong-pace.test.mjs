@@ -32,7 +32,7 @@ require('../miniprogram/mahjong/pages/table/table')
 delete globalThis.Page
 test('上滑松手只出一张，拉回、触摸取消、跨版本和长按均不能误出，过胡仍需确认',()=>{
   const sent=[],p={...page,g:{actor:0,phase:'turn',round:1,eventNumber:2,drawn:'1m',players:[{hand:['1m']}],options:[]},
-    version:4,active:true,showUnseenCopies:true,data:{hand:[{}]},setData(x){Object.assign(this.data,x)},render(){},send(a,b){sent.push([a,b])}}
+    version:4,active:true,data:{showUnseenCopies:true,hand:[{}]},setData(x){Object.assign(this.data,x)},render(){},send(a,b){sent.push([a,b])}}
   function event(y,end=false) {
     const touch={identifier:1,clientX:40,clientY:y}
     return {currentTarget:{dataset:{index:0}},touches:end?[]:[touch],changedTouches:[touch]}

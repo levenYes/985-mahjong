@@ -5,6 +5,20 @@ const week = 168*hour
 const duration = 54*hour
 const firstFriday = Date.UTC(1970,0,2,10) // 周五 18:00 北京时间
 const weekendTotal = 48
+const timedFrom = Date.UTC(2026,11,18,10) // 北京时间 12 月 18 日 18:00
+const deductions = [0,0,1,2,4]
+
+export function resetWeekendTimer(event) {
+  if (!event || event.startsAt<timedFrom) return
+  event.timeouts=0
+  event.penalty=0
+  delete event.net
+}
+
+export function recordWeekendTimeout(event) {
+  event.penalty+=deductions[event.timeouts] ?? 6
+  event.timeouts++
+}
 
 function period(now) {
   const startsAt = now - (now-firstFriday)%week
@@ -32,16 +46,20 @@ export function weekendContest({db,one,all,run,fail}) {
     score INTEGER NOT NULL DEFAULT 0, finish_order INTEGER, PRIMARY KEY(event,person));
     CREATE INDEX IF NOT EXISTS mahjong_weekend_active ON mahjong_weekend_entries(event) WHERE room IS NOT NULL`)
 
+  if (!all('PRAGMA table_info(mahjong_weekend_entries)').some(column=>column.name==='penalty')) {
+    db.exec('ALTER TABLE mahjong_weekend_entries ADD COLUMN penalty INTEGER NOT NULL DEFAULT 0')
+  }
+
   function standings(me,now) {
     const {startsAt,endsAt,open} = period(now)
-    const entries = all(`SELECT name,score,played,target,person=? AS mine FROM mahjong_weekend_entries
+    const entries = all(`SELECT name,score,penalty,played,target,person=? AS mine FROM mahjong_weekend_entries
       WHERE event=? ORDER BY (played=48 OR ?) DESC,score DESC,finish_order IS NULL,finish_order,rowid`,me.id,startsAt,Number(open))
     const self = entries.find(e=>e.mine)
-    const rows = entries.map(({name,score,played,mine},i)=>{
+    const rows = entries.map(({name,score,penalty,played,mine},i)=>{
       const ranked = open || played===weekendTotal
-      return {position:i,name,score,played,mine:!!mine,rank:ranked ? i+1 : null,champion:!open && ranked && i===0}
+      return {position:i,name,score,penalty,played,mine:!!mine,rank:ranked ? i+1 : null,champion:!open && ranked && i===0}
     })
-    return {startsAt,endsAt,open,rows,played:self?.played || 0,target:self?.target || 0}
+    return {startsAt,endsAt,open,timed:startsAt>=timedFrom,rows,played:self?.played || 0,target:self?.target || 0}
   }
 
   // The entry, room and score are written in the room service's single transaction.
@@ -83,12 +101,14 @@ export function weekendContest({db,one,all,run,fail}) {
     const g=room.game
     const played=room.weekend.offset+g.round
     if (now>=room.weekend.endsAt) fail('本期周末赛已结束',409)
-    const delta=g.players[0].score-g.openingScores[0]
+    const penalty=room.weekend.penalty ?? 0
+    const delta=g.players[0].score-g.openingScores[0]-penalty
+    if (room.weekend.timeouts!=null) room.weekend.net=delta
     // Transactions serialize finishes even when both requests share a millisecond.
     const finishOrder=played===weekendTotal ? one(`SELECT COUNT(*)+1 AS place FROM mahjong_weekend_entries
       WHERE event=? AND played=48`,room.weekend.startsAt).place : null
-    const result=run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,finish_order=?
-      WHERE room=? AND played=? AND played<target`,played,delta,finishOrder,id,played-1)
+    const result=run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,penalty=penalty+?,finish_order=?
+      WHERE room=? AND played=? AND played<target`,played,delta,penalty,finishOrder,id,played-1)
     if (!result.changes) fail('本局已结算',409)
   }
 

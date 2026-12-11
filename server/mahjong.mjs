@@ -1,5 +1,5 @@
 import {initializeArchives, replayRows} from './replay-storage.mjs'
-import {weekendContest} from './mahjong-weekend.mjs'
+import {weekendContest,resetWeekendTimer,recordWeekendTimeout} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
@@ -60,6 +60,10 @@ function moveDelay(room) {
   }
   return botDelay
 }
+// The first discard waits for the exchange animation; later turns start at the last game step.
+function turnDeadline(room) {
+  return room.due+10000-(room.eventNumber===1 ? 0 : botDelay)
+}
 function step(room, now, apply, seat, index) {
   const g = room.game, hands = g.players.map(p => p.hand), event = g.event
   apply()
@@ -110,6 +114,7 @@ function startRound(room,offers,id,scope,now,deal) {
   delete room.drawVote
   room.game = offers.start(room,id,scope,now,deal)
   room.emotes = []
+  resetWeekendTimer(room.weekend)
   room.recordReplay = !room.weekend
   room.pickIndices = seats.map(()=>null)
   room.picks = seats.map(()=>null)
@@ -743,6 +748,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         if (!Number.isInteger(index) || index<0 || index>=p.hand.length || (p.riichi && index!==p.hand.length-1)) fail('请选择可打出的手牌')
         tile = p.hand[index]
       }
+      const lateTurn = !responding && r.weekend?.timeouts!=null && now>turnDeadline(r)
       try {
         // Older clients have no roll button. Their confirmed win requests an automatic fresh roll.
         if (game===standard && kind==='win' && body.manualKokushiRoll!==true) {
@@ -751,6 +757,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         if (responding) respondingSeat = self
         step(r,now,()=>action==='mjrespond' ? game.respond(g,kind,self,body.passWin === true) : game.takeTurn(g,{kind,tile}),self,index)
       } catch (error) { fail(error.message) }
+      if (lateTurn) recordWeekendTimeout(r.weekend)
       changed = true
     } else if (!creating && !['mjjoin','mjstate','mjcurrent'].includes(action)) fail('没有这个操作',404)
     if (action==='mjstate' && g && now>=r.due) {
@@ -788,9 +795,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       } : {}),
       selfReady:r.people[self].ready===true,allReady:allReady(r.people),
       seats:r.people.map((p,i)=>({avatar:p?.avatar || '',playerId:p?.id || '',speaker: seatSpeaker(p,i),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
-      // The first discard waits for the exchange animation; later discards start at the last game step.
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
-        ? Math.max(0,10000+r.due-(r.eventNumber===1 ? 0 : botDelay)-now) : null,
+        ? Math.max(0,turnDeadline(r)-now) : null,
       game:r.game ? board(r,self) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
   }
   return {expire,handle,transferSpeaker,nextDue,tick}

@@ -3283,6 +3283,18 @@ var week = 168 * hour;
 var duration = 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
 var weekendTotal = 48;
+var timedFrom = Date.UTC(2026, 11, 18, 10);
+var deductions = [0, 0, 1, 2, 4];
+function resetWeekendTimer(event) {
+  if (!event || event.startsAt < timedFrom) return;
+  event.timeouts = 0;
+  event.penalty = 0;
+  delete event.net;
+}
+function recordWeekendTimeout(event) {
+  event.penalty += deductions[event.timeouts] ?? 6;
+  event.timeouts++;
+}
 function period(now) {
   const startsAt = now - (now - firstFriday) % week;
   const endsAt = startsAt + duration;
@@ -3306,16 +3318,19 @@ function weekendContest({ db, one, all, run, fail }) {
     room TEXT UNIQUE, target INTEGER NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0,
     score INTEGER NOT NULL DEFAULT 0, finish_order INTEGER, PRIMARY KEY(event,person));
     CREATE INDEX IF NOT EXISTS mahjong_weekend_active ON mahjong_weekend_entries(event) WHERE room IS NOT NULL`);
+  if (!all("PRAGMA table_info(mahjong_weekend_entries)").some((column) => column.name === "penalty")) {
+    db.exec("ALTER TABLE mahjong_weekend_entries ADD COLUMN penalty INTEGER NOT NULL DEFAULT 0");
+  }
   function standings(me, now) {
     const { startsAt, endsAt, open } = period(now);
-    const entries = all(`SELECT name,score,played,target,person=? AS mine FROM mahjong_weekend_entries
+    const entries = all(`SELECT name,score,penalty,played,target,person=? AS mine FROM mahjong_weekend_entries
       WHERE event=? ORDER BY (played=48 OR ?) DESC,score DESC,finish_order IS NULL,finish_order,rowid`, me.id, startsAt, Number(open));
     const self = entries.find((e) => e.mine);
-    const rows = entries.map(({ name, score, played, mine }, i) => {
+    const rows = entries.map(({ name, score, penalty, played, mine }, i) => {
       const ranked = open || played === weekendTotal;
-      return { position: i, name, score, played, mine: !!mine, rank: ranked ? i + 1 : null, champion: !open && ranked && i === 0 };
+      return { position: i, name, score, penalty, played, mine: !!mine, rank: ranked ? i + 1 : null, champion: !open && ranked && i === 0 };
     });
-    return { startsAt, endsAt, open, rows, played: self?.played || 0, target: self?.target || 0 };
+    return { startsAt, endsAt, open, timed: startsAt >= timedFrom, rows, played: self?.played || 0, target: self?.target || 0 };
   }
   function enter(me, body, now, create) {
     const { startsAt, endsAt, open } = period(now);
@@ -3358,11 +3373,13 @@ function weekendContest({ db, one, all, run, fail }) {
     const g = room.game;
     const played = room.weekend.offset + g.round;
     if (now >= room.weekend.endsAt) fail("\u672C\u671F\u5468\u672B\u8D5B\u5DF2\u7ED3\u675F", 409);
-    const delta = g.players[0].score - g.openingScores[0];
+    const penalty = room.weekend.penalty ?? 0;
+    const delta = g.players[0].score - g.openingScores[0] - penalty;
+    if (room.weekend.timeouts != null) room.weekend.net = delta;
     const finishOrder = played === weekendTotal ? one(`SELECT COUNT(*)+1 AS place FROM mahjong_weekend_entries
       WHERE event=? AND played=48`, room.weekend.startsAt).place : null;
-    const result = run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,finish_order=?
-      WHERE room=? AND played=? AND played<target`, played, delta, finishOrder, id, played - 1);
+    const result = run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,penalty=penalty+?,finish_order=?
+      WHERE room=? AND played=? AND played<target`, played, delta, penalty, finishOrder, id, played - 1);
     if (!result.changes) fail("\u672C\u5C40\u5DF2\u7ED3\u7B97", 409);
   }
   function expire(now) {
@@ -3763,6 +3780,9 @@ function moveDelay(room) {
   }
   return botDelay;
 }
+function turnDeadline(room) {
+  return room.due + 1e4 - (room.eventNumber === 1 ? 0 : botDelay);
+}
 function step(room, now, apply, seat, index) {
   const g = room.game, hands = g.players.map((p) => p.hand), event = g.event;
   apply();
@@ -3820,6 +3840,7 @@ function startRound(room, offers, id, scope, now, deal) {
   delete room.drawVote;
   room.game = offers.start(room, id, scope, now, deal);
   room.emotes = [];
+  resetWeekendTimer(room.weekend);
   room.recordReplay = !room.weekend;
   room.pickIndices = seats.map(() => null);
   room.picks = seats.map(() => null);
@@ -4497,6 +4518,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         if (!Number.isInteger(index) || index < 0 || index >= p.hand.length || p.riichi && index !== p.hand.length - 1) fail("\u8BF7\u9009\u62E9\u53EF\u6253\u51FA\u7684\u624B\u724C");
         tile = p.hand[index];
       }
+      const lateTurn = !responding && r.weekend?.timeouts != null && now > turnDeadline(r);
       try {
         if (game2 === standard && kind === "win" && body.manualKokushiRoll !== true) {
           g.autoRollSeats = [...g.autoRollSeats || [], self];
@@ -4506,6 +4528,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       } catch (error) {
         fail(error.message);
       }
+      if (lateTurn) recordWeekendTimeout(r.weekend);
       changed = true;
     } else if (!creating && !["mjjoin", "mjstate", "mjcurrent"].includes(action)) fail("\u6CA1\u6709\u8FD9\u4E2A\u64CD\u4F5C", 404);
     if (action === "mjstate" && g && now >= r.due) {
@@ -4557,8 +4580,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       selfReady: r.people[self].ready === true,
       allReady: allReady(r.people),
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", speaker: seatSpeaker(p, i), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
-      // The first discard waits for the exchange animation; later discards start at the last game step.
-      turnRemainingMs: r.game?.phase === "turn" && Number.isFinite(r.due) ? Math.max(0, 1e4 + r.due - (r.eventNumber === 1 ? 0 : botDelay) - now) : null,
+      turnRemainingMs: r.game?.phase === "turn" && Number.isFinite(r.due) ? Math.max(0, turnDeadline(r) - now) : null,
       game: r.game ? board(r, self) : null,
       exchangeAge: r.exchangedAt === null || !r.game ? null : now - r.exchangedAt
     } };

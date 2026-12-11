@@ -1,4 +1,4 @@
-<view class="pg weekend">
+<view class="pg weekend {{board.timed?'timed':''}}">
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
     <view class="pg-bar">
@@ -11,6 +11,7 @@
         <text class="schedule" wx:if="{{board}}">{{schedule}}</text>
         <text class="pg-lead">一人对战三个机器人，48 副牌相同，顺序随机。每局独立定庄，庄买 20 码。</text>
         <text class="pg-lead">打满 48 局，净分最高者赢得大奖。同分时先完赛者胜。</text>
+        <text class="pg-lead timing" wx:if="{{board.timed}}">出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。技术扣分计入净分。</text>
         <view class="personal" wx:if="{{mine}}">
           <text>我 · {{mine.played}}/48 局</text>
           <text>{{mine.score>0?'+':''}}{{mine.score}} 分</text>
@@ -31,12 +32,13 @@
           <text class="pg-list-title">{{board.open?'实时排行榜':'上期成绩'}}</text>
           <text class="pg-note">{{period}}</text>
         </view>
-        <view class="line labels"><text>排名</text><text>昵称</text><text>已打局数</text><text>净分</text></view>
+        <view class="line labels"><text>排名</text><text>昵称</text><text>局数</text><text wx:if="{{board.timed}}">技术分</text><text>净分</text></view>
         <scroll-view wx:if="{{hasEntries}}" scroll-y class="standings">
           <view wx:for="{{board.rows}}" wx:key="position" class="line {{item.mine?'mine':''}} {{item.champion?'winner':''}}">
             <text>{{item.champion?'冠军':item.rank || '—'}}</text>
             <text class="name">{{item.name}}</text>
             <text>{{item.played}}/48</text>
+            <text wx:if="{{board.timed}}">{{-item.penalty}}</text>
             <text class="score {{item.score>0?'gain':''}}">{{item.score>0?'+':''}}{{item.score}}</text>
           </view>
         </scroll-view>

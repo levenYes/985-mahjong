@@ -6,15 +6,16 @@ import game from '../miniprogram/mahjong/engine/table.js'
 
 const hour = 3600000
 const friday = Date.UTC(2026,0,2,10)
-async function event(t) {
+async function event(t,startsAt=friday) {
   let file
   const h = await localTable(t, path => { file=path })
   const db = new DatabaseSync(file)
   t.after(()=>db.close())
+  h.advance(startsAt-friday)
   const players = [h.device(),h.device()]
   await Promise.all(players.map(d=>d.boot()))
   const [call,other] = players.map(d=>(action,body)=>d.page.call(action,body))
-  const start = (roundLimit=8,played=0) => call('mjweekendstart',{startsAt:friday,roundLimit,played})
+  const start = (roundLimit=8,played=0) => call('mjweekendstart',{startsAt,roundLimit,played})
   return {h,db,call,other,start}
 }
 
@@ -87,12 +88,17 @@ test('周末赛通过真实行牌结算，下一局固定庄码，退桌和重�
   assert.equal((await call('mjweekend')).rows[0].played,1)
 })
 
-async function play(h,call,room) {
+async function exchange(call,room) {
   const {id}=room, hand=room.game.players[0].hand
   const indices=[]
   for(const tile of game.suggestExchange(hand))
     indices.push(hand.findIndex((v,i)=>v===tile && !indices.includes(i)))
-  room=(await call('mjexchange',{id,round:room.game.round,indices})).room
+  return (await call('mjexchange',{id,round:room.game.round,indices})).room
+}
+
+async function play(h,call,room) {
+  const {id}=room
+  room=await exchange(call,room)
   for(let i=0;i<450 && room.game.phase!=='ended';i++){
     h.advance(5000)
     const g=room.game, version=room.version
@@ -134,3 +140,64 @@ test('相同牌跨场次保持起手、庄位与骰子，同分由先完赛者�
   h.advance(54*hour)
   assert.deepEqual((await other('mjweekend')).rows.map(r=>[r.mine,r.champion,r.rank]),[[true,true,1],[false,false,2]])
 })
+
+for (const day of [11,18]) {
+  test(`12 月 ${day} 日周末赛按开赛日启用出牌超时扣分，重连保留、逐局重置`,async t=>{
+    const startsAt=Date.UTC(2026,11,day,10)
+    const timed=day===18
+    const {h,db,call,other,start}=await event(t,startsAt)
+    h.advance(24*hour)
+    const deal={ticket:'test',secret:'0'.repeat(64)}
+    db.prepare('INSERT INTO mahjong_weekend_deals VALUES(?,?)').run(startsAt,JSON.stringify(Array(48).fill(deal)))
+    assert.equal((await call('mjweekend')).timed,timed)
+    let {room}=await start()
+    const {id}=room
+    h.advance(30000)
+    room=await exchange(call,room)
+    assert.equal(room.game.actor,0)
+    assert.ok(room.turnRemainingMs>10000)
+    const lateBy=[0,1,1,30000,1,1,1,1]
+    const penalties=[0,0,0,1,3,7,13,19]
+    let turns=0
+    for(let i=0;i<450 && room.game.phase!=='ended';i++){
+      const g=room.game, version=room.version
+      if(g.actor!==0) {
+        h.advance(1000)
+        room=(await call('mjstate',{id})).room
+      } else if(g.phase==='turn') {
+        // First move on the exact deadline, seven late moves, then normal speed.
+        h.advance(room.turnRemainingMs+(lateBy[turns] ?? 0))
+        const move={id,version,kind:'discard',index:g.players[0].hand.length-1}
+        if(turns===3) {
+          await assert.rejects(call('mjturn',{...move,index:-1}))
+          await h.restart()
+          assert.deepEqual((await start()).room.weekend,room.weekend)
+        }
+        room=(await call('mjturn',move)).room
+        if(turns===3) await assert.rejects(call('mjturn',move))
+        turns++
+      } else {
+        h.advance(15000)
+        room=(await call('mjrespond',{id,version,kind:'pass',passWin:true})).room
+      }
+      const count=Math.min(7,turns-1)
+      if(timed) {
+        assert.equal(room.weekend.timeouts,count)
+        assert.equal(room.weekend.penalty,penalties[count])
+      } else assert.equal(room.weekend.timeouts,undefined)
+    }
+    assert.equal(room.game.phase,'ended')
+    assert.ok(turns>=8)
+    const raw=room.game.players[0].score
+    const deduction=timed ? 19 : 0
+    await call('mjstate',{id})
+    const [row]=(await other('mjweekend')).rows
+    assert.deepEqual([row.played,row.score,row.penalty],[1,raw-deduction,deduction])
+    if(timed) assert.equal(room.weekend.net,raw-deduction)
+    const next=(await call('mjnext',{id,round:1})).room
+    assert.equal(next.game.openingScores[0],raw)
+    assert.equal(next.weekend.timeouts,timed ? 0 : undefined)
+    assert.equal(next.weekend.penalty,timed ? 0 : undefined)
+    assert.equal(next.weekend.net,undefined)
+  })
+}

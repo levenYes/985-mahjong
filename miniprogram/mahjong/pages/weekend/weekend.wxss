@@ -11,6 +11,10 @@
 .weekend .pg-list-title { font-size:clamp(19px,5.7vh,30px); }
 .standings { height:47vh; max-height:360px; margin-bottom:1.5vh; }
 .line { display:grid; grid-template-columns:15% 39% 24% 22%; align-items:center; min-height:clamp(32px,10vh,48px); font-size:clamp(13px,3.8vh,17px); text-align:center; border-bottom:1px solid #dfdfcf; font-variant-numeric:tabular-nums; }
+.timed .line { grid-template-columns:14% 30% 18% 19% 19%; }
+.timed .pg-lead { margin-top:1.5vh; line-height:1.4; }
+.timed .timing { color:#ffdf9e; }
+.timed .personal,.timed .buttons { margin-top:2vh; }
 .line text:nth-child(2) { text-align:left; padding-left:6px; }
 .line text:last-child { text-align:right; padding-right:6px; }
 .labels { color:#647468; font-size:12px; min-height:26px; border-color:#c1cbb9; }

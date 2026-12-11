@@ -1706,6 +1706,7 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   background:#123e37;border:1px solid #c2a771;color:#f8f1dc;border-radius:14px;
   font-size:clamp(14px,4vh,19px);line-height:1.55;
 }
+.why-card .sheet-head view {color:#ffdf9e;font-size:14px;padding:7px 9px}
 .why-title {margin:3vh 0}
 .why-tile {width:10vh;height:14vh;flex:none}
 .why-hint {margin-top:2vh;color:#d1e7dc}

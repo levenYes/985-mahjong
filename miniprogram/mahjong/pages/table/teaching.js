@@ -10,7 +10,7 @@ function missingQualification(g,hand,tile,method) {
   if (score.legal || score.shape==='none') return null
   const bonuses=score.bonuses.map(b=>b.label+' '+b.fan+' 番').join('、')
   return {
-    tile,method,title:method+' · '+tileLabel(tile),
+    tile,method,title:(method==='自摸'?'自己摸到':'他家打出')+tileLabel(tile),
     detail:bonuses ? '这手有'+bonuses+'。这些只能加番，还缺胡牌资格。' : '这手已经成形，但没有取得胡牌资格。',
     hint:score.doraCount===2 ? '当前有两张宝牌。保留完整牌形并凑到三张宝牌，也能取得资格。' :
       '可以做三色同顺、一条龙、对对胡等牌型，或在成牌时凑足三张宝牌。'

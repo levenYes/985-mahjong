@@ -170,7 +170,7 @@
       <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal}}">
         <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}">教学助手 {{coachEnabled?'开':'关'}}</button>
         <button wx:if="{{issueNow && !drawConsent.privateDraw.enabled}}" class="coach-switch why-link" bindtap="showWhy">为什么不能胡</button>
-        <view wx:if="{{coachTip && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
+        <view wx:if="{{coachTip && !flashTile && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
           <view class="coach-bar">
             <text>{{coachTip.title}}</text>
             <button bindtap="masterTip">已掌握</button><button bindtap="dismissTip" aria-label="关闭提示">×</button>

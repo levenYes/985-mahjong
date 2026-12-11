@@ -86,3 +86,14 @@ test('同桌多位历史冠军一次颁完，跨周累计；未完赛不发星',
   assert.ok(!later.ceremony)
   assert.deepEqual(later.game.players.map(p=>p.stars||0),[0,1,0,4])
 })
+
+test('64 局专场不会给只完成 48 局的最高分玩家发星',async t=>{
+  const {h,call,start,entry}=await setup(t)
+  const {seats,id}=await start(4)
+  await call(0,'mjdissolve',{id})
+  entry(friday+168*hour,seats[0].playerId,48,999,null)
+  entry(friday+168*hour,seats[1].playerId,64,30,1)
+  h.advance((168+54)*hour)
+  const result=await start(4)
+  assert.deepEqual(result.ceremony.awards,[{seat:1,played:64,score:30,stars:1,added:1}])
+})

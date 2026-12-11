@@ -3340,6 +3340,42 @@ function weekendContest({ db, one, all, run, fail }) {
   if (!all("PRAGMA table_info(mahjong_weekend_entries)").some((column) => column.name === "penalty")) {
     db.exec("ALTER TABLE mahjong_weekend_entries ADD COLUMN penalty INTEGER NOT NULL DEFAULT 0");
   }
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_weekend_stars(
+    event INTEGER PRIMARY KEY, person TEXT, played INTEGER, score INTEGER, presented INTEGER);
+    CREATE INDEX IF NOT EXISTS mahjong_stars_person ON mahjong_weekend_stars(person,presented)`);
+  function startStars(room, now) {
+    delete room.ceremony;
+    const full = room.people.every(Boolean);
+    if (full) {
+      const closed = all(`SELECT DISTINCT event FROM mahjong_weekend_entries
+        WHERE event<=? AND event NOT IN (SELECT event FROM mahjong_weekend_stars)`, now - duration);
+      for (const { event } of closed) {
+        const winner = one(`SELECT person,played,score FROM mahjong_weekend_entries
+          WHERE event=? AND played=? ORDER BY score DESC,finish_order IS NULL,finish_order,rowid LIMIT 1`, event, roundsFor(event));
+        run(
+          "INSERT INTO mahjong_weekend_stars(event,person,played,score) VALUES(?,?,?,?)",
+          event,
+          winner?.person ?? null,
+          winner?.played ?? null,
+          winner?.score ?? null
+        );
+      }
+    }
+    const awards = [];
+    room.people.forEach((person, seat) => {
+      if (!person) return;
+      const wins = all(`SELECT played,score,presented FROM mahjong_weekend_stars
+        WHERE person=? ORDER BY event DESC`, person.id);
+      const pending = wins.filter((w) => w.presented === null);
+      person.stars = wins.length - pending.length;
+      if (!full || !pending.length) return;
+      const { played, score } = pending[0];
+      person.stars = wins.length;
+      awards.push({ seat, played, score, stars: wins.length, added: pending.length });
+      run("UPDATE mahjong_weekend_stars SET presented=? WHERE person=? AND presented IS NULL", now, person.id);
+    });
+    if (awards.length) room.ceremony = { at: now, awards };
+  }
   function standings(me, now) {
     const { startsAt, endsAt, open } = period(now);
     const total = roundsFor(startsAt);
@@ -3445,7 +3481,7 @@ function weekendContest({ db, one, all, run, fail }) {
       (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`, now - duration);
     run("UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL", now - duration);
   }
-  return { standings, enter, deal, settle, expire };
+  return { standings, enter, deal, settle, expire, startStars };
 }
 
 // server/mahjong-watch.mjs
@@ -3892,19 +3928,13 @@ function nextReadySeats(room) {
 function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length;
 }
-function startRound(room, offers, id, scope, now, deal) {
-  delete room.privateDraw;
-  delete room.drawVote;
-  room.game = offers.start(room, id, scope, now, deal);
-  room.emotes = [];
-  resetWeekendTimer(room.weekend);
-  room.recordReplay = !room.weekend;
-  room.pickIndices = seats.map(() => null);
-  room.picks = seats.map(() => null);
-  room.marks = seats.map(() => []);
-  room.voiceEvents = [];
-  room.eventNumber = 0;
-  room.exchangedAt = null;
+function ceremonyView(room, self, now) {
+  if (!room.ceremony || room.game?.phase !== "exchange") return;
+  const { at, awards } = room.ceremony;
+  const age = Math.max(0, now - at);
+  const duration2 = 3600;
+  if (age >= duration2 * awards.length) return;
+  return { age, duration: duration2, awards: awards.map((a) => ({ ...a, seat: (a.seat + 4 - self) % 4 })) };
 }
 var seatName = (room, i) => room.people[i]?.name || "\u673A\u5668\u4EBA" + (i + 1);
 function canRequestDraw(g) {
@@ -3982,6 +4012,7 @@ function board(room, self, recording = false) {
       const p = g.players[i];
       return {
         avatar: room.people[i]?.avatar || "",
+        ...room.people[i]?.stars ? { stars: room.people[i].stars } : {},
         ...progress ? { progress: progress[i] } : {},
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
@@ -4119,6 +4150,21 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   const responses = responseHistory(db, sichuan);
   const weekend = weekendContest({ db, one, all, run, fail });
   const watch = mahjongWatch({ db, one, all, run, fail, board, matchFinished });
+  function startRound(room, offers2, id, scope, now, deal) {
+    delete room.privateDraw;
+    delete room.drawVote;
+    room.game = offers2.start(room, id, scope, now, deal);
+    weekend.startStars(room, now);
+    room.emotes = [];
+    resetWeekendTimer(room.weekend);
+    room.recordReplay = !room.weekend;
+    room.pickIndices = seats.map(() => null);
+    room.picks = seats.map(() => null);
+    room.marks = seats.map(() => []);
+    room.voiceEvents = [];
+    room.eventNumber = 0;
+    room.exchangedAt = null;
+  }
   function memberWithSpeaker(me) {
     const preference = one("SELECT speaker FROM mahjong_speaker_preferences WHERE person=?", me.id);
     const avatar = one("SELECT avatar FROM player_profiles WHERE person=?", me.id)?.avatar || "";
@@ -4396,6 +4442,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       );
       return { sent: true, cooldownMs: emoteCooldownMs };
     }
+    if (["mjexchange", "mjprivatedraw", "mjdrawrequest", "mjdrawvote"].includes(action) && ceremonyView(r, self, now))
+      fail("\u6B63\u5728\u9881\u5956\uFF0C\u8BF7\u7A0D\u540E\u6362\u724C", 409);
     const before = { phase: g?.phase, pending: g?.pending, round: g?.round, turn: g?.turn, discards: g?.discards };
     let respondingSeat;
     if (action === "mjprivatedraw") {
@@ -4638,6 +4686,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       allReady: allReady(r.people),
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", speaker: seatSpeaker(p, i), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
       turnRemainingMs: r.game?.phase === "turn" && Number.isFinite(r.due) ? Math.max(0, turnDeadline(r) - now) : null,
+      ceremony: ceremonyView(r, self, now),
       game: r.game ? board(r, self) : null,
       exchangeAge: r.exchangedAt === null || !r.game ? null : now - r.exchangedAt
     } };

@@ -29,7 +29,7 @@ function sync(page,room) {
     const result=(added>1?'最近 ':'')+played+' 局 · 净分 '+(score>0?'+':'')+score+' · '+title
     const medal={seat,name,result,hidden,landed:age>=2900,age}
     page.setData({medal,medalTarget:null},()=>{
-      if (!wx.createSelectorQuery || run!==page.medalRun) return
+      if (typeof wx==='undefined' || !wx.createSelectorQuery || run!==page.medalRun) return
       const q=wx.createSelectorQuery().in(page)
       q.select('.felt').boundingClientRect()
       q.select('.seat-'+seat+' .avatar').boundingClientRect()

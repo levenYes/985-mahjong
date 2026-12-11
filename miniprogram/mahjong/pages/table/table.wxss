@@ -277,8 +277,52 @@ button.display-setting { padding:6px 3px; }
 }
 .far-melds:not(.table-ended) .wall-row-2 { top: var(--meld-wall-top); }
 .far-melds:not(.table-ended) .wall-row-2 .wall-stack { height: var(--meld-wall-height); }
-.hub, .river { font-size: 1vh; }
-.hub { position: absolute; left:calc(50% + .9em); top:var(--dial-y,40.4%); transform:translate(-50%,-50%); width:26.5em; height:21.6em; filter: drop-shadow(0 3px 2px #033a36); }
+.hub, .deposit-tray, .river { font-size: 1vh; }
+.hub, .deposit-tray { position: absolute; left:calc(50% + .9em); top:var(--dial-y,40.4%); transform:translate(-50%,-50%); width:26.5em; height:21.6em; }
+.hub { filter: drop-shadow(0 3px 2px #033a36); }
+/* The slot points outward from its owner's edge of the compass. Travel is local
+   to that edge, so a declaration always starts on the correct side of the felt. */
+.deposit-tray { z-index:4; pointer-events:none; }
+.deposit-slot {
+  position:absolute; width:9.4em; height:1.5em;
+  transform:translate(-50%,-50%) rotate(var(--heading));
+}
+.deposit-seat-0 { left:50%; top:94%; --heading:0deg; --reach:36vh; }
+.deposit-seat-1 { left:95%; top:50%; --heading:-90deg; --reach:33vw; }
+.deposit-seat-2 { left:50%; top:6%; --heading:180deg; --reach:32vh; }
+.deposit-seat-3 { left:5%; top:50%; --heading:90deg; --reach:33vw; }
+.deposit-stick, .deposit-shadow { position:absolute; inset:0; border-radius:.65em; }
+.deposit-stick {
+  background:linear-gradient(#fffef2 8%,#fcf1d3 46%,#e1cba0 82%,#ad895c);
+  box-shadow:inset 0 0 0 1px rgba(107,77,40,.45);
+}
+.deposit-stick::after {
+  content:""; position:absolute; left:50%; top:50%; width:1em; height:1em;
+  transform:translate(-50%,-50%); border-radius:50%; background:#b12525;
+  box-shadow:inset 0 1px 1px #7e191a;
+}
+.deposit-shadow { background:rgba(24,20,13,.45); transform:translate(.24em,.45em); }
+.deposit-toss .deposit-stick { animation:deposit-flight 780ms linear both; }
+.deposit-toss .deposit-shadow { animation:deposit-cast 780ms linear both; }
+@keyframes deposit-flight {
+  0% { transform:translate(-5em,var(--reach)) rotate(-34deg) scale(1.12); opacity:0; }
+  9% { opacity:1; }
+  36% { transform:translate(-3em,calc(var(--reach) * .45)) rotate(-21deg) scale(1.32); }
+  65% { transform:translate(.6em,1.3em) rotate(6deg) scale(1); }
+  76% { transform:translate(.4em,-.7em) rotate(-4deg) scale(1.05); }
+  89% { transform:translate(.15em,.22em) rotate(1deg); }
+  100% { transform:none; }
+}
+@keyframes deposit-cast {
+  0% { transform:translate(-4em,var(--reach)) rotate(-34deg); opacity:0; }
+  36% { transform:translate(-.5em,calc(var(--reach) * .45 + 4em)) rotate(-21deg) scale(.9); opacity:.28; }
+  65% { transform:translate(.84em,1.75em) rotate(6deg); opacity:1; }
+  76% { transform:translate(.85em,.6em) rotate(-4deg); opacity:.65; }
+  100% { transform:translate(.24em,.45em); opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .deposit-toss .deposit-stick, .deposit-toss .deposit-shadow { animation:none; }
+}
 .hub-inner { position: absolute; inset: 32% 32% 35%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .turn-number { font: bold clamp(16px,5.6vh,36px)/1 Menlo,monospace; letter-spacing: -1.5px; color: #94e9e0; text-shadow: 0 0 4px #78d6c449; }
 .hub-foot { font-size: max(6px,1.6vh); color: #c3c7aa; line-height: 1; }

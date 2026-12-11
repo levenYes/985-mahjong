@@ -263,6 +263,7 @@ Page({
     musicVolume: 30,
     effectsVolume: 100,
     riichiNotice: '',
+    riichiThrows: {},
     meldNotice: null,
     emoteEffects: [],
     emoteCooldownSeconds: 0,
@@ -447,7 +448,7 @@ Page({
     this.needRiichiBaseline = true
     clearTimeout(this.bloodTimer)
     clearTimeout(this.riichiTimer)
-    this.setData({riichiNotice:'',bloodWin:''})
+    this.setData({riichiNotice:'',riichiThrows:{},bloodWin:''})
     clearTimeout(this.timer)
     this.stopVoice()
     if (this.replayRound) return this.pauseReplay()
@@ -824,7 +825,7 @@ Page({
       this.dismissTip()
       this.shownTips=new Set()
       this.lastIssue=this.issue=null
-      this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',why:null})
+      this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',riichiThrows:{},why:null})
     }
     if (g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
     if (previous && (previous.phase!==g.phase || previous.actor!==g.actor || previous.eventNumber!==g.eventNumber)) {
@@ -1028,19 +1029,21 @@ Page({
   announceRiichi(previous, g, spokenRiichi) {
     if (!previous || previous.round !== g.round || g.phase === 'ended') return
     const names = []
+    const riichiThrows = {...this.data.riichiThrows}
     let lastSeat
     g.players.forEach((player, seat) => {
       if (!player.riichi || previous.players[seat].riichi) return
       lastSeat = seat
+      riichiThrows[seat] = true
       names.push(g.names[seat])
       if (this.data.sound && !spokenRiichi?.has(seat)) this.play('riichi', seat)
     })
     if (!names.length) return
     const callers = [this.data.riichiNotice, ...names].filter(Boolean)
-    this.setData({riichiNotice:callers.join('、'), riichiSeat:lastSeat,
+    this.setData({riichiNotice:callers.join('、'), riichiSeat:lastSeat, riichiThrows,
       riichiPosition:callers.length === 1 ? seatPositions[lastSeat] : ''})
     clearTimeout(this.riichiTimer)
-    this.riichiTimer = setTimeout(() => this.setData({riichiNotice:''}), 2400)
+    this.riichiTimer = setTimeout(() => this.setData({riichiNotice:'',riichiThrows:{}}), 2400)
   },
   chooseSpeaker() {
     if (this.replayRound || this.sending) return

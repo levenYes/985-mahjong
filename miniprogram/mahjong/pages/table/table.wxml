@@ -362,7 +362,7 @@
         <text>{{winReveal.headline}} · {{winReveal.tileName}}</text>
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
-      <view wx:elif="{{!replayMode && !watchMode && !motionStage && !sheet && (syncError || selectedRiverTile)}}" class="rack-feedback {{canToggleNoPon?'above-controls':''}} {{hasChoices?'with-actions':''}}" aria-live="polite">{{syncError || riverMatchLabel}}</view>
+      <view wx:elif="{{!replayMode && !watchMode && !motionStage && !sheet && (syncError || selectedRiverTile)}}" class="rack-feedback {{canToggleNoPon || autoDiscardAvailable?'above-controls':''}} {{hasChoices?'with-actions':''}}" aria-live="polite">{{syncError || riverMatchLabel}}</view>
       <view wx:if="{{!sheet && !motionStage && !exchangeFaces && (canToggleNoPon || autoDiscardAvailable)}}" class="auto-controls">
         <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>

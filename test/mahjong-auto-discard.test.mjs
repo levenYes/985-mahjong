@@ -72,11 +72,12 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   p.refresh=()=>{}
   const hand=tiles.parseCompactTiles('1122m 3344p 5566s E')
   let version=2
-  function show({actor=1,choices=[],drawn=null,round=1,held=hand}={}){
+  function show({actor=1,choices=[],drawn=null,round=1,held=hand,melds=[]}={}){
     const g=structuredClone(room.game)
     Object.assign(g,{phase:choices.length?'response':'turn',actor,round,drawn,turn:actor,
       eventNumber:++version,options:choices.map(kind=>({kind})),event:{seat:1},
       pending:choices.length?{source:1,tile:'1m',sinceVersion:version}:null})
+    g.players[0].melds=melds
     g.players[0].hand=drawn?held.concat(drawn):held.slice()
     delete g.wallProof
     p.accept({...room,version,game:g})
@@ -94,6 +95,26 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   assert.deepEqual(calls,[['mjturn','discard']])
   show();pick(1);show({actor:0,held:hand.slice(3)})
   assert.equal(p.highlight,-1)
+  const noPon=()=>ui.find(ui.draw(),'bindtap','toggleNoPon')
+  const three=tiles.parseCompactTiles('1122m 33456p 789s E')
+  const four=tiles.parseCompactTiles('1122m 3344p 5789s E')
+  show({held:three});assert.ok(!noPon())
+  show({held:tiles.parseCompactTiles('1122m 334p 78s E'),melds:[{kind:'pon',tile:'5m'}]})
+  assert.ok(!noPon())
+  show({held:tiles.parseCompactTiles('11122m 3345p 789s E')});assert.ok(!noPon())
+  show({held:tiles.parseCompactTiles('111122m 334p 789s E')});assert.ok(noPon())
+  show({held:three,actor:0,drawn:'4p'});assert.ok(noPon())
+  await ui.use('toggleNoPon')
+  show({held:four,actor:0,choices:['pon','pass']})
+  assert.ok(p.data.autoPassing)
+  show({held:three,actor:0,choices:['pon','pass']})
+  assert.ok(!noPon())
+  assert.equal(p.data.noPon,false)
+  assert.equal(p.data.autoPassing,false)
+  p.toggleNoPon()
+  t.mock.timers.tick(800)
+  assert.equal(calls.length,1)
+  show({held:four});assert.ok(noPon());assert.equal(p.data.noPon,false)
   show();await ui.use('toggleNoPon')
   for(const choices of [['pon','openKan','pass'],['win','pon','pass'],['win','pass']]){
     show({actor:0,choices});t.mock.timers.tick(800)

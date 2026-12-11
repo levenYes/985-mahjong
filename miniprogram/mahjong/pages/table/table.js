@@ -15,6 +15,7 @@ const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
   tileFromIndex,
+  countsFromTiles,
   nextDora,
 } = require('../../engine/tiles')
 const labels = {
@@ -1319,7 +1320,8 @@ Page({
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const canToggleNoPon=!this.watchMode && !this.replayRound && !p.riichi &&
-      ['turn','response','rob'].includes(phase)
+      ['turn','response','rob'].includes(phase) &&
+      countsFromTiles(p.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
     const output = {
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,

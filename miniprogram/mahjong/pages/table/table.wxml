@@ -345,8 +345,12 @@
           <view class="emote-trail trail-far"><view></view></view>
           <view class="emote-trail trail-near"><view></view></view>
         </block>
-        <view class="emote-sprite">
-          <text class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
+        <view class="emote-sprite {{item.animated?'emote-animated':''}}">
+          <block wx:if="{{item.animated}}">
+            <image class="emote-animation" src="/assets/emotes/{{item.kind}}.gif" />
+            <image class="emote-still" src="/assets/emotes/{{item.kind}}.png" />
+          </block>
+          <text wx:else class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
           <text wx:if="{{item.kind==='bomb'}}" class="fuse-star">✦</text>
         </view>
         <view wx:if="{{item.kind==='speechless'}}" class="quiet-dots"><view></view><view></view><view></view></view>
@@ -553,7 +557,9 @@
       </scroll-view>
       <view wx:else class="emote-options {{emoteTarget===0?'emote-expressions':'emote-interactions'}}">
         <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote" aria-label="{{item.label}}">
-          <text class="emote-option-icon">{{item.icon}}</text><text>{{item.label}}</text>
+          <image wx:if="{{item.animated}}" class="emote-option-image" src="/assets/emotes/{{item.kind}}.png" />
+          <text wx:else class="emote-option-icon">{{item.icon}}</text>
+          <text>{{item.label}}</text>
         </button>
       </view>
       <button wx:if="{{emotePlayerId}}" class="player-mute" bindtap="togglePlayerMute">{{emoteMuted?'取消屏蔽此人的表情和快捷语音':'屏蔽此人的表情和快捷语音'}}</button>

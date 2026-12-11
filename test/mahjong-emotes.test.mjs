@@ -75,7 +75,7 @@ test('新增表情和互动分别按目标发送并计数', async t=>{
   await host.boot()
   const {room:{id}}=await host.page.call('mjsolo')
   const items=[
-    ...['ponder','startled','wish','confident','peek'].map(kind=>({kind,target:0})),
+    ...['ponder','startled','wish','confident','peek','incense','rose'].map(kind=>({kind,target:0})),
     ...['tea','high-five','clover','trophy'].map(kind=>({kind,target:1}))
   ]
   for(const {kind,target} of items) {

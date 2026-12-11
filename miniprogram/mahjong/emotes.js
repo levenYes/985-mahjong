@@ -9,6 +9,8 @@ const expressions = [
   {kind:'wish', label:'求好牌', icon:'🙏'},
   {kind:'confident', label:'拿捏了', icon:'😎'},
   {kind:'peek', label:'不敢看', icon:'🙈'},
+  {kind:'incense', label:'拜一拜', animated:true},
+  {kind:'rose', label:'叼花笑', animated:true},
 ]
 const interactions = [
   {kind:'flower', label:'送花', icon:'🌹'},

@@ -37,7 +37,9 @@ var require_emotes = __commonJS({
       { kind: "startled", label: "\u5413\u4E00\u8DF3", icon: "\u{1F631}" },
       { kind: "wish", label: "\u6C42\u597D\u724C", icon: "\u{1F64F}" },
       { kind: "confident", label: "\u62FF\u634F\u4E86", icon: "\u{1F60E}" },
-      { kind: "peek", label: "\u4E0D\u6562\u770B", icon: "\u{1F648}" }
+      { kind: "peek", label: "\u4E0D\u6562\u770B", icon: "\u{1F648}" },
+      { kind: "incense", label: "\u62DC\u4E00\u62DC", animated: true },
+      { kind: "rose", label: "\u53FC\u82B1\u7B11", animated: true }
     ];
     var interactions = [
       { kind: "flower", label: "\u9001\u82B1", icon: "\u{1F339}" },

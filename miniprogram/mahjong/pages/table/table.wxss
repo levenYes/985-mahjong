@@ -1334,8 +1334,7 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 .emote-sheet { width:min(340px,84vw); padding:13px 16px 16px; }
 .emote-sheet .sheet-head { margin-bottom:10px; font-size:16px; }
 .emote-options { display:grid; gap:8px; }
-.emote-expressions { grid-template-columns:repeat(5,minmax(0,1fr)); }
-.emote-interactions { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.emote-expressions,.emote-interactions { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .emote-options button {
   min-width:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
   gap:5px; margin:0; padding:8px 0; background:#e9ecdf; color:#224439;
@@ -1343,6 +1342,7 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 }
 .emote-options button::after { border:0; }
 .emote-option-icon { font-size:30px; }
+.emote-option-image { width:36px; height:36px; }
 .emote-effect {
   position:fixed; z-index:6; pointer-events:none; width:48px; height:48px; margin:-24px 0 0 -24px;
   --impact:180ms; --accent:#ffdb76; text-align:center;
@@ -1352,6 +1352,14 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 .fx-flower { --accent:#ff91ab; }
 .emote-sprite,.emote-ring { position:absolute; inset:0; }
 .emote-sprite { z-index:2; animation:emote-appear 1.55s both; }
+.emote-animated { inset:-10px; animation:emote-sticker 2.5s both; }
+.emote-animated image { width:100%; height:100%; filter:drop-shadow(0 2px 2px #0c222a88); }
+.emote-still { display:none; }
+@keyframes emote-sticker {
+  0% { transform:scale(.6); opacity:0; }
+  7%,91% { transform:scale(1); opacity:1; }
+  100% { transform:translateY(-5px) scale(.9); opacity:0; }
+}
 .emote-flight .emote-sprite { animation:emote-lob 1.55s both; }
 .emote-trail { position:absolute; inset:0; animation:emote-lob 1.55s both; }
 .trail-near { animation-delay:45ms; } .trail-far { animation-delay:90ms; }
@@ -1491,6 +1499,8 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 @keyframes bomb-smoke { 0% { transform:scale(.25); opacity:0; } 32% { opacity:.85; } 100% { transform:translate(var(--drift),-27px) scale(1.2); opacity:0; } }
 @media (prefers-reduced-motion:reduce) {
   .emote-effect .emote-sprite,.emote-effect .emote-glyph { animation:none; }
+  .emote-animation { display:none; }
+  .emote-still { display:block; }
   .fx-bomb .emote-sprite { display:none; }
   .anger-steam,.quiet-dots,.emote-trail,.emote-ring,.emote-spark,.bomb-flash,.bomb-caption,.bomb-smoke,.egg-splat,.fuse-star { display:none; }
 }

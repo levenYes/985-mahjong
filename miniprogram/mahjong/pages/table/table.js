@@ -558,7 +558,8 @@ Page({
         const option = (event.from===event.to ? expressions : interactions).find(o=>o.kind===event.kind)
         const from = rects[event.from], to = rects[event.to]
         if (!option || !from || !to || this.isMuted(event.sender)) continue
-        const duration=event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
+        const duration=option.animated ? emoteMotion.animatedDuration
+          : event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
         effects.push({...option,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
           particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to)})
       }

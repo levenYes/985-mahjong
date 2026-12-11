@@ -1060,7 +1060,10 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(a.page.data.emoteTab,'phrases')
   assert.ok(a.find(a.draw(),'data-kind','bad-swap'))
   await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
-  assert.equal(a.page.data.emoteOptions.length,10)
+  assert.equal(a.page.data.emoteOptions.length,12)
+  for (const kind of ['incense','rose']) {
+    assert.ok(a.find(a.draw(),'src','/assets/emotes/'+kind+'.png'))
+  }
   await a.use('sendEmote',{match:{'data-kind':'clap'}})
   await a.use('openEmotes',{match:{'data-seat':0}})
   assert.equal(a.page.data.emoteCooldownSeconds,4)
@@ -1133,6 +1136,17 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     await a.use('sendEmote',{match:{'data-kind':kind}})
     await b.page.refresh()
     assert.ok(b.find(b.draw(),'class',decoration))
+    assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
+  }
+  for (const kind of ['incense','rose']) {
+    await advanceCooldown()
+    await a.use('openEmotes',{match:{'data-seat':0}})
+    await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
+    await a.use('sendEmote',{match:{'data-kind':kind}})
+    await b.page.refresh()
+    const gif='/assets/emotes/'+kind+'.gif'
+    assert.ok(b.find(b.draw(),'src',gif))
+    assert.ok(existsSync(new URL('../miniprogram'+gif,import.meta.url)))
     assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
   }
   for (const kind of ['tea','high-five','clover','trophy']) {

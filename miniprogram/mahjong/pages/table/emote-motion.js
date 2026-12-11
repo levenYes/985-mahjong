@@ -40,4 +40,4 @@ function effectStyle(from, to) {
   return 'left:'+x+'px;top:'+y+'px;--emote-dx:'+dx+'px;--emote-dy:'+dy+
     'px;--mid-x:'+dx*.5+'px;--mid-y:'+midY+'px;--tilt:'+(dx>0 ? -32 : 32)+'deg'
 }
-module.exports = {particles, effectStyle, duration:1800, bombDuration:3000}
+module.exports = {particles, effectStyle, duration:1800, bombDuration:3000, animatedDuration:2600}

@@ -294,8 +294,8 @@ Page({
   onShareAppMessage() {
     if (!this.watchMode && !this.replayRound && this.data.watchTarget) return {
       title:'申请看'+this.data.watchOwner+'的985麻将牌桌',
-      path:'/pages/table/table?watchRoom='+encodeURIComponent(this.id)+'&watchTarget='+encodeURIComponent(this.data.watchTarget)}
-    return {title:'985麻将',path:'/pages/table/table'}
+      path:'/mahjong/pages/watch/watch?id='+encodeURIComponent(this.id)+'&target='+encodeURIComponent(this.data.watchTarget)}
+    return {title:'985麻将馆',path:'/mahjong/pages/lobby/lobby'}
   },
   async readWatch() {
     const generation=this.watchGeneration
@@ -347,7 +347,7 @@ Page({
     if (getCurrentPages().length > 1) {
       wx.navigateBack()
     } else {
-      wx.reLaunch({ url: '/pages/table/table' })
+      wx.reLaunch({ url: '/mahjong/pages/lobby/lobby' })
     }
   },
   onLoad(query) {

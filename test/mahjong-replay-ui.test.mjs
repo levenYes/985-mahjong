@@ -237,9 +237,14 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
   assert.notEqual(first.page.data.phase,'exchange')
 })
 
-test('从记分首页进入麻将，大厅、开房设置和牌桌始终使用横屏',()=>{
-  const home=readFileSync(new URL('pages/table/table.wxml',mini),'utf8')
-  assert.match(home,/url="\/mahjong\/pages\/lobby\/lobby"/)
+test('默认直达横屏麻将馆，线下记分入口在有无牌局时都能使用',()=>{
+  const app=JSON.parse(readFileSync(new URL('app.json',mini),'utf8'))
+  assert.equal(app.entryPagePath,'mahjong/pages/lobby/lobby')
+  const lobby=mounted('lobby',{}, {})
+  for (const room of [null,{number:'18'}]) {
+    lobby.page.setData({room,loaded:true})
+    assert.ok(lobby.find(lobby.draw(),'url','/pages/table/table'))
+  }
   for(const page of ['lobby','setup','table']){
     const config=JSON.parse(readFileSync(new URL('mahjong/pages/'+page+'/'+page+'.json',mini),'utf8'))
     assert.equal(config.pageOrientation,'landscape',page)
@@ -934,7 +939,7 @@ test('横屏观战申请、本人同意、观看、收回和邀请卡使用真�
   await player.page.refresh()
   assert.equal(player.page.data.watchPending.length,1)
   const invite=player.page.onShareAppMessage()
-  assert.ok(invite.path.includes('watchRoom='+room.id+'&watchTarget='+owner.page.profile.id))
+  assert.ok(invite.path.includes('/mahjong/pages/watch/watch?id='+room.id+'&target='+owner.page.profile.id))
   await player.use('showSheet')
   assert.equal(player.page.data.sheet,'watch')
   const allow=findDecision(player.draw(),'allow')

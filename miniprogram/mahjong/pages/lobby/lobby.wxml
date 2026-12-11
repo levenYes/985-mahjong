@@ -4,10 +4,10 @@
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
     <view class="pg-bar">
-      <navigator class="pg-back" open-type="navigateBack" aria-label="返回985记分">返回记分</navigator>
-      <navigator wx:if="{{loaded}}" class="pg-link profile-link" aria-label="个人信息" url="/pages/profile/profile"><image wx:if="{{profilePhoto}}" src="{{profilePhoto}}" mode="aspectFill"/><text>{{profileName}}</text><text> · 个人信息</text></navigator>
-      <button wx:if="{{loaded}}" class="pg-link" bindtap="recentProofs">验牌记录</button>
-      <button wx:if="{{loaded}}" class="pg-link" bindtap="history">战绩与回放 ›</button>
+      <navigator class="pg-link profile-link" aria-label="个人信息" url="/pages/profile/profile"><image wx:if="{{profilePhoto}}" src="{{profilePhoto}}" mode="aspectFill"/><text>{{profileName || '个人信息'}}</text></navigator>
+      <button class="pg-link" bindtap="history">战绩与回放</button>
+      <button class="pg-link" bindtap="recentProofs">验牌记录</button>
+      <navigator class="pg-link score-tool" url="/pages/table/table"><view class="ledger-icon" aria-hidden="true"></view>线下记分</navigator>
     </view>
     <view class="pg-grid">
       <view class="pg-hero">
@@ -35,13 +35,13 @@
             <button class="friends-cta" bindtap="create" disabled="{{busy}}" hover-class="friends-pressed" aria-label="和朋友组桌">
               <text>和朋友组桌</text><view class="friends-arrow" aria-hidden="true"></view>
             </button>
-            <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">教学与练习<text aria-hidden="true"> ›</text></button>
           </view>
           <view class="join-area">
-            <label for="room-number" class="pg-label">已有房间号</label>
+            <label for="room-number" class="pg-label">加入牌桌</label>
             <input id="room-number" class="pg-input" type="number" maxlength="2" placeholder="输入两位房间号" value="{{number}}" bindinput="input" confirm-type="go" bindconfirm="join"/>
             <view class="join-buttons"><button class="pg-primary" bindtap="join" disabled="{{busy || number.length!==2}}">加入房间</button><button class="pg-outline" bindtap="watch" disabled="{{busy || number.length!==2}}">申请观战</button></view>
           </view>
+          <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">教学与练习<text aria-hidden="true"> ›</text></button>
         </block>
         <view wx:else class="lobby-loading" aria-live="polite">
           <text>正在读取房间…</text><view class="lobby-track" aria-hidden="true"><view></view></view>

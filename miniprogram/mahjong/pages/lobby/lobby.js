@@ -1,12 +1,16 @@
 const api = require('../../room')
+const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps}=require('../../match')
 Page({
   ...require('../choice/cards'),
   data:{room:null, number:'', loaded:false, busy:false, error:''},
   onShow() {
-    const home=getCurrentPages().find(p=>p.route==='pages/table/table')
-    this.setData({profileName:home?.data.name || '',profilePhoto:home?.data.avatarUrl || ''})
+    this.showProfile()
     this.active = true; this.refresh() },
+  showProfile() {
+    const profile=getApp().account.profile
+    this.setData({profileName:profile?.name || '',profilePhoto:avatarUrl(profile?.avatar)})
+  },
   onHide() { this.active = false; this.closeChoice(); clearTimeout(this.timer) },
   onUnload() { this.onHide() },
   input(e) { this.setData({number:e.detail.value}) },
@@ -19,7 +23,7 @@ Page({
       const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version}) : await api.call('mjcurrent')
       if (!this.active || this.data.busy || previous!==this.data.room) return
       this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
-      if (!previous && result.room) this.enter()
+      this.showProfile()
     } catch (e) {
       if (this.active && !this.data.busy && previous===this.data.room) this.setData({loaded:true,error:e.message,...([403,404].includes(e.status)?{room:null}:{})})
     } finally {

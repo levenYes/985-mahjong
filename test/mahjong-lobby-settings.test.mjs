@@ -59,3 +59,16 @@ test('好友桌按玩法复用上次成功建房的选项，保留零码，取�
   storage.set(key,{variant:'sichuan',sichuan:{roundLimit:99,cap:4},'985':{minDealerMa:'0'}})
   s=open(); assert.deepEqual([s.page.data.roundLimit,s.page.data.cap,s.page.data.minDealerMa],[8,5,20])
 })
+
+test('启动发现未结束的麻将局时保留大厅，只有点回桌才进入', {skip}, async t=>{
+  const urls=[]
+  const room={id:'unfinished',number:'37'}
+  const lobby=mounted('lobby',{call:async()=>({room})},{navigateTo:o=>{urls.push(o.url);o.complete?.()}})
+  t.after(()=>lobby.page.onHide())
+  lobby.page.active=true
+  await lobby.page.refresh()
+  assert.equal(lobby.page.data.room.number,'37')
+  assert.deepEqual(urls,[])
+  await lobby.use('enter')
+  assert.deepEqual(urls,['/mahjong/pages/table/table?id=unfinished'])
+})

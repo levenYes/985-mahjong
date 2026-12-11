@@ -1,12 +1,7 @@
 const receipts=require('./fair/receipts')
 const prepares=['mjsolo','mjready','mjnext','mjrematch']
 async function call(action,data={},prefetch) {
-  const home=getCurrentPages().find(page=>page.route==='pages/table/table')
-  if (!home) {
-    wx.reLaunch({url:'/pages/table/table'})
-    throw Error('请从首页打开985麻将')
-  }
-  const request=(a,b)=>home.call(a,b)
+  const request=(a,b)=>getApp().account.call(a,b)
   let offer
   if (prepares.includes(action) && !(action==='mjnext' && prefetch?.weekend)) {
     offer=await receipts.contribution(request,action,data,prefetch)

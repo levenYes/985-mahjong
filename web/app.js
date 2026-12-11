@@ -60,20 +60,22 @@ window.wx={...storage,
     picker.click()
   }
 }
+const account=require('../miniprogram/account')
+window.getApp=()=>({account})
 window.Page=page=>{
   page.data.webClient=true
   connect(page)
-  page.loginProfile=async function(){
+  account.loginProfile=async function(){
     const obtain=async()=>{
       let profile=storage.getStorageSync(profileKey)
       if(!profile){
-        const res=await post('profile',{name:this.data.name})
+        const res=await post('profile',{name:page.data.name})
         if(res.statusCode!==200) throw new Error(res.data.error || '创建网页身份失败，请重试')
         profile=res.data
         storage.setStorageSync(profileKey,profile)
       }
       this.profile=profile
-      this.showName(profile.name)
+      page.showName(profile.name)
     }
     try {if(navigator.locks) await navigator.locks.request(prefix+'identity',obtain);else await obtain()}
     catch(e){throw new Error(e.message==='Failed to fetch'?'暂时连不上记分服务，请重试。':e.message)}

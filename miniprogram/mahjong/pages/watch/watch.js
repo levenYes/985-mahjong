@@ -65,6 +65,7 @@ Page({
       try { await api.call('mjwatchstop',{id:this.id,request:this.pendingRequest});this.pendingRequest=null }
       catch(e) { this.setData({message:e.message});return }
     }
-    wx.navigateBack()
+    if (getCurrentPages().length>1) wx.navigateBack()
+    else wx.reLaunch({url:'/mahjong/pages/lobby/lobby'})
   },
 })

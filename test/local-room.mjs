@@ -10,6 +10,7 @@ import { roomServer } from '../server/rooms.mjs'
 
 const pageFile = new URL('../miniprogram/pages/table/table.js', import.meta.url)
 const pageSource = await readFile(pageFile, 'utf8')
+const accountSource = await readFile(new URL('../miniprogram/account.js',import.meta.url),'utf8')
 export const event = dataset => ({currentTarget: {dataset}})
 export async function idle(page) {
   for (let attempt = 0; attempt < 500 && (page.data.busy || page.reading); attempt++) await delay(5)
@@ -69,7 +70,10 @@ export async function localTable(t,seed) {
         } catch { opts.fail() }
       }
     }
-    vm.runInNewContext(pageSource, {wx, Page: definition => { page=definition }, require: () => ({api:base}), setInterval, clearInterval}, {filename:pageFile.pathname})
+    const accountModule={exports:{}}
+    vm.runInNewContext(accountSource,{wx,module:accountModule,require:()=>({api:base})})
+    const account=accountModule.exports
+    vm.runInNewContext(pageSource, {wx, getApp:()=>({account}), Page: definition => { page=definition }, require: path => path==='../../account' ? account : {api:base}, setInterval, clearInterval}, {filename:pageFile.pathname})
     page.setData = patch => Object.assign(page.data, patch)
     driver.page = page
     driver.fail = (action,phase) => driver.faults.push({action,phase})

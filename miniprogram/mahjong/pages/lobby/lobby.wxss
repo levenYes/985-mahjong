@@ -18,7 +18,7 @@
 .pg button.friends-pressed { background:#883324; transform:translateY(2px); box-shadow:none; }
 .join-buttons { display:flex; gap:8px; }
 .join-buttons button { flex:1; min-width:0; }
-.join-area {margin-top:3px;padding-top:clamp(10px,3.5vh,22px);border-top:1px solid #c8d0be;}
+.join-area {margin-top:clamp(10px,3.5vh,22px);}
 .join-area input {margin:1.6vh 0 2vh;width:100%;}
 .pg .room-number {display:block;margin:1vh 0 4vh;font:600 clamp(36px,12vh,65px)/1 Georgia,serif;color:#294e3d;}
 .pg button.leave {margin:8px auto 0;padding:4px 10px;font-size:13px;background:transparent;color:#725746;}
@@ -28,11 +28,16 @@
 @keyframes lobby-search { from {transform:translateX(0);} to {transform:translateX(212%);} }
 @media (prefers-reduced-motion:reduce) { .lobby-track view {animation:none;} }
 
-.pg-bar .profile-link{margin-left:auto}.pg-bar .profile-link + button{margin-left:0}.profile-link image{width:24px;height:24px;border-radius:50%}
-
-.profile-link text:first-of-type{max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-.pg button.practice-entry { width:100%; margin:3px 0 0; min-height:38px; background:transparent; color:#375749; font-size:16px; font-weight:600; }
+.lobby .pg-bar { gap:clamp(9px,2vw,24px); border-bottom:1px solid #d5d6b52c; padding-bottom:4px; }
+.lobby .pg-bar .pg-link { margin:0; min-height:36px; flex:none; }
+.lobby .pg-bar .profile-link { margin-right:auto; min-width:0; flex:0 1 auto; }
+.profile-link image { width:24px; height:24px; border-radius:50%; flex:none; }
+.profile-link text { max-width:20vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lobby .score-tool { color:#dfd4b6; gap:7px; padding-left:clamp(10px,2vw,20px); position:relative; }
+.score-tool::before { content:""; position:absolute; left:0; height:14px; width:1px; background:#d5d6b55c; }
+.ledger-icon { position:relative; box-sizing:border-box; width:14px; height:16px; border:1.4px solid; border-radius:2px; }
+.ledger-icon::after { content:""; position:absolute; top:4px; left:3px; width:6px; height:3px; border-block:1px solid; }
+.pg button.practice-entry { width:100%; margin-top:clamp(8px,2.7vh,16px); min-height:36px; border-top:1px solid #c8d0be; background:transparent; color:#375749; font-size:15px; font-weight:600; }
 .practice-entry text { padding-left:4px; color:#756540; }
 .tutorial-link { display:block; text-align:center; line-height:34px; color:#90432f; font-size:15px; font-weight:650; }
 .lobby .choice-options { flex-direction:column; gap:6px; }

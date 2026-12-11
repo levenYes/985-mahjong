@@ -1,12 +1,8 @@
-<view wx:if="{{screen==='home' && !webClient}}" class="homeNav" style="{{navStyle}}">985记分</view>
+<view wx:if="{{screen==='home' && !webClient}}" class="homeNav" style="{{navStyle}}"><button class="hallBack" bindtap="backToHall">‹ 麻将馆</button>线下记分</view>
 <view wx:if="{{screen==='home'}}" class="home {{webClient?'':'home-wechat'}}">
   <view class="profile">
     <button class="identity" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet"><image wx:if="{{avatarUrl && !webClient}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
     <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">战绩</text><text>近 {{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
-    <navigator wx:if="{{!webClient}}" class="practiceEntry" url="/mahjong/pages/lobby/lobby" aria-label="进入985麻将大厅">
-      <view class="practiceCopy"><text class="practiceTitle">985麻将馆</text><text class="practiceLink">进入大厅 ›</text></view>
-      <image class="practiceMark" aria-hidden="true" src="/assets/hand/9m.png" mode="scaleToFill"/>
-    </navigator>
     <button class="primary open" bindtap="create" disabled="{{busy}}">{{webClient?'开房间':'开记分房'}}</button>
     <button wx:if="{{resume}}" class="textBtn" bindtap="resume">回到房间 {{resume}}</button>
   </view>
@@ -14,7 +10,7 @@
 </view>
 <view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}" style="{{navStyle}}">
   <view class="roomTop">
-    <view class="roomIdentity"><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></view>
+    <view class="roomIdentity"><button wx:if="{{!webClient}}" class="roomHallBack" bindtap="backToHall" aria-label="返回麻将馆">‹ 麻将馆</button><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
   </view>
   <view class="tableTools">

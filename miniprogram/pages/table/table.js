@@ -1,9 +1,4 @@
-const { api } = require('../../config')
-const local = {
-  profile: 'score985-cloud-profile-v1', room: 'score985-cloud-code-v1',
-  create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1',
-  showSettlement: 'score985-show-settlement', opponentsOnly: 'score985-opponents-only'
-}
+const {local}=require('../../account')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
@@ -80,32 +75,6 @@ function buildHands(entries, accounts, expandedSources, myId, teaDue) {
   }
   return hands.reverse().map(hand=>summarizeHand(hand,accounts,expandedSources,myId,teaDue?.[hand.id] || {}))
 }
-function request(action, body, token) {
-  return new Promise((resolve,reject)=>wx.request({
-    url: api + action, method: 'POST', data: body, timeout: 6500,
-    header: { 'Content-Type': 'application/json', 'X-Demo-Session': token || '' },
-    success(res) {
-      if(res.statusCode===200) return resolve(res.data)
-      reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode}))
-    },
-    fail() { reject(new Error('暂时连不上记分服务，请检查网络后重试。')) }
-  }))
-}
-function wechatLogin(previous, useExisting = false) {
-  return new Promise((resolve,reject)=>wx.login({
-    timeout:5000,
-    success: result => result.code ? resolve(result.code) : reject(new Error('微信登录未完成，请重试')),
-    fail: () => reject(new Error('微信登录未完成，请重试'))
-  })).then(code=>request('login',{code,useExisting},previous?.token))
-}
-function confirmAccountSwitch() {
-  return new Promise(resolve=>wx.showModal({
-    title:'使用已绑定的微信账号？',
-    content:'本机旧房间与这个微信已绑定的战绩分开保存。继续将切换到已绑定账号。',
-    confirmText:'切换账号', cancelText:'暂不切换',
-    success: result=>resolve(result.confirm), fail:()=>resolve(false)
-  }))
-}
 Page({
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
@@ -123,15 +92,22 @@ Page({
   },
   onResize() { this.updateNavLayout() },
   onLoad(query) {
+    if (query?.watchRoom) {
+      this.forwardWatch=true
+      wx.redirectTo({url:'/mahjong/pages/watch/watch?id='+encodeURIComponent(query.watchRoom)+'&target='+encodeURIComponent(query.watchTarget || ''),
+        fail:()=>{this.forwardWatch=false;this.setData({error:'无法打开观战邀请，请重试'});this.bootstrap()}})
+      return
+    }
     this.updateNavLayout()
     this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true,
       opponentsOnly: wx.getStorageSync(local.opponentsOnly) === true})
-    this.watchInvite=query && query.watchRoom && {id:query.watchRoom,target:query.watchTarget || ''}
     this.invite = query && query.room || ''
     this.inviteNumber = query && query.number || ''
     this.bootstrap()
   },
   onShow() {
+    if (this.forwardWatch) return
+    this.syncProfile()
     clearInterval(this.poll)
     this.poll = setInterval(()=>this.refresh(),2000)
     this.refresh()
@@ -139,50 +115,26 @@ Page({
   onHide() { clearInterval(this.poll) },
   onUnload() { clearInterval(this.poll) },
   async ensureProfile() {
-    if (this.profile) return
-    if (!this.signingIn) this.signingIn = this.loginProfile()
-    try { await this.signingIn } finally { this.signingIn = null }
+    await getApp().account.ensureProfile()
+    this.syncProfile()
   },
-  async loginProfile() {
-    const previous = wx.getStorageSync(local.profile)
-    let profile
-    try { profile = await wechatLogin(previous) }
-    catch (e) {
-      if (e.status !== 409 || !await confirmAccountSwitch()) throw e
-      profile = await wechatLogin(previous,true)
-    }
-    if (previous && previous.id !== profile.id) {
-      // Keep pending work and the legacy identity on this device, isolated by player.
-      const stateKeys = [local.room,local.create,local.transfer]
-      const saved = {profile:previous}
-      for (const k of stateKeys) saved[k] = wx.getStorageSync(k)
-      wx.setStorageSync(local.profile + ':' + previous.id,saved)
-      const restored = wx.getStorageSync(local.profile + ':' + profile.id)
-      for (const k of stateKeys) {
-        if (restored && restored[k]) wx.setStorageSync(k,restored[k])
-        else wx.removeStorageSync(k)
-      }
-    }
-    this.profile = profile
-    this.applyPersonalProfile(profile)
+  syncProfile() {
+    const profile=getApp().account.profile
+    if (!profile) return
+    this.profile=profile
+    if (this.data.name!==profile.name) this.showName(profile.name)
+    const avatarUrl=profile.avatar ? require('../../profile-avatar').avatarUrl(profile.avatar) : ''
+    if (this.data.avatarUrl!==avatarUrl) this.setData({avatarUrl})
   },
-  applyPersonalProfile(profile) {
-    Object.assign(this.profile,profile)
-    wx.setStorageSync(local.profile,this.profile)
-    this.showName(profile.name)
-    this.setData({avatarUrl:profile.avatar ? require('../../profile-avatar').avatarUrl(profile.avatar) : ''})
+  async call(action,body) {
+    const result=await getApp().account.call(action,body)
+    this.syncProfile()
+    return result
   },
-  async call(action,body={}) {
-    await this.ensureProfile()
-    const before = this.profile
-    try { return await request(action,body,before.token) }
-    catch (e) {
-      if (e.status !== 401) throw e
-      this.profile = null
-      await this.ensureProfile()
-      if (this.profile.id !== before.id) throw new Error('微信账号已切换，请重新打开小程序。')
-      return request(action,body,this.profile.token)
-    }
+  backToHall() {
+    const pages=getCurrentPages()
+    if (pages[pages.length-2]?.route==='mahjong/pages/lobby/lobby') wx.navigateBack()
+    else wx.reLaunch({url:'/mahjong/pages/lobby/lobby'})
   },
   showFailure(error, background = false) {
     if (error.status === 401) {
@@ -204,12 +156,6 @@ Page({
   async bootstrap() {
     await this.act(async()=>{
       await this.ensureProfile()
-      if (this.watchInvite) {
-        const {id,target}=this.watchInvite
-        this.watchInvite=null
-        wx.navigateTo({url:'/mahjong/pages/watch/watch?id='+encodeURIComponent(id)+'&target='+encodeURIComponent(target)})
-        return
-      }
       const pending = wx.getStorageSync(local.transfer)
       if (!pending && this.openInvite()) return
       const code = pending?.code || wx.getStorageSync(local.room)

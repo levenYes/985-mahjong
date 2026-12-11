@@ -25,14 +25,13 @@ function thumbnail(page,path) {
 Page({
   data:{name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
   async onLoad() {
-    this.home=getCurrentPages().find(p=>p.route==='pages/table/table')
-    if (!this.home) return wx.reLaunch({url:'/pages/table/table'})
+    this.account=getApp().account
     await this.load()
   },
   async load() {
     this.setData({error:''})
     try {
-      const {name,gender,avatar}=await this.home.call('myprofile')
+      const {name,gender,avatar}=await this.account.call('myprofile')
       this.setData({name,gender,avatar,preview:avatarUrl(avatar),loaded:true})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
   },
@@ -65,8 +64,8 @@ Page({
     if (!name.trim()) return this.setData({error:'请填写名字'})
     this.setData({busy:true,error:''})
     try {
-      const profile=await this.home.call('saveprofile',{name,gender,avatar,...(this.photo?{photo:this.photo}:{})})
-      this.home.applyPersonalProfile(profile)
+      const profile=await this.account.call('saveprofile',{name,gender,avatar,...(this.photo?{photo:this.photo}:{})})
+      this.account.applyPersonalProfile(profile)
       wx.showToast({title:'个人信息已保存'})
       wx.navigateBack()
     } catch(e) {this.setData({error:e.message || '保存失败，请重试'})}

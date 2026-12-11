@@ -963,9 +963,12 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 }
 
 .auto-controls {
-  position:absolute; right:max(7vw,env(safe-area-inset-right)); bottom:0;
-  height:var(--controls-foot); z-index:5; display:flex; align-items:center; gap:8px;
+  position:absolute; right:max(7vw,env(safe-area-inset-right)); bottom:calc(var(--hand-zone) + 6px);
+  z-index:5; display:flex; align-items:center; gap:7px;
 }
+.actions.tactical.above-auto { bottom:calc(var(--hand-zone) + 43px); }
+.rack-feedback.above-controls { bottom:calc(var(--hand-zone) + 40px); right:max(7vw,env(safe-area-inset-right)); }
+.rack-feedback.above-controls.with-actions { right:50%; transform:translateX(50%); }
 button.auto-discard {
   display:flex; align-items:center; justify-content:center; gap:5px;
   width:auto; height:30px; margin:0; padding:0 10px; border:1px solid #dac18c; border-radius:18px;

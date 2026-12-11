@@ -1454,7 +1454,7 @@ Page({
     const key=g.round+'-'+g.eventNumber
     clearTimeout(this.pendingTimer)
     const started=Date.now()
-    this.setData({pendingDiscard:{key,index,tile,round:g.round,number:g.eventNumber,origin,started},flashTile:null,discardFlight:[]})
+    this.setData({pendingDiscard:{key,index,tile,round:g.round,number:g.eventNumber,origin,started,confirmed:false},flashTile:null,discardFlight:[]})
     return key
   },
   confirmPendingDiscard(g) {

@@ -31,8 +31,10 @@ const particles = {}
 for (const kind of Object.keys(palettes)) {
   particles[kind] = makeParticles(palettes[kind], kind==='bomb' ? 12 : 7)
 }
-function effectStyle(from, to) {
+function effectStyle(from, to, animated) {
   const x = to.left+to.width/2, y = to.top+to.height/2
+  // The 68px stickers can extend past an avatar at the edge of the table.
+  if (animated) return 'left:clamp(34px,'+x+'px,calc(100vw - 34px));top:max(34px,'+y+'px)'
   const dx = from.left+from.width/2-x, dy = from.top+from.height/2-y
   // Keep the apex on screen, including throws to and from the top avatar.
   const lift = Math.min(86, 24+Math.hypot(dx,dy)*.14)

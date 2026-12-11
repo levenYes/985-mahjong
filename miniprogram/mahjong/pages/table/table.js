@@ -561,7 +561,7 @@ Page({
         const duration=option.animated ? emoteMotion.animatedDuration
           : event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
         effects.push({...option,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
-          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to)})
+          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated)})
       }
       if (!effects.length) return
       this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{

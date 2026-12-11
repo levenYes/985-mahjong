@@ -23,6 +23,7 @@
         <block wx:if="{{room}}">
           <text class="pg-label">我的房间</text><text class="room-number">{{room.number}}</text>
           <button class="pg-primary" bindtap="enter">回到牌桌</button>
+          <navigator wx:if="{{room.roundLimit===1}}" class="tutorial-link" url="/mahjong/pages/learn/learn">新手教学</navigator>
           <button wx:if="{{!room.leaveLocked}}" class="leave" bindtap="leave">退出房间</button>
           <text wx:elif="{{room.canDissolve}}" class="pg-label">可在牌桌菜单解散房间</text>
         </block>
@@ -31,7 +32,10 @@
             <button class="friends-cta" bindtap="create" disabled="{{busy}}" hover-class="friends-pressed" aria-label="和朋友组桌">
               <text>和朋友组桌</text><view class="friends-arrow" aria-hidden="true"></view>
             </button>
-            <button class="solo-link" bindtap="solo" disabled="{{busy}}">单人练习</button>
+            <view class="practice-links">
+              <navigator class="tutorial-link" url="/mahjong/pages/learn/learn">新手教学</navigator>
+              <button class="solo-link" bindtap="solo" disabled="{{busy}}">单人练习</button>
+            </view>
           </view>
           <view class="join-area">
             <label for="room-number" class="pg-label">已有房间号</label>

@@ -1,0 +1,50 @@
+<import src="../tiles/face.wxml"/>
+<view class="academy">
+  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
+  <view class="bar">
+    <button wx:if="{{scene}}" bindtap="catalog">‹ 全部课程</button>
+    <navigator wx:else open-type="navigateBack">‹ 返回大厅</navigator>
+    <text class="progress">{{scene?title+'  ·  '+(step+1)+' / '+count:'新手教学  ·  已完成 '+completed+' / 8'}}</text>
+    <button class="sound" bindtap="toggleSound">{{sound?'语音开':'语音关'}}</button>
+  </view>
+  <block wx:if="{{!scene}}">
+    <view class="headline"><text>{{completed===8?'八关已通关':'从一手牌学会 985'}}</text><text class="subtitle">任选一关练习 · 不计战绩</text></view>
+    <view class="catalog">
+      <button wx:for="{{chapters}}" wx:key="title" class="chapter {{item.done?'done':''}}" bindtap="openChapter" data-index="{{index}}">
+        <view class="chapter-top"><text>第 {{index+1}} 关</text><text>{{item.done?'已掌握 ✓':item.count+' 题'}}</text></view>
+        <text class="title">{{item.title}}</text><text class="intro">{{item.intro}}</text>
+      </button>
+    </view>
+  </block>
+  <view wx:else class="lesson">
+    <view class="prompt"><text>{{scene.prompt}}</text><button wx:if="{{scene.tip && !correct}}" bindtap="hint">{{showHint?'收起':'提示'}}</button></view>
+    <view class="caption">{{example || scene.caption}}</view>
+    <view class="rack">
+      <view wx:for="{{hand}}" wx:key="key" class="piece {{item.picked?'raised':''}} {{correct && item.focus?'focus':''}}" data-index="{{index}}" bindtap="pick" aria-label="{{item.label}}">
+        <template is="tile-face" data="{{tile:item.tile,label:item.label}}"/>
+      </view>
+      <view wx:if="{{scene.incoming}}" class="piece incoming"><template is="tile-face" data="{{tile:scene.incoming}}"/></view>
+    </view>
+    <view class="feedback {{correct?'right':''}}">
+      <text wx:if="{{feedback}}">{{correct?'答对了 · ':wrong>=0?'再试试 · ':''}}{{feedback}}</text>
+      <text wx:elif="{{showHint}}">{{scene.tip}}</text>
+      <text wx:elif="{{scene.swap}}">选中 {{picked.length}} / 3 张 · 再点一次放回</text>
+    </view>
+    <view class="controls">
+      <block wx:if="{{correct}}">
+        <button class="sub" bindtap="retry">再练一次</button>
+        <button class="primary" bindtap="next">{{last?(final?'返回课程':'下一关 ›'):'下一题 ›'}}</button>
+      </block>
+      <block wx:else>
+        <button class="sub" bindtap="skip">跳过</button>
+        <button wx:if="{{scene.swap}}" class="primary" disabled="{{picked.length!==3}}" bindtap="confirmSwap">确认换牌</button>
+        <block wx:else>
+          <button class="answer {{wrong===index*1?'wrong':''}}" wx:for="{{scene.options}}" wx:key="*this" bindtap="answer" data-index="{{index}}">
+            <view wx:if="{{scene.choiceTiles[index]}}" class="mini"><template is="tile-face" data="{{tile:scene.choiceTiles[index]}}"/></view>
+            <text>{{item}}</text>
+          </button>
+        </block>
+      </block>
+    </view>
+  </view>
+</view>

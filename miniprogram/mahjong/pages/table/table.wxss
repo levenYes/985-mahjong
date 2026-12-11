@@ -1682,3 +1682,30 @@ button.wall-audit-link { margin:0 8px 0 auto; padding:2px 8px; font:600 12px/1.6
 .pf-sheet-head button{margin:0;padding:5px 8px;background:transparent;color:#285a44;font:600 13px/1.4 -apple-system,"PingFang SC",sans-serif}.pf-sheet-head button::after{border:0}
 .pf-sheet-scroll{min-height:0;max-height:calc(88vh - 45px);height:calc(76vh - 45px)}
 .pf-sheet .pf-purpose{padding:10px 20px;background:#e5eddf;color:#27523b;border-bottom:1px solid #cedbc7}
+
+button.coach-switch {
+  position:absolute;z-index:5;top:calc(var(--menu-top) + var(--menu-size) + 7vh);
+  left:var(--safe-left);margin:0;padding:0 8px;line-height:30px;border-radius:16px;
+  border:1px solid #b6caac;background:#103b37;color:#fff6dd;font-size:12px;
+}
+button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
+.coach-tip {
+  position:absolute;z-index:5;top:9vh;left:50%;transform:translateX(-50%);
+  width:min(50vw,420px);box-sizing:border-box;padding:1vh 12px 2vh;
+  background:#10382ff7;border:1px solid #bea26b;border-radius:11px;
+  color:#fff6de;box-shadow:0 4px 14px #041b1980;font-size:clamp(12px,3.5vh,17px);
+}
+.coach-bar,.why-title {display:flex;align-items:center;gap:10px;color:#ffdc96;font-weight:650}
+.coach-bar text {margin-right:auto}
+.coach-bar button {background:transparent;color:#ede8cc;font:500 12px/28px sans-serif;margin:0;padding:0 4px}
+.coach-bar button::after {border:0}
+.coach-bar button:last-child {font-size:22px}
+.coach-body {max-height:14vh;line-height:1.42}
+.why-card {
+  width:min(64vw,450px);max-height:78vh;overflow:auto;padding:4vh 4vw;
+  background:#123e37;border:1px solid #c2a771;color:#f8f1dc;border-radius:14px;
+  font-size:clamp(14px,4vh,19px);line-height:1.55;
+}
+.why-title {margin:3vh 0}
+.why-tile {width:10vh;height:14vh;flex:none}
+.why-hint {margin-top:2vh;color:#d1e7dc}

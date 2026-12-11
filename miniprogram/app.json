@@ -14,6 +14,7 @@
       "root": "mahjong",
       "pages": [
         "pages/lobby/lobby",
+        "pages/learn/learn",
         "pages/watch/watch",
         "pages/setup/setup",
         "pages/history/history",

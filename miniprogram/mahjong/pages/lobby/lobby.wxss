@@ -30,3 +30,8 @@
 .pg-bar .profile-link{margin-left:auto}.pg-bar .profile-link + button{margin-left:0}.profile-link image{width:24px;height:24px;border-radius:50%}
 
 .profile-link text:first-of-type{max-width:18vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.practice-links {display:flex;align-items:center;width:100%;margin-top:4px}
+.tutorial-link,.pg .practice-links button.solo-link {flex:1;text-align:center;line-height:34px;padding:0;font-size:15px}
+.tutorial-link {color:#90432f;font-weight:650}
+.practice-links .tutorial-link {border-right:1px solid #b7b69f}

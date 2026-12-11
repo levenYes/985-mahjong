@@ -78,6 +78,7 @@
             <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':'房间 '+number}}</text>
             <scroll-view wx:if="{{sheet==='settings'}}" class="drawer-settings" scroll-y>
               <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}"><text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text></button>
+              <button wx:if="{{practice && hasMutedTips}}" class="drawer-row" bindtap="resetTips">恢复已掌握的提示</button>
               <button class="drawer-row" bindtap="toggleSound"><text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text></button>
               <view class="drawer-volume">
                 <view class="volume-label"><text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text></view>
@@ -94,7 +95,9 @@
               <button class="drawer-row" bindtap="toggleVibration"><text>轮到我时振动</text><text class="drawer-value">{{vibration?'开启':'关闭'}}</text></button>
               <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
             </scroll-view>
-            <block wx:else>
+            <scroll-view wx:else class="drawer-settings" scroll-y>
+              <button wx:if="{{practice}}" class="drawer-row" bindtap="toggleCoach">教学助手<text class="drawer-value">{{coachEnabled?'开启':'关闭'}}</text></button>
+              <button wx:if="{{hasIssue}}" class="drawer-row" bindtap="showWhy">为什么不能胡</button>
               <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet"><text class="drawer-icon">◎</text>观战管理</button>
               <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings"><text class="drawer-icon">⚙</text>设置</button>
               <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw"><text class="drawer-icon">◇</text>申请流局</button>
@@ -104,7 +107,7 @@
               <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch"><text class="drawer-icon">‹</text>退出观战</button>
               <button wx:elif="{{waiting}}" class="drawer-row" bindtap="leaveWaitingRoom"><text class="drawer-icon">‹</text>退出房间</button>
               <button wx:else class="drawer-row" bindtap="returnToScore"><text class="drawer-icon">‹</text>{{replayMode?'退出回放':'返回大厅'}}</button>
-            </block>
+            </scroll-view>
           </view>
         </block>
         <button wx:if="{{!sheet || sheet==='menu' || sheet==='settings'}}" class="menu-trigger" bindtap="toggleMenu" aria-label="{{sheet?'收起牌桌菜单':'打开牌桌菜单'}}">
@@ -164,6 +167,17 @@
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
       </view>
+      <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal}}">
+        <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}">教学助手 {{coachEnabled?'开':'关'}}</button>
+        <button wx:if="{{issueNow && !drawConsent.privateDraw.enabled}}" class="coach-switch why-link" bindtap="showWhy">为什么不能胡</button>
+        <view wx:if="{{coachTip && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
+          <view class="coach-bar">
+            <text>{{coachTip.title}}</text>
+            <button bindtap="masterTip">已掌握</button><button bindtap="dismissTip" aria-label="关闭提示">×</button>
+          </view>
+          <scroll-view scroll-y class="coach-body">{{coachTip.text}}</scroll-view>
+        </view>
+      </block>
       <view class="table-counters">
         <text wx:if="{{wallCount!=null}}" class="wall-count" aria-label="牌墙剩余 {{wallCount}} 张">{{wallCount}}</text>
         <view class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">
@@ -184,7 +198,7 @@
         <view class="wall-row wall-row-{{wallRow.seat}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
           <view wx:for="{{wallRow.stacks}}" wx:key="key" class="wall-stack"><image wx:if="{{item.layers}}" src="/mahjong/assets/table/{{wallRow.seat===1 || wallRow.seat===3?'side':'stack'}}-{{item.layers}}.png" mode="scaleToFill"/></view>
         </view>
-        <view wx:if="{{phase!=='exchange' || replayMode || watchMode}}" class="hub"><image class="dial-metal" src="/mahjong/assets/table/dial-base.png" mode="scaleToFill"/>
+        <view wx:if="{{phase!=='exchange' || replayMode || watchMode}}" class="hub"><image class="dial-metal" src="/assets/dial-base.png" mode="scaleToFill"/>
           <image wx:if="{{activeSeat>=0}}" class="dial-metal {{phase==='turn' && !motionStage && !replayMode?'turn-pulse':''}}" src="/mahjong/assets/table/dial-{{activeSeat}}.png" mode="scaleToFill"/>
           <text wx:for="{{players}}" wx:key="seat" class="dial-wind dial-{{item.seat}} {{item.active?'lit':''}} {{item.active && phase==='turn' && !motionStage && !replayMode?'turn-letter':''}}">{{item.wind}}</text>
           <view wx:if="{{phase==='turn' && !motionStage && !replayMode && turnSeconds!==null}}" class="hub-inner {{turnSeconds<=3?'clock-urgent':''}}" aria-label="出牌倒计时{{turnSeconds}}秒"><text class="turn-number">{{turnSeconds}}</text><text class="hub-foot">秒</text></view>
@@ -538,6 +552,7 @@
       <text wx:if="{{bills[billSeat].peers}}" class="bill-peers">{{bills[billSeat].peers}}</text>
     </view>
     <scroll-view scroll-y scroll-into-view="{{winnerAnchor}}" class="result-scroll">
+      <view wx:if="{{coachEnabled && coachTip}}" class="winner">{{coachTip.text}}</view>
       <view class="winner" wx:for="{{fourthNotes}}" wx:key="seat"><text>{{item.text}}</text>
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
@@ -577,6 +592,16 @@
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
       <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
+    </view>
+  </view>
+  <view wx:elif="{{sheet==='why' && why}}" class="shade" bindtap="closeSheet">
+    <view class="why-card" catchtap="noop">
+      <view class="sheet-head"><text>为什么不能胡</text><view bindtap="closeSheet">关闭</view></view>
+      <view class="why-title"><view class="why-tile"><template is="tile-face" data="{{tile:why.tile}}"/></view>
+        <view><text>本局最近一次 · {{why.title}}</text><view>牌形完整 · 缺少胡牌资格</view></view>
+      </view>
+      <view>{{why.detail}}</view>
+      <view class="why-hint">{{why.hint}}</view>
     </view>
   </view>
   <view wx:elif="{{sheet==='rules' || sheet==='record'}}" class="shade" bindtap="closeSheet"><view class="sheet" catchtap="noop">

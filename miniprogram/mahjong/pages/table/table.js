@@ -2,6 +2,7 @@ const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
 const {avatarUrl}=require('../../../profile-avatar')
+const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
@@ -320,6 +321,9 @@ Page({
     this.replayRound = this.watchMode ? 0 : Number(query.replay)
     this.setData({replayMode:!!this.replayRound})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
+    this.coachEnabled=readSetting('985-coach-enabled',false)===true
+    const muted=readSetting('985-coach-muted',[])
+    this.mutedTips=Array.isArray(muted) ? muted : []
     this.picks = []
     this.highlight = -1
     this.inspectedIndex = -1
@@ -375,6 +379,8 @@ Page({
     this.setData({autoPassing:false})
     this.clearPendingDiscard()
     this.clearReturnNotice()
+    clearTimeout(this.tipTimer)
+    this.setData({coachTip:null})
     this.cancelAutoDiscard()
     this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
     this.cancelWinShow()
@@ -754,6 +760,9 @@ Page({
       return
     }
     const previous = this.g, g = room.game
+    // Only mjsolo creates a one-round room. Friend rooms start at four rounds.
+    this.practice=!this.replayRound && !this.watchMode && room.roundLimit===1 &&
+      room.seats.every(seat=>seat.self || !seat.playerId)
     if (!previous || g.round!==previous.round) {
       this.cancelWinShow()
       this.stopVoice()
@@ -767,7 +776,10 @@ Page({
       this.lastPhase=null
       this.clearExchangeFeedback()
       clearTimeout(this.riichiTimer)
-      this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:''})
+      this.dismissTip()
+      this.shownTips=new Set()
+      this.lastIssue=this.issue=null
+      this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',why:null})
     }
     if (g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
     if (previous && (previous.phase!==g.phase || previous.actor!==g.actor || previous.eventNumber!==g.eventNumber)) {
@@ -787,6 +799,13 @@ Page({
       if (ownTurn || !sameHand || g.phase==='ended') this.inspectedIndex=-1
     }
     this.g=g
+    if (!this.watchMode && !this.replayRound && (!previous || previous.round!==g.round ||
+        previous.phase!==g.phase || previous.eventNumber!==g.eventNumber || previous.actor!==g.actor)) {
+      const issue=teaching.diagnosis(g)
+      if (issue) this.lastIssue=this.issue=issue
+      else if (g.phase==='ended' || g.event?.seat===0 || g.options?.some(o=>o.kind==='win')) this.issue=null
+      if (this.data.sheet==='why' && g.actor===0) this.setData({sheet:''})
+    }
     if (this.data.returnNotice && (g.phase!==previous?.phase || g.round!==previous?.round ||
         g.eventNumber!==previous?.eventNumber || g.actor!==previous?.actor)) this.clearReturnNotice()
     if (g.kokushiRoll && previous?.phase !== 'kokushiRoll') this.setData({sheet:''})
@@ -846,6 +865,7 @@ Page({
     }
     if (g.phase!=='exchange') this.picks=[]
     this.render()
+    this.updateCoach()
     this.scheduleNoPon()
     if (g.phase==='exchange' && (!previous || previous.phase!=='exchange' || !this.tableSize?.safeArea)) this.measureTable()
   },
@@ -1023,6 +1043,7 @@ Page({
       else this.stopDice()
       if (!stage) this.motion=null
       this.render()
+      if (!stage) this.updateCoach()
       if (index>=0) this.exchangeTimer=setTimeout(show,Math.max(0,startedAt+boundaries[index]-Date.now()))
     }
     show()
@@ -1053,6 +1074,49 @@ Page({
   cancelAutoDiscard() {
     clearTimeout(this.autoDiscardTimer)
     this.autoDiscardTimer = null
+  },
+  toggleCoach() {
+    if (!this.practice || this.watchMode || this.replayRound) return
+    this.coachEnabled=!this.coachEnabled
+    try { wx.setStorageSync('985-coach-enabled',this.coachEnabled) } catch (_) {}
+    this.shownTips.clear()
+    this.dismissTip()
+    this.setData({coachEnabled:this.coachEnabled,sheet:''})
+    this.updateCoach()
+  },
+  dismissTip() {
+    clearTimeout(this.tipTimer)
+    if (this.data.coachTip) this.setData({coachTip:null})
+  },
+  masterTip() {
+    const tip=this.data.coachTip
+    if (!tip) return
+    this.mutedTips.push(tip.id)
+    this.setData({hasMutedTips:true})
+    this.dismissTip()
+    try { wx.setStorageSync('985-coach-muted',this.mutedTips) } catch (_) {}
+  },
+  resetTips() {
+    this.mutedTips=[]
+    this.shownTips.clear()
+    try { wx.setStorageSync('985-coach-muted',[]) } catch (_) {}
+    this.setData({sheet:'',hasMutedTips:false})
+    this.updateCoach()
+  },
+  updateCoach() {
+    if (!this.practice || !this.coachEnabled || !this.active || this.data.motionStage) return
+    const exclude=[...this.mutedTips,...this.shownTips].filter(id=>id!==this.data.coachTip?.id)
+    const tip=teaching.advice(this.g,this.data.players,this.data.readyHint,this.issue,exclude)
+    if (this.data.coachTip?.id===tip?.id && this.data.coachTip?.text===tip?.text) return
+    this.dismissTip()
+    if (!tip) return
+    this.shownTips.add(tip.id)
+    this.setData({coachTip:tip})
+    if (this.g.phase!=='ended') this.tipTimer=setTimeout(()=>this.dismissTip(),8500)
+  },
+  showWhy() {
+    if (!this.lastIssue || this.watchMode || this.replayRound) return
+    this.setData({sheet:'why',why:this.lastIssue})
   },
   toggleNoPon() {
     if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
@@ -1257,6 +1321,10 @@ Page({
     const canToggleNoPon=!this.watchMode && !this.replayRound && !p.riichi &&
       ['turn','response','rob'].includes(phase)
     const output = {
+      practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
+      hasMutedTips:!!this.mutedTips?.length,
+      hasIssue:!!this.lastIssue && !this.watchMode && !this.replayRound,
+      issueNow:!!this.issue && !this.watchMode && !this.replayRound,
       canToggleNoPon,
       noPon:canToggleNoPon && this.data.round===g.round && !!this.data.noPon,
       ...this.syncAutoDiscard(showWaits && this.defaultWait),

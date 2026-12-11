@@ -1,5 +1,6 @@
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
+const {exportVisibleHistory} = require('./share-image')
 
 const tableTypes = [
   {key:'all',label:'全部桌型'}, {key:'solo',label:'单人练习'},
@@ -111,7 +112,7 @@ function entries(items, rounds) {
 }
 
 Page({
-  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', variant:'',
+  data: {sharing:false, matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
@@ -214,7 +215,40 @@ Page({
   startRangeScroll() { this.setData({wheelMoving:true}) },
   endRangeScroll() { this.setData({wheelMoving:false}) },
   cancelRangeWheel() { this.setData({rangeWheel:null,wheelMoving:false}) },
-  onHide() { if (this.data.rangeWheel) this.cancelRangeWheel() },
+  onHide() {
+    if (this.data.rangeWheel) this.cancelRangeWheel()
+    if (this.shareRequest) {
+      this.shareRequest=null
+      this.setData({sharing:false})
+    }
+  },
+  onUnload() { this.shareRequest=null },
+  makeShareImage() { return exportVisibleHistory(this) },
+  async shareImage() {
+    if (this.data.sharing || this.data.loading || this.data.error || !this.data.items.length) return
+    const request={}
+    this.shareRequest=request
+    this.setData({sharing:true})
+    try {
+      const path=await this.makeShareImage()
+      if (this.shareRequest!==request) return
+      await new Promise((resolve,reject)=>{
+        const preview=()=>wx.previewImage({current:path,urls:[path],success:resolve,fail:reject})
+        if (typeof wx.showShareImageMenu!=='function') return preview()
+        wx.showShareImageMenu({path,needShowEntrance:false,success:resolve,fail:error=>{
+          if (this.shareRequest!==request || /cancel/i.test(error.errMsg || '')) return resolve()
+          preview()
+        }})
+      })
+    } catch (_) {
+      if (this.shareRequest===request) wx.showToast({title:'战绩图生成或打开失败，请重试',icon:'none'})
+    } finally {
+      if (this.shareRequest===request) {
+        this.shareRequest=null
+        this.setData({sharing:false})
+      }
+    }
+  },
   confirmRangeWheel() {
     const wheel = this.data.rangeWheel
     if (!wheel || this.data.wheelMoving) return

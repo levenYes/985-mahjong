@@ -2,7 +2,11 @@
 <import src="../tiles/face.wxml"/>
 <view class="archive">
   <image class="cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
-  <navigator class="back" open-type="navigateBack" aria-label="{{matchId?'返回场次':'返回大厅'}}"><text class="chevron"></text>{{matchId?'返回场次':'返回大厅'}}</navigator>
+  <view class="archive-nav">
+    <navigator class="back" open-type="navigateBack" aria-label="{{matchId?'返回场次':'返回大厅'}}"><text class="chevron"></text>{{matchId?'返回场次':'返回大厅'}}</navigator>
+    <button wx:if="{{!loading && !error && items.length}}" class="share-image" bindtap="shareImage" disabled="{{sharing}}">{{sharing?'生成中…':'分享战绩图'}}</button>
+  </view>
+  <canvas type="2d" id="history-image" class="history-canvas" aria-hidden="true"/>
   <view class="layout">
     <view class="cover">
       <text class="title">{{matchId?'本场牌局':'战绩与回放'}}</text>
@@ -59,7 +63,7 @@
           <view wx:if="{{standings.length}}" class="player-line column-labels">
             <text class="player-name">参与人</text><text>赢分</text><text>输分</text><text>净得失</text>
           </view>
-          <view wx:for="{{standings}}" wx:key="key" class="player-line" data-key="{{item.key}}" bindtap="selectPlayer" aria-role="button" aria-label="{{item.name}}，赢分 {{item.gainLabel}}，输分 {{item.lossLabel}}，净得失 {{item.netLabel}}">
+          <view wx:for="{{standings}}" wx:key="key" class="player-line share-row" data-kind="player" data-index="{{index}}" data-key="{{item.key}}" bindtap="selectPlayer" aria-role="button" aria-label="{{item.name}}，赢分 {{item.gainLabel}}，输分 {{item.lossLabel}}，净得失 {{item.netLabel}}">
             <view class="player-name"><text>{{item.name}} ›</text><text wx:if="{{item.mine}}" class="self-label">我</text></view>
             <text class="score-{{item.gain?'gain':'even'}}">{{item.gainLabel}}</text><text class="score-{{item.loss?'loss':'even'}}">{{item.lossLabel}}</text><text class="net-score score-{{item.tone}}">{{item.netLabel}}</text>
           </view>
@@ -67,12 +71,12 @@
         </view>
         <block wx:for="{{items}}" wx:key="entryKey">
           <view wx:if="{{item.dayHeading}}" class="day">{{item.dayHeading}}</view>
-          <button wx:if="{{matchId}}" class="entry" hover-class="pressed" bindtap="replay" data-round="{{item.round}}" aria-label="回放第{{item.round}}局，{{item.outcome}}，我的本局盈亏 {{item.amount}}">
+          <button wx:if="{{matchId}}" class="entry share-row" data-kind="round" data-index="{{index}}" hover-class="pressed" bindtap="replay" data-round="{{item.round}}" aria-label="回放第{{item.round}}局，{{item.outcome}}，我的本局盈亏 {{item.amount}}">
             <view class="round-no"><text>{{item.round}}</text><text>局</text></view>
             <view class="identity"><text class="main-line">{{item.outcome}}</text><text class="sub">{{item.clock}} 结算</text></view>
             <view class="money"><text class="sub">本局盈亏</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="play-icon"></view>
           </button>
-          <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
+          <button wx:else class="entry share-row" data-kind="match" data-index="{{index}}" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
             <view class="identity">
               <view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{tableType==='all' && item.tableLabel?item.tableLabel+' · ':''}}{{byRound?'计入':'已打'}} {{item.round}} 局</text></view>
               <text class="sub names">同桌 {{item.others}}</text>
@@ -80,7 +84,7 @@
             <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
           </button>
           <block wx:if="{{!matchId && expandedId===item.id}}">
-            <button wx:for="{{expandedRounds}}" wx:for-item="hand" wx:key="round" class="entry round-detail" bindtap="replay" data-round="{{hand.round}}">
+            <button wx:for="{{expandedRounds}}" wx:for-item="hand" wx:key="round" class="entry round-detail share-row" data-kind="round" data-index="{{index}}" bindtap="replay" data-round="{{hand.round}}">
               <text>第 {{hand.round}} 局</text><view class="identity"><text>{{hand.outcome}}</text><text class="sub">{{hand.time}}</text></view>
               <text class="amount score-{{hand.tone}}">{{hand.amount}}</text><view class="play-icon"></view>
             </button>

@@ -9,6 +9,16 @@
 <import src="../proofs/detail.wxml"/>
 <import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
+<template name="rack-feedback">
+  <view wx:if="{{error || hint || river}}" class="rack-feedback {{above?'above-controls':''}} {{actions?'with-actions':''}}" aria-live="polite">
+    <text wx:if="{{error}}">{{error}}</text>
+    <block wx:elif="{{hint}}">
+      <text class="pair-impact {{hint.splits?'pair-split':''}}">打{{hint.tile}} · {{hint.text}}</text>
+      <text wx:if="{{river}}" class="pair-river">{{river}}</text>
+    </block>
+    <text wx:else>{{river}}</text>
+  </view>
+</template>
 <template name="discard-face">
   <view class="discard-art"><template is="standing-face" data="{{tile:tile}}"/></view>
 </template>
@@ -479,7 +489,8 @@
         <text>{{winReveal.headline}} · {{winReveal.tileName}}</text>
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
-      <view wx:elif="{{!replayMode && !watchMode && !motionStage && !sheet && (syncError || selectedRiverTile)}}" class="rack-feedback {{canToggleNoPon || autoDiscardAvailable?'above-controls':''}} {{hasChoices?'with-actions':''}}" aria-live="polite">{{syncError || riverMatchLabel}}</view>
+      <template wx:elif="{{!replayMode && !watchMode && !motionStage && (!sheet || sheet==='waits' && sevenPairsMode)}}" is="rack-feedback"
+        data="{{error:syncError, hint:sevenPairsMode && !pendingDiscard && (swipeArmed?swipePairHint:pairHint), river:!sheet && !(sevenPairsMode && swipeArmed) && riverMatchLabel, above:!sheet && (canToggleNoPon || autoDiscardAvailable), actions:!sheet && hasChoices}}"/>
       <view wx:if="{{!sheet && !motionStage && !exchangeFaces && (canToggleNoPon || autoDiscardAvailable)}}" class="auto-controls">
         <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>

@@ -64,6 +64,13 @@ function sevenPairsOrder(hand) {
   entries.forEach(({index},position)=>{positions[index]=position})
   return positions
 }
+function sevenPairsDiscardHint(hand,tile) {
+  if (!tile) return null
+  const counts=countsFromTiles(hand)
+  const pairs=counts.reduce((sum,n)=>sum+Math.floor(n/2),0)
+  const splits=counts[tileIndex(tile)]%2===0
+  return {tile:tileLabel(tile),splits,text:splits?'拆1对，剩'+(pairs-1)+'对':'不拆对，仍有'+pairs+'对'}
+}
 function doraByTile(indicators) {
   const marked = {}
   for (const indicator of indicators) marked[nextDora(indicator)] = true
@@ -1418,10 +1425,11 @@ Page({
       canToggleNoPon,
       noPon,
       sevenPairsMode,
+      pairHint:sevenPairsMode ? sevenPairsDiscardHint(p.hand,selectedRiverTile) : null,
       ...this.syncAutoDiscard(showWaits && this.defaultWait),
       fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       selectedRiverTile,
-      riverMatchLabel: selectedRiverTile ? tileLabel(selectedRiverTile)+' · 牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
+      riverMatchLabel: selectedRiverTile ? (sevenPairsMode?'':tileLabel(selectedRiverTile)+' · ')+'牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
       handDora: seatDora[0],
       readyHint: readyHint || null,
@@ -1835,7 +1843,11 @@ Page({
     if (!s) return
     if (e.touches.length!==1 || touch.identifier!==s.finger) return this.cancelSwipe()
     const armed=this.swipePosition(s,touch)
-    if (!!this.data.swipeArmed!==armed) this.setData({swipeArmed:armed,swipeIndex:s.index})
+    if (!!this.data.swipeArmed!==armed) {
+      const hand=this.g.players[0].hand
+      this.setData({swipeArmed:armed,swipeIndex:s.index,
+        swipePairHint:armed && this.data.sevenPairsMode ? sevenPairsDiscardHint(hand,hand[s.index]) : null})
+    }
   },
   cancelSwipe() {
     if (this.handSwipe) this.swipeTap={index:this.handSwipe.index,until:Date.now()+400}

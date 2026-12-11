@@ -200,6 +200,21 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   assert.deepEqual(visible(),tiles.parseCompactTiles('4441122m 3333p 667s'))
   assert.deepEqual(p.g.players[0].hand,mixed.concat('1m'))
   assert.equal(p.data.hand[13].slot,4)
+  // Use the original hand index even after the rack groups tiles visually.
+  for(const [tile,text] of [['7s','不拆对，仍有6对'],['4m','不拆对，仍有6对'],['2m','拆1对，剩5对'],['3p','拆1对，剩5对']]) {
+    const index=p.g.players[0].hand.indexOf(tile)
+    p.pick({currentTarget:{dataset:{index}}})
+    assert.equal(p.data.pairHint.text,text)
+    assert.ok(JSON.stringify(ui.draw()).includes(text))
+  }
+  const single=p.g.players[0].hand.indexOf('7s')
+  const finger=y=>({currentTarget:{dataset:{index:single}},touches:[{clientX:10,clientY:y,identifier:0}]})
+  p.startSwipe(finger(100));p.moveSwipe(finger(50))
+  assert.ok(JSON.stringify(ui.draw()).includes('不拆对，仍有6对'))
+  p.moveSwipe(finger(100));p.cancelSwipe()
+  p.setData({sheet:'waits'})
+  assert.ok(JSON.stringify(ui.draw()).includes('拆1对，剩5对'))
+  p.setData({sheet:''})
   await ui.use('toggleSevenPairs')
   assert.ok(!p.data.sevenPairsMode)
   assert.ok(p.data.noPon)

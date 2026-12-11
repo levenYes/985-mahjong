@@ -454,6 +454,9 @@ button.display-setting { padding:6px 3px; }
   color: #ffe7a2; white-space: nowrap; font-weight: bold; line-height: 1.25;
 }
 .rack-feedback { position:absolute; z-index:6; right:var(--safe-right); bottom:calc(var(--hand-zone) + 6px); padding:2px 7px; font-size:clamp(12px,3.4vh,16px); pointer-events:none; }
+.pair-impact { display:block; color:#e7f9e6; }
+.pair-impact.pair-split { color:#ffcf78; }
+.pair-river { display:block; font-size:.83em; font-weight:normal; color:#e6e8db; }
 .last-discard::after {
   content:""; position:absolute; left:50%; bottom:92%;
   width:4.2vh; height:3.9vh; transform:translateX(-50%);

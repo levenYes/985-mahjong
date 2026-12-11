@@ -4,7 +4,7 @@ const standard = require('../engine/table')
 const {hash,format,commitment,derive} = require('./protocol')
 
 function fingerprint(h) {
-  return hash([format,h.id,h.round,h.ticket,h.commit,h.shares,h.dealer,h.minimum,h.ma,h.scores,h.wallHash,...(h.variant?[h.variant,h.cap]:[])])
+  return hash([format,h.id,h.round,h.ticket,h.commit,h.shares,h.dealer,h.minimum,h.ma,h.scores,h.wallHash,...(h.variant?[h.variant,h.cap]:[]),...(h.bloodVersion?[h.bloodVersion]:[])])
 }
 function face(p,ended) {
   return [p.handCount??p.hand.length,p.score,!!p.riichi,p.river,
@@ -51,12 +51,16 @@ function verify(record,final) {
   if (!hex(proof.secret) || commitment(h.ticket,proof.secret)!==h.commit) throw Error('洗牌随机数封条不一致')
   if (!Array.isArray(h.shares) || h.shares.length!==4 || !h.shares.every(s=>s===null || hex(s))) throw Error('随机数清单异常')
   if(h.variant!==final.variant || h.cap!==final.cap || h.variant && (h.variant!=='sichuan'||![3,4,5].includes(h.cap))) throw Error('玩法与开局凭证不符')
+  if ((h.bloodVersion??1)!==(final.bloodVersion??1) || h.bloodVersion!==undefined && (h.variant!=='sichuan'||h.bloodVersion!==2))
+    throw Error('计番版本与开局凭证不符')
   const rules=h.variant==='sichuan'?require('../sichuan').get():standard
   const key=derive(h.ticket,proof.secret,h.shares)
   if (require('./wall-tree').build(key,undefined,h.variant).nodes[1]!==h.wallHash) throw Error('牌墙与开局承诺不一致')
   if (final.phase!=='ended' || !Array.isArray(proof.moves) || proof.moves.length!==proof.index ||
       proof.index>1024 || record.high>proof.index) throw Error('终局记录不完整')
-  const g=rules.newRound(null,h.cap??h.minimum,h.round===1?{key}:{key,dealer:h.dealer})
+  const options=h.round===1?{key}:{key,dealer:h.dealer}
+  if(h.variant==='sichuan')options.bloodVersion=h.bloodVersion||1
+  const g=rules.newRound(null,h.cap??h.minimum,options)
   if (g.dealer!==h.dealer) throw Error('庄位与开局骰点不符')
   Object.assign(g,{round:h.round,dealerMaCount:h.ma,openingScores:h.scores.slice()})
   g.players.forEach((p,i)=>{p.score=h.scores[i]})

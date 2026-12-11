@@ -671,6 +671,7 @@
         <view class="fan-line" wx:if="{{win.kokushiDetail}}"><text>国士摇骰</text><view>{{win.kokushiDetail}}</view></view>
         <view class="fan-line"><text>胡牌资格</text><view><text wx:for="{{win.qualifications}}" wx:key="code">{{item.label}} {{item.fan}}番　</text></view></view>
         <view class="fan-line" wx:if="{{win.hasBonuses}}"><text>加番</text><view><text wx:for="{{win.bonuses}}" wx:key="code">{{item.label}} {{item.fan}}番　</text></view></view>
+        <view class="fan-line" wx:if="{{win.cappedFrom}}"><text>封顶</text><view>{{win.cappedFrom}} 番，按本桌 {{win.fan}} 番结算</view></view>
         <view wx:if="{{!blood}}" class="fan-line"><text>宝牌指示</text><view>{{win.indicatorText}}</view></view>
         <view class="fan-line" wx:if="{{win.extra}}"><text>额外指示</text><view>{{win.extra}}</view></view>
         <view class="payment">{{win.paymentLabel}}</view>
@@ -711,7 +712,7 @@
         <text>牌型图鉴</text><text>{{blood?'血战到底 · 查看牌型与加番':'查看全部胡牌资格'}}</text>
       </button>
       <block wx:if="{{sheet==='rules' && blood}}">
-        <view class="rule"><text>四川麻将 · 血战到底</text>本桌 {{cap}} 番封顶</view>
+        <view class="rule"><text>四川麻将 · 血战到底</text>本桌 {{cap}} 番封顶{{bloodVersion===1?' · 沿用旧版计番':''}}</view>
         <view wx:for="{{guide}}" wx:key="title" class="rule"><text>{{item.title}}</text>{{item.body}}</view>
       </block>
       <block wx:elif="{{sheet==='rules'}}">

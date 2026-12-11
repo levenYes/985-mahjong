@@ -16,14 +16,14 @@ module.exports=function createRules(tiles,shapes,fair) {
     }
     return rest
   }
-  function newRound(previous,cap,{key,dealer}) {
+  function newRound(previous,cap,{key,dealer,bloodVersion=2}) {
     const wall=fair.wall(key,'sichuan')
     const first=dealer ?? previous?.nextDealer ?? fair.integers(key,'dealer')(4)
     const players=seats.map(i=>({
-      hand:sorted(wall.splice(0,i===first?14:13)),river:[],melds:[],missing:null,
+      hand:sorted(wall.splice(0,i===first?14:13)),river:[],melds:[],missing:null,draws:0,
       won:false,riichi:false,score:previous?.players[i].score ?? 0,passed:-1
     }))
-    return {variant:'sichuan',cap,round:(previous?.round||0)+1,players,wallKey:key,wall,
+    return {variant:'sichuan',bloodVersion,cap,round:(previous?.round||0)+1,players,wallKey:key,wall,
       openingScores:players.map(p=>p.score),turn:first,dealer:first,nextDealer:first,
       dealerMaCount:0,minDealerMa:0,indicators:[],dice:[],drawn:null,phase:'exchange',
       results:[],kongPayments:[],adjustments:[],discards:0,event:{seat:first,text:'开局'}}
@@ -77,7 +77,13 @@ module.exports=function createRules(tiles,shapes,fair) {
     const jiang=all.every((n,i)=>!n||[1,4,7].includes(i%9))
     let roots=all.filter(n=>n===4).length
     let base=entry('plain','平胡',0)
-    if(seven){
+    const expanded=!context.legacy
+    const opening=expanded && context.self && (context.heavenly || context.earthly)
+    if(opening) base=context.heavenly?entry('heavenly','天胡',5):entry('earthly','地胡',5)
+    else if(expanded && melds.length===4 && melds.every(m=>m.kind!=='pon')){
+      base=entry('four-kongs','十八罗汉',6)
+      roots=0
+    } else if(seven){
       base=entry('pairs','七对',2)
       if(roots){base=entry('dragon','龙七对',3);roots--}
     } else if(jiang && allPongs) base=entry('jiang','将对',3)
@@ -85,24 +91,28 @@ module.exports=function createRules(tiles,shapes,fair) {
     else if(melds.length===4) base=entry('hook','金钩钓',2)
     else if(allPongs) base=entry('pongs','碰碰胡',1)
     const qualifications=[base],bonuses=[]
-    if(pure)qualifications.push(entry('pure','清一色',2))
-    if(roots)bonuses.push(entry('root',roots+'根',roots))
-    if(context.self)bonuses.push(entry('self','自摸',1))
-    if(context.kong)bonuses.push(entry('kong',context.self?'杠上花':'杠上炮',1))
-    if(context.rob)bonuses.push(entry('robbing-kan','抢杠胡',1))
-    if(context.last)bonuses.push(entry('last',context.self?'海底捞月':'海底炮',1))
+    if(!opening){
+      if(pure)qualifications.push(entry('pure','清一色',2))
+      if(expanded && !seven && melds.every(m=>m.kind==='concealedKan'))bonuses.push(entry('closed','门清',1))
+      if(expanded && !all.some((n,i)=>n && terminal(i)))bonuses.push(entry('middle','中张',1))
+      if(roots)bonuses.push(entry('root',roots+'根',roots))
+      if(context.self)bonuses.push(entry('self','自摸',1))
+      if(context.kong)bonuses.push(entry('kong',context.self?'杠上花':'杠上炮',1))
+      if(context.rob)bonuses.push(entry('robbing-kan','抢杠胡',1))
+      if(context.last)bonuses.push(entry('last',context.self?'海底捞月':'海底炮',1))
+    }
     const rawFan=qualifications.concat(bonuses).reduce((n,b)=>n+b.fan,0)
     const totalFan=Math.min(rawFan,cap)
     return {qualifications,bonuses,totalFan,rawFan,pointsPerPayer:2**totalFan,
       shape:seven?'seven-pairs':'standard',decomposition:seven?null:base.code==='yao'?yao:allPongs||parts[0]}
   }
-  function waits(player,hand,cap) {
+  function waits(player,hand,cap,bloodVersion=2) {
     if(player.won || !player.missing || hand.length+player.melds.length*3!==13 ||
       hand.some(t=>t[1]===player.missing))return []
     const out=[]
     for(const tile of faces){
       if(tile[1]===player.missing)continue
-      const result=score(player,hand.concat(tile),cap)
+      const result=score(player,hand.concat(tile),cap,{legacy:bloodVersion!==2})
       if(result)out.push({tile,fan:result.totalFan,amount:result.pointsPerPayer})
     }
     return out
@@ -121,7 +131,7 @@ module.exports=function createRules(tiles,shapes,fair) {
   function endWall(g) {
     const remaining=active(g)
     const pigs=remaining.filter(i=>g.players[i].hand.some(t=>t[1]===g.players[i].missing))
-    const ready=remaining.map(i=>({i,amount:Math.max(0,...waits(g.players[i],g.players[i].hand,g.cap).map(w=>w.amount))}))
+    const ready=remaining.map(i=>({i,amount:Math.max(0,...waits(g.players[i],g.players[i].hand,g.cap,g.bloodVersion||1).map(w=>w.amount))}))
     for(const i of pigs)for(const j of seats)if(!pigs.includes(j))adjust(g,'查花猪',i,j,2**g.cap)
     for(const {i,amount} of ready){
       if(amount)continue
@@ -136,6 +146,7 @@ module.exports=function createRules(tiles,shapes,fair) {
     if(!g.wall.length)return endWall(g)
     const p=g.players[seat]
     g.drawn=supplement?g.wall.pop():g.wall.shift()
+    if(g.bloodVersion===2)p.draws++
     p.hand=p.hand.concat(g.drawn)
     p.passed=-1
     g.turn=seat
@@ -150,7 +161,10 @@ module.exports=function createRules(tiles,shapes,fair) {
   function winScore(g,seat,source,tile,rob=false) {
     const p=g.players[seat]
     return score(p,source===null?p.hand:p.hand.concat(tile),g.cap,
-      {self:source===null,kong:!rob&&g.supplement,rob,last:!g.wall.length})
+      {self:source===null,kong:!rob&&g.supplement,rob,last:!g.wall.length,
+        legacy:g.bloodVersion!==2,
+        heavenly:seat===g.dealer && !g.discards && p.draws===0,
+        earthly:seat!==g.dealer && p.draws===1})
   }
   function win(g,winners,source,tile,rob=false) {
     if(!g.results.length)g.nextDealer=winners.length>1?source:winners[0]
@@ -309,6 +323,8 @@ module.exports=function createRules(tiles,shapes,fair) {
     record?.(['respond',choice,seat])
     respond(g,choice,seat)
   }
-  return {guide:require('./guide'),newRound,exchangeAll,validExchange,suggestExchange,chooseSuit,suggestSuit,score,waits,
+  const guide=require('./guide')
+  return {guide,guideFor:version=>version===2?guide:guide.filter(row=>!row.expanded),
+    newRound,exchangeAll,validExchange,suggestExchange,chooseSuit,suggestSuit,score,waits,
     turnOptions,activeResponses,actor,respond,takeTurn,autoStep,mustDiscard}
 }

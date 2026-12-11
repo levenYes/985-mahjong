@@ -13,6 +13,7 @@ async function call(action,data={},prefetch) {
     if (offer) data={...data,wallShare:{ticket:offer.ticket,share:offer.share}}
   }
   if (action==='mjjoin') data={...data,supportsSichuan:true}
+  if (action==='mjjoin' || data.variant==='sichuan') data={...data,bloodVersion:2}
   const result=await request(action,data)
   const first=result.room || result.frames?.[0]
   if (first?.variant==='sichuan' || first?.game?.variant==='sichuan') await require('./sichuan').load()

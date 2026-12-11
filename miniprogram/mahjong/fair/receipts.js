@@ -51,7 +51,7 @@ function observe(room) {
   }
   const previousStatus=item.status
   if (!h || h.id!==room.id || h.round!==g.round || h.variant!==g.variant || h.cap!==g.cap || h.format!==format || g.viewSeat!==seat ||
-      fingerprint(h)!==item.lock) item.conflict=true
+      (h.bloodVersion??1)!==(g.bloodVersion??1) || fingerprint(h)!==item.lock) item.conflict=true
   else {
     const pos=merkle.position(g)
     if (!pos && g.phase==='turn' && g.actor===0 &&

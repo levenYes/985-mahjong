@@ -38,9 +38,10 @@ function waitHint(g, selected, declaringRiichi) {
 
   if (g.variant==='sichuan') {
     const seen=visibleCounts(g)
-    const cards=require('../sichuan').get().waits(self,base,g.cap).map(({tile,fan})=>({
+    const earthly=g.bloodVersion===2 && g.dealer!==0 && self.draws===0
+    const cards=require('../sichuan').get().waits(self,base,g.cap,g.bloodVersion||1).map(({tile,fan})=>({
       tile,label:tileLabel(tile),remaining:Math.max(0,4-seen[tileIndex(tile)]),
-      fan:'自摸'+Math.min(g.cap,fan+1)+'番 / 点胡'+fan+'番'
+      fan:'自摸'+(earthly?g.cap:Math.min(g.cap,fan+1))+'番 / 点胡'+fan+'番'
     }))
     return cards.length?{cards,discard:discard && tileLabel(discard),total:cards.reduce((n,c)=>n+c.remaining,0)}:null
   }

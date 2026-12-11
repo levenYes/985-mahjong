@@ -9,7 +9,7 @@ import bot from '../miniprogram/mahjong/engine/bot.js'
 import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
 const standard=auditEngine(engine), blood=auditEngine(sichuan)
 const rulesFor=g=>g?.variant==='sichuan'?blood:standard
-const variantOf=r=>r.variant==='sichuan'?{variant:r.variant,cap:r.cap}:{}
+const variantOf=r=>r.variant==='sichuan'?{variant:r.variant,cap:r.cap,bloodVersion:r.bloodVersion===2?2:1}:{}
 import scoring from '../miniprogram/mahjong/engine/scoring.js'
 
 import match from '../miniprogram/mahjong/match.js'
@@ -185,6 +185,7 @@ function board(room, self, recording = false) {
       const p = g.players[i]
       return {avatar:room.people[i]?.avatar || '',...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(game===blood ? {won:p.won,missing:g.phase==='dingque' && i!==self?null:p.missing} : {}),
+        ...(i===self && g.bloodVersion===2 ? {draws:p.draws} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
         ...(g.phase==='ended' && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer)
           ? {fourthSetReview:{source:rel(p.fourthSetSource ?? p.fourthSetPayer), waits:p.fourthSetWaits}} : {}),
@@ -428,6 +429,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       const byRound = body.byRound === true
       const rows=all(`SELECT f.room AS id,f.round,f.finished,
         json_extract(f.frame,'$.names') AS names,json_extract(f.frame,'$.variant') AS variant,
+        json_extract(f.frame,'$.bloodVersion') AS bloodVersion,json_extract(f.frame,'$.cap') AS cap,
         ${byRound ? "json_extract(f.frame,'$.openingScores') AS opening, f.outcome," : ''}
         (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
         (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
@@ -498,7 +500,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (variant==='sichuan' && ![3,4,5].includes(cap)) fail('请选择有效的封顶番数')
       const minDealerMa=variant==='sichuan'?0:(body.minDealerMa===undefined?match.defaultMinDealerMa:body.minDealerMa)
       if (variant==='985' && !match.validMinDealerMa(minDealerMa)) fail('请选择有效的初始最低码量')
-      const room = {...variantOf({variant,cap}),host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
+      const room = {...variantOf({variant,cap,bloodVersion:body.bloodVersion}),host:0,roundLimit,minDealerMa,people:[memberWithSpeaker(me),null,null,null],game:null}
       if (!solo && body.confirmBotFill===true) room.confirmBotFill=true
       if (solo) {
         room.practice = true
@@ -532,7 +534,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     r.minDealerMa ??= match.legacyMinDealerMa
     let self = r.people.findIndex(p => p?.id===me.id)
     if (action==='mjjoin' && self===-1) {
-      if (r.variant==='sichuan' && body.supportsSichuan!==true) fail('请更新小程序后加入川麻房间',409)
+      if (r.variant==='sichuan' && (body.supportsSichuan!==true || r.bloodVersion===2 && body.bloodVersion!==2))
+        fail('请更新小程序后加入川麻房间',409)
       if (r.game) fail('这桌已经开局',409)
       watch.joining(id,me.id)
       self = r.people.indexOf(null)

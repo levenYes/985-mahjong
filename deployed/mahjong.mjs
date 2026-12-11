@@ -2781,6 +2781,9 @@ var require_guide = __commonJS({
       { "title": "\u5B9A\u7F3A", "body": "\u6362\u5B8C\u540E\u9009\u4E00\u95E8\u8981\u6253\u5149\u7684\u82B1\u8272\uFF0C\u56DB\u5BB6\u90FD\u9009\u597D\u624D\u516C\u5F00\u3002\u624B\u91CC\u6709\u7F3A\u95E8\u724C\u5FC5\u987B\u5148\u6253\uFF0C\u7F3A\u95E8\u724C\u4E0D\u80FD\u78B0\u3001\u6760\u3001\u80E1\u3002\u53EF\u4EE5\u78B0\u3001\u6760\uFF0C\u4E0D\u80FD\u5403\u3002" },
       { "title": "\u8840\u6218\u5230\u5E95", "body": "\u6253\u5B8C\u7F3A\u95E8\u540E\uFF0C\u56DB\u7EC4\u987A\u5B50\u6216\u523B\u5B50\u52A0\u4E00\u5BF9\u5C06\uFF0C\u6216\u4E03\u5BF9\uFF0C\u5373\u53EF\u80E1\u3002\u53EF\u4E00\u70AE\u591A\u54CD\u3002\u80E1\u724C\u540E\u4E0D\u518D\u6478\u6253\uFF0C\u4E5F\u4E0D\u518D\u53C2\u4E0E\u65B0\u7684\u80E1\u5206\u548C\u6760\u5206\u3002\u4E09\u5BB6\u80E1\u724C\u6216\u724C\u5899\u6478\u5B8C\uFF0C\u672C\u5C40\u7ED3\u675F\u3002" },
       { "title": "\u80E1\u724C\u8BA1\u5206", "body": "\u5E73\u80E1 0 \u756A 1 \u5206\uFF0C\u6BCF\u52A0 1 \u756A\u7FFB\u500D\u3002\u70B9\u70AE\u8005\u4ED8\uFF0C\u81EA\u6478\u7531\u5176\u4F59\u672A\u80E1\u8005\u5404\u4ED8\u4E00\u4EFD\u3002\u8FC7\u80E1\u540E\u5230\u81EA\u5DF1\u4E0B\u6B21\u6478\u724C\u524D\uFF0C\u53EA\u80FD\u63A5\u66F4\u9AD8\u756A\u7684\u70AE\u3002" },
+      { "title": "\u5929\u80E1\u548C\u5730\u80E1", "expanded": true, "body": "\u6362\u724C\u5B9A\u7F3A\u540E\uFF0C\u5E84\u5BB6\u672A\u6253\u724C\u3001\u672A\u5F00\u6760\u5C31\u80E1\u7B97\u5929\u80E1\u3002\u95F2\u5BB6\u672C\u4EBA\u9996\u6B21\u6478\u724C\u5373\u81EA\u6478\u7B97\u5730\u80E1\uFF0C\u5176\u4ED6\u4EBA\u78B0\u3001\u6760\u6216\u80E1\u90FD\u4E0D\u5F71\u54CD\u3002\u4E24\u8005\u76F4\u63A5\u5C01\u9876\u3002" },
+      { "title": "\u95E8\u6E05\u548C\u4E2D\u5F20", "expanded": true, "body": "\u672A\u78B0\u3001\u672A\u660E\u6760\u3001\u672A\u52A0\u6760\u7B97\u95E8\u6E05\uFF0C\u52A0 1 \u756A\u3002\u6697\u6760\u4E0D\u7834\u95E8\u6E05\uFF0C\u4E03\u5BF9\u7CFB\u5217\u4E0D\u91CD\u590D\u52A0\u95E8\u6E05\u3002\u5168\u624B\u8FDE\u540C\u78B0\u6760\u90FD\u6CA1\u6709\u4E00\u548C\u4E5D\u7B97\u4E2D\u5F20\uFF0C\u52A0 1 \u756A\u3002" },
+      { "title": "\u5341\u516B\u7F57\u6C49", "expanded": true, "body": "\u5F00\u51FA\u56DB\u526F\u6760\uFF0C\u5269\u4E0B\u4E00\u5BF9\u5C06\uFF0C\u8BA1 6 \u756A\u3002\u5DF2\u542B\u91D1\u94A9\u9493\u548C\u56DB\u6839\uFF0C\u6309\u672C\u684C\u5C01\u9876\uFF0C\u6760\u5206\u53E6\u7B97\u3002" },
       { "title": "\u724C\u578B\u548C\u52A0\u756A", "body": "\u78B0\u78B0\u80E1 1 \u756A\uFF0C\u4E03\u5BF9\u3001\u91D1\u94A9\u9493\u3001\u5E26\u5E7A\u4E5D\u5404 2 \u756A\uFF0C\u5C06\u5BF9\u3001\u9F99\u4E03\u5BF9\u5404 3 \u756A\uFF0C\u57FA\u7840\u724C\u578B\u53D6\u6700\u9AD8\u3002\u6E05\u4E00\u8272\u53E6\u52A0 2 \u756A\u3002\u56DB\u5F20\u76F8\u540C\u7B97\u4E00\u6839\uFF0C\u52A0 1 \u756A\uFF0C\u9F99\u4E03\u5BF9\u5DF2\u8BA1\u7684\u4E00\u6839\u9664\u5916\u3002\u81EA\u6478\u3001\u6760\u4E0A\u82B1\u3001\u6760\u4E0A\u70AE\u3001\u62A2\u52A0\u6760\u3001\u6D77\u5E95\u80E1\u5404\u52A0 1 \u756A\u3002" },
       { "title": "\u522E\u98CE\u4E0B\u96E8", "body": "\u660E\u6760\u7531\u70B9\u6760\u8005\u4ED8 2 \u5206\uFF0C\u6697\u6760\u7531\u5176\u4F59\u672A\u80E1\u8005\u5404\u4ED8 2 \u5206\uFF0C\u52A0\u6760\u5404\u4ED8 1 \u5206\u3002\u88AB\u62A2\u6760\u4E0D\u8BA1\u6760\u5206\u3002" },
       { "title": "\u6478\u5B8C\u67E5\u724C", "body": "\u8FD8\u6709\u7F3A\u95E8\u724C\u7684\u662F\u82B1\u732A\uFF0C\u5411\u6BCF\u5BB6\u975E\u82B1\u732A\u4ED8\u5C01\u9876\u5206\u3002\u5176\u4F59\u672A\u80E1\u8005\u4E2D\uFF0C\u672A\u542C\u8005\u6309\u542C\u724C\u8005\u6700\u9AD8\u53EF\u80E1\u7684\u724C\u578B\u5206\u8D54\u4ED8\u3002\u6240\u6709\u672A\u542C\u8005\uFF08\u542B\u82B1\u732A\uFF09\u9000\u56DE\u5DF2\u6536\u6760\u5206\u3002" },
@@ -2809,7 +2812,7 @@ var require_engine = __commonJS({
         }
         return rest;
       }
-      function newRound(previous, cap, { key, dealer }) {
+      function newRound(previous, cap, { key, dealer, bloodVersion = 2 }) {
         const wall = fair.wall(key, "sichuan");
         const first = dealer ?? previous?.nextDealer ?? fair.integers(key, "dealer")(4);
         const players = seats2.map((i) => ({
@@ -2817,6 +2820,7 @@ var require_engine = __commonJS({
           river: [],
           melds: [],
           missing: null,
+          draws: 0,
           won: false,
           riichi: false,
           score: previous?.players[i].score ?? 0,
@@ -2824,6 +2828,7 @@ var require_engine = __commonJS({
         }));
         return {
           variant: "sichuan",
+          bloodVersion,
           cap,
           round: (previous?.round || 0) + 1,
           players,
@@ -2896,7 +2901,13 @@ var require_engine = __commonJS({
         const jiang = all.every((n, i) => !n || [1, 4, 7].includes(i % 9));
         let roots = all.filter((n) => n === 4).length;
         let base = entry("plain", "\u5E73\u80E1", 0);
-        if (seven) {
+        const expanded = !context.legacy;
+        const opening = expanded && context.self && (context.heavenly || context.earthly);
+        if (opening) base = context.heavenly ? entry("heavenly", "\u5929\u80E1", 5) : entry("earthly", "\u5730\u80E1", 5);
+        else if (expanded && melds.length === 4 && melds.every((m) => m.kind !== "pon")) {
+          base = entry("four-kongs", "\u5341\u516B\u7F57\u6C49", 6);
+          roots = 0;
+        } else if (seven) {
           base = entry("pairs", "\u4E03\u5BF9", 2);
           if (roots) {
             base = entry("dragon", "\u9F99\u4E03\u5BF9", 3);
@@ -2907,12 +2918,16 @@ var require_engine = __commonJS({
         else if (melds.length === 4) base = entry("hook", "\u91D1\u94A9\u9493", 2);
         else if (allPongs) base = entry("pongs", "\u78B0\u78B0\u80E1", 1);
         const qualifications = [base], bonuses = [];
-        if (pure) qualifications.push(entry("pure", "\u6E05\u4E00\u8272", 2));
-        if (roots) bonuses.push(entry("root", roots + "\u6839", roots));
-        if (context.self) bonuses.push(entry("self", "\u81EA\u6478", 1));
-        if (context.kong) bonuses.push(entry("kong", context.self ? "\u6760\u4E0A\u82B1" : "\u6760\u4E0A\u70AE", 1));
-        if (context.rob) bonuses.push(entry("robbing-kan", "\u62A2\u6760\u80E1", 1));
-        if (context.last) bonuses.push(entry("last", context.self ? "\u6D77\u5E95\u635E\u6708" : "\u6D77\u5E95\u70AE", 1));
+        if (!opening) {
+          if (pure) qualifications.push(entry("pure", "\u6E05\u4E00\u8272", 2));
+          if (expanded && !seven && melds.every((m) => m.kind === "concealedKan")) bonuses.push(entry("closed", "\u95E8\u6E05", 1));
+          if (expanded && !all.some((n, i) => n && terminal(i))) bonuses.push(entry("middle", "\u4E2D\u5F20", 1));
+          if (roots) bonuses.push(entry("root", roots + "\u6839", roots));
+          if (context.self) bonuses.push(entry("self", "\u81EA\u6478", 1));
+          if (context.kong) bonuses.push(entry("kong", context.self ? "\u6760\u4E0A\u82B1" : "\u6760\u4E0A\u70AE", 1));
+          if (context.rob) bonuses.push(entry("robbing-kan", "\u62A2\u6760\u80E1", 1));
+          if (context.last) bonuses.push(entry("last", context.self ? "\u6D77\u5E95\u635E\u6708" : "\u6D77\u5E95\u70AE", 1));
+        }
         const rawFan = qualifications.concat(bonuses).reduce((n, b) => n + b.fan, 0);
         const totalFan = Math.min(rawFan, cap);
         return {
@@ -2925,12 +2940,12 @@ var require_engine = __commonJS({
           decomposition: seven ? null : base.code === "yao" ? yao : allPongs || parts[0]
         };
       }
-      function waits(player, hand, cap) {
+      function waits(player, hand, cap, bloodVersion = 2) {
         if (player.won || !player.missing || hand.length + player.melds.length * 3 !== 13 || hand.some((t) => t[1] === player.missing)) return [];
         const out = [];
         for (const tile of faces) {
           if (tile[1] === player.missing) continue;
-          const result = score(player, hand.concat(tile), cap);
+          const result = score(player, hand.concat(tile), cap, { legacy: bloodVersion !== 2 });
           if (result) out.push({ tile, fan: result.totalFan, amount: result.pointsPerPayer });
         }
         return out;
@@ -2949,7 +2964,7 @@ var require_engine = __commonJS({
       function endWall(g) {
         const remaining = active(g);
         const pigs = remaining.filter((i) => g.players[i].hand.some((t) => t[1] === g.players[i].missing));
-        const ready = remaining.map((i) => ({ i, amount: Math.max(0, ...waits(g.players[i], g.players[i].hand, g.cap).map((w) => w.amount)) }));
+        const ready = remaining.map((i) => ({ i, amount: Math.max(0, ...waits(g.players[i], g.players[i].hand, g.cap, g.bloodVersion || 1).map((w) => w.amount)) }));
         for (const i of pigs) for (const j of seats2) if (!pigs.includes(j)) adjust(g, "\u67E5\u82B1\u732A", i, j, 2 ** g.cap);
         for (const { i, amount } of ready) {
           if (amount) continue;
@@ -2966,6 +2981,7 @@ var require_engine = __commonJS({
         if (!g.wall.length) return endWall(g);
         const p = g.players[seat];
         g.drawn = supplement ? g.wall.pop() : g.wall.shift();
+        if (g.bloodVersion === 2) p.draws++;
         p.hand = p.hand.concat(g.drawn);
         p.passed = -1;
         g.turn = seat;
@@ -2983,7 +2999,15 @@ var require_engine = __commonJS({
           p,
           source === null ? p.hand : p.hand.concat(tile),
           g.cap,
-          { self: source === null, kong: !rob && g.supplement, rob, last: !g.wall.length }
+          {
+            self: source === null,
+            kong: !rob && g.supplement,
+            rob,
+            last: !g.wall.length,
+            legacy: g.bloodVersion !== 2,
+            heavenly: seat === g.dealer && !g.discards && p.draws === 0,
+            earthly: seat !== g.dealer && p.draws === 1
+          }
         );
       }
       function win(g, winners, source, tile, rob = false) {
@@ -3146,8 +3170,10 @@ var require_engine = __commonJS({
         record?.(["respond", choice, seat]);
         respond(g, choice, seat);
       }
+      const guide = require_guide();
       return {
-        guide: require_guide(),
+        guide,
+        guideFor: (version) => version === 2 ? guide : guide.filter((row) => !row.expanded),
         newRound,
         exchangeAll,
         validExchange,
@@ -3558,7 +3584,7 @@ function wallOffers({ db, one, run, fail }) {
       const { ticket, secret, byPlayer = {} } = deal || get(scope, now);
       const shares = room.people.map((p) => p && byPlayer[p.id] || null);
       const key = import_protocol.default.derive(ticket, secret, shares);
-      const g = room.variant === "sichuan" ? sichuan.newRound(room.game, room.cap, { key }) : import_table.default.newRound(deal ? null : room.game, room.minDealerMa, { key });
+      const g = room.variant === "sichuan" ? sichuan.newRound(room.game, room.cap, { key, bloodVersion: room.bloodVersion || 1 }) : import_table.default.newRound(deal ? null : room.game, room.minDealerMa, { key });
       if (deal && room.game) {
         g.round = room.game.round + 1;
         g.openingScores = room.game.players.map((p) => p.score);
@@ -3578,6 +3604,7 @@ function wallOffers({ db, one, run, fail }) {
         ma: g.dealerMaCount,
         scores: g.openingScores,
         ...g.variant ? { variant: g.variant, cap: g.cap } : {},
+        ...g.bloodVersion === 2 ? { bloodVersion: g.bloodVersion } : {},
         wallHash: treeFor(key, g.variant).nodes[1]
       };
       g.wallAudit = { header, secret, moves: [] };
@@ -3690,7 +3717,7 @@ function responseHistory(db, sichuan2) {
 var standard = auditEngine(import_table3.default);
 var blood = auditEngine(sichuan);
 var rulesFor = (g) => g?.variant === "sichuan" ? blood : standard;
-var variantOf = (r) => r.variant === "sichuan" ? { variant: r.variant, cap: r.cap } : {};
+var variantOf = (r) => r.variant === "sichuan" ? { variant: r.variant, cap: r.cap, bloodVersion: r.bloodVersion === 2 ? 2 : 1 } : {};
 var seats = [0, 1, 2, 3];
 var voiceCatchUpMs = 4e3;
 var botDelay = 600;
@@ -3881,6 +3908,7 @@ function board(room, self, recording = false) {
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
         ...game2 === blood ? { won: p.won, missing: g.phase === "dingque" && i !== self ? null : p.missing } : {},
+        ...i === self && g.bloodVersion === 2 ? { draws: p.draws } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
         ...g.phase === "ended" && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer) ? { fourthSetReview: { source: rel(p.fourthSetSource ?? p.fourthSetPayer), waits: p.fourthSetWaits } } : {},
         ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
@@ -4133,6 +4161,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       const byRound = body.byRound === true;
       const rows = all(`SELECT f.room AS id,f.round,f.finished,
         json_extract(f.frame,'$.names') AS names,json_extract(f.frame,'$.variant') AS variant,
+        json_extract(f.frame,'$.bloodVersion') AS bloodVersion,json_extract(f.frame,'$.cap') AS cap,
         ${byRound ? "json_extract(f.frame,'$.openingScores') AS opening, f.outcome," : ""}
         (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
         (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
@@ -4210,7 +4239,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (variant === "sichuan" && ![3, 4, 5].includes(cap)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u5C01\u9876\u756A\u6570");
       const minDealerMa = variant === "sichuan" ? 0 : body.minDealerMa === void 0 ? import_match.default.defaultMinDealerMa : body.minDealerMa;
       if (variant === "985" && !import_match.default.validMinDealerMa(minDealerMa)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u521D\u59CB\u6700\u4F4E\u7801\u91CF");
-      const room = { ...variantOf({ variant, cap }), host: 0, roundLimit, minDealerMa, people: [memberWithSpeaker(me), null, null, null], game: null };
+      const room = { ...variantOf({ variant, cap, bloodVersion: body.bloodVersion }), host: 0, roundLimit, minDealerMa, people: [memberWithSpeaker(me), null, null, null], game: null };
       if (!solo && body.confirmBotFill === true) room.confirmBotFill = true;
       if (solo) {
         room.practice = true;
@@ -4243,7 +4272,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     r.minDealerMa ??= import_match.default.legacyMinDealerMa;
     let self = r.people.findIndex((p) => p?.id === me.id);
     if (action === "mjjoin" && self === -1) {
-      if (r.variant === "sichuan" && body.supportsSichuan !== true) fail("\u8BF7\u66F4\u65B0\u5C0F\u7A0B\u5E8F\u540E\u52A0\u5165\u5DDD\u9EBB\u623F\u95F4", 409);
+      if (r.variant === "sichuan" && (body.supportsSichuan !== true || r.bloodVersion === 2 && body.bloodVersion !== 2))
+        fail("\u8BF7\u66F4\u65B0\u5C0F\u7A0B\u5E8F\u540E\u52A0\u5165\u5DDD\u9EBB\u623F\u95F4", 409);
       if (r.game) fail("\u8FD9\u684C\u5DF2\u7ECF\u5F00\u5C40", 409);
       watch.joining(id, me.id);
       self = r.people.indexOf(null);

@@ -50,7 +50,7 @@ export function wallOffers({db,one,run,fail}) {
       const shares=room.people.map(p=>p && byPlayer[p.id] || null)
       const key=protocol.derive(ticket,secret,shares)
       // Contest hands have independent dealer rolls and ma. Only the match score carries over.
-      const g=room.variant==='sichuan' ? sichuan.newRound(room.game,room.cap,{key}) : engine.newRound(deal ? null : room.game,room.minDealerMa,{key})
+      const g=room.variant==='sichuan' ? sichuan.newRound(room.game,room.cap,{key,bloodVersion:room.bloodVersion||1}) : engine.newRound(deal ? null : room.game,room.minDealerMa,{key})
       if (deal && room.game) {
         g.round=room.game.round+1
         g.openingScores=room.game.players.map(p=>p.score)
@@ -59,6 +59,7 @@ export function wallOffers({db,one,run,fail}) {
       const header={format:protocol.format,id,round:g.round,ticket,commit:protocol.commitment(ticket,secret),shares,
         dealer:g.dealer,minimum:g.minDealerMa,ma:g.dealerMaCount,scores:g.openingScores,
         ...(g.variant ? {variant:g.variant,cap:g.cap} : {}),
+        ...(g.bloodVersion===2 ? {bloodVersion:g.bloodVersion} : {}),
         wallHash:treeFor(key,g.variant).nodes[1]}
       g.wallAudit={header,secret,moves:[]}
       if (!deal) run('DELETE FROM mahjong_wall_offers WHERE scope=?',scope)

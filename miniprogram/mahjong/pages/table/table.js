@@ -791,7 +791,7 @@ Page({
           number:room.number,waitSeats,nextReadyLabel,syncError:''})
         return
       }
-      this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,...(room.variant==='sichuan'?{guide:require('../../sichuan').get().guide}:{}),roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? legacyMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
+      this.setData({waiting:true,nextSeatWait:false,selfNextReady:false,...(room.variant==='sichuan'?{bloodVersion:room.bloodVersion||1,guide:require('../../sichuan').get().guideFor(room.bloodVersion)}:{}),roundLimit:room.roundLimit,minDealerMa:room.minDealerMa ?? legacyMinDealerMa,number:room.number,host:room.host,selfReady:room.selfReady,
         allReady:room.allReady,waitSeats,emptySeats:waitSeats.filter(seat=>!seat.name).length,syncError:''})
       return
     }
@@ -1403,7 +1403,7 @@ Page({
     const slots=sevenPairsMode ? sevenPairsOrder(p.hand) : null
     const output = {
       blood,cap:g.cap||0,
-      ...(blood?{guide:rules.guide,missing:suitName[p.missing]||'',
+      ...(blood?{bloodVersion:g.bloodVersion||1,guide:rules.guideFor(g.bloodVersion),missing:suitName[p.missing]||'',
         suitChoices:phase==='dingque'?Object.keys(suitName).map(s=>({s,name:suitName[s],count:p.hand.filter(t=>t[1]===s).length})):[],
       }:{}),
       wallSummary:wallSettlement(g),
@@ -1541,6 +1541,7 @@ Page({
         title: g.names[r.seat] + (r.source === null ? '自摸' : '胡牌'),
         tile: r.tile,
         fan: r.result.totalFan,
+        cappedFrom: blood && r.result.rawFan>r.result.totalFan ? r.result.rawFan : 0,
         kokushiDetail:r.kokushiDice ? '红骰 ' + r.kokushiDice[0] + ' 点、白骰 ' + r.kokushiDice[1] +
           ' 点，' + (r.kokushiDice[0]===r.kokushiDice[1] ? '同点取一次' : '取较大值') +
           '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
@@ -2064,7 +2065,7 @@ Page({
   openSettings() { this.setData({sheet:'settings'}) },
   openHandGuide() {
     if (this.data.sheet!=='rules') return
-    const variant=this.data.blood?'&variant=sichuan&cap='+this.data.cap:''
+    const variant=this.data.blood?'&variant=sichuan&cap='+this.data.cap+'&bloodVersion='+(this.data.bloodVersion||2):''
     wx.navigateTo({
       url:'/mahjong/pages/hands/hands?tab=1&from=table'+variant,
       success:()=>{ if (this.data.sheet==='rules') this.setData({sheet:''}) },

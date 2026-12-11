@@ -35,7 +35,7 @@ Page({
     const cap=[3,4,5].includes(Number(query.cap))?Number(query.cap):3
     this.setData({blood:true,fromTable:query.from==='table',cap,tab:1,tabs:['怎么胡','牌型图鉴','加番与封顶'],
       groupTitles:[],tiles:['定缺万','定缺筒','定缺索']})
-    this.atlas=require('./blood-examples')
+    this.atlas=require('./blood-examples').forVersion(Number(query.bloodVersion))
     try {
       this.engine=await require('../../sichuan').load()
     } catch {

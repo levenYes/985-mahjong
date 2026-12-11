@@ -243,7 +243,7 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `b559f6c93499992c9ad2ef1dc6afc7b2644b56afc9923e149c961f942c00b784`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `b6962173268852c4ea4a2122b2b8109c88a34cbe66f1e1bf8d26a03110e1dab4`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
 
 用仓库锁定的 esbuild 将开发源码重新打包后，仍有历史差异，例如出牌倒计时字段。换牌时钟已对齐，并由回归测试逐次核对。洗牌、发牌和结算部分相同。核对此次线上版本的行为，请以线上打包文件为准。
 

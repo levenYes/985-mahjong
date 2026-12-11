@@ -3286,7 +3286,8 @@ var hour = 36e5;
 var week = 168 * hour;
 var duration = 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
-var weekendTotal = 48;
+var selectedWeekend = Date.UTC(2026, 11, 18, 10);
+var roundsFor = (startsAt) => startsAt === selectedWeekend ? 64 : 48;
 var timedFrom = Date.UTC(2026, 11, 18, 10);
 var privateRecordsFrom = Date.UTC(2026, 11, 18, 10);
 var deductions = [0, 0, 1, 2, 4];
@@ -3313,8 +3314,8 @@ function period(now) {
   const endsAt = startsAt + duration;
   return { startsAt, endsAt, open: now < endsAt };
 }
-function sequence() {
-  const order = Array.from({ length: weekendTotal }, (_, i) => i);
+function sequence(total) {
+  const order = Array.from({ length: total }, (_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
     const tmp = order[j];
@@ -3341,30 +3342,43 @@ function weekendContest({ db, one, all, run, fail }) {
   }
   function standings(me, now) {
     const { startsAt, endsAt, open } = period(now);
+    const total = roundsFor(startsAt);
     const entries = all(`SELECT name,score,penalty,finish_order,played,target,person=? AS mine FROM mahjong_weekend_entries
-      WHERE event=? ORDER BY (played=48 OR ?) DESC,score DESC,finish_order IS NULL,finish_order,rowid`, me.id, startsAt, Number(open));
+      WHERE event=? ORDER BY (played=? OR ?) DESC,score DESC,finish_order IS NULL,finish_order,rowid`, me.id, startsAt, total, Number(open));
     const self = entries.find((e) => e.mine);
     const rows = entries.map(({ name, score, penalty, finish_order, played, mine }, i) => {
       const technical = finishBonus(startsAt, finish_order) - penalty;
-      const ranked = open || played === weekendTotal;
+      const ranked = open || played === total;
       return { position: i, name, score, penalty, technical, played, mine: !!mine, rank: ranked ? i + 1 : null, champion: !open && ranked && i === 0 };
     });
-    return { startsAt, endsAt, open, timed: startsAt >= timedFrom, rows, played: self?.played || 0, target: self?.target || 0 };
+    return {
+      startsAt,
+      endsAt,
+      open,
+      total,
+      preselected: startsAt === selectedWeekend,
+      timed: startsAt >= timedFrom,
+      rows,
+      played: self?.played || 0,
+      target: self?.target || 0
+    };
   }
   function enter(me, body, now, create) {
     const { startsAt, endsAt, open } = period(now);
     if (!open || body.startsAt !== startsAt) fail("\u672C\u671F\u5468\u672B\u8D5B\u672A\u5F00\u653E\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
+    const total = roundsFor(startsAt);
     const entry = one("SELECT * FROM mahjong_weekend_entries WHERE event=? AND person=?", startsAt, me.id);
     const played = entry?.played || 0;
     if (entry && played < entry.target) return entry.room;
-    if (played === weekendTotal) fail("\u672C\u671F\u5DF2\u5B8C\u8D5B", 409);
+    if (played === total) fail("\u672C\u671F\u5DF2\u5B8C\u8D5B", 409);
     if (played !== body.played) fail("\u6BD4\u8D5B\u8FDB\u5EA6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
     const size = body.roundLimit;
-    if (![8, 16].includes(size) || played + size > weekendTotal) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u6BD4\u8D5B\u5C40\u6570");
-    if (!one("SELECT 1 FROM mahjong_weekend_deals WHERE event=?", startsAt)) {
-      const deals = Array.from({ length: weekendTotal }, () => ({ ticket: randomUUID(), secret: randomBytes(32).toString("hex") }));
+    if (![8, 16].includes(size) || played + size > total) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u6BD4\u8D5B\u5C40\u6570");
+    const pack = one("SELECT json_array_length(deals) AS count FROM mahjong_weekend_deals WHERE event=?", startsAt);
+    if (!pack && startsAt !== selectedWeekend) {
+      const deals = Array.from({ length: total }, () => ({ ticket: randomUUID(), secret: randomBytes(32).toString("hex") }));
       run("INSERT INTO mahjong_weekend_deals VALUES(?,?)", startsAt, JSON.stringify(deals));
-    }
+    } else if (pack?.count !== total) fail("\u672C\u671F\u6BD4\u8D5B\u7528\u724C\u5C1A\u672A\u5C31\u7EEA", 503);
     const id = randomUUID();
     if (entry) {
       run("DELETE FROM mahjong_rooms WHERE id=?", entry.room);
@@ -3377,9 +3391,9 @@ function weekendContest({ db, one, all, run, fail }) {
       );
     } else {
       run(`INSERT INTO mahjong_weekend_entries(event,person,name,sequence,room,target)
-        VALUES(?,?,?,?,?,?)`, startsAt, me.id, me.name, sequence(), id, size);
+        VALUES(?,?,?,?,?,?)`, startsAt, me.id, me.name, sequence(total), id, size);
     }
-    create(id, { startsAt, endsAt, offset: played }, size);
+    create(id, { startsAt, endsAt, total, offset: played }, size);
     return id;
   }
   function deal(id, index) {
@@ -3392,8 +3406,9 @@ function weekendContest({ db, one, all, run, fail }) {
     const g = room.game;
     const played = room.weekend.offset + g.round;
     if (now >= room.weekend.endsAt) fail("\u672C\u671F\u5468\u672B\u8D5B\u5DF2\u7ED3\u675F", 409);
-    const finishOrder = played === weekendTotal ? one(`SELECT COUNT(*)+1 AS place FROM mahjong_weekend_entries
-      WHERE event=? AND played=48`, room.weekend.startsAt).place : null;
+    const total = roundsFor(room.weekend.startsAt);
+    const finishOrder = played === total ? one(`SELECT COUNT(*)+1 AS place FROM mahjong_weekend_entries
+      WHERE event=? AND played=?`, room.weekend.startsAt, total).place : null;
     const bonus = finishBonus(room.weekend.startsAt, finishOrder);
     const penalty = room.weekend.penalty ?? 0;
     const delta = g.players[0].score - g.openingScores[0] - penalty + bonus;

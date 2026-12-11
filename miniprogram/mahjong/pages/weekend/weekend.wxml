@@ -9,21 +9,21 @@
       <view class="pg-hero">
         <text class="pg-title">周末挑战赛</text>
         <text class="schedule" wx:if="{{board}}">{{schedule}}</text>
-        <text class="pg-lead">一人对战三个机器人。共用 48 副牌，顺序随机。每局独立定庄，庄买 20 码。</text>
-        <text class="pg-lead">打满 48 局，净分最高者夺冠，同分先完赛者胜。结榜后首局全真人对局颁发冠军星。</text>
+        <text class="pg-lead" wx:if="{{board}}">一人对战三个机器人。共用 {{board.total}} 副{{board.preselected?'预选':''}}牌，顺序随机。每局独立定庄，庄买 20 码。</text>
+        <text class="pg-lead" wx:if="{{board}}">打满 {{board.total}} 局，净分最高者夺冠，同分先完赛者胜。结榜后首局全真人对局颁发冠军星。</text>
         <text class="pg-lead timing" wx:if="{{board.timed}}">出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。</text>
-        <text class="pg-lead timing" wx:if="{{board.timed}}">最先打满 48 局的前三人依次加 20、16、12 分。</text>
+        <text class="pg-lead timing" wx:if="{{board.timed}}">最先打满 {{board.total}} 局的前三人依次加 20、16、12 分。</text>
         <view class="personal" wx:if="{{mine}}">
-          <text>我 · {{mine.played}}/48 局</text>
+          <text>我 · {{mine.played}}/{{board.total}} 局</text>
           <text>{{mine.score>0?'+':''}}{{mine.score}} 分</text>
           <text>{{mine.rank?'第 '+mine.rank+' 名':'未完赛'}}</text>
         </view>
         <view class="buttons" wx:if="{{board.open}}">
-          <text wx:if="{{board.played===48}}" class="done">已完赛 · 等待周日揭榜</text>
+          <text wx:if="{{board.played===board.total}}" class="done">已完赛 · 等待周日揭榜</text>
           <button wx:elif="{{board.target>board.played}}" class="pg-primary resume" disabled="{{busy}}" bindtap="enter">继续挑战 · 本场还剩 {{board.target-board.played}} 局</button>
           <block wx:else>
             <button class="pg-primary" disabled="{{busy}}" data-size="{{8}}" bindtap="enter">打 8 局</button>
-            <button wx:if="{{board.played<=32}}" class="pg-primary" disabled="{{busy}}" data-size="{{16}}" bindtap="enter">打 16 局</button>
+            <button wx:if="{{board.played+16<=board.total}}" class="pg-primary" disabled="{{busy}}" data-size="{{16}}" bindtap="enter">打 16 局</button>
           </block>
         </view>
         <text wx:if="{{error}}" class="warning">{{error}}</text>
@@ -38,7 +38,7 @@
           <view wx:for="{{board.rows}}" wx:key="position" class="line {{item.mine?'mine':''}} {{item.champion?'winner':''}}">
             <text>{{item.champion?'冠军':item.rank || '—'}}</text>
             <text class="name">{{item.name}}</text>
-            <text>{{item.played}}/48</text>
+            <text>{{item.played}}/{{board.total}}</text>
             <text wx:if="{{board.timed}}">{{item.technical>0?'+':''}}{{item.technical}}</text>
             <text class="score {{item.score>0?'gain':''}}">{{item.score>0?'+':''}}{{item.score}}</text>
           </view>

@@ -33,6 +33,9 @@ Page({
   show(chapter,step) {
     this.stopAudio()
     const lesson=course[chapter], scene=lesson.steps[step]
+    if (scene.overview && !this.data.families) {
+      this.setData({families:require('../hands/examples').overview()})
+    }
     const focus=scene.focus?rack(scene.focus).map(c=>c.tile):[]
     const hand=rack(scene.tiles).map(c=>({...c,focus:focus.includes(c.tile)}))
     this.setData({chapter,step,scene,hand,title:lesson.title,count:lesson.steps.length,

@@ -6,10 +6,11 @@
     <navigator wx:else open-type="navigateBack">‹ 返回大厅</navigator>
     <text wx:if="{{scene && !finish}}" class="progress">第 {{chapter+1}} / {{total}} 关 · {{title}}　{{step+1}} / {{count}} 题</text>
     <text wx:else class="progress">新手教学 · 已完成 {{completed}} / {{total}} 关</text>
+    <navigator wx:if="{{scene && (chapter===1 || chapter===2 || finish)}}" class="lookup" url="/mahjong/pages/hands/hands?tab={{chapter===1?0:1}}">{{chapter===1?'看判胡示范':'查牌型'}}</navigator>
     <button class="sound" bindtap="toggleSound">{{sound?'语音开':'语音关'}}</button>
   </view>
   <block wx:if="{{!scene}}">
-    <view class="headline"><text>{{completed===8?'八关已通关':'从一手牌学会 985'}}</text><text class="subtitle">任选一关练习 · 不计战绩</text></view>
+    <view class="headline"><text>{{completed===8?'八关已通关':'从一手牌学会 985'}}</text><navigator class="guide-link" url="/mahjong/pages/hands/hands">怎么胡？</navigator><navigator class="guide-link" url="/mahjong/pages/hands/hands?tab=1">牌型图鉴</navigator><navigator class="guide-link" url="/mahjong/pages/hands/hands?tab=3">练判胡</navigator></view>
     <view class="catalog">
       <button wx:for="{{chapters}}" wx:key="title" class="chapter {{item.done?'done':''}}" bindtap="openChapter" data-index="{{index}}">
         <view class="chapter-top"><text>第 {{index+1}} 关</text><text>{{item.done?'已掌握 ✓':item.count+' 题'}}</text></view>
@@ -17,7 +18,7 @@
       </button>
     </view>
   </block>
-  <view wx:else class="lesson {{finish?'finished':''}}">
+  <view wx:else class="lesson {{scene.overview?'overview':''}} {{finish?'finished':''}}">
     <block wx:if="{{finish}}">
       <view class="finish-title {{finish.skipped?'partial':''}}" aria-live="polite">
         <text class="seal">{{finish.skipped?'…':'✓'}}</text>
@@ -29,13 +30,21 @@
       </view>
     </block>
     <view wx:else class="prompt"><text>{{scene.prompt}}</text><button wx:if="{{scene.tip && !correct}}" bindtap="hint">{{showHint?'收起':'提示'}}</button></view>
-    <view class="caption">{{example || scene.caption}}</view>
-    <view class="rack">
-      <view wx:for="{{hand}}" wx:key="key" class="piece {{item.picked?'raised':''}} {{correct && item.focus?'focus':''}}" data-index="{{index}}" bindtap="pick" aria-label="{{item.label}}">
-        <template is="tile-face" data="{{tile:item.tile,label:item.label}}"/>
-      </view>
-      <view wx:if="{{scene.incoming}}" class="piece incoming"><template is="tile-face" data="{{tile:scene.incoming}}"/></view>
+    <view wx:if="{{scene.overview}}" class="families">
+      <view class="overview-tip">25 项胡牌资格 · 点一行看实牌，返回继续答题</view>
+      <navigator wx:for="{{families}}" wx:key="title" class="family" url="/mahjong/pages/hands/hands?tab=1&group={{index}}">
+        <text>{{item.title}}</text><text>{{item.names}}</text><text>›</text>
+      </navigator>
     </view>
+    <block wx:else>
+      <view class="caption">{{example || scene.caption}}</view>
+      <view class="rack">
+        <view wx:for="{{hand}}" wx:key="key" class="piece {{item.picked?'raised':''}} {{correct && item.focus?'focus':''}}" data-index="{{index}}" bindtap="pick" aria-label="{{item.label}}">
+          <template is="tile-face" data="{{tile:item.tile,label:item.label}}"/>
+        </view>
+        <view wx:if="{{scene.incoming}}" class="piece incoming"><template is="tile-face" data="{{tile:scene.incoming}}"/></view>
+      </view>
+    </block>
     <view class="feedback {{correct?'right':''}}">
       <text wx:if="{{feedback}}">{{correct?'答对了 · ':wrong>=0?'再试试 · ':''}}{{feedback}}</text>
       <text wx:elif="{{showHint}}">{{scene.tip}}</text>

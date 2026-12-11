@@ -1,0 +1,73 @@
+<import src="../tiles/face.wxml"/>
+<template name="grouped-hand">
+  <view class="groups {{wide?'wide':''}}">
+    <view wx:for="{{sets}}" wx:for-item="set" wx:key="key" class="set {{set.focus?'key-set':''}}">
+      <view wx:for="{{set.cards}}" wx:key="key" class="card">
+        <template is="tile-face" data="{{tile:item.tile,label:item.label}}"/>
+      </view>
+    </view>
+  </view>
+</template>
+<view class="guide">
+  <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
+  <view class="nav">
+    <navigator open-type="navigateBack">‹ 返回</navigator>
+    <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===index?'active':''}}" bindtap="switchTab" data-index="{{index}}">{{item}}</button>
+  </view>
+  <scroll-view scroll-y class="content" wx:if="{{tab===0}}">
+    <view class="lesson">
+      <view class="heading">先拼成牌形，再找一项胡牌资格</view>
+      <view class="line">通常要四组牌和一对将（两张相同）。每组可以是顺子（同门连续三张）、刻子（三张相同）或杠。</view>
+      <view class="line">七对和国士无双另有拼法。门清、立直只加番。牌形齐了，还要满足「全部资格」里的至少一项。</view>
+      <template is="grouped-hand" data="{{sets:demo.groups}}"/>
+      <view class="buttons">
+        <text>换一张索子试试</text>
+        <button wx:for="{{tiles}}" wx:key="*this" class="pick {{demo.index===index?'active':''}}" data-index="{{index}}" bindtap="compareTile">{{item}}</button>
+      </view>
+      <view class="explain" aria-live="polite"><text>{{demo.label}} · </text>{{demo.rule}}</view>
+      <view class="note">实战还要看时机。过胡后到下次自己摸牌前，只能吃胡更高番的牌。暗杠只有国士无双能抢。</view>
+    </view>
+  </scroll-view>
+  <scroll-view scroll-y class="content" wx:elif="{{tab===1}}">
+    <view class="lesson">
+      <view class="categories">
+        <button wx:for="{{groupTitles}}" wx:key="*this" class="category {{group===index?'chosen':''}}" data-index="{{index}}" bindtap="selectGroup">{{item}}</button>
+      </view>
+      <view class="names">
+        <button wx:for="{{items}}" wx:key="*this" class="entry {{selected===index?'active':''}}" data-index="{{index}}" bindtap="selectItem">{{item}}</button>
+      </view>
+      <view class="heading">{{example.label}}<text class="fan">{{example.fan}}</text></view>
+      <template is="grouped-hand" data="{{sets:example.groups,wide:example.wide}}"/>
+      <view class="line rule">{{example.rule}}</view>
+      <view class="bill">本例 · {{example.summary}}</view>
+    </view>
+  </scroll-view>
+  <scroll-view scroll-y class="content" wx:elif="{{tab===2}}">
+    <view class="lesson">
+      <view class="heading">这些只能加番，单靠它们不能胡</view>
+      <view class="bonus-list">
+        <view wx:for="{{bonuses}}" wx:key="code" class="bonus">
+          <view><text>{{item.label}}</text><text>{{item.fan}}</text></view>
+          <view>{{item.rule}}</view>
+        </view>
+      </view>
+      <view class="note">同一手可能符合多项规则。七对、四暗刻等已包含门清，结算时不会重复加番。</view>
+    </view>
+  </scroll-view>
+  <scroll-view wx:else scroll-y class="content">
+    <view class="lesson drill">
+      <view class="heading">这一手能胡吗？<text class="fan">{{question+1}} / {{total}} 题</text></view>
+      <view class="line">{{note}}</view>
+      <template is="grouped-hand" data="{{sets:hand}}"/>
+      <view class="buttons">
+        <button wx:for="{{verdicts}}" wx:key="*this" class="judge {{choice===index?(feedback.correct?'active':'miss'):''}}" bindtap="judge" data-index="{{index}}">{{item}}</button>
+      </view>
+      <view wx:if="{{feedback}}" class="explain" aria-live="polite"><text>{{feedback.correct?'答对了':'再试试'}} · </text>{{feedback.text}}</view>
+      <view wx:else class="explain">先看能否分组，再找胡牌资格。题目不考虑过胡等临时限制。</view>
+      <view wx:if="{{feedback.correct}}" class="buttons">
+        <text wx:if="{{question+1===total}}">本组练习已完成</text>
+        <button class="next active" bindtap="nextDrill">{{question+1===total?'再练一组':'下一题 ›'}}</button>
+      </view>
+    </view>
+  </scroll-view>
+</view>

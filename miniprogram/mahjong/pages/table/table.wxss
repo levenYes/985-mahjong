@@ -701,6 +701,17 @@ button.move-pressed { transform: translateY(2px) scale(.96); }
   max-height: calc(90vh - 60px);
   min-height: 0;
 }
+.sheet .hand-guide-link {
+  display:flex; align-items:center; gap:10px; margin:3px 0 8px; padding:0 15px;
+  width:100%; min-height:42px; border-radius:8px; background:#1c5644; color:#ffe3a6;
+  font-size:15px; font-weight:650; line-height:1.4;
+}
+.hand-guide-link text + text { margin-left:auto; color:#fff8e7; font-size:13px; font-weight:400; }
+.sheet .hand-guide-link::after {
+  content:""; position:static; width:6px; height:6px; border:solid #ffe3a6;
+  border-width:1.5px 1.5px 0 0; border-radius:0; transform:rotate(45deg);
+}
+.sheet .hand-guide-pressed { background:#113c30; }
 .rule {
   border-top: 0.5px solid #d8d7c7;
   padding: 7px 0;

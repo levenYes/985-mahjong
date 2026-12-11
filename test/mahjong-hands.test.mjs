@@ -6,6 +6,27 @@ import book from '../miniprogram/mahjong/pages/hands/examples.js'
 import tiles from '../miniprogram/mahjong/engine/tiles.js'
 import {scoreWinningHand} from '../miniprogram/mahjong/engine/scoring.js'
 
+test('985 桌从规则直达全部资格，返回牌桌收起规则，川麻和桌面记录不显示入口',{skip:!existsSync(compiler)},async()=>{
+  let navigation
+  const table=mounted('table',{}, {navigateTo:opts=>{navigation=opts}})
+  const {page,find,draw,use}=table
+  page.setData({sheet:'rules',blood:false,phase:'turn'})
+  await use('openHandGuide')
+  const url=new URL(navigation.url,'https://local.test')
+  assert.equal(url.pathname,'/mahjong/pages/hands/hands')
+  const guide=mounted('hands',{},{})
+  guide.page.onLoad(Object.fromEntries(url.searchParams))
+  assert.equal(guide.page.data.tab,1)
+  assert.equal(guide.page.data.tabs[1],'全部资格 25')
+  assert.ok(guide.find(guide.draw(),'openType','navigateBack'))
+  navigation.success()
+  assert.equal(page.data.sheet,'')
+  for(const [sheet,blood] of [['rules',true],['record',false]]){
+    page.setData({sheet,blood})
+    assert.ok(!find(draw(),'bindtap','openHandGuide'))
+  }
+})
+
 test('图鉴逐项覆盖计分代码，示例牌均真实成立，包含杠、四暗刻和指定胡牌张',()=>{
   const source=readFileSync(new URL('mahjong/engine/scoring.js',mini),'utf8')
   for (const [kind,rows] of [['qualification',book.groups.flatMap(g=>g.items)],['bonus',book.bonuses]]) {

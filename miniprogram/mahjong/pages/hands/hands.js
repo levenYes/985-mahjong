@@ -26,7 +26,7 @@ Page({
     tabs:['怎么胡','全部资格 '+groups.reduce((n,g)=>n+g.items.length,0),'只加番 '+bonuses.length,'练判胡']},
   onLoad(query) {
     const tab=Number(query.tab)
-    this.setData({tab:this.data.tabs[tab]?tab:0,demo:demo(2),...question(0)})
+    this.setData({fromTable:query.from==='table',tab:this.data.tabs[tab]?tab:0,demo:demo(2),...question(0)})
     const group=Number(query.group)
     this.showGroup(groups[group]?group:0)
   },

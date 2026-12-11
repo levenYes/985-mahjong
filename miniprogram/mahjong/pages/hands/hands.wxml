@@ -11,7 +11,7 @@
 <view class="guide">
   <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
   <view class="nav">
-    <navigator open-type="navigateBack">‹ 返回</navigator>
+    <navigator open-type="navigateBack">‹ {{fromTable?'返回牌桌':'返回'}}</navigator>
     <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===index?'active':''}}" bindtap="switchTab" data-index="{{index}}">{{item}}</button>
   </view>
   <scroll-view scroll-y class="content" wx:if="{{tab===0}}">

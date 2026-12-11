@@ -42,3 +42,24 @@ button::after {border:none}
   .prompt {font-size:3vw}
   .feedback {font-size:2.5vw}
 }
+
+.finish-title,.milestones,.seal,.mark {display:flex;align-items:center;justify-content:center}
+.finish-title {height:12vh;gap:1.3vw;color:#ffe4a1;font:bold clamp(20px,6.6vh,42px)/1.2 "Songti SC",serif}
+.seal {width:7.6vh;height:7.6vh;border-radius:50%;background:#ffdf90;color:#154b3b;font:bold 5.3vh sans-serif}
+.partial {color:#fff5d9}
+.partial .seal {background:#e0e9d5}
+.milestones {gap:.7vw;height:8vh}
+.mark {width:5.7vh;height:5.7vh;color:#c6d9ca;background:#073a34;border:1px solid #699489;border-radius:4px;font:600 clamp(11px,3.5vh,18px) sans-serif}
+.mark.passed {background:#ffdfa0;color:#533914;border-color:#ffe6ae}
+.mark.here {box-shadow:0 0 0 2px #15564d,0 0 0 3px #ffdc87}
+.milestone-note {margin-left:1vw;color:#fff2c7;font-size:clamp(12px,3.9vh,20px)}
+.finished .caption {margin-top:1vh}
+.finished .rack {height:22vh}
+.finished .feedback {min-height:16vh}
+.finish-actions {gap:3vw}
+.finish-actions .sub {min-height:11vh}
+@media (max-height:340px) {
+  .bar {gap:1.5vw;font-size:12px}
+  .progress {padding-left:1.5vw}
+  .finished .feedback {font-size:12px}
+}

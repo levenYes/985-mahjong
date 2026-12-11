@@ -34,10 +34,22 @@ test('八关可独立进入、跳过、重试和重学，进度只记录答对�
   p.next()
   p.skip()
   assert.equal(p.data.completed,0)
+  assert.equal(p.data.finish.skipped,1)
+  assert.equal(p.data.chapter,0)
+  await ui.use('openChapter')
+  assert.equal(p.data.step,0)
+  assert.equal(p.data.finish,null)
+  p.skip()
+  tap('answer',1)
+  assert.equal(p.data.finish.skipped,1)
+  assert.equal(p.data.completed,0)
+  await ui.use('continueCourse')
+  assert.equal(p.data.chapter,1)
+  assert.equal(p.data.finish,null)
   p.catalog()
   for(let i=0;i<8;i++){
     tap('openChapter',i)
-    while(p.data.scene && p.data.chapter===i){
+    while(!p.data.finish){
       const s=p.data.scene
       assert.ok(ui.draw())
       if(s.swap){
@@ -49,12 +61,51 @@ test('八关可独立进入、跳过、重试和重学，进度只记录答对�
         tap('answer',s.answer)
       }
       assert.ok(p.data.correct)
-      p.next()
+      if(!p.data.last)p.next()
+    }
+    assert.equal(p.data.chapter,i)
+    assert.equal(p.data.finish.skipped,0)
+    assert.equal(p.data.completed,i+1)
+    assert.equal(p.data.finish.progress.filter(Boolean).length,i+1)
+    assert.equal(p.data.finish.next,i===7?-1:i+1)
+    assert.ok(!ui.find(ui.draw(),'bindtap','next'))
+    p.next();p.skip()
+    assert.equal(p.data.chapter,i)
+    assert.ok(p.data.finish)
+    if(i<7){
+      await ui.use('continueCourse')
+      assert.equal(p.data.chapter,i+1)
+      assert.equal(p.data.step,0)
+      assert.equal(p.data.finish,null)
+    } else {
+      assert.ok(!ui.find(ui.draw(),'bindtap','continueCourse'))
+      await ui.use('catalog')
+      assert.equal(p.data.scene,null)
     }
   }
   assert.equal(p.data.completed,8)
   p.onLoad()
   assert.equal(p.data.completed,8)
+})
+
+test('先完成第八关仍能去未完成的关卡，重练跳过不抹掉既有进度', {skip:!existsSync(compiler)},async()=>{
+  const ui=mounted('learn',{},{}), p=ui.page
+  p.onLoad()
+  const tap=(fn,index)=>p[fn]({currentTarget:{dataset:{index}}})
+  tap('openChapter',7)
+  tap('answer',1)
+  p.next()
+  tap('answer',2)
+  assert.equal(p.data.completed,1)
+  assert.equal(p.data.finish.next,0)
+  assert.equal(p.data.finish.progress[7],true)
+  await ui.use('openChapter')
+  p.skip();p.skip()
+  assert.equal(p.data.finish.skipped,2)
+  assert.equal(p.data.completed,1)
+  assert.equal(p.data.finish.progress[7],true)
+  await ui.use('continueCourse')
+  assert.equal(p.data.chapter,0)
 })
 
 import teaching from '../miniprogram/mahjong/pages/table/teaching.js'

@@ -12,10 +12,10 @@ function save(key,value) {
 }
 
 Page({
-  data:{scene:null,chapter:0,step:0,completed:0,chapters:[]},
+  data:{scene:null,finish:null,total:course.length,chapter:0,step:0,completed:0,chapters:[]},
   onLoad() {
     const saved=read(progressKey)
-    this.done=new Set(Array.isArray(saved)?saved:[])
+    this.done=new Set(Array.isArray(saved)?saved.filter(i=>Number.isInteger(i) && course[i]):[])
     this.setData({sound:read('985-learn-sound')!==false && read('practice-sound')!==false})
     this.catalog()
   },
@@ -24,10 +24,10 @@ Page({
     const chapters=course.map(({title,intro,steps},i)=>({
       title,intro,count:steps.length,done:this.done.has(i)
     }))
-    this.setData({scene:null,chapters,completed:chapters.filter(c=>c.done).length})
+    this.setData({scene:null,finish:null,correct:false,chapters,completed:chapters.filter(c=>c.done).length})
   },
   openChapter(e) {
-    this.skipped=false
+    this.skipped=0
     this.show(Number(e.currentTarget.dataset.index),0)
   },
   show(chapter,step) {
@@ -37,7 +37,7 @@ Page({
     const hand=rack(scene.tiles).map(c=>({...c,focus:focus.includes(c.tile)}))
     this.setData({chapter,step,scene,hand,title:lesson.title,count:lesson.steps.length,
       picked:[],received:[],example:'',correct:false,wrong:-1,feedback:'',showHint:false,
-      last:step===lesson.steps.length-1,final:chapter===course.length-1})
+      last:step===lesson.steps.length-1,finish:null})
   },
   retry() {
     this.show(this.data.chapter,this.data.step)
@@ -68,7 +68,7 @@ Page({
   },
   answer(e) {
     const {scene,correct}=this.data
-    if (!scene || scene.swap || correct) return
+    if (!scene || scene.swap || correct || this.data.finish) return
     const index=Number(e.currentTarget.dataset.index)
     if (scene.waitExample) {
       const good=index===scene.answer
@@ -81,27 +81,41 @@ Page({
     if (tile) this.play(tile)
   },
   solved() {
-    const {scene,chapter,last}=this.data
-    if (last && !this.skipped) {
+    const {scene,last}=this.data
+    const answer={correct:true,wrong:-1,showHint:false,feedback:scene.explain}
+    if (last) this.finishChapter(answer)
+    else this.setData(answer)
+    this.play(scene.voice)
+  },
+  finishChapter(answer) {
+    const {chapter}=this.data
+    if (!this.skipped) {
       this.done.add(chapter)
       save(progressKey,Array.from(this.done))
     }
-    this.setData({correct:true,wrong:-1,showHint:false,feedback:scene.explain,completed:this.done.size})
-    this.play(scene.voice)
+    const progress=course.map((_,i)=>this.done.has(i))
+    let next=progress.findIndex((done,i)=>i>chapter && !done)
+    if (next<0) next=progress.findIndex((done,i)=>i!==chapter && !done)
+    this.setData({...answer,completed:this.done.size,finish:{
+      skipped:this.skipped,progress,next,nextTitle:course[next]?.title || ''
+    }})
+  },
+  continueCourse() {
+    const next=this.data.finish?.next
+    if (next===undefined || next<0) return
+    this.skipped=0
+    this.show(next,0)
   },
   next() {
-    if (this.data.correct) this.advance()
+    const {correct,chapter,step,last}=this.data
+    if (correct && !last) this.show(chapter,step+1)
   },
   skip() {
-    this.skipped=true
-    this.advance()
-  },
-  advance() {
-    const {chapter,step,last,final}=this.data
-    if (!last) return this.show(chapter,step+1)
-    if (final) return this.catalog()
-    this.skipped=false
-    this.show(chapter+1,0)
+    const {chapter,step,last,scene,finish,correct}=this.data
+    if (!scene || finish || correct) return
+    this.skipped++
+    if (last) this.finishChapter({feedback:scene.explain,wrong:-1,showHint:false})
+    else this.show(chapter,step+1)
   },
   toggleSound() {
     const sound=!this.data.sound

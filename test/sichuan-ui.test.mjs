@@ -69,9 +69,8 @@ test('微信建房玩法互斥、定缺限制、机器人续打、血战结算�
   p.g=last
   p.render()
   const text=node=>typeof node==='string'?node:(node?.children||[]).map(text).join('')
-  assert.match(text(table.find(table.draw(),'class','sc-wall-end')),/查大叫 · 退税，共 2 笔/)
-  const details=text(table.find(table.draw(),'class','winner wall-payments'))
-  assert.match(details,/查大叫.*付给.*4 分.*退税.*付给.*1 分/)
+  const details=text(table.find(table.draw(),'class','sc-wall-end'))
+  assert.match(details,/查牌收付 · 共 2 笔\n查大叫.*付给.*4 分\n退税.*付给.*1 分/)
   const replay=mounted('table',api,wx)
   replay.page.onLoad({id,replay:1})
   replay.page.active=true

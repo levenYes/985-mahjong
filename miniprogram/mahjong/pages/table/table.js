@@ -109,6 +109,13 @@ function riichiIndicatorCards(g) {
   return cards
 }
 
+function wallSettlement(g) {
+  if (g.variant!=='sichuan' || g.event.drawReason!=='wall') return ''
+  if (!g.adjustments.length) return '无额外收付'
+  const lines=g.adjustments.map(a=>a.label+'　'+g.names[a.payers[0]]+' 付给 '+g.names[a.to]+' '+a.amount+' 分')
+  return ['查牌收付 · 共 '+lines.length+' 笔',...lines].join('\n')
+}
+
 function drawLabel(g) {
   return g.event.drawReason === 'consent' || g.wallCount > 0 ? '协商流局' : '流局'
 }
@@ -1393,12 +1400,7 @@ Page({
       ...(blood?{guide:rules.guide,missing:suitName[p.missing]||'',
         suitChoices:phase==='dingque'?Object.keys(suitName).map(s=>({s,name:suitName[s],count:p.hand.filter(t=>t[1]===s).length})):[],
       }:{}),
-      wallSummary:blood && g.adjustments.length
-        ? Array.from(new Set(g.adjustments.map(a=>a.label))).join(' · ')+'，共 '+g.adjustments.length+' 笔'
-        : '无额外收付',
-      wallPayments:(g.adjustments || []).map((a,key)=>({
-        key,label:a.label,detail:g.names[a.payers[0]]+' 付给 '+g.names[a.to]+' '+a.amount+' 分'
-      })),
+      wallSummary:wallSettlement(g),
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
       hasIssue:!!this.lastIssue && !this.watchMode && !this.replayRound,

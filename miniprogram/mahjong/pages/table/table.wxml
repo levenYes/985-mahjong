@@ -683,10 +683,6 @@
           <text>中{{group.count}}码 · 本家码分 <text class="score-{{group.netTone}}">{{group.net}}</text><block wx:if="{{hasKongs}}">（含跟杠 <text class="score-{{group.kongTone}}">{{group.kongNet}}</text>）</block></text>
         </view>
       </view>
-      <view wx:if="{{wallPayments.length}}" class="winner wall-payments">
-        <text class="win-title">查牌收付</text>
-        <view wx:for="{{wallPayments}}" wx:key="key" class="fan-line"><text>{{item.label}}</text><view>{{item.detail}}</view></view>
-      </view>
       <view wx:if="{{hasKongs}}" class="winner kong-result">
         <text class="win-title">本局杠分</text>
         <view class="fan-line" wx:for="{{kongBills}}" wx:key="key"><text>{{item.label}}</text><view>{{item.who}}收，{{item.paid}}</view></view>

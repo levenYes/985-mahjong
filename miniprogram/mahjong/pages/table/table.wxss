@@ -1753,4 +1753,5 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .blood-win {pointer-events:none;white-space:nowrap;padding:1.8vh 2.4vw;font-weight:700;font-size:clamp(15px,4.4vh,22px);animation:sc-show 1.6s both}
 @keyframes sc-show {0%{opacity:0;top:47%}15%,75%{opacity:1;top:44%}100%{opacity:0;top:41%}}
 .sc-wall-end {display:flex;align-items:center;gap:12px;margin:1px 0 6px;padding:5px 10px;background:#153c34;border-radius:5px;color:#e5ebd5;font-size:clamp(11px,3.1vh,15px)}
-.sc-wall-end text:first-child {font-weight:700;color:#ffdb94}
+.sc-wall-end text:last-child {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;min-width:0}
+.sc-wall-end text:first-child {flex:none;align-self:flex-start;font-weight:700;color:#ffdb94}

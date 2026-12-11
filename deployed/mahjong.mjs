@@ -3987,6 +3987,10 @@ function drawConsent(room, self) {
     mine: vote.yes[self]
   };
 }
+function seatOptions(g, self, response) {
+  if (response) return [...response.options, "pass"].map((kind) => ({ kind }));
+  return g.phase === "turn" && g.turn === self ? rulesFor(g).turnOptions(g) : [];
+}
 function board(room, self, recording = false) {
   const g = room.game, game2 = rulesFor(g), acting = game2.actor(g);
   const rel = (i) => i === null ? null : (i + 4 - self) % 4;
@@ -4053,7 +4057,7 @@ function board(room, self, recording = false) {
     drawn: acting === self && g.phase === "turn" ? g.drawn : null,
     pending: response ? { source: rel(g.pending.source), tile: g.pending.tile, sinceVersion: g.pending.sinceVersion } : null,
     ...!recording && response?.meldsAfterWin ? { meldsAfterWin: response.meldsAfterWin } : {},
-    options: recording ? [] : response ? [...response.options, "pass"].map((kind) => ({ kind })) : acting === self ? game2.turnOptions(g) : [],
+    options: recording ? [] : seatOptions(g, self, response),
     submitted: g.phase === "exchange" && !!room.picks[self],
     exchangeSelection: !recording && room.pickIndices?.[self] && (g.phase === "exchange" || room.eventNumber === 1) ? { indices: room.pickIndices[self], tiles: room.picks[self] } : null,
     received: g.receivedBySeat?.[self] || [],
@@ -4444,6 +4448,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       const { target, kind } = body;
       const menu = target === 0 ? [...import_emotes.default.expressions, ...import_emotes.default.quickPhrases] : import_emotes.default.interactions;
       if (!seats.includes(target) || !menu.some((item) => item.kind === kind)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u8868\u60C5");
+      const response = game2.activeResponses(g).find((entry) => entry.seat === self);
+      if (seatOptions(g, self, response).some((option) => option.kind === "win"))
+        fail("\u8BF7\u5148\u5904\u7406\u80E1\u724C\uFF0C\u518D\u53D1\u4E92\u52A8", 409);
       const recent = (r.emotes || []).filter((event) => now - event.at < emoteCooldownMs);
       const remaining = remainingEmoteCooldown(r, self, now);
       if (remaining) fail("\u8BF7\u7B49" + Math.ceil(remaining / 1e3) + "\u79D2\u518D\u53D1", 429);

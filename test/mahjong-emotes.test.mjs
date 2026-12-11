@@ -90,3 +90,49 @@ test('新增表情和互动分别按目标发送并计数', async t=>{
       .all(id).map(r=>r.kind),items.map(r=>r.kind).sort())
   } finally {db.close()}
 })
+
+for (const variant of ['985','sichuan']) {
+  test(variant+' 只能在本人没有胡牌选项时发送牌桌互动', async t=>{
+    let path
+    const table=await localTable(t,file=>{path=file})
+    const [host,guest]=[table.device(),table.device()]
+    await Promise.all([host.boot(),guest.boot()])
+    const {room:{id,number}}=await host.page.call('mjcreate',variant==='sichuan'?{variant,cap:5}:{})
+    await guest.page.call('mjjoin',{number,supportsSichuan:true})
+    await host.page.call('mjready',{id})
+    const {room:ready}=await guest.page.call('mjready',{id})
+    await host.page.call('mjstart',{id,version:ready.version})
+    const db=new DatabaseSync(path)
+    t.after(()=>db.close())
+    const read=()=>JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(id).data)
+    const room=read(), g=room.game
+    const save=()=>db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(room),id)
+    const send=(who,kind,target)=>who.page.call('mjemote',{id,round:1,kind,target})
+    const blocked=async who=>{
+      const {room:view}=await who.page.call('mjstate',{id})
+      assert.ok(view.game.options.some(o=>o.kind==='win'))
+      for (const [kind,target] of [['clap',0],['pass-hu',0],['flower',1]]) {
+        await assert.rejects(send(who,kind,target),e=>e.status===409 && /胡牌/.test(e.message))
+      }
+    }
+    Object.assign(g,{phase:'turn',turn:0,drawn:'7m',indicators:['9m']})
+    g.players[0].missing='s'
+    g.players[0].hand=['1m','2m','3m','4m','5m','6m','7m'].flatMap(tile=>[tile,tile])
+    save()
+    await blocked(host)
+    assert.equal((await send(guest,'clap',0)).sent,true)
+    Object.assign(room,read())
+    room.game.players[0].hand.pop()
+    Object.assign(room.game,{phase:'response',turn:2,drawn:null,pending:{source:2,tile:'7m',kind:'discard',answers:[],
+      seats:[{seat:1,options:['win'],fan:6},{seat:0,options:['win'],fan:6}]}})
+    save()
+    await blocked(host)
+    await blocked(guest)
+    const {room:view}=await host.page.call('mjstate',{id})
+    await host.page.call('mjrespond',{id,round:1,version:view.version,kind:'pass'})
+    assert.equal((await send(host,'pass-hu',0)).sent,true)
+    await blocked(guest)
+    const usage=db.prepare('SELECT SUM(sends) AS n FROM mahjong_emote_usage WHERE room=?').get(id)
+    assert.equal(usage.n,2)
+  })
+}

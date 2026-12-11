@@ -505,7 +505,7 @@ Page({
     }
   },
   openEmotes(e) {
-    if (this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
+    if (this.data.winOffered || this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
     const target = Number(e.currentTarget.dataset.seat)
     if (!this.g?.names[target]) return
     this.setData({sheet:'emotes', emoteTab:target===0 ? 'phrases' : 'expressions', emoteTarget:target, emoteName:this.g.names[target],
@@ -543,7 +543,7 @@ Page({
     if (this.data.sheet==='emotes' && this.data.emoteTarget===0) this.setData({emoteTab:e.currentTarget.dataset.tab})
   },
   async sendEmote(e) {
-    if (this.data.sheet!=='emotes' || this.data.emoteCooldownSeconds || this.emoteSending || this.watchMode || this.replayRound) return
+    if (this.data.winOffered || this.data.sheet!=='emotes' || this.data.emoteCooldownSeconds || this.emoteSending || this.watchMode || this.replayRound) return
     this.emoteSending = true
     const {kind} = e.currentTarget.dataset
     this.setData({sheet:''})
@@ -1514,6 +1514,7 @@ Page({
       exchangeSlots: isExchange && !g.submitted ? [0,1,2].map(slot => ({ slot, tile: p.hand[this.picks[slot]] || '' })) : [],
       picked: this.picks.length,
       canExchange: rules.validExchange(this.picks.map((i) => p.hand[i])),
+      winOffered: options.some(o=>o.kind==='win'),
       hasChoices: choices.length > 0,
       actions: choices.map((o) => ({
         key: o.kind + (o.tile || ''),
@@ -1597,6 +1598,7 @@ Page({
         output.flashTile=null
       } else output.pendingDiscard=null
     }
+    if (output.winOffered && this.data.sheet==='emotes') output.sheet=''
     if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = blood?'result':firstWin ? 'winReveal' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent

@@ -151,6 +151,11 @@ function drawConsent(room, self) {
     agreed:vote.yes.filter(Boolean).length,mine:vote.yes[self]}
 }
 
+function seatOptions(g, self, response) {
+  if (response) return [...response.options,'pass'].map(kind=>({kind}))
+  return g.phase==='turn' && g.turn===self ? rulesFor(g).turnOptions(g) : []
+}
+
 function board(room, self, recording = false) {
   const g = room.game, game=rulesFor(g), acting = game.actor(g)
   const rel = i => i === null ? null : (i + 4 - self) % 4
@@ -198,8 +203,7 @@ function board(room, self, recording = false) {
     drawn:acting===self && g.phase==='turn' ? g.drawn : null,
     pending:response ? {source:rel(g.pending.source),tile:g.pending.tile,sinceVersion:g.pending.sinceVersion} : null,
     ...(!recording && response?.meldsAfterWin ? {meldsAfterWin:response.meldsAfterWin} : {}),
-    options:recording ? [] : response ? [...response.options,'pass'].map(kind=>({kind}))
-      : acting===self ? game.turnOptions(g) : [],
+    options:recording ? [] : seatOptions(g,self,response),
     submitted:g.phase==='exchange' && !!room.picks[self],
     exchangeSelection:!recording && room.pickIndices?.[self] && (g.phase==='exchange' || room.eventNumber===1)
       ? {indices:room.pickIndices[self],tiles:room.picks[self]} : null,
@@ -579,6 +583,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       const {target,kind} = body
       const menu = target===0 ? [...emoteMenu.expressions,...emoteMenu.quickPhrases] : emoteMenu.interactions
       if (!seats.includes(target) || !menu.some(item=>item.kind===kind)) fail('请选择有效的表情')
+      const response = game.activeResponses(g).find(entry=>entry.seat===self)
+      if (seatOptions(g,self,response).some(option=>option.kind==='win'))
+        fail('请先处理胡牌，再发互动',409)
       const recent = (r.emotes || []).filter(event=>now-event.at<emoteCooldownMs)
       const remaining = remainingEmoteCooldown(r, self, now)
       if (remaining) fail('请等' + Math.ceil(remaining / 1000) + '秒再发', 429)

@@ -414,7 +414,7 @@
       <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
         <view class="seat {{player.hasMelds?'seat-with-melds':''}} {{sheet==='winReveal' && player.winner?'win-lit':''}} seat-{{player.seat}} {{player.active?'active':''}}">
           <view class="seat-identity {{player.stars?'decorated':''}}">
-            <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && phase!=='ended'?(player.seat===0?'，发表情':'，发互动'):''}}">
+            <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && !winOffered && phase!=='ended'?(player.seat===0?'，发表情':'，发互动'):''}}">
               <image src="{{player.photo}}"/>
               <template wx:if="{{player.stars}}" is="champion-stars" data="{{count:medal && medal.hidden[player.seat]!=null && !(medal.landed && medal.seat===player.seat)?medal.hidden[player.seat]:player.stars}}"/>
               <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">

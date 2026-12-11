@@ -2787,6 +2787,34 @@ var require_wall_tree = __commonJS({
   }
 });
 
+// server/replay-storage.mjs
+import { createHash as createReplayHash } from "node:crypto";
+import { gzipSync, gunzipSync } from "node:zlib";
+function initializeArchives(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_replay_archives(
+    room TEXT NOT NULL, round INTEGER NOT NULL, person TEXT NOT NULL,
+    format INTEGER NOT NULL, frames INTEGER NOT NULL, digest BLOB NOT NULL, content BLOB NOT NULL,
+    PRIMARY KEY(room,round,person))`);
+}
+function replayDigest(key, bytes) {
+  return createReplayHash("sha256").update(JSON.stringify(key)).update(bytes).digest();
+}
+function unpack(key, archive) {
+  if (archive.format !== 1) throw Error("\u65E0\u6CD5\u8BC6\u522B\u7684\u56DE\u653E\u683C\u5F0F");
+  const bytes = gunzipSync(archive.content);
+  if (!replayDigest(key, bytes).equals(archive.digest)) throw Error("\u56DE\u653E\u6821\u9A8C\u5931\u8D25");
+  const rows = JSON.parse(bytes);
+  if (rows.length !== archive.frames) throw Error("\u56DE\u653E\u5E27\u6570\u4E0D\u7B26");
+  return rows;
+}
+function replayRows(db, room, round, person) {
+  const key = [room, round, person];
+  const archive = db.prepare("SELECT * FROM mahjong_replay_archives WHERE room=? AND round=? AND person=?").get(...key);
+  const rows = db.prepare(`SELECT version,frame FROM mahjong_frames
+    WHERE room=? AND round=? AND person=? ORDER BY version`).all(...key);
+  return archive ? unpack(key, archive).concat(rows).sort((a, b) => a.version - b.version) : rows;
+}
+
 // server/mahjong-watch.mjs
 import { randomUUID } from "node:crypto";
 function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: matchFinished2 }) {
@@ -3352,7 +3380,44 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     }
   }
 }
-function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
+function readReplay(db, room, round, person) {
+  const rows = replayRows(db, room, round, person);
+  const frames = rows.map((row) => JSON.parse(row.frame));
+  const finalPlayers = frames.at(-1)?.players;
+  const declared = seats.map(() => null);
+  for (const frame of frames) {
+    for (const [i, player] of frame.players.entries()) {
+      player.melds.forEach((meld, index) => {
+        if (meld.kind !== "concealedKan" || meld.tile) return;
+        const known = finalPlayers?.[i]?.melds[index];
+        if (known?.kind === "concealedKan" && known.tile) meld.tile = known.tile;
+      });
+      if (Number.isInteger(player.riichiRiverIndex)) declared[i] = player.riichiRiverIndex;
+      else if (player.riichi && declared[i] === null && frame.event.seat === i && frame.event.text === "\u7ACB\u76F4" && frame.event.tile && player.river.at(-1) === frame.event.tile)
+        declared[i] = player.river.length - 1;
+      if (player.riichi) player.riichiRiverIndex = declared[i];
+    }
+  }
+  const peerViews = /* @__PURE__ */ new Map();
+  restoreFourthSetPayers(frames, rows.map((row) => row.version), (frame, version, seat) => {
+    if (seat === 0) return frame.players[0].hand;
+    const owner = (frame.viewSeat + seat) % 4;
+    if (!peerViews.has(owner)) {
+      const peer = db.prepare(`SELECT person FROM mahjong_frames WHERE room=? AND round=?
+        AND finished IS NOT NULL AND json_extract(frame,'$.viewSeat')=?`).get(room, round, owner);
+      const view = peer ? replayRows(db, room, round, peer.person) : [];
+      peerViews.set(owner, new Map(view.map((row2) => [row2.version, row2.frame])));
+    }
+    const raw = peerViews.get(owner).get(version);
+    if (raw) return JSON.parse(raw).players[0].hand;
+    const row = db.prepare(`SELECT json_extract(frame,'$.players[0].hand') AS hand FROM mahjong_frames
+      WHERE room=? AND round=? AND version=? AND json_extract(frame,'$.viewSeat')=?`).get(room, round, version, owner);
+    return row?.hand && JSON.parse(row.hand);
+  });
+  return { frames };
+}
+function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
+  initializeArchives(db);
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
     CREATE TABLE IF NOT EXISTS mahjong_members(person TEXT PRIMARY KEY,room TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS mahjong_members_room ON mahjong_members(room);
@@ -3505,37 +3570,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
       if (typeof body.id !== "string" || !Number.isSafeInteger(body.round)) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
       if (!one("SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL", me.id, body.id, body.round))
         fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
-      const rows = all("SELECT version,frame FROM mahjong_frames WHERE room=? AND round=? AND person=? ORDER BY version", body.id, body.round, me.id);
-      const frames = rows.map((row2) => JSON.parse(row2.frame));
-      const finalPlayers = frames.at(-1)?.players;
-      const declared = seats.map(() => null);
-      for (const frame of frames) {
-        for (const [i, player] of frame.players.entries()) {
-          player.melds.forEach((meld, index) => {
-            if (meld.kind !== "concealedKan" || meld.tile) return;
-            const known = finalPlayers?.[i]?.melds[index];
-            if (known?.kind === "concealedKan" && known.tile) meld.tile = known.tile;
-          });
-          if (Number.isInteger(player.riichiRiverIndex)) declared[i] = player.riichiRiverIndex;
-          else if (player.riichi && declared[i] === null && frame.event.seat === i && frame.event.text === "\u7ACB\u76F4" && frame.event.tile && player.river.at(-1) === frame.event.tile)
-            declared[i] = player.river.length - 1;
-          if (player.riichi) player.riichiRiverIndex = declared[i];
-        }
-      }
-      restoreFourthSetPayers(frames, rows.map((row2) => row2.version), (frame, version, seat) => {
-        if (seat === 0) return frame.players[0].hand;
-        const owner = (frame.viewSeat + seat) % 4;
-        const row2 = one(
-          `SELECT json_extract(frame,'$.players[0].hand') AS hand FROM mahjong_frames
-          WHERE room=? AND round=? AND version=? AND json_extract(frame,'$.viewSeat')=?`,
-          body.id,
-          body.round,
-          version,
-          owner
-        );
-        return row2?.hand && JSON.parse(row2.hand);
-      });
-      return { frames };
+      if (replay) return replay.read(body.id, body.round, me.id);
+      return readReplay(db, body.id, body.round, me.id);
     }
     const mine = one("SELECT room FROM mahjong_members WHERE person=?", me.id)?.room;
     const soloScope = "solo/" + me.id;
@@ -3862,6 +3898,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber }) {
 export {
   mahjongRooms,
   moveMarks,
+  readReplay,
   receivedIndices
 };
 /*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) */

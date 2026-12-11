@@ -1,3 +1,4 @@
+import {replayService} from './replay-worker.mjs'
 import { tablePace } from './table-pace.mjs'
 import { createServer } from 'node:http'
 import { randomInt, randomUUID, createHash } from 'node:crypto'
@@ -19,7 +20,7 @@ function nickname(value) {
 
 export function roomServer(filename, now = Date.now, exchange = exchangeLoginCode) {
   const db = new DatabaseSync(filename)
-  db.exec(`PRAGMA journal_mode=WAL;
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=1000;
     CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, token TEXT UNIQUE, name TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS wechat_accounts(openid TEXT PRIMARY KEY, person TEXT UNIQUE NOT NULL REFERENCES people(id));
     CREATE TABLE IF NOT EXISTS wechat_sessions(digest TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people(id), expires INTEGER NOT NULL);
@@ -65,7 +66,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       WHERE rooms.code=latest.code AND rooms.active_at<>latest.stamp`)
     db.exec('COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
-  const mahjong = mahjongRooms({db, one, all, run, fail, availableNumber})
+  const replay = db.location() ? replayService(db.location()) : null
+  const mahjong = mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const pace=tablePace(db,mahjong,now)
   function expireRooms(stamp) {
     mahjong.expire(stamp-idle)
@@ -396,6 +398,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         return result
       }
       let data=transact()
+      if (action==='mjreplay' && replay) return res.end(await data)
       if (action==='mjstate' && body.wait===true) {
         let supported=true
         if (data.unchanged && !data.emotes?.length && (body.cursor==null || body.cursor===pace.cursor(body.id))) {
@@ -417,7 +420,13 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       res.end(JSON.stringify({error:e.status?e.message:'服务暂时不可用'}))
     }
   })
-  server.on('listening',()=>{expireRooms(now());pace.flush();pace.start();scheduleExpiry()})
-  server.on('close',()=>{clearTimeout(expiryTimer);pace.close();db.close()})
+  server.on('listening',()=>{
+    expireRooms(now())
+    pace.flush()
+    pace.start()
+    scheduleExpiry()
+    replay?.start()
+  })
+  server.on('close',()=>{clearTimeout(expiryTimer);pace.close();replay?.close();db.close()})
   return server
 }

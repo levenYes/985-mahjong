@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
+import {archiveBatch,archiveView} from '../server/replay-storage.mjs'
 import {localTable} from './local-room.mjs'
 import warnings from '../miniprogram/mahjong/pages/table/meld-warnings.js'
 
@@ -103,8 +104,14 @@ test('第四副成立后才向四席点名，历史回放按当步还原且不�
     '$.players[0].fourthSetPayer','$.players[1].fourthSetPayer','$.players[2].fourthSetPayer','$.players[3].fourthSetPayer')
     WHERE room=?`).run(id)
   db.prepare('UPDATE mahjong_frames SET finished=1 WHERE room=? AND version=(SELECT MAX(version) FROM mahjong_frames WHERE room=?)').run(id,id)
+  const original = await Promise.all(devices.map((_,i)=>call(i,'mjreplay',{id,round:1})))
+  db.prepare('DELETE FROM mahjong_rooms WHERE id=?').run(id)
+  const pending = archiveBatch(db, Date.now())
+  assert.equal(pending.length,4)
+  for (const entry of pending) assert.ok(archiveView(db,entry,Date.now()))
   for (let i=0;i<4;i++){
     const {frames}=await call(i,'mjreplay',{id,round:1})
+    assert.deepEqual(frames,original[i].frames)
     const caller=(4-i)%4, payer=(5-i)%4
     assert.equal(warnings.assignedFourthPayer(frames.at(-2),caller),null)
     assert.equal(frames.at(-1).players[caller].fourthSetPayer,payer)

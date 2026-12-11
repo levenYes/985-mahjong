@@ -312,8 +312,12 @@
         <text class="riichi-callers">{{riichiPosition ? riichiPosition+' · ' : ''}}{{riichiNotice}}</text>
       </view>
       <view wx:if="{{burst && !riichiNotice}}" class="burst">{{burst}}</view>
+      <view wx:if="{{pendingDiscard}}" class="face pending-flight {{pendingDiscard.target?'pending-land':''}}" style="{{pendingDiscard.target || pendingDiscard.origin}}">
+        <template is="discard-face" data="{{tile:pendingDiscard.tile}}"/>
+        <text wx:if="{{publicDora[pendingDiscard.tile]}}" class="dora-badge">宝</text>
+      </view>
       <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
-      <view wx:if="{{flashTile && !discardFlight.length && !motionStage}}" class="discard-flash flash-{{discardSeat}}"><view class="face flash-face"><template is="discard-face" data="{{tile:flashTile}}"/><text wx:if="{{publicDora[flashTile]}}" class="dora-badge">宝</text></view><text>{{players[discardSeat].name}}打出</text></view>
+      <view wx:if="{{!pendingDiscard && flashTile && !discardFlight.length && !motionStage}}" class="discard-flash flash-{{discardSeat}}"><view class="face flash-face"><template is="discard-face" data="{{tile:flashTile}}"/><text wx:if="{{publicDora[flashTile]}}" class="dora-badge">宝</text></view><text>{{players[discardSeat].name}}打出</text></view>
       <view wx:if="{{sheet==='winReveal' && winStage}}">
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight {{item.selfDraw?'win-self-draw':''}}" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>
@@ -345,9 +349,14 @@
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
       <view wx:elif="{{!replayMode && !watchMode && !motionStage && !sheet && (syncError || selectedRiverTile)}}" class="rack-feedback" aria-live="polite">{{syncError || riverMatchLabel}}</view>
-      <button wx:if="{{autoDiscardAvailable && !sheet}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
-        <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>
-      </button>
+      <view wx:if="{{!sheet && !motionStage && !exchangeFaces && (canToggleNoPon || autoDiscardAvailable)}}" class="auto-controls">
+        <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
+          <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>
+        </button>
+        <button wx:if="{{canToggleNoPon}}" class="auto-discard no-pon {{noPon?'auto-on':''}}" bindtap="toggleNoPon" aria-label="{{noPon?'关闭本局不碰':'开启本局不碰，仍可胡杠'}}">
+          <view class="auto-track"><view class="auto-thumb"/></view><text>本局不碰</text>
+        </button>
+      </view>
       <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
         <button class="wait-toggle" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌提示'}}"><text>听</text><text class="wait-count">{{readyHint.total}}张</text></button>
         <block wx:if="{{sheet==='waits'}}">
@@ -373,7 +382,7 @@
       </block>
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
-        <view wx:for="{{hand}}" wx:key="key" class="stone {{swipeArmed && swipeIndex===index?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?'drawn':''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
+        <view wx:for="{{hand}}" wx:key="key" class="stone {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index?'pending-stone':''}} {{swipeArmed && swipeIndex===index?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?'drawn':''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
             <template is="standing-face" data="{{tile:item.tile}}"/>
@@ -421,7 +430,7 @@
         <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
       </view>
-      <view class="actions tactical {{autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices}}">
+      <view class="actions tactical {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing}}">
         <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}}" bindtap="action" data-index="{{index}}"
           hover-class="move-pressed" hover-stay-time="90" aria-label="{{item.label}} {{item.tileName}}">
           <view class="move-wave"></view>
@@ -478,18 +487,20 @@
     </scroll-view>
   </view></view>
   <view wx:elif="{{sheet==='indicatorReveal'}}" class="indicator-stage" catchtap="noop" catchtouchmove="noop">
-    <view class="indicator-tray" wx:for="{{revealingIndicator}}" wx:key="key">
+    <view style="--indicator-count:{{indicatorTotal}}" class="indicator-tray {{indicatorTotal>1?'indicator-batch':''}}">
       <view class="indicator-heading"><text>额外宝牌指示牌</text><text wx:if="{{indicatorTotal>1}}" class="indicator-progress">{{indicatorStep+1}} / {{indicatorTotal}}</text></view>
-      <view class="indicator-content">
-        <view class="indicator-slot"><view class="ma-turn">
-          <view class="ma-back"><view class="ma-inlay"></view></view>
-          <view class="ma-face" aria-label="{{item.label}}"><template is="standing-face" data="{{tile:item.tile}}"/></view>
-        </view></view>
-        <view class="indicator-caption">
-          <text class="indicator-reason">{{item.reason}}</text>
-          <text class="indicator-player">{{item.player}}</text>
-          <text wx:if="{{multiWin}}" class="indicator-winner">计入 {{item.winner}} 的胡牌</text>
-          <text class="indicator-target">{{item.label}} → 宝牌 {{item.dora}}</text>
+      <view class="indicator-list">
+        <view class="indicator-content" wx:for="{{revealingIndicator}}" wx:key="key">
+          <view class="indicator-slot"><view class="ma-turn">
+            <view class="ma-back"><view class="ma-inlay"></view></view>
+            <view class="ma-face" aria-label="{{item.label}}"><template is="standing-face" data="{{tile:item.tile}}"/></view>
+          </view></view>
+          <view class="indicator-caption">
+            <text class="indicator-reason">{{item.reason}}</text>
+            <text class="indicator-player">{{item.player}}</text>
+            <text wx:if="{{multiWin}}" class="indicator-winner">计入 {{item.winner}} 的胡牌</text>
+            <text class="indicator-target">{{item.label}} → 宝牌 {{item.dora}}</text>
+          </view>
         </view>
       </view>
     </view>

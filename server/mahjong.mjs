@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
+import bot from '../miniprogram/mahjong/engine/bot.js'
 import {auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
 const game = auditEngine(engine)
 import scoring from '../miniprogram/mahjong/engine/scoring.js'
@@ -38,6 +39,22 @@ export function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
     if (copies.get(hand[i])?.pop()) result.push(i)
   return result
 }
+function moveDelay(room) {
+  const g=room.game
+  delete room.botReply
+  if (g.phase==='kokushiRoll' && game.actor(g)===null) return kokushiRevealMs
+  if (g.phase==='turn' && !room.people[g.turn] && !game.turnOptions(g).length)
+    return room.practice ? 400 : 450
+  // Decide once, but only apply and log the response when its timer fires.
+  const offer=game.activeResponses(g)[0]
+  if (offer && !room.people[offer.seat] && !offer.options.includes('win')) {
+    const options=offer.options.map(kind=>({kind}))
+    const {kind}=bot.chooseAction(g,offer.seat,options,true)
+    room.botReply={seat:offer.seat,kind}
+    if (kind==='pass') return 150
+  }
+  return botDelay
+}
 function step(room, now, apply, seat, index) {
   const g = room.game, hands = g.players.map(p => p.hand), event = g.event
   apply()
@@ -52,8 +69,7 @@ function step(room, now, apply, seat, index) {
   }
   room.marks = g.players.map((p, i) => moveMarks(hands[i], room.marks[i], p.hand,
     g.phase === 'turn' && g.turn === i && !!g.drawn, i === seat ? index : undefined))
-  const ordinaryPracticeTurn = room.practice && g.phase==='turn' && !room.people[g.turn] && !game.turnOptions(g).length
-  room.due = now + (g.phase==='kokushiRoll' && game.actor(g)===null ? kokushiRevealMs : ordinaryPracticeTurn ? 450 : botDelay)
+  room.due = now + moveDelay(room)
 }
 function missedVoices(room, body, self, now) {
   if (!Number.isSafeInteger(body.voiceAfter) || body.round !== room.game?.round ||
@@ -331,6 +347,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (!g || g.phase==='ended') return null
     const actor=game.actor(g)
     const response=game.activeResponses(g).find(entry=>!r.people[entry.seat] || !entry.options.length)
+    if (response && r.botReply?.seat===response.seat && !r.people[response.seat]) {
+      const {kind,seat}=r.botReply
+      return {respondingSeat:seat,apply:now=>step(r,now,()=>game.respond(g,kind,seat))}
+    }
     const roll=g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
     const resolved=g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
     if (response || roll || resolved || (actor!==null && !r.people[actor])) {

@@ -84,9 +84,9 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
     assert.equal(table.page.data.sheet,'winReveal')
     if(room.game.dealerMa?.cards.length) {
       t.mock.timers.tick(room.game.results.length > 1 ? 4000 : 3500)
-      for (const win of room.game.results) for (const _ of win.extra) {
+      for (const [i] of table.page.data.extraIndicators.entries()) {
         assert.equal(table.page.data.sheet,'indicatorReveal')
-        t.mock.timers.tick(2000)
+        t.mock.timers.tick(i+1 < table.page.data.extraIndicators.length ? 420 : 2000)
       }
       assert.equal(table.page.data.sheet,'maReveal')
       await table.use('openMaResult')
@@ -1006,7 +1006,9 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
       if(results.length>1)assert.ok(shown.includes(g.names[winner]))
       p.accept({...room,game:g})
       assert.deepEqual(cornerTiles(),revealed)
-      t.mock.timers.tick(2000)
+      assert.equal(p.data.revealingIndicator.length,revealed.length)
+      assert.deepEqual(Array.from(p.data.revealingIndicator,c=>c.tile),expected.slice(0,revealed.length).map(c=>c[1]))
+      t.mock.timers.tick(revealed.length < expected.length ? 420 : 2000)
       revealed.push(tile)
       assert.deepEqual(cornerTiles(),revealed)
     }

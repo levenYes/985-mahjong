@@ -2971,6 +2971,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
 var import_table3 = __toESM(require_table(), 1);
+var import_bot = __toESM(require_bot(), 1);
 import { randomUUID as randomUUID3 } from "node:crypto";
 
 // server/wall-proof.mjs
@@ -3168,6 +3169,21 @@ function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
     if (copies.get(hand[i])?.pop()) result.push(i);
   return result;
 }
+function moveDelay(room) {
+  const g = room.game;
+  delete room.botReply;
+  if (g.phase === "kokushiRoll" && game2.actor(g) === null) return kokushiRevealMs;
+  if (g.phase === "turn" && !room.people[g.turn] && !game2.turnOptions(g).length)
+    return room.practice ? 400 : 450;
+  const offer = game2.activeResponses(g)[0];
+  if (offer && !room.people[offer.seat] && !offer.options.includes("win")) {
+    const options = offer.options.map((kind2) => ({ kind: kind2 }));
+    const { kind } = import_bot.default.chooseAction(g, offer.seat, options, true);
+    room.botReply = { seat: offer.seat, kind };
+    if (kind === "pass") return 150;
+  }
+  return botDelay;
+}
 function step(room, now, apply, seat, index) {
   const g = room.game, hands = g.players.map((p) => p.hand), event = g.event;
   apply();
@@ -3192,8 +3208,7 @@ function step(room, now, apply, seat, index) {
     g.phase === "turn" && g.turn === i && !!g.drawn,
     i === seat ? index : void 0
   ));
-  const ordinaryPracticeTurn = room.practice && g.phase==='turn' && !room.people[g.turn] && !game2.turnOptions(g).length
-  room.due = now + (g.phase==='kokushiRoll' && game2.actor(g)===null ? kokushiRevealMs : ordinaryPracticeTurn ? 450 : botDelay)
+  room.due = now + moveDelay(room);
 }
 function missedVoices(room, body, self, now) {
   if (!Number.isSafeInteger(body.voiceAfter) || body.round !== room.game?.round || room.game?.phase === "ended" || body.voiceAfter + 1 >= room.eventNumber) return;
@@ -3486,6 +3501,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     if (!g || g.phase==='ended') return null
     const actor=game2.actor(g)
     const response=game2.activeResponses(g).find(entry=>!r.people[entry.seat] || !entry.options.length)
+    if (response && r.botReply?.seat === response.seat && !r.people[response.seat]) {
+      const { kind, seat } = r.botReply;
+      return { respondingSeat: seat, apply: (now) => step(r, now, () => game2.respond(g, kind, seat)) };
+    }
     const roll=g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
     const resolved=g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
     if (response || roll || resolved || (actor!==null && !r.people[actor])) {

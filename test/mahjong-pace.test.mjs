@@ -93,3 +93,62 @@ test('准备桌及局间同版本读取都等待房间变化，首次快照后�
   await p.refresh(true)
   assert.equal(calls[2].wait,true)
 })
+
+test('回前台立即读取完整牌桌，旧的等待请求不能覆盖状态或重设定时器',async t=>{
+  const api=require('../miniprogram/mahjong/room')
+  const calls=[],accepted=[],delays=[]
+  t.mock.method(api,'call',(_,body)=>new Promise(resolve=>calls.push({body,resolve})))
+  const p={...page,id:'test',version:3,active:true,data:{},audioPackReady:true,
+    setData(x){Object.assign(this.data,x)},syncMusic(){},schedule:ms=>delays.push(ms),
+    accept:r=>accepted.push(r.version),updateWatchInfo(){}}
+  const old=p.refresh(true)
+  p.onHide()
+  p.onShow()
+  assert.equal(calls.length,2)
+  assert.equal(calls[1].body.version,0)
+  calls[0].resolve({room:{version:4},liveWait:true})
+  await old
+  assert.deepEqual(delays,[])
+  assert.ok(p.reading)
+  calls[1].resolve({room:{version:5}})
+  await Promise.resolve()
+  assert.deepEqual(accepted,[5])
+  assert.equal(delays.length,1)
+})
+
+test('机器人过碰在150毫秒后执行，碰牌仍等600毫秒，验牌动作只记一次',async t=>{
+  let file
+  const h=await localTable(t,path=>{file=path}),me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const db=new DatabaseSync(file)
+  t.after(()=>db.close())
+  const read=()=>JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(room.id).data)
+  const base=read()
+  const {parseCompactTiles}=require('../miniprogram/mahjong/engine/tiles')
+  const bot=require('../miniprogram/mahjong/engine/bot')
+  const choose=t.mock.method(bot,'chooseAction')
+  for(const [kind,delayMs] of [['pass',150],['pon',600]]){
+    const r=structuredClone(base),g=r.game
+    Object.assign(g,{phase:'turn',dealer:0,turn:0,discards:7,drawn:'6s',dice:[2,4],indicators:['south']})
+    g.players[0].hand=parseCompactTiles('123456789m EEE W 6s')
+    g.players[1].hand=parseCompactTiles('11223456789p 66s')
+    for(const i of [2,3])g.players[i].hand=parseCompactTiles('11223456789m 78p')
+    db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(r),room.id)
+    choose.mock.mockImplementationOnce(()=>({kind}))
+    const current=(await me.page.call('mjcurrent',{})).room
+    const {room:after}=await me.page.call('mjturn',{id:room.id,version:current.version,round:g.round,kind:'discard',index:13})
+    assert.equal(after.game.phase,'response')
+    const moves=read().game.wallAudit.moves.length
+    h.advance(delayMs-1)
+    const state=()=>me.page.call('mjstate',{id:room.id,version:after.version})
+    assert.equal((await state()).unchanged,true)
+    h.advance(1)
+    const next=(await state()).room
+    assert.equal(next.version,after.version+1)
+    const saved=read()
+    assert.equal(saved.game.wallAudit.moves.length,moves+1)
+    assert.deepEqual(saved.game.wallAudit.moves.at(-1),['respond',kind,1])
+  }
+  assert.equal(choose.mock.callCount(),2)
+})

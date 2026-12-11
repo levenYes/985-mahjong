@@ -56,3 +56,61 @@ test('默听摸打只作用于自己的下一次普通摸牌，保留选择和�
   await ui.use('toggleAutoDiscard');show({...ordinary,round:2});p.onHide()
   t.mock.timers.tick(3000);assert.equal(calls.length,1)
 })
+
+test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留胡杠和手动出牌', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), client=h.device()
+  await client.boot()
+  const {room}=await client.page.call('mjsolo')
+  t.mock.timers.enable({apis:['setTimeout']})
+  const calls=[],errors=[]
+  const ui=mounted('table',{call:async(a,b)=>{
+    calls.push([a,b.kind])
+    throw Error('模拟断网')
+  }},{showToast:({title})=>errors.push(title)})
+  const p=ui.page
+  p.onLoad({id:room.id});p.active=true;p.setData({sound:false})
+  p.refresh=()=>{}
+  const hand=tiles.parseCompactTiles('1122m 3344p 5566s E')
+  let version=2
+  function show({actor=1,choices=[],drawn=null,round=1,held=hand}={}){
+    const g=structuredClone(room.game)
+    Object.assign(g,{phase:choices.length?'response':'turn',actor,round,drawn,turn:actor,
+      eventNumber:++version,options:choices.map(kind=>({kind})),event:{seat:1},
+      pending:choices.length?{source:1,tile:'1m',sinceVersion:version}:null})
+    g.players[0].hand=drawn?held.concat(drawn):held.slice()
+    delete g.wallProof
+    p.accept({...room,version,game:g})
+  }
+  const pick=index=>p.pick({currentTarget:{dataset:{index}},detail:{x:100,y:230}})
+  show();pick(1);show();show({actor:0,drawn:'1m'})
+  assert.equal(p.highlight,1)
+  assert.equal(calls.length,0)
+  const submitting=pick(1)
+  assert.equal(p.data.pendingDiscard.index,1)
+  assert.equal(p.g.players[0].river.length,0)
+  await submitting
+  assert.deepEqual(errors,['模拟断网'])
+  assert.equal(p.data.pendingDiscard,null)
+  assert.deepEqual(calls,[['mjturn','discard']])
+  show();pick(1);show({actor:0,held:hand.slice(3)})
+  assert.equal(p.highlight,-1)
+  show();await ui.use('toggleNoPon')
+  for(const choices of [['pon','openKan','pass'],['win','pon','pass'],['win','pass']]){
+    show({actor:0,choices});t.mock.timers.tick(800)
+  }
+  assert.equal(calls.length,1)
+  show({actor:0,choices:['pon','pass']})
+  assert.ok(p.data.autoPassing)
+  await ui.use('toggleNoPon')
+  t.mock.timers.tick(800)
+  assert.equal(calls.length,1)
+  assert.equal(p.data.autoPassing,false)
+  await ui.use('toggleNoPon')
+  t.mock.timers.tick(800)
+  assert.deepEqual(calls.at(-1),['mjrespond','pass'])
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(p.data.autoPassing,false)
+  show({actor:0,choices:['pon','pass'],round:2});t.mock.timers.tick(800)
+  assert.equal(p.data.noPon,false)
+  assert.equal(calls.length,2)
+})

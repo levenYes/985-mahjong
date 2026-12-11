@@ -210,6 +210,8 @@ Page({
     passWinDialog: null,
     waiting: false,
     turnSeconds: null,
+    noPon: false,
+    pendingDiscard: null,
     autoDiscardOn: false,
     autoDiscardAvailable: false,
     players: [],
@@ -366,6 +368,12 @@ Page({
     this.clearSwipe()
     this.resumePending=!!this.g && !this.watchMode && !this.replayRound
     this.visibilityEpoch=(this.visibilityEpoch || 0)+1
+    if (!this.replayRound) this.reading=false
+    this.inspectedIndex=-1
+    this.highlight=-1
+    clearTimeout(this.noPonTimer)
+    this.setData({autoPassing:false})
+    this.clearPendingDiscard()
     this.clearReturnNotice()
     this.cancelAutoDiscard()
     this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
@@ -413,13 +421,13 @@ Page({
     return {}
   },
   async refresh(waitForChange=false) {
-    if (!this.active || this.leftRoom || this.reading || this.sending) return
+    if (!this.active || this.leftRoom || this.reading || (this.sending && !this.needsSnapshot)) return
     this.reading = true
+    const epoch=this.visibilityEpoch
     let delay=700
     try {
       if (this.watchMode) return await this.readWatch()
       const version=this.needsSnapshot ? 0 : this.version
-      const epoch=this.visibilityEpoch
       const sendCount=this.emoteSendCount
       const wait=waitForChange && !!version && !this.needsSnapshot && !this.data.syncError
       const result = await api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
@@ -438,8 +446,14 @@ Page({
             ? {emoteCooldownSeconds:Math.ceil(result.emoteCooldownMs/1000)} : {})})
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
       }
-    } catch (error) { this.problem(error) }
-    finally { this.reading=false; this.schedule(delay) }
+    } catch (error) {
+      if (epoch===this.visibilityEpoch) this.problem(error)
+    } finally {
+      if (epoch===this.visibilityEpoch) {
+        this.reading=false
+        this.schedule(delay)
+      }
+    }
   },
   openEmotes(e) {
     if (this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
@@ -634,8 +648,11 @@ Page({
       return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
     if (this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
     this.sending=true
+    let preview
     if (this.data.waiting) this.setData({roomBusy:true})
     try {
+      if (action==='mjturn' && ['discard','riichi'].includes(body.kind))
+        preview=this.startPendingDiscard(body.index)
       const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},this.nextOffer)
       if (this.active) {
         if (result.room) this.accept(result.room)
@@ -649,6 +666,10 @@ Page({
       if (this.active) wx.showToast({title:error.message,icon:'none'})
     } finally {
       this.sending=false
+      if (preview && this.data.pendingDiscard?.key===preview && !this.data.pendingDiscard.confirmed) {
+        this.clearPendingDiscard()
+        this.needsSnapshot=true
+      }
       if (this.data.roomBusy) this.setData({roomBusy:false})
       this.refresh()
     }
@@ -754,8 +775,17 @@ Page({
       this.highlight=-1
       this.choosingRiichi=false
     }
-    if ((g.phase==='turn' && g.actor===0) || g.phase==='ended' ||
-        previous?.players[0].hand[this.inspectedIndex]!==g.players[0].hand[this.inspectedIndex]) this.inspectedIndex=-1
+    if (this.inspectedIndex>=0) {
+      const hand=g.players[0].hand
+      const ownTurn=g.phase==='turn' && g.actor===0
+      const before=previous.players[0].hand
+      const sameHand=before.length===hand.length-Number(ownTurn) && before.every((tile,i)=>tile===hand[i])
+      if (ownTurn && sameHand && g.drawn && !g.players[0].riichi && g.event.voice!=='kong') {
+        this.highlight=this.inspectedIndex
+        this.manualDraw=g.eventNumber
+      }
+      if (ownTurn || !sameHand || g.phase==='ended') this.inspectedIndex=-1
+    }
     this.g=g
     if (this.data.returnNotice && (g.phase!==previous?.phase || g.round!==previous?.round ||
         g.eventNumber!==previous?.eventNumber || g.actor!==previous?.actor)) this.clearReturnNotice()
@@ -816,6 +846,7 @@ Page({
     }
     if (g.phase!=='exchange') this.picks=[]
     this.render()
+    this.scheduleNoPon()
     if (g.phase==='exchange' && (!previous || previous.phase!=='exchange' || !this.tableSize?.safeArea)) this.measureTable()
   },
   syncTurnClock(remaining) {
@@ -1023,6 +1054,33 @@ Page({
     clearTimeout(this.autoDiscardTimer)
     this.autoDiscardTimer = null
   },
+  toggleNoPon() {
+    if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
+    this.setData({noPon:!this.data.noPon})
+    this.scheduleNoPon()
+  },
+  scheduleNoPon() {
+    clearTimeout(this.noPonTimer)
+    const g=this.g
+    const eligible=this.active && this.data.noPon && g?.phase==='response' && g.actor===0 &&
+      !g.meldsAfterWin?.length && g.options.length===2 &&
+      g.options.some(o=>o.kind==='pon') && g.options.some(o=>o.kind==='pass')
+    if (!eligible) {
+      if (this.data.autoPassing) this.setData({autoPassing:false})
+      return
+    }
+    const version=this.version
+    this.setData({autoPassing:true})
+    this.noPonTimer=setTimeout(async()=>{
+      if (this.g!==g || this.version!==version) return
+      if (this.active && !this.leftRoom && !this.sending && !this.watchMode && !this.replayRound &&
+          this.data.noPon && !this.winPrompt && !this.data.syncError) {
+        await this.send('mjrespond',{kind:'pass'})
+      }
+      // If the request failed, leave both choices available for manual recovery.
+      if (this.g===g && this.data.autoPassing) this.setData({autoPassing:false})
+    },180)
+  },
   toggleAutoDiscard() {
     if (!this.active || this.watchMode || this.replayRound || !this.data.autoDiscardAvailable) return
     this.cancelAutoDiscard()
@@ -1196,7 +1254,11 @@ Page({
     // Up to eight tiles fit one row. Split medium hands evenly across two.
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
+    const canToggleNoPon=!this.watchMode && !this.replayRound && !p.riichi &&
+      ['turn','response','rob'].includes(phase)
     const output = {
+      canToggleNoPon,
+      noPon:canToggleNoPon && this.data.round===g.round && !!this.data.noPon,
       ...this.syncAutoDiscard(showWaits && this.defaultWait),
       fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       selectedRiverTile,
@@ -1358,17 +1420,70 @@ Page({
         this.flashTimer = setTimeout(() => this.setData({ flashTile: null, discardFlight:[] }), 1050)
       }
     }
+    const pending=this.data.pendingDiscard
+    if (pending && !pending.confirmed && (g.eventNumber!==pending.number || g.round!==pending.round)) {
+      if (g.round===pending.round && g.eventNumber===pending.number+1 && discarded &&
+          g.event.seat===0 && g.event.tile===pending.tile) {
+        output.pendingDiscard={...pending,confirmed:true}
+        output.flashTile=null
+      } else output.pendingDiscard=null
+    }
     if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = firstWin ? 'winReveal' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent
     const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
     if (perform) output.winStage='claim'
     this.setData(output, () => {
-      if (newEvent) this.animateDiscard(g)
+      if (newEvent && !this.confirmPendingDiscard(g)) this.animateDiscard(g)
       if (perform && this.active && this.data.sheet==='winReveal' && this.g.round===g.round) this.playWin(summary)
     })
     if (!perform && output.sheet==='winReveal') this.scheduleMaReveal()
     this.lastEvent = g.eventNumber
+  },
+  clearPendingDiscard() {
+    clearTimeout(this.pendingTimer)
+    if (this.data.pendingDiscard) this.setData({pendingDiscard:null})
+  },
+  startPendingDiscard(index) {
+    const g=this.g, tile=g.players[0].hand[index]
+    if (!this.active || !tile || g.actor!==0 || g.phase!=='turn') return
+    const touch=this.discardTouch
+    const tapped=touch && touch.round===g.round && touch.number===g.eventNumber && touch.tile===tile
+    const origin=tapped ? 'left:'+touch.x+'px;top:'+touch.y+'px' :
+      'left:'+(6+88*(index+.5)/g.players[0].hand.length)+'vw;top:88vh'
+    const key=g.round+'-'+g.eventNumber
+    clearTimeout(this.pendingTimer)
+    const started=Date.now()
+    this.setData({pendingDiscard:{key,index,tile,round:g.round,number:g.eventNumber,origin,started},flashTile:null,discardFlight:[]})
+    return key
+  },
+  confirmPendingDiscard(g) {
+    const pending=this.data.pendingDiscard
+    if (!pending?.confirmed) return false
+    if (this.g?.round!==g.round || this.g.eventNumber!==g.eventNumber) return false
+    if (pending.number+1!==g.eventNumber || pending.round!==g.round) {
+      this.clearPendingDiscard()
+      return false
+    }
+    // Only a confirmed snapshot contains the real river slot, including sideways riichi tiles.
+    this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),600)
+    if (typeof wx.createSelectorQuery==='function') {
+      const query=wx.createSelectorQuery().in(this)
+      query.select('.river-0 .last-discard').boundingClientRect()
+      query.exec(([slot])=>{
+        if (!slot || this.data.pendingDiscard?.key!==pending.key) return
+        const target='left:'+(slot.left+slot.width/2)+'px;top:'+(slot.top+slot.height/2)+
+          'px;width:'+slot.width+'px;height:'+slot.height+'px'
+        clearTimeout(this.pendingTimer)
+        const remaining=Math.max(0,180-(Date.now()-pending.started))
+        this.pendingTimer=setTimeout(()=>{
+          if (this.data.pendingDiscard?.key!==pending.key) return
+          this.setData({pendingDiscard:{...pending,target}})
+          this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),340)
+        },remaining)
+      })
+    }
+    return true
   },
   animateDiscard(g) {
     if (!this.data.flashTile || !g.event.tile || g.event.voice !== g.event.tile ||
@@ -1538,6 +1653,7 @@ Page({
     if (e.touches?.length!==1) return this.cancelSwipe()
     this.clearSwipe()
     this.swipeTap=null
+    this.offTurnTouch=this.g?.phase!=='turn' || this.g.actor!==0
     const g=this.g, index=Number(e.currentTarget.dataset.index), touch=e.touches?.[0]
     if (!touch || !this.active || this.sending || this.watchMode || this.replayRound ||
         this.winPrompt || this.data.sheet && this.data.sheet!=='waits' || this.data.motionStage || this.data.exchangeFaces ||
@@ -1588,6 +1704,10 @@ Page({
     const i = Number(e.currentTarget.dataset.index),
       g = this.g,
       t = g.players[0].hand[i]
+    // A tap started while inspecting another turn cannot confirm a freshly drawn hand.
+    const offTurnTouch=this.offTurnTouch
+    this.offTurnTouch=false
+    if (offTurnTouch && g.phase==='turn' && g.actor===0) return
     const previewOpen = this.data.sheet === 'waits' && g.phase === 'turn' && g.actor === 0
     if (this.watchMode || this.replayRound || this.winPrompt || !t || (this.data.sheet && !previewOpen) || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
     if (g.phase === 'exchange') {
@@ -1791,15 +1911,15 @@ Page({
     } else if (this.data.sheet === 'indicatorReveal') {
       this.maRevealTimer = setTimeout(() => {
         if (this.data.sheet === 'indicatorReveal') this.advanceIndicatorReveal(this.data.indicatorStep + 1)
-      }, 2000)
+      }, this.data.indicatorStep+1 < this.data.indicatorTotal ? 420 : 2000)
     }
   },
   advanceIndicatorReveal(index) {
     const cards = this.data.extraIndicators
     if (index < cards.length) {
-      // A distinct key remounts the flip, even for two identical indicators.
+      // Stable keys keep previous faces visible as the next indicator flips.
       this.setData({sheet:'indicatorReveal', indicatorStep:index, indicatorTotal:cards.length,
-        revealingIndicator:[cards[index]]})
+        revealingIndicator:cards.slice(0,index+1)})
       this.scheduleMaReveal()
     } else if (this.g.dealerMa?.cards.length) {
       this.viewWinResult()

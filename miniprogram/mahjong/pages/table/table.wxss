@@ -555,6 +555,10 @@ button.display-setting { padding:6px 3px; }
 .unseen-count-1 { background:#b32e32; }
 .unseen-count-0 { background:#151515; }
 .stone.drawn { margin-left: 1vw; }
+.stone.grouped-draw .tile-body::after {
+  content:""; position:absolute; inset:2% 6% 2% 2%; border-radius:9%;
+  border:2px solid #efaa30; box-shadow:inset 0 0 5px #ffca55; pointer-events:none;
+}
 .stone.picked .tile-body {
   transform: translateY(-8px);
   filter: drop-shadow(0 -1px 1px #ffc453) drop-shadow(0 1px 1px #ffcf62);
@@ -980,6 +984,10 @@ button.auto-discard {
   background:#163f39; color:#fff4d6; font:bold 13px/1 sans-serif;
 }
 button.auto-discard::after { border:0; }
+@media (max-width:620px) {
+  .auto-controls { gap:4px; }
+  button.auto-discard { padding:0 6px; font-size:12px; gap:3px; }
+}
 button.auto-on { background:linear-gradient(#ffe39b,#edb34e); color:#472e13; }
 .auto-track { width:23px; padding:2px; border-radius:8px; background:#647674; box-sizing:border-box; }
 .auto-thumb { width:10px; height:10px; border-radius:50%; background:#fff; }

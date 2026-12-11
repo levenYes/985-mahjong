@@ -14,6 +14,7 @@ const {newMeldWarnings, activeMeldWarning, assignedHonorPayer, assignedFourthPay
 const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
+  tileIndex,
   tileFromIndex,
   countsFromTiles,
   nextDora,
@@ -47,6 +48,20 @@ function riverCell(seat, index, groups) {
 }
 function tiles(list) {
   return list.map((tile, i) => ({ tile, key: i, label: tileLabel(tile) }))
+}
+// Only reorder the flex items. Taps, wait hints and discards keep the engine's hand indices.
+function sevenPairsOrder(hand) {
+  const counts=countsFromTiles(hand)
+  const entries=hand.map((tile,index)=>{
+    const id=tileIndex(tile)
+    const count=counts[id]
+    // Four identical tiles form two pairs.
+    return {index,id,group:count===4 ? 2 : count}
+  })
+  entries.sort((a,b)=>b.group-a.group || a.id-b.id || a.index-b.index)
+  const positions=[]
+  entries.forEach(({index},position)=>{positions[index]=position})
+  return positions
 }
 function doraByTile(indicators) {
   const marked = {}
@@ -213,6 +228,7 @@ Page({
     waiting: false,
     turnSeconds: null,
     noPon: false,
+    sevenPairsOrder: null,
     pendingDiscard: null,
     autoDiscardOn: false,
     autoDiscardAvailable: false,
@@ -1130,14 +1146,19 @@ Page({
   },
   toggleNoPonButton() {
     const showNoPonButton=!this.data.showNoPonButton
-    this.setData({showNoPonButton,canToggleNoPon:this.canOfferNoPon(showNoPonButton),noPon:false})
+    this.setData({showNoPonButton,canToggleNoPon:this.canOfferNoPon(showNoPonButton),noPon:false,sevenPairsOrder:null})
     this.scheduleNoPon()
     try { wx.setStorageSync('mahjong-show-no-pon',showNoPonButton) } catch (_) {}
   },
   toggleNoPon() {
     if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
-    this.setData({noPon:!this.data.noPon})
+    this.setData({noPon:!this.data.noPon,sevenPairsOrder:null})
     this.scheduleNoPon()
+  },
+  toggleSevenPairs() {
+    if (!this.active || !this.data.noPon || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
+    this.cancelSwipe()
+    this.setData({sevenPairsOrder:this.data.sevenPairsOrder ? null : sevenPairsOrder(this.g.players[0].hand)})
   },
   scheduleNoPon() {
     clearTimeout(this.noPonTimer)
@@ -1342,13 +1363,15 @@ Page({
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
     const canToggleNoPon=this.canOfferNoPon(this.data.showNoPonButton)
+    const noPon=canToggleNoPon && this.data.round===g.round && !!this.data.noPon
     const output = {
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
       hasIssue:!!this.lastIssue && !this.watchMode && !this.replayRound,
       issueNow:!!this.issue && !this.watchMode && !this.replayRound,
       canToggleNoPon,
-      noPon:canToggleNoPon && this.data.round===g.round && !!this.data.noPon,
+      noPon,
+      sevenPairsOrder:noPon && this.data.sevenPairsOrder ? sevenPairsOrder(p.hand) : null,
       ...this.syncAutoDiscard(showWaits && this.defaultWait),
       fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       selectedRiverTile,
@@ -1538,8 +1561,9 @@ Page({
     if (!this.active || !tile || g.actor!==0 || g.phase!=='turn') return
     const touch=this.discardTouch
     const tapped=touch && touch.round===g.round && touch.number===g.eventNumber && touch.tile===tile
+    const slot=this.data.sevenPairsOrder?.[index] ?? index
     const origin=tapped ? 'left:'+touch.x+'px;top:'+touch.y+'px' :
-      'left:'+(6+88*(index+.5)/g.players[0].hand.length)+'vw;top:88vh'
+      'left:'+(6+88*(slot+.5)/g.players[0].hand.length)+'vw;top:88vh'
     const key=g.round+'-'+g.eventNumber
     clearTimeout(this.pendingTimer)
     const started=Date.now()

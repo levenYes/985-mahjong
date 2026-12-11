@@ -140,7 +140,8 @@ button.display-setting { padding:6px 3px; }
 .felt:not(.table-ended) .seat-id > text:first-child { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .felt:not(.table-ended) .seat-id > text:not(:first-child) { white-space:nowrap; }
 .felt:not(.table-ended) .seat-1 .seat-id,.felt:not(.table-ended) .seat-3 .seat-id { max-width:clamp(36px,calc(10vw - var(--side-edge)),80px); }
-.felt:not(.table-ended) .seat-1 .seat-id { max-width:clamp(34px,calc(8.5vw - var(--side-edge)),72px); justify-content:flex-end; }
+.felt:not(.table-ended) .seat-1 .seat-id { max-width:clamp(5em,calc(8.5vw - var(--side-edge)),72px); justify-content:flex-end; }
+.felt:not(.table-ended) .seat-1 .seat-id > text:first-child { flex-basis:100%; white-space:normal; word-break:break-all; text-align:right; }
 .seat-progress {
   align-self:center; margin-top:2px; padding:1px 5px; border-radius:4px; white-space:nowrap;
   font:600 clamp(10px,2.8vh,14px)/1.25 sans-serif; color:#ffdfae; background:#553b28;

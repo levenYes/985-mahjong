@@ -641,7 +641,7 @@
     <view class="scoreboard">
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>
-        <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && multiWin?' ›':''}}</text></view>
+        <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && (multiWin || blood)?' ›':''}}</text></view>
         <text class="round-change score-{{matchFinished?item.scoreTone:item.roundTone}}">{{matchFinished?item.score:item.roundChange}}</text>
         <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
       </view>
@@ -655,7 +655,7 @@
       <view class="winner" wx:for="{{fourthNotes}}" wx:key="seat"><text>{{item.text}}</text>
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
-      <view wx:if="{{blood && !wallCount}}" class="draw-result"><text>牌墙摸完</text><text>{{checks.length?'已查花猪、查大叫并核算退税':'无额外收付'}}</text></view>
+      <view wx:if="{{blood && event.drawReason==='wall'}}" class="sc-wall-end"><text>牌墙摸完</text><text>{{checks.length?'已查花猪、查大叫并核算退税':'无额外收付'}}</text></view>
       <view wx:if="{{drawnRound && !blood}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished || weekend?'':'原庄连庄。'}}</text></view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">

@@ -12,7 +12,7 @@
 .ma-chevron { width:6px; height:6px; border-bottom:2px solid #526e58; border-right:2px solid #526e58; transform:rotate(45deg); }
 .pg button.confirm {width:100%;margin-top:3.3vh;}
 .modes { display:flex; gap:4px; border:1px solid #d5c69c70; padding:4px; border-radius:10px; margin-top:5vh; max-width:340px; background:#09281f70; }
-.pg button.mode { flex:1; min-width:0; font-size:clamp(13px,4vh,19px); color:#eee6cc; height:clamp(36px,10vh,50px); border-radius:7px; }
+.pg button.mode { display:flex; align-items:center; justify-content:center; background:transparent; flex:1; min-width:0; font-size:clamp(13px,4vh,19px); color:#eee6cc; height:clamp(36px,10vh,50px); border-radius:7px; }
 .pg button.chosen { color:#173e30; background:#efd59c; font-weight:700; }
 .setup .setup-ticket { margin-top:3vh; }
 .rules-link { color:#ffdc9b; }

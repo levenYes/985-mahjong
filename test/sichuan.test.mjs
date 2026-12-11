@@ -203,3 +203,21 @@ test('加杠遇抢杠只结算胡分，保留原碰牌，牌河记被抢的第�
   assert.equal(g.kongPayments.length,0)
   assert.deepEqual(g.players.map(p=>p.score),[-2,2,0,0])
 })
+
+test('过胡后同番不能再接炮，摸牌后解除',()=>{
+  const g=start()
+  choose(g)
+  g.players.forEach(p=>p.missing='s')
+  g.players[0].hand=hand('1356789m 1223489p')
+  g.players[1].hand=hand('123456789m 6789p')
+  g.players[2].hand=hand('123456789m 2355p')
+  g.players[3].hand=hand('123456789s 6789p')
+  g.wall=['1p','2s','3s']
+  sc.takeTurn(g,{kind:'discard',tile:'1p'})
+  assert.ok(sc.activeResponses(g).some(o=>o.seat===2&&o.options.includes('win')))
+  sc.respond(g,'pass',2)
+  assert.equal(g.players[2].passed,0)
+  sc.takeTurn(g,{kind:'discard',tile:'1p'})
+  assert.equal(g.turn,2)
+  assert.equal(g.players[2].passed,-1)
+})

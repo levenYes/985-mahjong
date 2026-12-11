@@ -20,7 +20,7 @@ function nickname(value) {
 
 export function roomServer(filename, now = Date.now, exchange = exchangeLoginCode) {
   const db = new DatabaseSync(filename)
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=1000;
+  db.exec(`PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, token TEXT UNIQUE, name TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS wechat_accounts(openid TEXT PRIMARY KEY, person TEXT UNIQUE NOT NULL REFERENCES people(id));
     CREATE TABLE IF NOT EXISTS wechat_sessions(digest TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people(id), expires INTEGER NOT NULL);

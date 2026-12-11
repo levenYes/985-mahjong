@@ -26,7 +26,7 @@ Page({
       const mine=board.rows.find(row=>row.mine)
       const close=day(board.endsAt-1)
       const next=day(board.startsAt+7*86400000)
-      this.setData({board,mine:mine || null,error:'',
+      this.setData({board,hasEntries:board.rows.length>0,mine:mine || null,error:'',
         period:day(board.startsAt)+' – '+close,
         schedule:board.open ? close+' 24:00 截止' : next+' 18:00 开赛'})
     } catch(e) {

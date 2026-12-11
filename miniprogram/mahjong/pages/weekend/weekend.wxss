@@ -19,4 +19,4 @@
 .gain { color:#a4412b; }
 .mine { background:#dbe9da; }
 .winner { background:#f8e1a7; font-weight:700; }
-.empty { display:flex; align-items:center; justify-content:center; height:100%; font-size:14px; color:#637467; }
+.empty { display:flex; align-items:center; justify-content:center; font-size:14px; color:#637467; }

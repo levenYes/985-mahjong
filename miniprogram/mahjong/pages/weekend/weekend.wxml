@@ -32,15 +32,15 @@
           <text class="pg-note">{{period}}</text>
         </view>
         <view class="line labels"><text>排名</text><text>昵称</text><text>已打局数</text><text>净分</text></view>
-        <scroll-view scroll-y class="standings">
+        <scroll-view wx:if="{{hasEntries}}" scroll-y class="standings">
           <view wx:for="{{board.rows}}" wx:key="position" class="line {{item.mine?'mine':''}} {{item.champion?'winner':''}}">
             <text>{{item.champion?'冠军':item.rank || '—'}}</text>
             <text class="name">{{item.name}}</text>
             <text>{{item.played}}/48</text>
             <text class="score {{item.score>0?'gain':''}}">{{item.score>0?'+':''}}{{item.score}}</text>
           </view>
-          <view wx:if="{{!board.rows.length}}" class="empty">{{!board?'正在读取榜单…':board.open?'还没人参赛，来打第一场吧':'上期暂无参赛记录'}}</view>
         </scroll-view>
+        <view wx:else class="standings empty">{{!board?'正在读取榜单…':board.open?'还没人参赛，来打第一场吧':'上期暂无参赛记录'}}</view>
         <text class="pg-note">{{board.open?'每局结算后更新 · 未完赛也可上榜':'仅排定完赛名次 · 未完赛者保留成绩'}}</text>
       </view>
     </view>

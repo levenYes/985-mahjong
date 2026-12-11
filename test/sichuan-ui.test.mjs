@@ -63,6 +63,15 @@ test('微信建房玩法互斥、定缺限制、机器人续打、血战结算�
   assert.equal(p.data.sheet,'result')
   assert.ok(table.find(table.draw(),'class','settlement'))
   assert.ok(p.data.results.every(w=>w.groups.length>0 && !w.paymentLabel.includes('国士')))
+  const last=structuredClone(p.g)
+  last.event.drawReason='wall'
+  last.adjustments=[{label:'查大叫',to:1,payers:[0],amount:4},{label:'退税',to:3,payers:[2],amount:1}]
+  p.g=last
+  p.render()
+  const text=node=>typeof node==='string'?node:(node?.children||[]).map(text).join('')
+  assert.match(text(table.find(table.draw(),'class','sc-wall-end')),/查大叫 · 退税，共 2 笔/)
+  const details=text(table.find(table.draw(),'class','winner wall-payments'))
+  assert.match(details,/查大叫.*付给.*4 分.*退税.*付给.*1 分/)
   const replay=mounted('table',api,wx)
   replay.page.onLoad({id,replay:1})
   replay.page.active=true

@@ -655,7 +655,7 @@
       <view class="winner" wx:for="{{fourthNotes}}" wx:key="seat"><text>{{item.text}}</text>
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
-      <view wx:if="{{blood && event.drawReason==='wall'}}" class="sc-wall-end"><text>牌墙摸完</text><text>{{checks.length?'已查花猪、查大叫并核算退税':'无额外收付'}}</text></view>
+      <view wx:if="{{blood && event.drawReason==='wall'}}" class="sc-wall-end"><text>牌墙摸完</text><text>{{wallSummary}}</text></view>
       <view wx:if="{{drawnRound && !blood}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished || weekend?'':'原庄连庄。'}}</text></view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">
@@ -683,9 +683,9 @@
           <text>中{{group.count}}码 · 本家码分 <text class="score-{{group.netTone}}">{{group.net}}</text><block wx:if="{{hasKongs}}">（含跟杠 <text class="score-{{group.kongTone}}">{{group.kongNet}}</text>）</block></text>
         </view>
       </view>
-      <view wx:if="{{blood && checks.length}}" class="winner kong-result">
+      <view wx:if="{{wallPayments.length}}" class="winner wall-payments">
         <text class="win-title">查牌收付</text>
-        <view wx:for="{{checks}}" wx:key="key" class="fan-line"><text>{{item.label}}</text><view>{{item.from}} 付给 {{item.to}} {{item.amount}} 分</view></view>
+        <view wx:for="{{wallPayments}}" wx:key="key" class="fan-line"><text>{{item.label}}</text><view>{{item.detail}}</view></view>
       </view>
       <view wx:if="{{hasKongs}}" class="winner kong-result">
         <text class="win-title">本局杠分</text>

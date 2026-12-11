@@ -1392,7 +1392,13 @@ Page({
       blood,cap:g.cap||0,
       ...(blood?{guide:rules.guide,missing:suitName[p.missing]||'',
         suitChoices:phase==='dingque'?Object.keys(suitName).map(s=>({s,name:suitName[s],count:p.hand.filter(t=>t[1]===s).length})):[],
-        checks:g.adjustments.map((a,key)=>({key,label:a.label,from:g.names[a.payers[0]],to:g.names[a.to],amount:a.amount}))}:{}),
+      }:{}),
+      wallSummary:blood && g.adjustments.length
+        ? Array.from(new Set(g.adjustments.map(a=>a.label))).join(' · ')+'，共 '+g.adjustments.length+' 笔'
+        : '无额外收付',
+      wallPayments:(g.adjustments || []).map((a,key)=>({
+        key,label:a.label,detail:g.names[a.payers[0]]+' 付给 '+g.names[a.to]+' '+a.amount+' 分'
+      })),
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
       hasIssue:!!this.lastIssue && !this.watchMode && !this.replayRound,

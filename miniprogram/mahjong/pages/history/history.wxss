@@ -46,8 +46,12 @@ page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC
 .self-label { margin-left:4px; font-size:11px; color:#526a55; }
 .net-score { font-weight:650; }
 
-.scope-options { display:flex; flex-wrap:wrap; gap:5px; margin-top:3px; }
-.scope-option { margin:0; padding:2px 8px; border:1px solid #c7c6af; border-radius:6px; background:transparent; color:#355640; font-size:12px; line-height:22px; }
+.scope-options { display:flex; align-items:center; gap:4px; margin-top:3px; }
+.scope-divider { width:1px; height:18px; background:#c7c6af; margin:0 2px; }
+.scope-option { margin:0; padding:0 6px; border:1px solid #c7c6af; border-radius:6px; background:transparent; color:#355640; font:500 12px/28px -apple-system,"PingFang SC",sans-serif; white-space:nowrap; }
+.table-type { flex:1; padding:0 1px; }
+.player-filter { display:flex; align-items:center; gap:6px; max-width:55%; }
+.player-filter text { overflow:hidden; text-overflow:ellipsis; }
 .scope-option::after { border:0; }
 .scope-option.on { background:#e1eada; border-color:#64856a; }
 .round-detail { padding-left:22px; background:#f0eddf; font-size:13px; }

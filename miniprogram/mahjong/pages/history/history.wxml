@@ -23,14 +23,18 @@
       </view>
     </view>
     <view class="ledger score-light">
-      <view class="ledger-head"><text>{{matchId?'逐局回放':playerKey?'同桌牌局':'我的牌局'}}</text><text wx:if="{{!loading && !error}}" class="count">{{items.length}} {{matchId?'局可回看':'场'}}{{matchId?'':' · '+rounds+' 局'}}</text></view>
+      <view class="ledger-head">
+        <button wx:if="{{playerKey}}" class="scope-option on player-filter" bindtap="selectPlayer" aria-label="清除牌友筛选，{{playerName}}"><text>{{playerName}}</text> ×</button>
+        <text wx:else>{{matchId?'逐局回放':'我的牌局'}}</text>
+        <text wx:if="{{!loading && !error}}" class="count">{{items.length}} {{matchId?'局可回看':'场'}}{{matchId?'':' · '+rounds+' 局'}}</text>
+      </view>
       <view wx:if="{{!matchId && !loading && !error}}" class="filters">
         <view class="presets"><button wx:for="{{ranges}}" wx:key="key" class="preset {{range===item.key?'selected':''}}" data-range="{{item.key}}" bindtap="selectRange" aria-label="{{item.label}}{{range===item.key?'，已选择':''}}">{{item.label}}</button></view>
         <view wx:if="{{byRound}}" class="scope-options">
-          <button class="scope-option {{variant==='985'?'on':''}}" bindtap="filterVariant" data-variant="985">{{variant==='985'?'✓ ':''}}985</button>
-          <button class="scope-option {{variant==='sichuan'?'on':''}}" bindtap="filterVariant" data-variant="sichuan">{{variant==='sichuan'?'✓ ':''}}血战</button>
-          <button class="scope-option {{humansOnly?'on':''}}" bindtap="toggleHumans" aria-label="只看真人桌，{{humansOnly?'已开启':'已关闭'}}">{{humansOnly?'✓ ':''}}只看真人桌</button>
-          <button wx:if="{{playerKey}}" class="scope-option on" bindtap="selectPlayer" aria-label="清除牌友筛选">{{playerName}} ×</button>
+          <button class="scope-option {{variant==='985'?'on':''}}" bindtap="filterVariant" data-variant="985" aria-label="985{{variant==='985'?'，已选择':''}}">985</button>
+          <button class="scope-option {{variant==='sichuan'?'on':''}}" bindtap="filterVariant" data-variant="sichuan" aria-label="血战{{variant==='sichuan'?'，已选择':''}}">血战</button>
+          <view class="scope-divider"></view>
+          <button wx:for="{{tableTypes}}" wx:key="key" class="scope-option table-type {{tableType===item.key?'on':''}}" bindtap="selectTableType" data-type="{{item.key}}" aria-label="{{item.label}}{{tableType===item.key?'，已选择':''}}">{{item.label}}</button>
         </view>
         <view wx:if="{{range==='custom'}}" class="dates">
           <view class="endpoint">
@@ -46,6 +50,7 @@
       </view>
       <view wx:if="{{loading}}" class="state"><view class="spinner"></view><text>正在读取牌谱…</text></view>
       <view wx:elif="{{error}}" class="state"><text>{{error}}</text><button class="retry" bindtap="load">重新读取</button></view>
+      <view wx:elif="{{!items.length && !matchId && (tableType!=='all' || playerKey || variant)}}" class="state">暂无符合筛选条件的牌局</view>
       <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='all'?'历史牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='all'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
       <scroll-view wx:else scroll-y class="entries">
         <text wx:if="{{matchId && partial}}" class="partial">早期部分牌局未保留回放</text>
@@ -67,8 +72,11 @@
             <view class="identity"><text class="main-line">{{item.outcome}}</text><text class="sub">{{item.clock}} 结算</text></view>
             <view class="money"><text class="sub">本局盈亏</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="play-icon"></view>
           </button>
-          <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，已打{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
-            <view class="identity"><view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{byRound?'计入':'已打'}} {{item.round}} 局</text></view><text class="sub names">同桌 {{item.others}}</text></view>
+          <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
+            <view class="identity">
+              <view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{tableType==='all' && item.tableLabel?item.tableLabel+' · ':''}}{{byRound?'计入':'已打'}} {{item.round}} 局</text></view>
+              <text class="sub names">同桌 {{item.others}}</text>
+            </view>
             <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
           </button>
           <block wx:if="{{!matchId && expandedId===item.id}}">

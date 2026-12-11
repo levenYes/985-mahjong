@@ -1,6 +1,29 @@
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 
+const tableTypes = [
+  {key:'all',label:'全部桌型'}, {key:'solo',label:'单人练习'},
+  {key:'mixed',label:'混合桌'}, {key:'human',label:'全真人桌'}
+]
+const tableTypeKey = '985-history-table-type'
+function savedTableType() {
+  try {
+    const saved = wx.getStorageSync(tableTypeKey)
+    if (tableTypes.some(type=>type.key===saved)) return saved
+  } catch (_) {}
+  return 'all'
+}
+
+function roundTableType({humansOnly,participants}) {
+  if (humansOnly) return 'human'
+  // Older records can have unidentified seats. Keep those rounds in the overall total.
+  if (participants?.length!==4 || participants.some(p=>typeof p?.key!=='string' || !p.key || p.key.startsWith('seat:'))) return ''
+  const bots = participants.filter(p=>p.key.startsWith('bot:')).length
+  if (bots===3) return 'solo'
+  if (bots===1 || bots===2) return 'mixed'
+  return ''
+}
+
 const ranges = [
   {key:'all', label:'全部'}, {key:'today', label:'今天'},
   {key:'week', label:'近7天'}, {key:'month', label:'近30天'}, {key:'custom', label:'自选时间'}
@@ -62,9 +85,11 @@ function groupRounds(rows) {
   for (const row of rows) {
     let match = matches.get(row.id)
     if (!match) {
-      match = {id:row.id, variant:row.variant, names:row.names, finished:row.finished, round:0, total:0}
+      match = {id:row.id, variant:row.variant, names:row.names, finished:row.finished, round:0, total:0,
+        tableType:row.tableType}
       matches.set(row.id,match)
     }
+    if (match.tableType!==row.tableType) match.tableType=''
     match.round++
     match.total += row.total
   }
@@ -79,13 +104,15 @@ function entries(items, rounds) {
     const dayHeading=day===previousDay ? '' : day
     previousDay=day
     return {...row, entryKey:rounds ? row.round : row.id, time, clock, dayHeading,
+      tableLabel:tableTypes.find(type=>type.key===row.tableType)?.label || '',
       others:rounds ? '' : row.names.slice(1).join('、'), amount:scoreLabel(score),
       tone:scoreTone(score)}
   })
 }
 
 Page({
-  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', variant:'', humansOnly:false, playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
+  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', variant:'',
+    tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
     return this.load()
@@ -101,8 +128,8 @@ Page({
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
         const {items,byRound} = await api.call('mjmatches',{byRound:true})
-        this.setData({byRound:byRound===true})
-        this.matches = items
+        this.setData({byRound:byRound===true,tableType:byRound===true ? savedTableType() : 'all'})
+        this.matches = byRound ? items.map(row=>({...row,tableType:roundTableType(row)})) : items
         this.applyRange(this.data.range)
       }
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
@@ -121,7 +148,7 @@ Page({
     const first = start + ' ' + startTime, last = end + ' ' + endTime
     const filtered = (this.matches || []).filter(row => {
       if (this.data.variant && (row.variant || '985')!==this.data.variant) return false
-      if (this.data.humansOnly && !row.humansOnly) return false
+      if (this.data.tableType!=='all' && row.tableType!==this.data.tableType) return false
       if (!start) return true
       const date = new Date(row.finished)
       const minute = dateKey(date) + ' ' + clockKey(date)
@@ -153,8 +180,11 @@ Page({
     this.setData({variant:variant===this.data.variant?'':variant})
     this.applyRange(this.data.range)
   },
-  toggleHumans() {
-    this.setData({humansOnly:!this.data.humansOnly})
+  selectTableType(e) {
+    const tableType = e.currentTarget.dataset.type
+    if (tableType===this.data.tableType || !tableTypes.some(type=>type.key===tableType)) return
+    this.setData({tableType})
+    try { wx.setStorageSync(tableTypeKey,tableType) } catch (_) {}
     this.applyRange(this.data.range)
   },
   selectPlayer(e) {
@@ -206,14 +236,14 @@ Page({
   },
   selectMatch(e) {
     const id=e.currentTarget.dataset.id
-    const {byRound,playerKey,range,humansOnly,expandedId}=this.data
-    if (byRound && (playerKey || range!=='all' || humansOnly)) {
+    const {byRound,playerKey,range,tableType,expandedId}=this.data
+    if (byRound && (playerKey || range!=='all' || tableType!=='all')) {
       const rounds=[]
       if (id!==expandedId) {
         for (const row of this.filteredRounds) {
           if (row.id!==id) continue
-          const player=playerKey ? row.participants.find(p=>p.key===playerKey) : row.participants[0]
-          if (player) rounds.push({round:row.round,finished:row.finished,outcome:row.outcome,delta:player.score})
+          const delta=playerKey ? row.participants?.find(p=>p.key===playerKey)?.score : row.total
+          if (delta!=null) rounds.push({round:row.round,finished:row.finished,outcome:row.outcome,delta})
         }
       }
       this.setData({expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})

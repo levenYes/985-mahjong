@@ -1440,6 +1440,54 @@ test('时段内按玩家身份累计赢分、输分和净分，同名、改名�
   assert.equal(h.page.data.standings.length,0)
 })
 
+test('战绩按每局真人数区分桌型，记住桌型并与玩法、回放联动', {skip:!existsSync(compiler)},async()=>{
+  const storage=new Map()
+  let url
+  const wx={getStorageSync:key=>storage.get(key),setStorageSync:(key,value)=>storage.set(key,value),
+    navigateTo:o=>{url=o.url}}
+  function round(id,n,people,total,variant='985') {
+    const names=['我','机器人2','丙','丁']
+    const participants=names.map((name,i)=>({
+      name,key:i<people?'person'+i:'bot:'+i,score:[total,-total,0,0][i]
+    }))
+    return {id,round:n,names,participants,total,variant,humansOnly:people===4,finished:Date.now(),outcome:'流局'}
+  }
+  const unknown=round('old',1,1,10)
+  unknown.participants[1].key='seat:old:1'
+  const items=[round('a',3,4,20),round('a',2,3,3),round('a',1,1,5),round('b',1,2,-7,'sichuan'),unknown]
+  const mount=async(byRound=true)=>{
+    const ui=mounted('history',{call:async()=>({byRound,items})},wx)
+    await ui.page.onLoad({})
+    return ui
+  }
+  const ui=await mount()
+  const choose=type=>ui.use('selectTableType',{match:{'data-type':type}})
+  const data=ui.page.data
+  assert.deepEqual([data.rounds,data.net],[5,'+31 分'])
+  await choose('solo')
+  assert.deepEqual([data.rounds,data.net],[1,'+5 分'])
+  await choose('mixed')
+  assert.deepEqual([data.rounds,data.net,data.wins,data.losses],[2,'-4 分',1,1])
+  assert.equal(data.standings.find(p=>p.key==='person1').net,4)
+  await ui.use('selectMatch',{match:{'data-id':'a'}})
+  assert.deepEqual(Array.from(data.expandedRounds,r=>r.round),[2])
+  await ui.use('replay',{match:{'data-round':2}})
+  assert.match(url,/id=a&replay=2$/)
+  await ui.use('filterVariant',{match:{'data-variant':'sichuan'}})
+  assert.deepEqual([data.rounds,data.net,data.expandedId],[1,'-7 分',''])
+  const reopened=await mount()
+  assert.deepEqual([reopened.page.data.tableType,reopened.page.data.rounds],['mixed',2])
+  assert.equal((await mount(false)).page.data.items.length,items.length)
+  await choose('human')
+  assert.equal(data.rounds,0)
+  await ui.use('filterVariant',{match:{'data-variant':'sichuan'}})
+  assert.deepEqual([data.rounds,data.net],[1,'+20 分'])
+  await choose('all')
+  assert.equal(data.rounds,5)
+  storage.set('985-history-table-type','invalid')
+  assert.equal((await mount()).page.data.tableType,'all')
+})
+
 test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可展开对应分数和回放', {skip:!existsSync(compiler)},async()=>{
   const round=(id,n,stamp,score,humansOnly)=>({
     id,round:n,finished:new Date(stamp).getTime(),total:score,humansOnly,outcome:'流局',
@@ -1453,7 +1501,7 @@ test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可�
   let url
   const ui=mounted('history',{call:async()=>({byRound:true,items})},{navigateTo:o=>{url=o.url}})
   await ui.page.onLoad({})
-  await ui.use('toggleHumans')
+  await ui.use('selectTableType',{match:{'data-type':'human'}})
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
   const data=ui.page.data
   assert.deepEqual([data.gained,data.lost,data.net,data.wins,data.losses,data.ties,data.rounds],
@@ -1461,9 +1509,9 @@ test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可�
   assert.deepEqual(Array.from(data.items,row=>row.amount),['-3 分'])
   assert.equal(data.standings.find(p=>p.key==='me').lossLabel,'-6 分')
   await ui.use('selectPlayer',{match:{'data-key':'me'}})
-  await ui.use('toggleHumans')
+  await ui.use('selectTableType',{match:{'data-type':'all'}})
   ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:00',endTime:'00:09'})
-  await ui.use('toggleHumans')
+  await ui.use('selectTableType',{match:{'data-type':'human'}})
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
   assert.deepEqual([ui.page.data.net,ui.page.data.rounds,ui.page.data.items.length],['+6 分',1,1])
   await ui.use('selectMatch',{match:{'data-id':'human'}})

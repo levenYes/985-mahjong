@@ -58,3 +58,47 @@ test('归档让出进行中的牌桌，写入校验失败时保留原帧，可�
   db.exec('UPDATE mahjong_replay_archives SET digest=zeroblob(32)')
   assert.throws(read,/校验失败/)
 })
+
+test('最近30个北京时间自然日限制列表、场次与直达回放，原帧和归档保留',async t=>{
+  const {db,call,table,id}=await finishedGame(t)
+  const {finished}=db.prepare('SELECT finished FROM mahjong_frames WHERE finished IS NOT NULL').get()
+  const day=86400000
+  const midnight=Math.floor((finished+8*3600000)/day)*day-8*3600000
+  table.advance(midnight+30*day-1-finished)
+  assert.equal((await call('mjmatches',{byRound:true})).items.length,1)
+  assert.equal((await call('mjmatchrounds',{id})).items.length,1)
+  assert.ok((await call('mjreplay',{id,round:1})).frames.length)
+  const settled=db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE finished IS NOT NULL').get().n
+  table.advance(1)
+  for (const [action,args] of [['mjmatches',{}],['mjmatches',{byRound:true,start:0}],['mjreplays',{}]]) {
+    assert.deepEqual((await call(action,args)).items,[])
+  }
+  for (const action of ['mjmatchrounds','mjreplay']) {
+    await assert.rejects(call(action,{id,round:1}),e=>e.status===404)
+  }
+  assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE finished IS NOT NULL').get().n,settled)
+  const {person}=db.prepare('SELECT person FROM mahjong_frames WHERE finished IS NOT NULL').get()
+  assert.ok(replayRows(db,id,1,person).length)
+})
+
+test('跨30天边界的同一场只汇总窗口内的局及其净分',async t=>{
+  const {db,table,call,id}=await finishedGame(t)
+  const old=db.prepare('SELECT * FROM mahjong_frames WHERE finished IS NOT NULL').get()
+  const day=86400000, recent=old.finished+30*day
+  table.advance(30*day)
+  const frame=JSON.parse(old.frame)
+  frame.round=2
+  frame.openingScores=[20,-20,0,0]
+  frame.players.forEach((p,i)=>{p.score=[23,-23,0,0][i]})
+  db.prepare('INSERT INTO mahjong_frames(room,round,person,version,frame,finished,outcome) VALUES(?,?,?,?,?,?,?)')
+    .run(id,2,old.person,old.version+1,JSON.stringify(frame),recent,old.outcome)
+  const legacy=(await call('mjmatches')).items
+  assert.deepEqual(legacy.map(r=>[r.round,r.total]),[[1,3]])
+  assert.deepEqual(legacy[0].participants.map(p=>p.score),[3,-3,0,0])
+  const rounds=(await call('mjmatches',{byRound:true})).items
+  assert.deepEqual(rounds.map(r=>[r.round,r.total]),[[2,3]])
+  const detail=(await call('mjmatchrounds',{id})).items
+  assert.deepEqual(detail.map(r=>[r.round,r.delta,r.total]),[[2,3,3]])
+  await assert.rejects(call('mjreplay',{id,round:1}),e=>e.status===404)
+  assert.ok((await call('mjreplay',{id,round:2})).frames.length)
+})

@@ -1,3 +1,4 @@
+const {dayMs, dayStart, historyStart, beijingMinute} = require('../../history-window')
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 const {exportVisibleHistory} = require('./share-image')
@@ -26,41 +27,16 @@ function roundTableType({humansOnly,participants}) {
 }
 
 const ranges = [
-  {key:'all', label:'全部'}, {key:'today', label:'今天'},
+  {key:'today', label:'今天'},
   {key:'week', label:'近7天'}, {key:'month', label:'近30天'}, {key:'custom', label:'自选时间'}
 ]
 const pad = n => String(n).padStart(2, '0')
-const clockKey = date => pad(date.getHours()) + ':' + pad(date.getMinutes())
-function dateKey(date) {
-  return date.getFullYear() + '-' + pad(date.getMonth()+1) + '-' + pad(date.getDate())
-}
-function daysBack(date, days) {
-  const start = new Date(date)
-  start.setDate(start.getDate() - days)
-  return dateKey(start)
-}
-function timeLabel(timestamp) {
-  const date = new Date(timestamp)
-  return dateKey(date).replace(/-/g,'/') + ' ' + clockKey(date)
-}
+const dateKey = timestamp => beijingMinute(timestamp).slice(0,10)
+function timeLabel(timestamp) { return beijingMinute(timestamp).replace(/-/g,'/') }
 const scoreLabel = score => (score > 0 ? '+' : '') + score + ' 分'
 
 const rangeLabels = {start:'开始日期', end:'结束日期', startTime:'开始时间', endTime:'结束时间'}
-const firstYear = 1970
 const numbers = (start, length) => Array.from({length}, (_, i) => start + i)
-
-function dateWheel(today, indices) {
-  const [lastYear,lastMonth,lastDay] = today.split('-').map(Number)
-  const year = firstYear + indices[0]
-  const monthCount = year === lastYear ? lastMonth : 12
-  const month = Math.min(indices[1] + 1, monthCount)
-  const dayCount = year === lastYear && month === lastMonth ? lastDay : new Date(year,month,0).getDate()
-  const day = Math.min(indices[2] + 1, dayCount)
-  return {indices:[year-firstYear,month-1,day-1], columns:[
-    {unit:'年',values:numbers(firstYear,lastYear-firstYear+1)},
-    {unit:'月',values:numbers(1,monthCount)}, {unit:'日',values:numbers(1,dayCount)}
-  ]}
-}
 
 function playerStandings(rows) {
   const players = new Map()
@@ -112,47 +88,68 @@ function entries(items, rounds) {
 }
 
 Page({
-  data: {sharing:false, matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'all', variant:'',
+  data: {sharing:false, matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
     return this.load()
   },
+  now() { return Date.now() + (this.clockOffset || 0) },
+  onShow() {
+    this.visible=true
+    if (this.loadedDay && this.loadedDay!==dateKey(this.now())) return this.load()
+    this.scheduleRefresh()
+  },
+  scheduleRefresh() {
+    clearTimeout(this.refreshTimer)
+    if (!this.visible || !this.loadedDay) return
+    const now=this.now()
+    this.refreshTimer=setTimeout(()=>this.load(),Math.max(1,dayStart(now)+dayMs-now))
+  },
   async load() {
     const id = this.data.matchId
+    if (this.data.rangeWheel) this.cancelRangeWheel()
     this.setData({loading:true,error:''})
     try {
+      const response = id ? await api.call('mjmatchrounds',{id}) : await api.call('mjmatches',{byRound:true})
+      this.clockOffset=Number.isFinite(response.historyNow) ? response.historyNow-Date.now() : 0
+      const now=this.now()
+      this.loadedDay=dateKey(now)
+      const items=response.items.filter(row=>row.finished>=historyStart(now))
       if (id) {
-        const {items} = await api.call('mjmatchrounds',{id})
         const last = items[items.length-1]
         this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
-        const {items,byRound} = await api.call('mjmatches',{byRound:true})
+        const {byRound} = response
         this.setData({byRound:byRound===true,tableType:byRound===true ? savedTableType() : 'all'})
         this.matches = byRound ? items.map(row=>({...row,tableType:roundTableType(row)})) : items
         this.applyRange(this.data.range)
       }
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
-    finally { this.setData({loading:false}) }
+    finally { this.setData({loading:false}); this.scheduleRefresh() }
   },
   applyRange(range, custom = this.customRange) {
-    const now = new Date(), today = dateKey(now)
-    let start = '', end = '', startTime = '00:00', endTime = '23:59'
-    if (range === 'custom') {
-      this.customRange = custom || {start:daysBack(now,6), end:today, startTime, endTime}
-      ;({start,end,startTime,endTime} = this.customRange)
-    } else if (range !== 'all') {
-      start = daysBack(now, {today:0, week:6, month:29}[range])
-      end = today
+    const now = this.now(), today = dateKey(now), earliest=dateKey(historyStart(now))
+    if (!ranges.some(option=>option.key===range)) range='month'
+    let startTime='00:00', endTime='23:59', end=today
+    let start=dateKey(dayStart(now)-({today:0,week:6,month:29,custom:6}[range])*dayMs)
+    if (range==='custom') {
+      const clamp=date=>date<earliest ? earliest : date>today ? today : date
+      if (custom) {
+        start=clamp(custom.start)
+        end=clamp(custom.end)
+        startTime=custom.startTime
+        endTime=custom.endTime
+        if (start+' '+startTime>end+' '+endTime) endTime=startTime
+      }
+      this.customRange={start,end,startTime,endTime}
     }
     const first = start + ' ' + startTime, last = end + ' ' + endTime
     const filtered = (this.matches || []).filter(row => {
       if (this.data.variant && (row.variant || '985')!==this.data.variant) return false
       if (this.data.tableType!=='all' && row.tableType!==this.data.tableType) return false
-      if (!start) return true
-      const date = new Date(row.finished)
-      const minute = dateKey(date) + ' ' + clockKey(date)
+      const minute = beijingMinute(row.finished)
       return minute >= first && minute <= last
     })
     const standings = playerStandings(filtered.filter(row=>Array.isArray(row.participants)))
@@ -199,30 +196,35 @@ Page({
     const edge = e.currentTarget.dataset.edge
     if (this.data.range !== 'custom' || !rangeLabels[edge]) return
     const isTime = edge.endsWith('Time')
-    const parts = this.data[edge].split(isTime ? ':' : '-').map(Number)
-    const wheel = isTime ? {indices:parts, columns:[
+    const wheel = isTime ? {indices:this.data[edge].split(':').map(Number), columns:[
       {unit:'时',values:numbers(0,24).map(pad)}, {unit:'分',values:numbers(0,60).map(pad)}
-    ]} : dateWheel(this.data.today,[parts[0]-firstYear,parts[1]-1,parts[2]-1])
+    ]} : this.dateWheel(edge)
     this.setData({rangeWheel:{edge,isTime,title:rangeLabels[edge],...wheel},wheelMoving:false})
+  },
+  dateWheel(edge) {
+    const first=historyStart(this.now())
+    const values=numbers(0,30).map(i=>dateKey(first+i*dayMs))
+    return {indices:[Math.max(0,values.indexOf(this.data[edge]))],columns:[{unit:'',values}]}
   },
   changeRangeWheel(e) {
     const wheel = this.data.rangeWheel
     if (!wheel) return
     const indices = e.detail.value
-    const update = wheel.isTime ? {indices} : dateWheel(this.data.today,indices)
-    this.setData({rangeWheel:{...wheel,...update}})
+    this.setData({rangeWheel:{...wheel,indices}})
   },
   startRangeScroll() { this.setData({wheelMoving:true}) },
   endRangeScroll() { this.setData({wheelMoving:false}) },
   cancelRangeWheel() { this.setData({rangeWheel:null,wheelMoving:false}) },
   onHide() {
+    this.visible=false
+    clearTimeout(this.refreshTimer)
     if (this.data.rangeWheel) this.cancelRangeWheel()
     if (this.shareRequest) {
       this.shareRequest=null
       this.setData({sharing:false})
     }
   },
-  onUnload() { this.shareRequest=null },
+  onUnload() { this.visible=false; clearTimeout(this.refreshTimer); this.shareRequest=null },
   makeShareImage() { return exportVisibleHistory(this) },
   async shareImage() {
     if (this.data.sharing || this.data.loading || this.data.error || !this.data.items.length) return
@@ -254,8 +256,9 @@ Page({
     if (!wheel || this.data.wheelMoving) return
     const {edge,indices} = wheel
     const value = wheel.isTime ? indices.map(pad).join(':') :
-      [firstYear+indices[0],pad(indices[1]+1),pad(indices[2]+1)].join('-')
+      wheel.columns[0].values[indices[0]]
     this.cancelRangeWheel()
+    if (!value) return
     const range = {...this.customRange, [edge]:value}
     if (range.start + ' ' + range.startTime > range.end + ' ' + range.endTime) {
       if (edge === 'start' || edge === 'startTime') {
@@ -271,7 +274,7 @@ Page({
   selectMatch(e) {
     const id=e.currentTarget.dataset.id
     const {byRound,playerKey,range,tableType,expandedId}=this.data
-    if (byRound && (playerKey || range!=='all' || tableType!=='all')) {
+    if (byRound && (playerKey || range!=='month' || tableType!=='all')) {
       const rounds=[]
       if (id!==expandedId) {
         for (const row of this.filteredRounds) {

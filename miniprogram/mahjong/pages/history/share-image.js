@@ -2,7 +2,7 @@ const paper='#f8f3e7', ink='#233d30', muted='#59675c', felt='#164837'
 const width=480
 
 function periodLabel(data) {
-  if (!data.start) return '全部时间'
+  if (!data.start) return '近30天'
   if (data.range==='custom') return data.start+' '+data.startTime+' 至 '+data.end+' '+data.endTime
   return data.start===data.end ? data.start : data.start+' 至 '+data.end
 }
@@ -16,11 +16,11 @@ function buildCard(data,viewport,elements) {
     title:match?'本场牌局':'战绩与回放',
     scope:match?'最近结算 '+data.time:periodLabel(data),
     filters:match?'':variant+(type?' · '+type:''),
-    subject:match?'我的场总盈亏':owner+'的净得失分',
+    subject:match?'本场近30天盈亏':owner+'的净得失分',
     score:match?data.total:data.net,
     detail:match?data.items.length+' 局可回看':data.items.length+' 场 · '+data.rounds+' 局　'+(data.byRound?'按局':'按场')+' '+data.wins+' 胜 '+data.losses+' 负 '+data.ties+' 平',
     amounts:match?'':'赢分 '+data.gained+'　输分 '+data.lost,
-    note:match && data.partial?'早期部分牌局未保留回放':data.standingsIncomplete?'部分场次的同桌分数暂未取得':'',
+    note:match && data.partial?'仅展示近30天内可回看的牌局':data.standingsIncomplete?'部分场次的同桌分数暂未取得':'',
     rows:[]
   }
   for (const element of elements) {

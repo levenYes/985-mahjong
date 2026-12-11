@@ -3288,8 +3288,12 @@ var duration = 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
 var weekendTotal = 48;
 var timedFrom = Date.UTC(2026, 11, 18, 10);
+var privateRecordsFrom = Date.UTC(2026, 11, 18, 10);
 var deductions = [0, 0, 1, 2, 4];
 var finishBonuses = [20, 16, 12];
+function privateWeekendRecords(event) {
+  return event?.startsAt >= privateRecordsFrom;
+}
 function finishBonus(startsAt, place) {
   if (startsAt < timedFrom || !place) return 0;
   return finishBonuses[place - 1] ?? 0;
@@ -3326,7 +3330,12 @@ function weekendContest({ db, one, all, run, fail }) {
     event INTEGER NOT NULL, person TEXT NOT NULL, name TEXT NOT NULL, sequence TEXT NOT NULL,
     room TEXT UNIQUE, target INTEGER NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0,
     score INTEGER NOT NULL DEFAULT 0, finish_order INTEGER, PRIMARY KEY(event,person));
-    CREATE INDEX IF NOT EXISTS mahjong_weekend_active ON mahjong_weekend_entries(event) WHERE room IS NOT NULL`);
+    CREATE INDEX IF NOT EXISTS mahjong_weekend_active ON mahjong_weekend_entries(event) WHERE room IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS mahjong_weekend_records(
+    event INTEGER NOT NULL, person TEXT NOT NULL, played INTEGER NOT NULL,
+    finished INTEGER NOT NULL, timeouts INTEGER NOT NULL, penalty INTEGER NOT NULL,
+    bonus INTEGER NOT NULL, net INTEGER NOT NULL, game TEXT NOT NULL,
+    PRIMARY KEY(event,person,played)) WITHOUT ROWID`);
   if (!all("PRAGMA table_info(mahjong_weekend_entries)").some((column) => column.name === "penalty")) {
     db.exec("ALTER TABLE mahjong_weekend_entries ADD COLUMN penalty INTEGER NOT NULL DEFAULT 0");
   }
@@ -3398,6 +3407,22 @@ function weekendContest({ db, one, all, run, fail }) {
     const result = run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,penalty=penalty+?,finish_order=?
       WHERE room=? AND played=? AND played<target`, played, delta, penalty, finishOrder, id, played - 1);
     if (!result.changes) fail("\u672C\u5C40\u5DF2\u7ED3\u7B97", 409);
+    if (privateWeekendRecords(room.weekend)) {
+      run(
+        `INSERT INTO mahjong_weekend_records
+        (event,person,played,finished,timeouts,penalty,bonus,net,game)
+        VALUES(?,?,?,?,?,?,?,?,?)`,
+        room.weekend.startsAt,
+        room.people[0].id,
+        played,
+        now,
+        room.weekend.timeouts,
+        penalty,
+        bonus,
+        delta,
+        JSON.stringify(g)
+      );
+    }
   }
   function expire(now) {
     if (!one("SELECT 1 FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL LIMIT 1", now - duration)) return;
@@ -3672,10 +3697,10 @@ function auditEngine(base) {
   }
   return api;
 }
-function wallPublic(g) {
+function wallPublic(g, allowReveal) {
   if (!g.wallAudit) return void 0;
   const { header, secret, moves } = g.wallAudit;
-  return { header, index: moves.length, ...g.phase === "ended" ? { secret, moves } : {} };
+  return { header, index: moves.length, ...allowReveal && g.phase === "ended" ? { secret, moves } : {} };
 }
 
 // server/mahjong.mjs
@@ -3913,7 +3938,7 @@ function board(room, self, recording = false) {
   const view = {
     ...variantOf(g),
     ...g.adjustments ? { adjustments: g.adjustments.map((b) => ({ ...b, to: rel(b.to), payers: b.payers.map(rel) })) } : {},
-    wallProof: wallPublic(g),
+    wallProof: wallPublic(g, !privateWeekendRecords(room.weekend)),
     roundLimit: room.roundLimit,
     minDealerMa: room.minDealerMa,
     matchFinished: matchFinished(room),

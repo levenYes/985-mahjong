@@ -88,8 +88,8 @@ export function auditEngine(base) {
   }
   return api
 }
-export function wallPublic(g) {
+export function wallPublic(g,allowReveal) {
   if (!g.wallAudit) return undefined
   const {header,secret,moves}=g.wallAudit
-  return {header,index:moves.length,...(g.phase==='ended'?{secret,moves}:{})}
+  return {header,index:moves.length,...(allowReveal && g.phase==='ended'?{secret,moves}:{})}
 }

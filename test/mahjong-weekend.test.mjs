@@ -157,7 +157,6 @@ for (const day of [11,18]) {
     db.prepare('INSERT INTO mahjong_weekend_deals VALUES(?,?)').run(startsAt,JSON.stringify(Array(48).fill(deal)))
     assert.equal((await call('mjweekend')).timed,timed)
     let {room}=await start()
-    const first=room.game
     const {id}=room
     h.advance(30000)
     room=await exchange(call,room)
@@ -197,21 +196,13 @@ for (const day of [11,18]) {
     assert.ok(turns>=8)
     const raw=room.game.players[0].score
     const deduction=timed ? 19 : 0
-    const final=(await call('mjstate',{id})).room
-    assert.equal(room.replayAvailable,false)
-    assert.deepEqual(final.game.wallProof,room.game.wallProof)
-    if (day===18) {
-      assert.deepEqual(Object.keys(final.game.wallProof).sort(),['header','index'])
-      for (const player of [call,other]) {
-        await assert.rejects(player('mjreplay',{id,round:1}),e=>e.status===404)
-        await assert.rejects(player('mjmatchrounds',{id}),e=>e.status===404)
-        await assert.rejects(player('mjwatchfind',{id}),e=>e.status===403)
-        for (const action of ['mjreplays','mjmatches'])
-          assert.deepEqual((await player(action,{byRound:true})).items,[])
-      }
+    await call('mjstate',{id})
+    const record=db.prepare('SELECT net,timeouts,penalty FROM mahjong_weekend_records').get()
+    if (timed) {
+      assert.deepEqual([record.net,record.timeouts,record.penalty],[raw-deduction,7,deduction])
     } else {
-      assert.ok(final.game.wallProof.moves.length)
-      assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mahjong_weekend_records').get().n,0)
+      assert.equal(record,undefined)
+      assert.ok(room.game.wallProof.moves.length)
     }
     const [row]=(await other('mjweekend')).rows
     assert.deepEqual([row.played,row.score,row.penalty],[1,raw-deduction,deduction])
@@ -221,27 +212,44 @@ for (const day of [11,18]) {
     assert.equal(next.weekend.timeouts,timed ? 0 : undefined)
     assert.equal(next.weekend.penalty,timed ? 0 : undefined)
     assert.equal(next.weekend.net,undefined)
-    if (day===18) {
-      h.advance(54*hour)
-      await assert.rejects(call('mjstate',{id}))
-      await h.restart()
-      assert.equal(db.prepare('SELECT id FROM mahjong_rooms WHERE id=?').get(id),undefined)
-      const records=db.prepare('SELECT * FROM mahjong_weekend_records').all()
-      assert.equal(records.length,1)
-      const [record]=records
-      const entry=db.prepare('SELECT * FROM mahjong_weekend_entries').get()
-      assert.deepEqual([record.event,record.person,record.played,record.net,record.timeouts,record.penalty],
-        [startsAt,entry.person,1,raw-deduction,7,deduction])
-      const saved=JSON.parse(record.game)
-      const {header,index}=final.game.wallProof
-      assert.deepEqual(saved.wallAudit.header,header)
-      const proof={...saved.wallAudit,index}
-      const seen={seat:0,opened:true,high:index,lock:audit.fingerprint(header),
-        observed:{0:audit.stateDigest(first,0,false),[index]:audit.stateDigest(final.game,0,false)}}
-      assert.equal(audit.verify(seen,{...final.game,wallProof:proof}),2)
-    }
   })
 }
+
+test('下期周末赛只允许服务端留存牌谱，房间清理后仍可复算',async t=>{
+  const startsAt=Date.UTC(2026,11,18,10)
+  const {h,db,call,other,start}=await event(t,startsAt)
+  h.advance(24*hour)
+  const {room:first}=await start()
+  const {id}=first
+  const final=await play(h,call,first)
+  assert.equal(final.replayAvailable,false)
+  const {header,index}=final.game.wallProof
+  assert.deepEqual(final.game.wallProof,{header,index})
+  assert.deepEqual((await call('mjstate',{id})).room.game.wallProof,{header,index})
+  for (const player of [call,other]) {
+    await assert.rejects(player('mjreplay',{id,round:1}),e=>e.status===404)
+    await assert.rejects(player('mjmatchrounds',{id}),e=>e.status===404)
+    await assert.rejects(player('mjwatchfind',{id}),e=>e.status===403)
+    for (const action of ['mjreplays','mjmatches'])
+      assert.deepEqual((await player(action,{byRound:true})).items,[])
+  }
+  await call('mjnext',{id,round:1})
+  h.advance(54*hour)
+  await assert.rejects(call('mjstate',{id}))
+  await h.restart()
+  assert.equal(db.prepare('SELECT id FROM mahjong_rooms WHERE id=?').get(id),undefined)
+  const records=db.prepare('SELECT * FROM mahjong_weekend_records').all()
+  assert.equal(records.length,1)
+  const [record]=records
+  const entry=db.prepare('SELECT * FROM mahjong_weekend_entries').get()
+  assert.deepEqual([record.event,record.person,record.played,record.net],[startsAt,entry.person,1,entry.score])
+  const saved=JSON.parse(record.game)
+  assert.deepEqual(saved.wallAudit.header,header)
+  const proof={...saved.wallAudit,index}
+  const seen={seat:0,opened:true,high:index,lock:audit.fingerprint(header),
+    observed:{0:audit.stateDigest(first.game,0,false),[index]:audit.stateDigest(final.game,0,false)}}
+  assert.equal(audit.verify(seen,{...final.game,wallProof:proof}),2)
+})
 
 test('周末赛按第 48 局结算顺序一次性奖励前三位，技术加扣分共同决定冠军',async t=>{
   const startsAt=Date.UTC(2026,11,18,10)
@@ -274,6 +282,8 @@ test('周末赛按第 48 局结算顺序一次性奖励前三位，技术加扣�
     await assert.rejects(player('mjnext',{id,round:7}))
   }
   await h.restart()
+  const records=db.prepare('SELECT played,bonus,net FROM mahjong_weekend_records ORDER BY bonus DESC').all()
+  assert.deepEqual(records.map(r=>[r.played,r.bonus,r.net]),awards.map(b=>[48,b,raw+b]))
   const live=await call('mjweekend')
   assert.deepEqual(live.rows.map(r=>r.technical),[16,12,1,0])
   assert.deepEqual(live.rows.map(r=>r.score),[raw+16,raw+12,raw+1,raw])

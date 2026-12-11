@@ -6,8 +6,13 @@ const duration = 54*hour
 const firstFriday = Date.UTC(1970,0,2,10) // 周五 18:00 北京时间
 const weekendTotal = 48
 const timedFrom = Date.UTC(2026,11,18,10) // 北京时间 12 月 18 日 18:00
+const privateRecordsFrom = Date.UTC(2026,11,18,10)
 const deductions = [0,0,1,2,4]
 const finishBonuses = [20,16,12]
+
+export function privateWeekendRecords(event) {
+  return event?.startsAt>=privateRecordsFrom
+}
 
 function finishBonus(startsAt,place) {
   if (startsAt<timedFrom || !place) return 0
@@ -50,7 +55,12 @@ export function weekendContest({db,one,all,run,fail}) {
     event INTEGER NOT NULL, person TEXT NOT NULL, name TEXT NOT NULL, sequence TEXT NOT NULL,
     room TEXT UNIQUE, target INTEGER NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0,
     score INTEGER NOT NULL DEFAULT 0, finish_order INTEGER, PRIMARY KEY(event,person));
-    CREATE INDEX IF NOT EXISTS mahjong_weekend_active ON mahjong_weekend_entries(event) WHERE room IS NOT NULL`)
+    CREATE INDEX IF NOT EXISTS mahjong_weekend_active ON mahjong_weekend_entries(event) WHERE room IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS mahjong_weekend_records(
+    event INTEGER NOT NULL, person TEXT NOT NULL, played INTEGER NOT NULL,
+    finished INTEGER NOT NULL, timeouts INTEGER NOT NULL, penalty INTEGER NOT NULL,
+    bonus INTEGER NOT NULL, net INTEGER NOT NULL, game TEXT NOT NULL,
+    PRIMARY KEY(event,person,played)) WITHOUT ROWID`)
 
   if (!all('PRAGMA table_info(mahjong_weekend_entries)').some(column=>column.name==='penalty')) {
     db.exec('ALTER TABLE mahjong_weekend_entries ADD COLUMN penalty INTEGER NOT NULL DEFAULT 0')
@@ -124,6 +134,14 @@ export function weekendContest({db,one,all,run,fail}) {
     const result=run(`UPDATE mahjong_weekend_entries SET played=?,score=score+?,penalty=penalty+?,finish_order=?
       WHERE room=? AND played=? AND played<target`,played,delta,penalty,finishOrder,id,played-1)
     if (!result.changes) fail('本局已结算',409)
+    // The final game includes the sealed wall and every move. Keep it out of
+    // player replay storage and independent of the short-lived contest room.
+    if (privateWeekendRecords(room.weekend)) {
+      run(`INSERT INTO mahjong_weekend_records
+        (event,person,played,finished,timeouts,penalty,bonus,net,game)
+        VALUES(?,?,?,?,?,?,?,?,?)`,room.weekend.startsAt,room.people[0].id,played,now,
+        room.weekend.timeouts,penalty,bonus,delta,JSON.stringify(g))
+    }
   }
 
   function expire(now) {

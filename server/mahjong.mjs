@@ -1,5 +1,5 @@
 import {initializeArchives, replayRows} from './replay-storage.mjs'
-import {weekendContest,resetWeekendTimer,recordWeekendTimeout} from './mahjong-weekend.mjs'
+import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
@@ -171,7 +171,7 @@ function board(room, self, recording = false) {
   const view = {
     ...variantOf(g),
     ...(g.adjustments ? {adjustments:g.adjustments.map(b=>({...b,to:rel(b.to),payers:b.payers.map(rel)}))} : {}),
-    wallProof:wallPublic(g),
+    wallProof:wallPublic(g,!privateWeekendRecords(room.weekend)),
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
     dealerMaCount:g.dealerMaCount,
     kongPayments:(g.kongPayments || []).map(({kind,to,payers,amount})=>({kind,to:rel(to),payers:payers.map(rel),amount})),

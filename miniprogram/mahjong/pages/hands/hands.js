@@ -57,7 +57,7 @@ Page({
     this.items=this.atlas
       ? this.atlas.groups[group].items.map(item=>this.atlas.example(item,this.engine,this.data.cap))
       : groups[group].items.map(example)
-    this.setData({group,selected:0,items:this.items.map(i=>i.short),example:this.items[0]})
+    this.setData({group,selected:0,items:this.items.map(i=>i.short || i.label),example:this.items[0]})
   },
   selectGroup(e) { this.showGroup(Number(e.currentTarget.dataset.index)) },
   selectItem(e) {

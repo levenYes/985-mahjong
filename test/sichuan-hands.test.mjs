@@ -46,6 +46,7 @@ test('川麻规则直达血战图鉴，按本桌封顶，能切换牌例和定�
     for(const [i,g] of atlas.groups.entries()){
       await tap('selectGroup',i)
       for(const [j,item] of g.items.entries()){
+        assert.equal(p.data.items[j],item.label)
         await tap('selectItem',j)
         assert.equal(p.data.example.label,item.label)
         if(item.label==='清龙七对') assert.ok(p.data.example.summary.includes(2**cap+' 分'))

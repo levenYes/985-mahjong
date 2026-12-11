@@ -53,7 +53,7 @@ function evaluate(item,engine,cap,missing='s') {
 function example(item,engine,cap) {
   const {groups,score,input}=evaluate(item,engine,cap)
   const {rawFan,totalFan,pointsPerPayer}=score
-  const bill=score.qualifications.concat(score.bonuses).map(e=>e.label+' '+e.fan).join(' ＋ ')
+  const bill=score.qualifications.concat(score.bonuses).map(e=>(e.code==='root'?'根':e.label)+' '+e.fan).join(' ＋ ')
   const limit=rawFan>totalFan?'，封顶按 '+totalFan+' 番':''
   const payer=input.context.self?'其余未胡者各付':input.context.rob?'加杠者付':'点炮者付'
   return {label:item.label,rule:item.rule,groups,wide:input.melds.some(m=>m.kind!=='pon'),fan:rawFan+' 番',

@@ -237,7 +237,7 @@
       </block>
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
       <block wx:else>
-      <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/48
+      <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/{{weekend.total || 48}}
         <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时{{weekend.timeouts}}{{weekend.penalty?' · −'+weekend.penalty:'次'}}</view>
       </view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>

@@ -269,7 +269,10 @@
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
       <block wx:else>
       <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/{{weekend.total || 48}}
-        <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时 {{weekend.timeouts}} 次{{weekend.penalty?' · 已扣 '+weekend.penalty+' 分':''}}<view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view></view>
+        <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时 {{weekend.timeouts}} 次
+          <view wx:if="{{weekend.penalty}}">已扣 {{weekend.penalty}} 分</view>
+          <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
+        </view>
       </view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">

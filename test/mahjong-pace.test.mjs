@@ -117,12 +117,13 @@ test('回前台立即读取完整牌桌，旧的等待请求不能覆盖状态�
 })
 
 test('机器人过碰在150毫秒后执行，碰牌仍等600毫秒，验牌动作只记一次',async t=>{
-  let file
+  let file,db
+  // Close our SQLite handle before localTable removes the test database.
+  t.after(()=>db?.close())
   const h=await localTable(t,path=>{file=path}),me=h.device()
   await me.boot()
   const {room}=await me.page.call('mjsolo')
-  const db=new DatabaseSync(file)
-  t.after(()=>db.close())
+  db=new DatabaseSync(file)
   const read=()=>JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(room.id).data)
   const base=read()
   const {parseCompactTiles}=require('../miniprogram/mahjong/engine/tiles')

@@ -109,19 +109,13 @@ function nextReadySeats(room) {
 function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length
 }
-function startRound(room,offers,id,scope,now,deal) {
-  delete room.privateDraw
-  delete room.drawVote
-  room.game = offers.start(room,id,scope,now,deal)
-  room.emotes = []
-  resetWeekendTimer(room.weekend)
-  room.recordReplay = !room.weekend
-  room.pickIndices = seats.map(()=>null)
-  room.picks = seats.map(()=>null)
-  room.marks = seats.map(()=>[])
-  room.voiceEvents = []
-  room.eventNumber = 0
-  room.exchangedAt = null
+function ceremonyView(room,self,now) {
+  if (!room.ceremony || room.game?.phase!=='exchange') return
+  const {at,awards}=room.ceremony
+  const age=Math.max(0,now-at)
+  const duration=3600
+  if (age>=duration*awards.length) return
+  return {age,duration,awards:awards.map(a=>({...a,seat:(a.seat+4-self)%4}))}
 }
 const seatName = (room,i) => room.people[i]?.name || '机器人' + (i+1)
 
@@ -188,7 +182,7 @@ function board(room, self, recording = false) {
     names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
     players:order.map(i => {
       const p = g.players[i]
-      return {avatar:room.people[i]?.avatar || '',...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
+      return {avatar:room.people[i]?.avatar || '',...(room.people[i]?.stars ? {stars:room.people[i].stars} : {}),...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(game===blood ? {won:p.won,missing:g.phase==='dingque' && i!==self?null:p.missing} : {}),
         ...(i===self && g.bloodVersion===2 ? {draws:p.draws} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
@@ -327,6 +321,21 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const responses = responseHistory(db,sichuan)
   const weekend=weekendContest({db,one,all,run,fail})
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
+  function startRound(room,offers,id,scope,now,deal) {
+    delete room.privateDraw
+    delete room.drawVote
+    room.game = offers.start(room,id,scope,now,deal)
+    weekend.startStars(room,now)
+    room.emotes = []
+    resetWeekendTimer(room.weekend)
+    room.recordReplay = !room.weekend
+    room.pickIndices = seats.map(()=>null)
+    room.picks = seats.map(()=>null)
+    room.marks = seats.map(()=>[])
+    room.voiceEvents = []
+    room.eventNumber = 0
+    room.exchangedAt = null
+  }
   function memberWithSpeaker(me) {
     const preference = one('SELECT speaker FROM mahjong_speaker_preferences WHERE person=?',me.id)
     const avatar = one('SELECT avatar FROM player_profiles WHERE person=?',me.id)?.avatar || ''
@@ -579,6 +588,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         now,id,g.round,self,kind,me.id,r.people.filter(Boolean).length)
       return {sent:true,cooldownMs:emoteCooldownMs}
     }
+    if (['mjexchange','mjprivatedraw','mjdrawrequest','mjdrawvote'].includes(action) && ceremonyView(r,self,now))
+      fail('正在颁奖，请稍后换牌',409)
     const before = {phase:g?.phase,pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
     let respondingSeat
     if (action==='mjprivatedraw') {
@@ -798,6 +809,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       seats:r.people.map((p,i)=>({avatar:p?.avatar || '',playerId:p?.id || '',speaker: seatSpeaker(p,i),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
         ? Math.max(0,turnDeadline(r)-now) : null,
+      ceremony:ceremonyView(r,self,now),
       game:r.game ? board(r,self) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
   }
   return {expire,handle,transferSpeaker,nextDue,tick}

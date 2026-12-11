@@ -1,3 +1,4 @@
+const champion=require('./champion')
 const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
@@ -402,6 +403,7 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    champion.stop(this)
     this.clearSwipe()
     this.resumePending=!!this.g && !this.watchMode && !this.replayRound
     this.visibilityEpoch=(this.visibilityEpoch || 0)+1
@@ -841,6 +843,7 @@ Page({
         this.setData({noPon:false,sevenPairsMode:false})
     }
     this.g=g
+    champion.sync(this,room)
     if (!this.watchMode && !this.replayRound && (!previous || previous.round!==g.round ||
         previous.phase!==g.phase || previous.eventNumber!==g.eventNumber || previous.actor!==g.actor)) {
       const issue=g.variant!=='sichuan' && teaching.diagnosis(g)
@@ -1309,6 +1312,7 @@ Page({
     const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / riverLineSize)))
     const players = g.players.map((player, i) => ({
       photo:avatarUrl(player.avatar,i),
+      stars:player.stars || 0,
       riverGroups: riverGroups[i],
       seat: i,
       progress: blood && phase!=='ended' && player.missing ? (player.won?'已胡':'缺'+suitName[player.missing]) :
@@ -1865,6 +1869,7 @@ Page({
     try { wx.setStorageSync('mahjong-show-unseen-copies',showUnseenCopies) } catch (_) {}
   },
   pick(e,swiped=false) {
+    if (this.data.medal) return
     if (!swiped && this.swipeTap?.index===Number(e.currentTarget.dataset.index) && Date.now()<this.swipeTap.until) return
     const i = Number(e.currentTarget.dataset.index),
       g = this.g,
@@ -1910,6 +1915,7 @@ Page({
     this.bloodTimer=setTimeout(()=>this.setData({bloodWin:''}),1600)
   },
   confirmExchange() {
+    if (this.data.medal) return
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
     return this.send('mjexchange',{indices:this.picks.slice()})
   },

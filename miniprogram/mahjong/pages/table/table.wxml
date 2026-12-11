@@ -1,3 +1,11 @@
+<template name="champion-stars">
+  <view wx:if="{{count}}" class="champion-stars stars-{{count>3?'many':count}}" aria-label="周末赛冠军 {{count}} 次">
+    <image src="/assets/champion-star.png"/>
+    <image wx:if="{{count===2 || count===3}}" src="/assets/champion-star.png"/>
+    <image wx:if="{{count===3}}" src="/assets/champion-star.png"/>
+    <text wx:if="{{count>3}}">×{{count}}</text>
+  </view>
+</template>
 <import src="../proofs/detail.wxml"/>
 <import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
@@ -60,8 +68,21 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
+      <view wx:if="{{medal}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
+        style="--offset:-{{medal.age}}ms;--landing-x:{{medalTarget.x || 0}}px;--landing-y:{{medalTarget.y || 0}}px;">
+        <view class="champion-shade"></view>
+        <view class="champion-card">
+          <text class="champion-heading">周末挑战赛</text>
+          <image class="champion-leaves" src="/assets/champion-laurels.png"/>
+          <view class="champion-name">恭喜<text>{{medal.name}}</text>夺冠</view>
+          <text class="champion-result">{{medal.result}}</text>
+        </view>
+        <view class="champion-rays"></view>
+        <view class="champion-flight"><image src="/assets/champion-star.png"/><text>✦</text></view>
+        <view class="champion-burst"></view>
+      </view>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
       <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet"><text class="prompt-name">{{watchPending[0].name}}</text><text>申请看你的手牌 ›</text></button>
       <view wx:if="{{drawConsent.proposal && !watchMode && !replayMode && !waiting && !sheet}}" class="draw-vote">
@@ -307,7 +328,7 @@
         <block wx:else><text class="sc-title">已选缺{{missing}}</text><text class="sc-help">等待其他牌友定缺</text></block>
       </view>
       <view wx:if="{{bloodWin && !sheet && phase!=='ended'}}" class="blood-win">{{bloodWin}}</view>
-      <view wx:if="{{phase==='exchange' && !replayMode && !watchMode}}" class="swap-anchor">
+      <view wx:if="{{phase==='exchange' && !medal && !replayMode && !watchMode}}" class="swap-anchor">
         <view class="swap-notice">
           <view wx:if="{{submitted}}" class="swap-check">✓</view>
           <view wx:else class="swap-slots">
@@ -382,9 +403,10 @@
       </view>
       <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
         <view class="seat {{player.hasMelds?'seat-with-melds':''}} {{sheet==='winReveal' && player.winner?'win-lit':''}} seat-{{player.seat}} {{player.active?'active':''}}">
-          <view class="seat-identity">
+          <view class="seat-identity {{player.stars?'decorated':''}}">
             <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && phase!=='ended'?(player.seat===0?'，发表情':'，发互动'):''}}">
               <image src="{{player.photo}}"/>
+              <template wx:if="{{player.stars}}" is="champion-stars" data="{{count:medal && medal.hidden[player.seat]!=null && !(medal.landed && medal.seat===player.seat)?medal.hidden[player.seat]:player.stars}}"/>
               <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">
                 <view wx:if="{{hit.kind==='bomb' && hit.target===player.seat && hit.round===round && phase!=='ended'}}" class="bomb-soot" aria-hidden="true">
                   <view class="soot-eye soot-eye-left"></view><view class="soot-eye soot-eye-right"></view>

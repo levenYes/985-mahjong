@@ -66,6 +66,41 @@ export function weekendContest({db,one,all,run,fail}) {
     db.exec('ALTER TABLE mahjong_weekend_entries ADD COLUMN penalty INTEGER NOT NULL DEFAULT 0')
   }
 
+  // A closed event is immutable. Finalize it once, even when nobody finished.
+  // Claiming the presentation and starting the hand share the room transaction.
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_weekend_stars(
+    event INTEGER PRIMARY KEY, person TEXT, played INTEGER, score INTEGER, presented INTEGER);
+    CREATE INDEX IF NOT EXISTS mahjong_stars_person ON mahjong_weekend_stars(person,presented)`)
+
+  function startStars(room,now) {
+    delete room.ceremony
+    const full=room.people.every(Boolean)
+    if (full) {
+      const closed=all(`SELECT DISTINCT event FROM mahjong_weekend_entries
+        WHERE event<=? AND event NOT IN (SELECT event FROM mahjong_weekend_stars)`,now-duration)
+      for (const {event} of closed) {
+        const winner=one(`SELECT person,played,score FROM mahjong_weekend_entries
+          WHERE event=? AND played=? ORDER BY score DESC,finish_order IS NULL,finish_order,rowid LIMIT 1`,event,weekendTotal)
+        run('INSERT INTO mahjong_weekend_stars(event,person,played,score) VALUES(?,?,?,?)',
+          event,winner?.person ?? null,winner?.played ?? null,winner?.score ?? null)
+      }
+    }
+    const awards=[]
+    room.people.forEach((person,seat)=>{
+      if (!person) return
+      const wins=all(`SELECT played,score,presented FROM mahjong_weekend_stars
+        WHERE person=? ORDER BY event DESC`,person.id)
+      const pending=wins.filter(w=>w.presented===null)
+      person.stars=wins.length-pending.length
+      if (!full || !pending.length) return
+      const {played,score}=pending[0]
+      person.stars=wins.length
+      awards.push({seat,played,score,stars:wins.length,added:pending.length})
+      run('UPDATE mahjong_weekend_stars SET presented=? WHERE person=? AND presented IS NULL',now,person.id)
+    })
+    if (awards.length) room.ceremony={at:now,awards}
+  }
+
   function standings(me,now) {
     const {startsAt,endsAt,open} = period(now)
     const entries = all(`SELECT name,score,penalty,finish_order,played,target,person=? AS mine FROM mahjong_weekend_entries
@@ -150,5 +185,5 @@ export function weekendContest({db,one,all,run,fail}) {
       (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`,now-duration)
     run('UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL',now-duration)
   }
-  return {standings,enter,deal,settle,expire}
+  return {standings,enter,deal,settle,expire,startStars}
 }

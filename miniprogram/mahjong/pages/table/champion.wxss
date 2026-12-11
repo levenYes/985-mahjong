@@ -1,0 +1,91 @@
+.decorated { margin-bottom:12px; }
+.champion-stars {
+  position:absolute; top:calc(100% - 5px); left:50%; transform:translateX(-50%);
+  height:18px; display:flex; align-items:center; justify-content:center;
+  filter:drop-shadow(0 1px 1px #131706); pointer-events:none; white-space:nowrap;
+}
+.avatar .champion-stars image { width:18px; height:18px; flex-shrink:0; border-radius:0; }
+.avatar .stars-2 image,.avatar .stars-3 image:nth-child(2) { width:16px; height:16px; }
+.avatar .stars-3 image { width:14px; height:14px; }
+.stars-1::before,.stars-1::after {
+  content:""; width:9px; height:4px; margin:0 1px;
+  background:linear-gradient(#fff4a1,#dc8817); border-radius:0 0 0 6px;
+}
+.stars-1::after { transform:scaleX(-1); }
+.stars-many {
+  box-sizing:border-box; height:16px; margin-top:1px; border-radius:10px;
+  border:1px solid #eab85a; color:#fff2b1; background:linear-gradient(#6e431d,#311b0e);
+  padding-right:5px; font-size:11px; line-height:14px; font-weight:800;
+}
+.stars-many image { margin-left:-2px; }
+.presenting .hand,.presenting .seat-progress { visibility:hidden; }
+.champion-opening { position:absolute; inset:0; z-index:300; color:#ffe4aa; }
+.champion-shade {
+  position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%,#051d2185,#011b1ede);
+  animation:champion-shade 3000ms ease var(--offset) both;
+}
+.champion-card {
+  position:absolute; width:min(330px,80vw); height:230px; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse at 50% 32%,#346355,#0a3935 58%,#052b2c);
+  border:1px solid #e5b968; border-radius:15px;
+  box-shadow:0 18px 42px #001615ad,inset 0 0 0 4px #082821,inset 0 0 0 5px #b792525e;
+  text-align:center; animation:champion-card 2400ms ease var(--offset) both;
+}
+.champion-heading {
+  display:flex; align-items:center; justify-content:center; gap:10px; color:#ffdd89;
+  font-size:13px; font-weight:600; line-height:20px; letter-spacing:4px; padding-left:4px; margin-top:19px;
+}
+.champion-heading::before,.champion-heading::after {
+  content:""; width:40px; height:1px; background:linear-gradient(90deg,transparent,#f2c466);
+}
+.champion-heading::after { transform:scaleX(-1); }
+.champion-leaves { position:absolute; top:42px; left:50%; margin-left:-97px; width:194px; height:100px; }
+.champion-name {
+  display:flex; align-items:center; justify-content:center; margin:99px 0 3px;
+  font:900 25px/34px "Songti SC",serif; letter-spacing:1px; color:#fff2c1; text-shadow:0 2px 4px #3e260d;
+}
+.champion-name text { max-width:54%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.champion-result { font-size:13px; line-height:24px; color:#ffe4a3; }
+.champion-flight,.champion-rays,.champion-burst {
+  position:absolute; top:calc(50% - 28px); left:50%; pointer-events:none;
+}
+.champion-rays {
+  width:146px; height:146px; margin:-73px;
+  background:repeating-conic-gradient(#ffe47a50 0deg 4deg,transparent 5deg 15deg);
+  -webkit-mask-image:radial-gradient(#000,transparent 70%);
+  animation:champion-rays 2150ms ease var(--offset) both;
+}
+.champion-flight {
+  width:76px; height:76px; margin:-38px;
+  filter:drop-shadow(0 2px 1px #703c0e) drop-shadow(0 0 8px #ffc142a6);
+  animation:champion-flight 2900ms ease var(--offset) both;
+}
+.champion-flight image { width:100%; height:100%; }
+.champion-flight text {
+  position:absolute; left:15px; top:12px; color:#fff; font-size:25px;
+  animation:champion-twinkle 1900ms ease var(--offset) both;
+}
+.champion-burst {
+  margin:-28px; width:56px; height:56px; background:repeating-conic-gradient(#ffeb91 0deg 4deg,transparent 6deg 30deg);
+  border-radius:50%; -webkit-mask-image:radial-gradient(transparent 30%,black 44%,transparent 70%);
+  animation:champion-burst 3500ms ease var(--offset) both;
+}
+@keyframes champion-shade { 0%,100%{opacity:0} 16%,67%{opacity:1} }
+@keyframes champion-card {
+  0%,100% { opacity:0; transform:translate(-50%,-50%) scale(.91) }
+  18%,80% { opacity:1; transform:translate(-50%,-50%) scale(1) }
+}
+@keyframes champion-rays { 0%,100% { opacity:0 } 38%,85% { opacity:1 } 100% { transform:rotate(45deg) } }
+@keyframes champion-twinkle { 0%,35%,67%,100% {opacity:0} 50%,84% {opacity:1} }
+@keyframes champion-flight {
+  0%,8% { opacity:0; transform:scale(.1) rotate(25deg) }
+  22% { opacity:1; transform:scale(1.15) rotate(-5deg) }
+  31%,68% { opacity:1; transform:scale(1) }
+  99%,100% { transform:translate(var(--landing-x),var(--landing-y)) scale(.22) rotate(72deg) }
+  99% { opacity:1 } 100% { opacity:0 }
+}
+@keyframes champion-burst {
+  0%,82% { opacity:0; transform:translate(var(--landing-x),var(--landing-y)) scale(.25) }
+  87% { opacity:1 }
+  100% { opacity:0; transform:translate(var(--landing-x),var(--landing-y)) scale(1.2) }
+}

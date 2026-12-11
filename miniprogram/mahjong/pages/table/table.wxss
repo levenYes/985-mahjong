@@ -1,3 +1,4 @@
+@import "./champion.wxss";
 @import "../proofs/detail.wxss";
 @import "../choice/cards.wxss";
 @import "../tiles/face.wxss";

@@ -81,6 +81,11 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
                 <text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
               </button>
+              <button wx:if="{{!watchMode && !replayMode}}" class="drawer-row no-pon-setting" bindtap="toggleNoPonButton">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/no-pon.png"/>
+                <view>本局不碰按钮<text class="setting-hint">手牌满四对可用</text></view>
+                <text class="drawer-value">{{showNoPonButton?'显示':'隐藏'}}</text>
+              </button>
               <button wx:if="{{practice && hasMutedTips}}" class="drawer-row" bindtap="resetTips">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/reset.png"/>
                 <text>恢复已掌握的提示</text>

@@ -62,11 +62,16 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   await client.boot()
   const {room}=await client.page.call('mjsolo')
   t.mock.timers.enable({apis:['setTimeout']})
-  const calls=[],errors=[]
+  const calls=[],errors=[],storage=new Map()
+  const wx={
+    getStorageSync:key=>storage.get(key) ?? '',
+    setStorageSync:(key,value)=>storage.set(key,value),
+    showToast:({title})=>errors.push(title),
+  }
   const ui=mounted('table',{call:async(a,b)=>{
     calls.push([a,b.kind])
     throw Error('模拟断网')
-  }},{showToast:({title})=>errors.push(title)})
+  }},wx)
   const p=ui.page
   p.onLoad({id:room.id});p.active=true;p.setData({sound:false})
   p.refresh=()=>{}
@@ -115,6 +120,30 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   t.mock.timers.tick(800)
   assert.equal(calls.length,1)
   show({held:four});assert.ok(noPon());assert.equal(p.data.noPon,false)
+  await ui.use('toggleNoPon')
+  show({held:four,actor:0,choices:['pon','pass']})
+  assert.ok(p.data.autoPassing)
+  await ui.use('toggleMenu')
+  await ui.use('openSettings')
+  await ui.use('toggleNoPonButton')
+  await ui.use('toggleMenu')
+  assert.ok(!noPon())
+  assert.equal(p.data.noPon,false)
+  assert.equal(p.data.autoPassing,false)
+  t.mock.timers.tick(800)
+  assert.equal(calls.length,1)
+  const reopened=mounted('table',{},wx)
+  reopened.page.onLoad({id:room.id})
+  reopened.page.g=p.g
+  reopened.page.render()
+  assert.ok(!reopened.find(reopened.draw(),'bindtap','toggleNoPon'))
+  show({held:four});assert.ok(!noPon())
+  await ui.use('toggleMenu')
+  await ui.use('openSettings')
+  await ui.use('toggleNoPonButton')
+  await ui.use('toggleMenu')
+  assert.ok(noPon())
+  assert.equal(p.data.noPon,false)
   show();await ui.use('toggleNoPon')
   for(const choices of [['pon','openKan','pass'],['win','pon','pass'],['win','pass']]){
     show({actor:0,choices});t.mock.timers.tick(800)

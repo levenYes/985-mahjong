@@ -332,6 +332,7 @@ Page({
     this.setData({
       sound:readSetting('practice-sound',true),
       vibration:readSetting('mahjong-turn-vibration',true),
+      showNoPonButton:readSetting('mahjong-show-no-pon',true)!==false,
       musicVolume:readSetting('practice-music-volume',30),
       effectsVolume:readSetting('practice-effects-volume',100),
     })
@@ -1119,6 +1120,19 @@ Page({
     if (!this.lastIssue || this.watchMode || this.replayRound) return
     this.setData({sheet:'why',why:this.lastIssue})
   },
+  canOfferNoPon(showButton) {
+    const g=this.g
+    if (!showButton || this.watchMode || this.replayRound || !g ||
+        !['turn','response','rob'].includes(g.phase)) return false
+    const player=g.players[0]
+    return !player.riichi && countsFromTiles(player.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
+  },
+  toggleNoPonButton() {
+    const showNoPonButton=!this.data.showNoPonButton
+    this.setData({showNoPonButton,canToggleNoPon:this.canOfferNoPon(showNoPonButton),noPon:false})
+    this.scheduleNoPon()
+    try { wx.setStorageSync('mahjong-show-no-pon',showNoPonButton) } catch (_) {}
+  },
   toggleNoPon() {
     if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
     this.setData({noPon:!this.data.noPon})
@@ -1319,9 +1333,7 @@ Page({
     // Up to eight tiles fit one row. Split medium hands evenly across two.
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
-    const canToggleNoPon=!this.watchMode && !this.replayRound && !p.riichi &&
-      ['turn','response','rob'].includes(phase) &&
-      countsFromTiles(p.hand).reduce((pairs,n)=>pairs+Math.floor(n/2),0)>=4
+    const canToggleNoPon=this.canOfferNoPon(this.data.showNoPonButton)
     const output = {
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,

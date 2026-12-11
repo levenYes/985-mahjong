@@ -834,6 +834,12 @@ Page({
       }
       if (ownTurn || !sameHand || g.phase==='ended') this.inspectedIndex=-1
     }
+    if (this.data.noPon && previous?.round===g.round) {
+      // A confirmed claim adds a meld, or upgrades an existing pon in place.
+      const before=previous.players[0].melds
+      if (g.players[0].melds.some((meld,i)=>meld.kind!==before[i]?.kind))
+        this.setData({noPon:false,sevenPairsMode:false})
+    }
     this.g=g
     if (!this.watchMode && !this.replayRound && (!previous || previous.round!==g.round ||
         previous.phase!==g.phase || previous.eventNumber!==g.eventNumber || previous.actor!==g.actor)) {

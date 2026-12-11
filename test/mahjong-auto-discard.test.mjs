@@ -131,12 +131,13 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   p.refresh=()=>{}
   const hand=tiles.parseCompactTiles('1122m 3344p 5566s E')
   let version=2
-  function show({actor=1,choices=[],drawn=null,round=1,held=hand,melds=[]}={}){
+  function show({actor=1,choices=[],drawn=null,round=1,held=hand,melds=[],opponentMelds=[]}={}){
     const g=structuredClone(room.game)
     Object.assign(g,{phase:choices.length?'response':'turn',actor,round,drawn,turn:actor,
       eventNumber:++version,options:choices.map(kind=>({kind})),event:{seat:1},
       pending:choices.length?{source:1,tile:'1m',sinceVersion:version}:null})
     g.players[0].melds=melds
+    g.players[1].melds=opponentMelds
     g.players[0].hand=drawn?held.concat(drawn):held.slice()
     delete g.wallProof
     p.accept({...room,version,game:g})
@@ -158,6 +159,32 @@ test('轮外预选只带入普通摸牌，过碰限本局纯碰响应，保留�
   const sevenPairs=()=>ui.find(ui.draw(),'bindtap','toggleSevenPairs')
   const three=tiles.parseCompactTiles('1122m 33456p 789s E')
   const four=tiles.parseCompactTiles('1122m 3344p 5789s E')
+  // Keep four pairs after every claim so the hand-size rule cannot mask a missed reset.
+  const suits={pon:'55567s',openKan:'55567s',concealedKan:'555567s',addedKan:'567s'}
+  for (const [kind,suit] of Object.entries(suits)) {
+    const previous=kind==='addedKan' ? [{kind:'pon',tile:'5s'}] : []
+    const held=tiles.parseCompactTiles('1122m 3344p '+suit)
+    const afterClaim=tiles.parseCompactTiles('1122m 3344p '+(kind==='pon'?'567s':'678s'))
+    show({held,melds:previous})
+    await ui.use('toggleNoPon')
+    await ui.use('toggleSevenPairs')
+    show({held,melds:previous,opponentMelds:[{kind:'pon',tile:'9s'}]})
+    assert.ok(p.data.noPon && p.data.sevenPairsMode)
+    if (kind==='pon' || kind==='openKan') {
+      show({held,actor:0,choices:['pon','openKan','pass']})
+      assert.ok(p.data.noPon && p.data.sevenPairsMode)
+    }
+    const melds=[{kind,tile:'5s'}]
+    show({held:afterClaim,melds})
+    assert.ok(noPon(),kind)
+    assert.equal(p.data.noPon,false,kind)
+    assert.equal(p.data.sevenPairsMode,false,kind)
+    assert.ok(!sevenPairs())
+    await ui.use('toggleNoPon')
+    show({held:afterClaim,melds})
+    assert.ok(p.data.noPon)
+    await ui.use('toggleNoPon')
+  }
   show({held:three});assert.ok(!noPon());assert.ok(!sevenPairs())
   const mixed=tiles.parseCompactTiles('122444m 3333p 667s')
   show({held:mixed})

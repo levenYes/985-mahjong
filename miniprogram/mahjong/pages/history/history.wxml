@@ -11,14 +11,14 @@
     <view class="cover">
       <text class="title">{{matchId?'本场牌局':'战绩与回放'}}</text>
       <view wx:if="{{matchId && !loading && !error && items.length}}" class="cover-score">
-        <text class="label">我的场总盈亏</text><text class="total score-{{totalTone}}">{{total}}</text>
+        <text class="label">本场近30天盈亏</text><text class="total score-{{totalTone}}">{{total}}</text>
         <text class="finished">最近结算 {{time}}</text>
       </view>
       <view wx:elif="{{!matchId && !loading && !error}}" class="cover-score range-score">
         <text class="label">{{playerName?playerName+'的':'我的'}}净得失分</text><text class="total score-{{netTone}}">{{net}}</text>
         <text class="score-detail">赢分 <text class="score-{{gainTone}}">{{gained}}</text> · 输分 <text class="score-{{lossTone}}">{{lost}}</text></text>
         <text class="score-detail">{{byRound?'按局':'按场'}} · {{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text>
-        <text class="finished">{{byRound?'按每局结算时间统计':'按每场最近结算时间统计'}}</text>
+        <text class="finished">仅可查看近30天 · 按结算时间</text>
       </view>
       <view wx:else class="cover-tiles" aria-hidden="true">
         <view class="illustration-tile tile-a"><template is="tile-face" data="{{tile:'9m'}}"/></view>
@@ -55,9 +55,9 @@
       <view wx:if="{{loading}}" class="state"><view class="spinner"></view><text>正在读取牌谱…</text></view>
       <view wx:elif="{{error}}" class="state"><text>{{error}}</text><button class="retry" bindtap="load">重新读取</button></view>
       <view wx:elif="{{!items.length && !matchId && (tableType!=='all' || playerKey || variant)}}" class="state">暂无符合筛选条件的牌局</view>
-      <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='all'?'历史牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='all'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
+      <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='month'?'近30天的牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='month'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
       <scroll-view wx:else scroll-y class="entries">
-        <text wx:if="{{matchId && partial}}" class="partial">早期部分牌局未保留回放</text>
+        <text wx:if="{{matchId && partial}}" class="partial">仅展示近30天内可回看的牌局</text>
         <view wx:if="{{!matchId}}" class="standings">
           <text class="standings-heading">参与人得失分</text>
           <view wx:if="{{standings.length}}" class="player-line column-labels">

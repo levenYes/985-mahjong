@@ -23,7 +23,7 @@ test('战绩图片只取点击时可见的行，保留筛选、选中牌友及�
     items:data.expandedRounds},viewport,[{top:101,bottom:144,dataset:{kind:'round',index:0}}])
   assert.match(JSON.stringify(match),/本场|场总/)
   assert.match(JSON.stringify(match),/\+20 分/)
-  assert.match(JSON.stringify(match),/部分/)
+  assert.match(JSON.stringify(match),/近30天/)
 })
 
 test('有战绩时显示分享，失败可重试，取消分享静默结束', {skip:!existsSync(compiler)},async()=>{

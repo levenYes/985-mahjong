@@ -30,6 +30,24 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// miniprogram/mahjong/history-window.js
+var require_history_window = __commonJS({
+  "miniprogram/mahjong/history-window.js"(exports, module) {
+    var dayMs = 864e5;
+    var beijingOffset = 8 * 36e5;
+    function dayStart(timestamp) {
+      return Math.floor((timestamp + beijingOffset) / dayMs) * dayMs - beijingOffset;
+    }
+    function historyStart(timestamp) {
+      return dayStart(timestamp) - 29 * dayMs;
+    }
+    function beijingMinute(timestamp) {
+      return new Date(timestamp + beijingOffset).toISOString().slice(0, 16).replace("T", " ");
+    }
+    module.exports = { dayMs, dayStart, historyStart, beijingMinute };
+  }
+});
+
 // miniprogram/mahjong/emotes.js
 var require_emotes = __commonJS({
   "miniprogram/mahjong/emotes.js"(exports, module) {
@@ -3639,6 +3657,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 }
 
 // server/mahjong.mjs
+var import_history_window = __toESM(require_history_window(), 1);
 var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
 var import_table3 = __toESM(require_table(), 1);
@@ -4283,24 +4302,26 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     if (action.startsWith("mjwatch")) return watch.handle(action, me, body, now);
     if (action === "mjmatches") {
       const byRound = body.byRound === true;
-      const rows = all(`SELECT f.room AS id,f.round,f.finished,
+      const rows = all(`SELECT f.room AS id,f.round,f.finished,last.roundCount,
         json_extract(f.frame,'$.names') AS names,json_extract(f.frame,'$.variant') AS variant,
         json_extract(f.frame,'$.bloodVersion') AS bloodVersion,json_extract(f.frame,'$.cap') AS cap,
-        ${byRound ? "json_extract(f.frame,'$.openingScores') AS opening, f.outcome," : ""}
+        json_extract(first.frame,'$.openingScores') AS opening, f.outcome,
         (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
         (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
           FROM mahjong_frames peer WHERE peer.room=f.room AND peer.round=f.round AND peer.version=f.version
           AND peer.finished IS NOT NULL) AS people
         FROM mahjong_frames f JOIN (
-          SELECT room,MAX(version) AS version FROM mahjong_frames
-          WHERE person=? AND finished IS NOT NULL GROUP BY room${byRound ? ",round" : ""}
-        ) last ON f.room=last.room AND f.version=last.version
-        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`, me.id, me.id);
-      return { ...byRound ? { byRound: true } : {}, items: rows.map((row2) => {
+          SELECT room,MIN(round) AS firstRound,MIN(version) AS firstVersion,MAX(round) AS lastRound,
+            MAX(version) AS version,COUNT(DISTINCT round) AS roundCount FROM mahjong_frames
+          WHERE person=? AND finished>=? GROUP BY room${byRound ? ",round" : ""}
+        ) last ON f.room=last.room AND f.round=last.lastRound AND f.version=last.version
+        JOIN mahjong_frames first ON first.room=f.room AND first.round=last.firstRound AND first.person=f.person AND first.version=last.firstVersion
+        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`, me.id, import_history_window.default.historyStart(now), me.id);
+      return { historyNow: now, ...byRound ? { byRound: true } : {}, items: rows.map((row2) => {
         const names = JSON.parse(row2.names), scores = JSON.parse(row2.scores), people = JSON.parse(row2.people);
-        const opening = byRound ? JSON.parse(row2.opening) : null;
+        const opening = JSON.parse(row2.opening);
         if (byRound && !Array.isArray(opening)) throw Error("\u8BE5\u5C40\u7F3A\u5C11\u8D77\u59CB\u5206\u6570");
-        const points = byRound ? scores.map((score, i) => score - opening[i]) : scores;
+        const points = scores.map((score, i) => score - (opening?.[i] || 0));
         const participants = names.map((name, i) => ({
           key: people[i] || (/^机器人[1-4]$/.test(name) ? "bot:" + name : "seat:" + row2.id + ":" + i),
           name,
@@ -4309,7 +4330,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         return {
           ...variantOf(row2),
           id: row2.id,
-          round: row2.round,
+          round: byRound ? row2.round : row2.roundCount,
           finished: row2.finished,
           names,
           total: points[0],
@@ -4325,17 +4346,18 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         json_extract(f.frame,'$.players[0].score')-json_extract(f.frame,'$.openingScores[0]') AS delta
         FROM mahjong_frames f JOIN (
           SELECT round,MAX(version) AS version FROM mahjong_frames
-          WHERE person=? AND room=? AND finished IS NOT NULL GROUP BY round
+          WHERE person=? AND room=? AND finished>=? GROUP BY round
         ) last ON f.round=last.round AND f.version=last.version
-        WHERE f.person=? AND f.room=? ORDER BY f.round`, me.id, body.id, me.id, body.id);
+        WHERE f.person=? AND f.room=? ORDER BY f.round`, me.id, body.id, import_history_window.default.historyStart(now), me.id, body.id);
       if (!items.length) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
-      return { items };
+      const opening = items[0].total - items[0].delta;
+      return { historyNow: now, items: items.map((row2) => ({ ...row2, total: row2.total - opening })) };
     }
     if (action === "mjreplays") return { items: all(`SELECT room AS id,round,finished,outcome FROM mahjong_frames
-      WHERE person=? AND finished IS NOT NULL ORDER BY finished DESC,rowid DESC LIMIT 5`, me.id) };
+      WHERE person=? AND finished>=? ORDER BY finished DESC,rowid DESC LIMIT 5`, me.id, import_history_window.default.historyStart(now)) };
     if (action === "mjreplay") {
       if (typeof body.id !== "string" || !Number.isSafeInteger(body.round)) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
-      if (!one("SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL", me.id, body.id, body.round))
+      if (!one("SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished>=?", me.id, body.id, body.round, import_history_window.default.historyStart(now)))
         fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
       if (replay) return replay.read(body.id, body.round, me.id);
       return readReplay(db, body.id, body.round, me.id);

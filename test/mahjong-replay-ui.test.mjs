@@ -1254,7 +1254,7 @@ test('回放场次按日期归组，零分可见，空的逐局列表可正常�
   const rows=[at(8,20),at(8,18),at(7,19)].map((finished,i)=>({
     id:'room-'+i,finished,round:1,total:[-2,0,2][i],names:['我','东','南','西']
   }))
-  const list=mounted('history',{call:async()=>({items:rows})},{})
+  const list=mounted('history',{call:async()=>({historyNow:at(8,23),items:rows})},{})
   await list.page.onLoad({})
   assert.deepEqual(Array.from(list.page.data.items,i=>i.dayHeading),['2026/12/08','','2026/12/07'])
   assert.deepEqual(Array.from(list.page.data.items,i=>i.amount),['-2 分','0 分','+2 分'])
@@ -1269,24 +1269,24 @@ async function pickHistoryRange(screen, edge, value) {
   await screen.use('openRangeWheel',{match:{'data-edge':edge}})
   const wheel=screen.page.data.rangeWheel
   const parts=value.split(wheel.isTime?':':'-').map(Number)
-  const indices=wheel.isTime?parts:[parts[0]-Number(wheel.columns[0].values[0]),parts[1]-1,parts[2]-1]
+  const indices=wheel.isTime?parts:[wheel.columns[0].values.indexOf(value)]
   await screen.use('changeRangeWheel',{event:'bindchange',value:indices})
   await screen.use('confirmRangeWheel')
 }
 
-test('战绩滚轮切换闰月会夹紧日期，取消保留原选，今天之后不可选', {skip:!existsSync(compiler)}, async () => {
-  const h=mounted('history',{call:async()=>({items:[]})},{})
+test('自选滚轮最多30个北京时间日期，跨闰日且取消保留原选', {skip:!existsSync(compiler)}, async () => {
+  const historyNow=Date.parse('2024-03-01T00:00:00+08:00')
+  const h=mounted('history',{call:async()=>({historyNow,items:[]})},{})
   await h.page.onLoad({})
-  h.page.applyRange('custom',{start:'2024-02-29',end:'2024-03-01',startTime:'00:00',endTime:'23:59'})
+  assert.equal(h.page.data.range,'month')
+  assert.ok(!h.find(h.draw(),'bindtap','selectRange',{'data-range':'all'}))
+  h.page.applyRange('custom',{start:'1970-01-01',end:'2030-01-01',startTime:'00:00',endTime:'23:59'})
   await h.use('openRangeWheel',{match:{'data-edge':'start'}})
-  await h.use('changeRangeWheel',{event:'bindchange',value:[2025-1970,1,28]})
-  assert.equal(h.page.data.rangeWheel.indices[2],27)
+  const dates=h.page.data.rangeWheel.columns[0].values
+  assert.deepEqual([dates.length,dates[0],dates[28],dates[29]],[30,'2024-02-01','2024-02-29','2024-03-01'])
+  await h.use('changeRangeWheel',{event:'bindchange',value:[28]})
   await h.use('cancelRangeWheel')
-  assert.equal(h.page.data.start,'2024-02-29')
-  await h.use('openRangeWheel',{match:{'data-edge':'end'}})
-  const [y,m,d]=h.page.data.today.split('-').map(Number)
-  await h.use('changeRangeWheel',{event:'bindchange',value:[y-1970,11,30]})
-  assert.deepEqual(Array.from(h.page.data.rangeWheel.indices),[y-1970,m-1,d-1])
+  assert.deepEqual([h.page.data.start,h.page.data.end],['2024-02-01','2024-03-01'])
 })
 
 test('场次筛选按本地自然日含首尾，按同一批场次统计净分和胜负平', {skip:!existsSync(compiler)}, async ()=>{
@@ -1300,16 +1300,17 @@ test('场次筛选按本地自然日含首尾，按同一批场次统计净分�
   const d=h.page.data
   const range=key=>h.use('selectRange',{match:{'data-range':key}})
   const date=(edge,value)=>pickHistoryRange(h,edge,value)
-  assert.deepEqual([d.net,d.rounds,d.wins,d.losses,d.ties],['+13 分',15,2,2,1])
+  assert.deepEqual([d.net,d.rounds,d.wins,d.losses,d.ties],['+17 分',10,2,1,1])
   await range('today');assert.equal(d.net,'+12 分')
   await range('week');assert.deepEqual([d.net,d.gained,d.lost,d.items.length],['+7 分','+12 分','-5 分',2])
   const weekStart=d.start
   await range('month');assert.deepEqual([d.net,d.items.length],['+17 分',4])
   await range('custom');await date('end',weekStart)
   assert.deepEqual([d.net,d.items.length],['-5 分',1])
-  await date('start','2001-04-02');await date('end','2001-04-02')
+  const emptyDay=new Date(stamp(-5,12)+8*3600000).toISOString().slice(0,10)
+  await date('start',emptyDay);await date('end',emptyDay)
   assert.deepEqual([d.net,d.rounds,d.items.length],['0 分',0,0])
-  await range('all');await range('custom');assert.equal(d.end,'2001-04-02')
+  await range('month');await range('custom');assert.equal(d.end,emptyDay)
 })
 
 test('四个视角都从相邻桌角续摸，杠从尾取，第八张弃牌不移动牌山', {skip:!existsSync(compiler)}, async t=>{
@@ -1401,7 +1402,7 @@ test('自选时间跨午夜，包含结束分钟的最后一毫秒，切换快�
     id:String(index),names:['我','同桌'],round:1,total:index+1,
     finished:new Date(2020,0,day,hour,minute,second,second===59?999:0).getTime()
   }))
-  const h=mounted('history',{call:async()=>({items})},{})
+  const h=mounted('history',{call:async()=>({historyNow:Date.parse('2020-01-03T00:00:00+08:00'),items})},{})
   await h.page.onLoad({})
   const range=key=>h.use('selectRange',{match:{'data-range':key}})
   const pick=(edge,value)=>pickHistoryRange(h,edge,value)
@@ -1412,7 +1413,7 @@ test('自选时间跨午夜，包含结束分钟的最后一毫秒，切换快�
   await pick('endTime','00:00')
   assert.deepEqual(Array.from(h.page.data.items,row=>row.id),['1','2'])
   assert.equal(h.page.data.net,'+5 分')
-  await range('all')
+  await range('month')
   assert.equal(h.page.data.items.length,4)
   await range('custom')
   assert.deepEqual([h.page.data.startTime,h.page.data.endTime],['23:59','00:00'])
@@ -1428,7 +1429,7 @@ test('时段内按玩家身份累计赢分、输分和净分，同名、改名�
     names:people.map(p=>p[1]),total:people[0][2],participants:people.map(([key,name,score])=>({key,name,score}))})
   const items=[match('b',2,[['me','自己',-2],['a','新名',5],['c','同名',0],['r','机器人4',-3]]),
     match('a',1,[['me','自己',10],['d','同名',-9],['r','机器人4',2],['a','旧名',-3]])]
-  const h=mounted('history',{call:async()=>({items})},{})
+  const h=mounted('history',{call:async()=>({historyNow:Date.parse('2020-01-03T00:00:00+08:00'),items})},{})
   await h.page.onLoad({})
   const player=key=>h.page.data.standings.find(p=>p.key===key)
   assert.equal(h.page.data.standings.length,5)
@@ -1501,7 +1502,7 @@ test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可�
   const items=[round('practice',1,'2026-12-09T00:09:00',100,false),
     round('human',2,'2026-12-09T00:02:59',-6,true),round('human',1,'2026-12-08T23:59:58',9,true)]
   let url
-  const ui=mounted('history',{call:async()=>({byRound:true,items})},{navigateTo:o=>{url=o.url}})
+  const ui=mounted('history',{call:async()=>({historyNow:Date.parse('2026-12-10T10:00:00+08:00'),byRound:true,items})},{navigateTo:o=>{url=o.url}})
   await ui.page.onLoad({})
   await ui.use('selectTableType',{match:{'data-type':'human'}})
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})

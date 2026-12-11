@@ -2,6 +2,7 @@ import {initializeArchives, replayRows} from './replay-storage.mjs'
 import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
+import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
@@ -441,30 +442,32 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (action.startsWith('mjwatch')) return watch.handle(action,me,body,now)
     if (action==='mjmatches') {
       const byRound = body.byRound === true
-      const rows=all(`SELECT f.room AS id,f.round,f.finished,
+      const rows=all(`SELECT f.room AS id,f.round,f.finished,last.roundCount,
         json_extract(f.frame,'$.names') AS names,json_extract(f.frame,'$.variant') AS variant,
         json_extract(f.frame,'$.bloodVersion') AS bloodVersion,json_extract(f.frame,'$.cap') AS cap,
-        ${byRound ? "json_extract(f.frame,'$.openingScores') AS opening, f.outcome," : ''}
+        json_extract(first.frame,'$.openingScores') AS opening, f.outcome,
         (SELECT json_group_array(json_extract(p.value,'$.score')) FROM json_each(f.frame,'$.players') p) AS scores,
         (SELECT json_group_object((json_extract(f.frame,'$.dealer')-json_extract(peer.frame,'$.dealer')+4)%4,peer.person)
           FROM mahjong_frames peer WHERE peer.room=f.room AND peer.round=f.round AND peer.version=f.version
           AND peer.finished IS NOT NULL) AS people
         FROM mahjong_frames f JOIN (
-          SELECT room,MAX(version) AS version FROM mahjong_frames
-          WHERE person=? AND finished IS NOT NULL GROUP BY room${byRound ? ',round' : ''}
-        ) last ON f.room=last.room AND f.version=last.version
-        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`,me.id,me.id)
-      return {...(byRound ? {byRound:true} : {}),items:rows.map(row=>{
+          SELECT room,MIN(round) AS firstRound,MIN(version) AS firstVersion,MAX(round) AS lastRound,
+            MAX(version) AS version,COUNT(DISTINCT round) AS roundCount FROM mahjong_frames
+          WHERE person=? AND finished>=? GROUP BY room${byRound ? ',round' : ''}
+        ) last ON f.room=last.room AND f.round=last.lastRound AND f.version=last.version
+        JOIN mahjong_frames first ON first.room=f.room AND first.round=last.firstRound AND first.person=f.person AND first.version=last.firstVersion
+        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`,me.id,historyWindow.historyStart(now),me.id)
+      return {historyNow:now,...(byRound ? {byRound:true} : {}),items:rows.map(row=>{
         const names=JSON.parse(row.names), scores=JSON.parse(row.scores), people=JSON.parse(row.people)
-        const opening = byRound ? JSON.parse(row.opening) : null
+        const opening = JSON.parse(row.opening)
         if (byRound && !Array.isArray(opening)) throw Error('该局缺少起始分数')
-        const points = byRound ? scores.map((score,i)=>score-opening[i]) : scores
+        const points = scores.map((score,i)=>score-(opening?.[i] || 0))
         // Each human has a recording from their own seat. Relative dealer positions align those recordings.
         const participants=names.map((name,i)=>({
           key:people[i] || (/^机器人[1-4]$/.test(name) ? 'bot:'+name : 'seat:'+row.id+':'+i),
           name,score:points[i]
         }))
-        return {...variantOf(row),id:row.id,round:row.round,finished:row.finished,names,total:points[0],participants,
+        return {...variantOf(row),id:row.id,round:byRound ? row.round : row.roundCount,finished:row.finished,names,total:points[0],participants,
           ...(byRound ? {humansOnly:Object.keys(people).length===4,outcome:row.outcome} : {})}
       })}
     }
@@ -475,17 +478,18 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         json_extract(f.frame,'$.players[0].score')-json_extract(f.frame,'$.openingScores[0]') AS delta
         FROM mahjong_frames f JOIN (
           SELECT round,MAX(version) AS version FROM mahjong_frames
-          WHERE person=? AND room=? AND finished IS NOT NULL GROUP BY round
+          WHERE person=? AND room=? AND finished>=? GROUP BY round
         ) last ON f.round=last.round AND f.version=last.version
-        WHERE f.person=? AND f.room=? ORDER BY f.round`,me.id,body.id,me.id,body.id)
+        WHERE f.person=? AND f.room=? ORDER BY f.round`,me.id,body.id,historyWindow.historyStart(now),me.id,body.id)
       if (!items.length) fail('回放不存在',404)
-      return {items}
+      const opening = items[0].total - items[0].delta
+      return {historyNow:now,items:items.map(row=>({...row,total:row.total-opening}))}
     }
     if (action==='mjreplays') return {items:all(`SELECT room AS id,round,finished,outcome FROM mahjong_frames
-      WHERE person=? AND finished IS NOT NULL ORDER BY finished DESC,rowid DESC LIMIT 5`,me.id)}
+      WHERE person=? AND finished>=? ORDER BY finished DESC,rowid DESC LIMIT 5`,me.id,historyWindow.historyStart(now))}
     if (action==='mjreplay') {
       if (typeof body.id!=='string' || !Number.isSafeInteger(body.round)) fail('回放不存在',404)
-      if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL',me.id,body.id,body.round))
+      if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished>=?',me.id,body.id,body.round,historyWindow.historyStart(now)))
         fail('回放不存在',404)
       if (replay) return replay.read(body.id,body.round,me.id)
       return readReplay(db,body.id,body.round,me.id)

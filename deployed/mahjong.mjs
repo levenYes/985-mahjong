@@ -97,10 +97,14 @@ var require_match = __commonJS({
     var defaultMinDealerMa = 20;
     var legacyMinDealerMa = 6;
     var maxInitialDealerMa = 136;
+    var bloodCaps = [5, 6, 7];
+    var legacyBloodCaps = [3, 4, 5];
     function validMinDealerMa(count) {
       return Number.isInteger(count) && count >= 0 && count <= maxInitialDealerMa;
     }
     module.exports = {
+      bloodCaps,
+      legacyBloodCaps,
       roundLimits: [4, 8, 12, 16, 32],
       defaultRoundLimit: 8,
       defaultMinDealerMa,
@@ -2903,7 +2907,7 @@ var require_engine = __commonJS({
         let base = entry("plain", "\u5E73\u80E1", 0);
         const expanded = !context.legacy;
         const opening = expanded && context.self && (context.heavenly || context.earthly);
-        if (opening) base = context.heavenly ? entry("heavenly", "\u5929\u80E1", 5) : entry("earthly", "\u5730\u80E1", 5);
+        if (opening) base = context.heavenly ? entry("heavenly", "\u5929\u80E1", cap) : entry("earthly", "\u5730\u80E1", cap);
         else if (expanded && melds.length === 4 && melds.every((m) => m.kind !== "pon")) {
           base = entry("four-kongs", "\u5341\u516B\u7F57\u6C49", 6);
           roots = 0;
@@ -4255,12 +4259,12 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       const { roundLimit: requestedLimit = import_match.default.defaultRoundLimit } = body;
       const roundLimit = solo ? 1 : requestedLimit;
       if (!solo && !import_match.default.roundLimits.includes(roundLimit)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u5C40\u6570");
-      const { variant = "985", cap = 3 } = body;
+      const { variant = "985", cap = import_match.default.bloodCaps[0] } = body;
       if (!["985", "sichuan"].includes(variant)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u9EBB\u5C06\u73A9\u6CD5");
-      if (variant === "sichuan" && ![3, 4, 5].includes(cap)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u5C01\u9876\u756A\u6570");
+      if (variant === "sichuan" && !import_match.default.bloodCaps.includes(cap)) fail("\u8BF7\u4F7F\u7528\u65B0\u7248\u9009\u62E9 5\u30016 \u6216 7 \u756A\u5C01\u9876");
       const minDealerMa = variant === "sichuan" ? 0 : body.minDealerMa === void 0 ? import_match.default.defaultMinDealerMa : body.minDealerMa;
       if (variant === "985" && !import_match.default.validMinDealerMa(minDealerMa)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u521D\u59CB\u6700\u4F4E\u7801\u91CF");
-      const room = { ...variantOf({ variant, cap, bloodVersion: body.bloodVersion }), host: 0, roundLimit, minDealerMa, people: [memberWithSpeaker(me), null, null, null], game: null };
+      const room = { ...variantOf({ variant, cap, bloodVersion: cap > 5 ? 2 : body.bloodVersion }), host: 0, roundLimit, minDealerMa, people: [memberWithSpeaker(me), null, null, null], game: null };
       if (!solo && body.confirmBotFill === true) room.confirmBotFill = true;
       if (solo) {
         room.practice = true;
@@ -4293,7 +4297,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     r.minDealerMa ??= import_match.default.legacyMinDealerMa;
     let self = r.people.findIndex((p) => p?.id === me.id);
     if (action === "mjjoin" && self === -1) {
-      if (r.variant === "sichuan" && (body.supportsSichuan !== true || r.bloodVersion === 2 && body.bloodVersion !== 2))
+      if (r.variant === "sichuan" && (body.supportsSichuan !== true || r.bloodVersion === 2 && body.bloodVersion !== 2 || r.cap > 5 && body.supportsHighCaps !== true))
         fail("\u8BF7\u66F4\u65B0\u5C0F\u7A0B\u5E8F\u540E\u52A0\u5165\u5DDD\u9EBB\u623F\u95F4", 409);
       if (r.game) fail("\u8FD9\u684C\u5DF2\u7ECF\u5F00\u5C40", 409);
       watch.joining(id, me.id);

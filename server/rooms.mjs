@@ -70,7 +70,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
   const mahjong = mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const pace=tablePace(db,mahjong,now)
   function expireRooms(stamp) {
-    mahjong.expire(stamp-idle)
+    mahjong.expire(stamp-idle,stamp)
     run('UPDATE rooms SET closed=1 WHERE closed=0 AND active_at<=?',stamp-idle)
   }
   let expiryTimer
@@ -137,7 +137,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const guest = one('SELECT id,name FROM people WHERE token=?', token || '')
     let account = one('SELECT p.id,p.name FROM wechat_accounts w JOIN people p ON p.id=w.person WHERE w.openid=?', openid)
     if (account && guest && guest.id !== account.id && one('SELECT 1 FROM seats WHERE id=? LIMIT 1',guest.id)) {
-      if (!one('SELECT 1 FROM seats WHERE id=? LIMIT 1',account.id)) {
+      if (!one('SELECT 1 FROM seats WHERE id=? LIMIT 1',account.id) &&
+          !one('SELECT 1 FROM mahjong_weekend_entries WHERE person=? LIMIT 1',account.id)) {
         // An earlier sign-in without any rooms must not strand the original device's ledger.
         mahjong.transferSpeaker(account.id,guest.id)
         run('INSERT OR IGNORE INTO player_profiles SELECT ?,gender,avatar FROM player_profiles WHERE person=?',guest.id,account.id)

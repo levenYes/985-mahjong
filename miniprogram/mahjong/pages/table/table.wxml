@@ -28,7 +28,7 @@
   </button>
 </template>
 <template name="match-end-control">
-  <button class="secondary" bindtap="finishMatch">离桌</button>
+  <button class="secondary" bindtap="finishMatch">{{weekend?'查看排名':'离桌'}}</button>
   <button wx:if="{{rematch}}" class="secondary" bindtap="rematch" disabled="{{rematch.mine}}">
     <text>{{rematch.mine?'已确认续桌':'原班再来一场'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
   </button>
@@ -75,7 +75,7 @@
         <block wx:if="{{sheet==='menu' || sheet==='settings'}}">
           <view class="menu-scrim" catchtap="closeSheet" catchtouchmove="noop"></view>
           <view class="menu-drawer" catchtap="noop" catchtouchmove="noop">
-            <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':'房间 '+number}}</text>
+            <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend?'周末挑战赛':'房间 '+number}}</text>
             <scroll-view wx:if="{{sheet==='settings'}}" class="drawer-settings" scroll-y>
               <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
@@ -179,7 +179,7 @@
               </button>
               <button wx:else class="drawer-row" bindtap="returnToScore">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/{{replayMode?'exit':'home'}}.png"/>
-                <text>{{replayMode?'退出回放':'返回大厅'}}</text>
+                <text>{{replayMode?'退出回放':weekend?'返回排行榜':'返回大厅'}}</text>
               </button>
             </scroll-view>
           </view>
@@ -237,7 +237,8 @@
       </block>
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
       <block wx:else>
-      <view class="round-label">第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
+      <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/48</view>
+      <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
       </view>
@@ -523,7 +524,7 @@
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
       <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
-        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
+        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
       </view>
       <view class="actions tactical {{canToggleNoPon || autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing}}">
@@ -640,7 +641,7 @@
       <view class="winner" wx:for="{{fourthNotes}}" wx:key="seat"><text>{{item.text}}</text>
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
-      <view wx:if="{{drawnRound}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished?'':'原庄连庄。'}}</text></view>
+      <view wx:if="{{drawnRound}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished || weekend?'':'原庄连庄。'}}</text></view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">
           <view class="win-identity"><text class="win-title">{{win.position}} · {{win.title}}</text><text>{{win.sourceLabel}} · 胡{{win.tileName}}</text></view>
@@ -674,7 +675,7 @@
     </scroll-view>
     <view wx:if="{{!replayMode && !watchMode}}" class="result-footer">
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
-      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch}}"/>
+      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend}}"/>
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
     </view>
   </view>

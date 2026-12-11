@@ -1,6 +1,8 @@
 @import "../choice/cards.wxss";
 @import "../tiles/face.wxss";
 @import "../pregame/base.wxss";
+.weekend-link { display:flex; align-items:center; justify-content:space-between; box-sizing:border-box; width:90%; max-width:290px; margin:3vh 0 0; padding:0 14px; min-height:clamp(38px,11vh,54px); border:1px solid #e2bf79aa; border-radius:10px; color:#ffe6ad; background:#092c2677; font-size:clamp(15px,4.3vh,21px); font-weight:650; }
+.weekend-link text+text { font-size:13px; font-weight:400; }
 .lobby-brand { display:flex; align-items:baseline; gap:clamp(7px,1.4vw,20px); margin:0 0 2vh 2%; color:#fcf0cf; }
 .brand-digits { font:italic 600 clamp(48px,18.4vh,104px)/.96 Georgia,serif; letter-spacing:-.065em; }
 .brand-name { font:700 clamp(27px,8.2vh,51px)/1.2 "Songti SC","STSong",serif; letter-spacing:.08em; }

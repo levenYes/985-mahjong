@@ -1,0 +1,48 @@
+<view class="pg weekend">
+  <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
+  <view class="pg-inner">
+    <view class="pg-bar">
+      <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
+      <text class="pg-bar-title">每周五 18:00 至周日 24:00</text>
+    </view>
+    <view class="pg-grid">
+      <view class="pg-hero">
+        <text class="pg-title">周末挑战赛</text>
+        <text class="schedule" wx:if="{{board}}">{{schedule}}</text>
+        <text class="pg-lead">一人对战三个机器人，48 副牌相同，顺序随机。每局独立定庄，庄买 20 码。</text>
+        <text class="pg-lead">打满 48 局，净分最高者赢得大奖。同分时先完赛者胜。</text>
+        <view class="personal" wx:if="{{mine}}">
+          <text>我 · {{mine.played}}/48 局</text>
+          <text>{{mine.score>0?'+':''}}{{mine.score}} 分</text>
+          <text>{{mine.rank?'第 '+mine.rank+' 名':'未完赛'}}</text>
+        </view>
+        <view class="buttons" wx:if="{{board.open}}">
+          <text wx:if="{{board.played===48}}" class="done">已完赛 · 等待周日揭榜</text>
+          <button wx:elif="{{board.target>board.played}}" class="pg-primary resume" disabled="{{busy}}" bindtap="enter">继续挑战 · 本场还剩 {{board.target-board.played}} 局</button>
+          <block wx:else>
+            <button class="pg-primary" disabled="{{busy}}" data-size="{{8}}" bindtap="enter">打 8 局</button>
+            <button wx:if="{{board.played<=32}}" class="pg-primary" disabled="{{busy}}" data-size="{{16}}" bindtap="enter">打 16 局</button>
+          </block>
+        </view>
+        <text wx:if="{{error}}" class="warning">{{error}}</text>
+      </view>
+      <view class="pg-surface pg-card">
+        <view class="pg-list-head">
+          <text class="pg-list-title">{{board.open?'实时排行榜':'上期成绩'}}</text>
+          <text class="pg-note">{{period}}</text>
+        </view>
+        <view class="line labels"><text>排名</text><text>昵称</text><text>已打局数</text><text>净分</text></view>
+        <scroll-view scroll-y class="standings">
+          <view wx:for="{{board.rows}}" wx:key="position" class="line {{item.mine?'mine':''}} {{item.champion?'winner':''}}">
+            <text>{{item.champion?'冠军':item.rank || '—'}}</text>
+            <text class="name">{{item.name}}</text>
+            <text>{{item.played}}/48</text>
+            <text class="score {{item.score>0?'gain':''}}">{{item.score>0?'+':''}}{{item.score}}</text>
+          </view>
+          <view wx:if="{{!board.rows.length}}" class="empty">{{!board?'正在读取榜单…':board.open?'还没人参赛，来打第一场吧':'上期暂无参赛记录'}}</view>
+        </scroll-view>
+        <text class="pg-note">{{board.open?'每局结算后更新 · 未完赛也可上榜':'仅排定完赛名次 · 未完赛者保留成绩'}}</text>
+      </view>
+    </view>
+  </view>
+</view>

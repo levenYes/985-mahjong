@@ -1,4 +1,5 @@
 import {initializeArchives, replayRows} from './replay-storage.mjs'
+import {weekendContest} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
@@ -96,12 +97,12 @@ function nextReadySeats(room) {
 function nextReadyCount(room) {
   return nextReadySeats(room).filter(Boolean).length
 }
-function startRound(room,offers,id,scope,now) {
+function startRound(room,offers,id,scope,now,deal) {
   delete room.privateDraw
   delete room.drawVote
-  room.game = offers.start(room,id,scope,now)
+  room.game = offers.start(room,id,scope,now,deal)
   room.emotes = []
-  room.recordReplay = true
+  room.recordReplay = !room.weekend
   room.pickIndices = seats.map(()=>null)
   room.picks = seats.map(()=>null)
   room.marks = seats.map(()=>[])
@@ -133,7 +134,7 @@ function finishAgreedDraw(room, seat, now) {
 }
 
 function drawConsent(room, self) {
-  if (!canRequestDraw(room.game)) return null
+  if (room.weekend || !canRequestDraw(room.game)) return null
   const vote = room.drawVote
   const state = {privateDraw:privateDrawFor(room,self), round:room.game.round,revision:vote?.revision || 0}
   if (!vote) return state
@@ -305,6 +306,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`)
   const offers = wallOffers({db,one,run,fail})
   const responses = responseHistory(db)
+  const weekend=weekendContest({db,one,all,run,fail})
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
   function memberWithSpeaker(me) {
     const preference = one('SELECT speaker FROM mahjong_speaker_preferences WHERE person=?',me.id)
@@ -317,13 +319,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       ON CONFLICT(person) DO UPDATE SET speaker=excluded.speaker,chosen_at=excluded.chosen_at
       WHERE excluded.chosen_at > mahjong_speaker_preferences.chosen_at`,to,from)
   }
-  function expire(before) {
+  function expire(before,now) {
+    weekend.expire(now)
     offers.expire(before-86400000)
     run(`DELETE FROM mahjong_frames AS f WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)
       AND NOT EXISTS (SELECT 1 FROM mahjong_frames end WHERE end.person=f.person AND end.room=f.room
         AND end.round=f.round AND end.finished IS NOT NULL)`,before)
     run('DELETE FROM mahjong_members WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)',before)
-    run('DELETE FROM mahjong_rooms WHERE updated<=?',before)
+    run('DELETE FROM mahjong_rooms WHERE number IS NOT NULL AND updated<=?',before)
   }
   function seatSpeaker(p, i) {
     return p?.speaker || (i%2 ? 'dylan' : 'serena')
@@ -364,10 +367,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   function nextDue(r) { return automaticMove(r) ? r.due : null }
   function tick(row,now) {
     const r=JSON.parse(row.data), g=r.game
+    if (r.weekend && now>=r.weekend.endsAt) {
+      weekend.expire(now)
+      return
+    }
     if (!g || now<r.due) return
     const move=automaticMove(r)
     if (!move) return
-    const before={pending:g.pending,round:g.round,turn:g.turn,discards:g.discards}
+    const before={phase:g.phase,pending:g.pending,round:g.round,turn:g.turn,discards:g.discards}
     if (g.pending) g.pending.sinceVersion ??= row.version
     move.apply(now)
     saveChange(row,r,now,before,move.respondingSeat,'mjstate',null,{})
@@ -376,8 +383,12 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const g=r.game
     row.version++
     if (g?.pending) g.pending.sinceVersion ??= row.version
-    responses.record(row,r,now,before,respondingSeat,action)
-    watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
+    if (r.weekend) {
+      if (g.phase==='ended' && before.phase!=='ended') weekend.settle(row.id,r,now)
+    } else {
+      responses.record(row,r,now,before,respondingSeat,action)
+      watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
+    }
     if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
       record(r,row.id,row.version,now)
     run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',JSON.stringify(r),now,row.version,row.id)
@@ -387,6 +398,18 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   }
   function handle(action, me, body, now) {
     responses.expire(now)
+    if (action==='mjweekend' || action==='mjweekendstart') {
+      if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加周末赛',403)
+      if (action==='mjweekend') return weekend.standings(me,now)
+      const id=weekend.enter(me,body,now,(id,event,roundLimit)=>{
+        const room={host:0,weekend:event,roundLimit,minDealerMa:match.defaultMinDealerMa,
+          people:[{...memberWithSpeaker(me),ready:true},null,null,null],game:null}
+        startRound(room,offers,id,null,now,weekend.deal(id,event.offset))
+        // Private, unnumbered rooms can be resumed independently of the ordinary lobby.
+        run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
+      })
+      return handle('mjstate',me,{id},now)
+    }
     if (action.startsWith('mjwatch')) return watch.handle(action,me,body,now)
     if (action==='mjmatches') {
       const byRound = body.byRound === true
@@ -477,11 +500,17 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!id) fail('没有找到这个麻将房间',404)
       if (mine && mine!==id) fail('请先退出当前麻将房间',409)
     } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {
-      fail('你已不在这个麻将房间',403)
+      if (typeof id!=='string' || !one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id))
+        fail('你已不在这个麻将房间',403)
     }
     const row = one('SELECT * FROM mahjong_rooms WHERE id=?',id)
     if (!row) fail('房间已结束',404)
     const r = JSON.parse(row.data)
+    if (r.weekend) {
+      if (action==='mjleave') return {room:null}
+      if (!['mjstate','mjexchange','mjturn','mjrespond','mjkokushiroll','mjnext','mjvoice','mjemote'].includes(action))
+        fail('周末赛不支持此操作',403)
+    }
     // Pre-limit rooms already beyond the default can finish their current hand.
     r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
     r.minDealerMa ??= match.legacyMinDealerMa
@@ -524,7 +553,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         now,id,g.round,self,kind,me.id,r.people.filter(Boolean).length)
       return {sent:true,cooldownMs:emoteCooldownMs}
     }
-    const before = {pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
+    const before = {phase:g?.phase,pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
     let respondingSeat
     if (action==='mjprivatedraw') {
       if (!canRequestDraw(g) || body.round!==g.round) fail('这一局已结束或已有玩家确认胡牌',409)
@@ -645,10 +674,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (matchFinished(r)) fail('本场已结束',409)
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
-      offers.contribute(nextScope,me.id,body.wallShare,now)
+      if (!r.weekend) offers.contribute(nextScope,me.id,body.wallShare,now)
       if (person.nextReadyRound!==g.round) {
         person.nextReadyRound = g.round
-        if (nextReadyCount(r)===4) startRound(r,offers,id,nextScope,now)
+        if (nextReadyCount(r)===4) {
+          const deal=r.weekend && weekend.deal(id,r.weekend.offset+g.round)
+          startRound(r,offers,id,nextScope,now,deal)
+        }
         changed = true
       }
     } else if (action==='mjexchange') {
@@ -712,17 +744,17 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         run('UPDATE mahjong_rooms SET updated=? WHERE id=?', lastSeenMinute, id)
     }
     if (action==='mjleave') return {room:null}
-    const watchInfo=body.watchInfo ? watch.info(id,r,self,now) : undefined
+    const watchInfo=body.watchInfo && !r.weekend ? watch.info(id,r,self,now) : undefined
     const emotes = action==='mjstate' && Number.isSafeInteger(body.emoteAfter)
       ? (r.emotes || []).filter(e=>e.id>body.emoteAfter && now-e.at<4000 && r.game?.phase!=='ended')
         .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,emoteCooldownMs:cooldown,room:{weekend:r.weekend,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
-      ...(matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,
+      ...(!r.weekend && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,
         count:r.people.filter(p=>p?.rematchReady).length,total:r.people.filter(Boolean).length}} : {}),
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

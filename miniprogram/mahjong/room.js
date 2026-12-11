@@ -8,7 +8,7 @@ async function call(action,data={},prefetch) {
   }
   const request=(a,b)=>home.call(a,b)
   let offer
-  if (prepares.includes(action)) {
+  if (prepares.includes(action) && !(action==='mjnext' && prefetch?.weekend)) {
     offer=await receipts.contribution(request,action,data,prefetch)
     if (offer) data={...data,wallShare:{ticket:offer.ticket,share:offer.share}}
   }

@@ -18,6 +18,9 @@
           <view class="display-tile tile-eight"><template is="tile-face" data="{{tile:'8s'}}"/></view>
           <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
+        <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
+          <text>周末挑战赛</text><text>排行榜 ›</text>
+        </navigator>
       </view>
       <view class="pg-surface pg-card">
         <block wx:if="{{room}}">

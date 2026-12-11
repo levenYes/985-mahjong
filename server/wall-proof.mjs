@@ -41,16 +41,22 @@ export function wallOffers({db,one,run,fail}) {
       offer.byPlayer[person]=input.share
       run('UPDATE mahjong_wall_offers SET data=? WHERE scope=?',JSON.stringify(offer),scope)
     },
-    start(room,id,scope,now) {
-      const {ticket,secret,byPlayer}=get(scope,now)
+    start(room,id,scope,now,deal) {
+      const {ticket,secret,byPlayer={}}=deal || get(scope,now)
       const shares=room.people.map(p=>p && byPlayer[p.id] || null)
       const key=protocol.derive(ticket,secret,shares)
-      const g=engine.newRound(room.game,room.minDealerMa,{key})
+      // Contest hands have independent dealer rolls and ma. Only the match score carries over.
+      const g=engine.newRound(deal ? null : room.game,room.minDealerMa,{key})
+      if (deal && room.game) {
+        g.round=room.game.round+1
+        g.openingScores=room.game.players.map(p=>p.score)
+        g.players.forEach((p,i)=>{p.score=g.openingScores[i]})
+      }
       const header={format:protocol.format,id,round:g.round,ticket,commit:protocol.commitment(ticket,secret),shares,
         dealer:g.dealer,minimum:g.minDealerMa,ma:g.dealerMaCount,scores:g.openingScores,
         wallHash:treeFor(key).nodes[1]}
       g.wallAudit={header,secret,moves:[]}
-      run('DELETE FROM mahjong_wall_offers WHERE scope=?',scope)
+      if (!deal) run('DELETE FROM mahjong_wall_offers WHERE scope=?',scope)
       return g
     },
     expire(before) {run('DELETE FROM mahjong_wall_offers WHERE created<?',before)},

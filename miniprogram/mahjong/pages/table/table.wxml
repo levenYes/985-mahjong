@@ -70,8 +70,8 @@
   <view class="frame" wx:else>
     <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
-      <view wx:if="{{medal}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
-        style="--offset:-{{medal.age}}ms;--landing-x:{{medalTarget.x || 0}}px;--landing-y:{{medalTarget.y || 0}}px;">
+      <view wx:if="{{medalTarget}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
+        style="--offset:-{{medalTarget.age}}ms;--landing-x:{{medalTarget.x}}px;--landing-y:{{medalTarget.y}}px;">
         <view class="champion-shade"></view>
         <view class="champion-card">
           <text class="champion-heading">周末挑战赛</text>

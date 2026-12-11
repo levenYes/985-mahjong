@@ -77,36 +77,93 @@
           <view class="menu-drawer" catchtap="noop" catchtouchmove="noop">
             <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':'房间 '+number}}</text>
             <scroll-view wx:if="{{sheet==='settings'}}" class="drawer-settings" scroll-y>
-              <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}"><text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text></button>
-              <button wx:if="{{practice && hasMutedTips}}" class="drawer-row" bindtap="resetTips">恢复已掌握的提示</button>
-              <button class="drawer-row" bindtap="toggleSound"><text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text></button>
+              <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
+                <text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
+              </button>
+              <button wx:if="{{practice && hasMutedTips}}" class="drawer-row" bindtap="resetTips">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/reset.png"/>
+                <text>恢复已掌握的提示</text>
+              </button>
+              <button class="drawer-row" bindtap="toggleSound">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/volume.png"/>
+                <text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text>
+              </button>
               <view class="drawer-volume">
-                <view class="volume-label"><text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text></view>
+                <view class="volume-label">
+                  <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/music.png"/>
+                  <text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text>
+                </view>
                 <slider value="{{musicVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
                   aria-label="背景音乐音量" data-channel="musicVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
                 <text class="music-credit">Shenyang · Kevin MacLeod · CC BY 3.0</text>
               </view>
               <view class="drawer-volume">
-                <view class="volume-label"><text>音效</text><text class="drawer-value">{{effectsVolume}}%</text></view>
+                <view class="volume-label">
+                  <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/effects.png"/>
+                  <text>音效</text><text class="drawer-value">{{effectsVolume}}%</text>
+                </view>
                 <slider value="{{effectsVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
                   aria-label="音效音量" data-channel="effectsVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
               </view>
-              <navigator wx:if="{{!replayMode && !watchMode}}" class="drawer-row" url="/pages/profile/profile"><text>个人信息</text><text class="drawer-value">›</text></navigator>
-              <button class="drawer-row" bindtap="toggleVibration"><text>轮到我时振动</text><text class="drawer-value">{{vibration?'开启':'关闭'}}</text></button>
-              <button class="drawer-row" bindtap="chooseSpeaker"><text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text></button>
+              <navigator wx:if="{{!replayMode && !watchMode}}" class="drawer-row" url="/pages/profile/profile">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/profile.png"/>
+                <text>个人信息</text><text class="drawer-value">›</text>
+              </navigator>
+              <button class="drawer-row" bindtap="toggleVibration">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/vibrate.png"/>
+                <text>轮到我时振动</text><text class="drawer-value">{{vibration?'开启':'关闭'}}</text>
+              </button>
+              <button class="drawer-row" bindtap="chooseSpeaker">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/speaker.png"/>
+                <text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text>
+              </button>
             </scroll-view>
             <scroll-view wx:else class="drawer-settings" scroll-y>
-              <button wx:if="{{practice}}" class="drawer-row" bindtap="toggleCoach">教学助手<text class="drawer-value">{{coachEnabled?'开启':'关闭'}}</text></button>
-              <button wx:if="{{hasIssue}}" class="drawer-row" bindtap="showWhy">为什么不能胡</button>
-              <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet"><text class="drawer-icon">◎</text>观战管理</button>
-              <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings"><text class="drawer-icon">⚙</text>设置</button>
-              <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw"><text class="drawer-icon">◇</text>申请流局</button>
-              <button wx:if="{{phase && !watchMode}}" class="drawer-row" bindtap="showWallProof"><text class="drawer-icon">◇</text>本局验牌</button>
-              <button class="drawer-row" bindtap="showSheet" data-sheet="rules"><text class="drawer-icon">≡</text>规则</button>
-              <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" bindtap="dissolveRoom">强制解散房间</button>
-              <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch"><text class="drawer-icon">‹</text>退出观战</button>
-              <button wx:elif="{{waiting}}" class="drawer-row" bindtap="leaveWaitingRoom"><text class="drawer-icon">‹</text>退出房间</button>
-              <button wx:else class="drawer-row" bindtap="returnToScore"><text class="drawer-icon">‹</text>{{replayMode?'退出回放':'返回大厅'}}</button>
+              <button wx:if="{{practice}}" class="drawer-row" bindtap="toggleCoach">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/coach.png"/>
+                <text>教学助手</text><text class="drawer-value">{{coachEnabled?'开启':'关闭'}}</text>
+              </button>
+              <button wx:if="{{hasIssue}}" class="drawer-row" bindtap="showWhy">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/why.png"/>
+                <text>为什么不能胡</text>
+              </button>
+              <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/watch.png"/>
+                <text>观战管理</text>
+              </button>
+              <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/settings.png"/>
+                <text>设置</text>
+              </button>
+              <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/draw.png"/>
+                <text>申请流局</text>
+              </button>
+              <button wx:if="{{phase && !watchMode}}" class="drawer-row" bindtap="showWallProof">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/verify.png"/>
+                <text>本局验牌</text>
+              </button>
+              <button class="drawer-row" bindtap="showSheet" data-sheet="rules">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/rules.png"/>
+                <text>规则</text>
+              </button>
+              <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" bindtap="dissolveRoom">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/dissolve.png"/>
+                <text>强制解散房间</text>
+              </button>
+              <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
+                <text>退出观战</text>
+              </button>
+              <button wx:elif="{{waiting}}" class="drawer-row" bindtap="leaveWaitingRoom">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
+                <text>退出房间</text>
+              </button>
+              <button wx:else class="drawer-row" bindtap="returnToScore">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/{{replayMode?'exit':'home'}}.png"/>
+                <text>{{replayMode?'退出回放':'返回大厅'}}</text>
+              </button>
             </scroll-view>
           </view>
         </block>

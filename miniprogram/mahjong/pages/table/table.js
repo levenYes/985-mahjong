@@ -1,3 +1,4 @@
+const kokushiStage=require('./kokushi-stage')
 const rankCeremony=require('./peak-ceremony')
 const champion=require('./champion')
 const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
@@ -158,7 +159,7 @@ function replayLandmarks(frames) {
 const kokushiFan = TERMINAL_HONOR_INDICES.map((index,position)=>{
   const offset=position-6
   const direction=position%2===0 ? -1 : 1
-  return {tile:tileFromIndex(index),style:`--flight:${direction*(40+Math.abs(offset)*3)}vw;--spin:${direction*72}deg;--tilt:${offset*1.8}deg;--drop:${offset*offset*.47}%;--delay:${410+position*33}ms`}
+  return {tile:tileFromIndex(index),style:`--flight:${direction*(40+Math.abs(offset)*3)}vw;--spin:${direction*72}deg;--tilt:${offset*1.8}deg;--drop:${offset*offset*.47}%;--delay:${580+position*42}ms`}
 })
 
 function kokushiRollView(g) {
@@ -418,6 +419,7 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    kokushiStage.stop(this)
     rankCeremony.dismiss(this)
     champion.stop(this)
     this.clearSwipe()
@@ -1659,6 +1661,7 @@ Page({
       if (unchanged) return
     }
     this.setData(output, () => {
+      if (this.g===g && (g.kokushiRoll || this.kokushiRun)) kokushiStage.sync(this)
       if (phase==='ended') rankCeremony.present(this)
       if (newEvent && !this.confirmPendingDiscard(g)) this.animateDiscard(g)
       if (perform && this.active && this.data.sheet==='winReveal' && this.g.round===g.round) this.playWin(summary)
@@ -1868,7 +1871,7 @@ Page({
     if (!['musicVolume','effectsVolume'].includes(channel) || !Number.isInteger(value) || value<0 || value>100) return
     this.setData({[channel]:value})
     if (channel==='musicVolume') this.syncMusic()
-    else for (const audio of [this.audio,this.rankAudio,this.winShow?.audio,this.winShow?.impact,this.countAudio,this.diceAudio,...(this.socialAudio?.keys() || [])]) {
+    else for (const audio of [this.audio,this.rankAudio,this.kokushiAudio,this.winShow?.audio,this.winShow?.impact,this.countAudio,this.diceAudio,...(this.socialAudio?.keys() || [])]) {
       if (audio) audio.volume=value/100
     }
     if (e.type==='change') {
@@ -1884,7 +1887,7 @@ Page({
     } catch (_) {}
     this.syncMusic()
     if (sound) this.play('draw')
-    else { rankCeremony.stopSound(this); this.winShow?.releaseImpact(); this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
+    else { kokushiStage.stopSound(this); rankCeremony.stopSound(this); this.winShow?.releaseImpact(); this.stopDice(); this.stopCountVoice(); this.stopVoice(); this.stopSocialAudio() }
   },
   sameWinOffer(g) {
     const prompt = this.winPrompt

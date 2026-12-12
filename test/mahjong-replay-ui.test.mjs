@@ -1658,6 +1658,8 @@ test('国士出场展示十三种幺九字牌，只有胡家可摇，掷出后�
   const find=(attr,value)=>ui.find(ui.draw(),attr,value)
   assert.equal(new Set(p.data.kokushiRoll.fan.map(card=>card.tile)).size,13)
   assert.ok(find('class','kokushi-calligraphy'))
+  assert.ok(find('src','/mahjong/assets/table/kokushi-gold.png'))
+  assert.ok(find('id','kokushi-light'))
   assert.ok(find('src','/mahjong/assets/table/kokushi-dragon.jpg'))
   assert.ok(!find('class','kokushi-film'))
   assert.ok(find('bindtap','rollKokushi'))
@@ -1668,6 +1670,14 @@ test('国士出场展示十三种幺九字牌，只有胡家可摇，掷出后�
   assert.ok(!find('class','kokushi-calligraphy'))
   assert.ok(find('class','kokushi-equation'))
   assert.equal(p.data.kokushiRoll.fan,19)
+  assert.ok(find('class','kokushi-award'))
+  assert.ok(find('src','/mahjong/assets/table/kokushi-dragon.jpg'))
+  for(const [dice,choice,fan] of [[[6,1],'取红骰',19],[[1,1],'同点，取一次',14],[[2,4],'取白骰',17]]) {
+    p.accept({...room,game:{...g,actor:null,kokushiRoll:{seat:0,dice}}})
+    assert.equal(p.data.kokushiRoll.choice,choice)
+    assert.equal(p.data.kokushiRoll.fan,fan)
+    assert.ok(!find('bindtap','rollKokushi'))
+  }
 })
 
 test('点选与上滑只标出可能供第三种明刻的字牌，滑回恢复原选择', {skip:!existsSync(compiler)}, async t=>{

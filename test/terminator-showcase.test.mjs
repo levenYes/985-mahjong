@@ -20,3 +20,15 @@ test('同牌演示是离线单文件，初始隐藏结算，不引入网络资�
   assert.match(html,/data:image\/png;base64,/)
   assert.doesNotMatch(html,/<(?:script|link|img) [^>]*(?:src|href)="https?:/)
 })
+
+test('第二版六手演示三条策略同局核对，可分开查看净分与庄码',async()=>{
+  const {reviewCases}=await import('../tools/terminator/showcase.mjs')
+  const demos=reviewCases()
+  assert.deepEqual(demos.map(r=>[r.index,...r.lines.map(l=>l.net),r.v2]),
+    [[38,304,456,1],[71,176,0,0],[319,-96,0,1],[259,-108,-162,1],[463,108,0,1],[387,0,-864,1]])
+  assert.deepEqual(demos[3].lines.map(l=>l.withoutMa),[-18,-18])
+  assert.equal(demos[5].lines[1].win,'7索加杠被抢')
+  assert.deepEqual(demos[5].melds,['1s','5s','7s'])
+  assert.ok(demos.every(r=>r.rivers.length===4 && r.hand.length+r.melds.length*3===14))
+  assert.doesNotMatch(JSON.stringify(demos),/"(players|wall|wallKey|results|concealed|receivedBySeat|final)"/)
+})

@@ -12,6 +12,8 @@ test('nearest-rank percentiles include the tail and never mutate the sample',()=
 
 test('local benchmark checks real offers, version delivery and concurrent snapshots',async()=>{
   const report=await benchmark({samples:2,warmup:1})
+  assert.equal(report.runtime.mode,'shared')
+  assert.equal(report.runtime.separateProcess,false)
   for (const name of ['discard','pon','openKan','win','poll','update','reconnect','discardWithWaiters','waiter','discardWithReconnect','parallelReconnect']) {
     const stage=report.http[name]
     const n=['waiter','parallelReconnect'].includes(name)?6:2

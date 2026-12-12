@@ -5,12 +5,12 @@ import {Agent, request} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {roomServer} from '../../server/rooms.mjs'
+import {loopback,now} from './loopback.mjs'
 import game from '../../miniprogram/mahjong/engine/table.js'
 
 // Use a private agent with a literal IPv4 loopback address. No proxy, redirects,
 // external WeChat exchange, existing sessions or configurable database.
-export async function localRun(run) {
+export async function localRun(run,mode='shared') {
   const dir=await mkdtemp(join(tmpdir(),'985-table-perf-'))
   const file=join(dir,'bench.sqlite')
   const agent=new Agent({keepAlive:true,maxSockets:4})
@@ -18,61 +18,59 @@ export async function localRun(run) {
   const stamp=Math.floor(Date.now()/60000)*60000+59000
   let server, db
   try {
-    server=roomServer(file,()=>stamp,async code=>'synthetic-'+code)
     const pending=new Map()
     let sequence=0
-    server.prependListener('request',(req,res)=>{
-      const trace=pending.get(req.headers['x-benchmark'])
-      if (!trace) return
-      trace.entered=performance.now()
-      const end=res.end
-      res.end=function(...args) {
-        trace.endCalled=performance.now()
-        return end.apply(this,args)
-      }
-      res.once('finish',()=>{trace.finished=performance.now()})
-      // The synchronous transaction and decision to park run before the next
-      // event-loop turn. Reject a quick reply masquerading as a subscription.
-      if (trace.ready) req.once('end',()=>setImmediate(()=>trace.ready(!res.writableEnded)))
+    server=await loopback(file,stamp,mode,message=>{
+      const trace=pending.get(message.key)
+      if(message.parked!==undefined) trace?.ready?.(message.parked)
+      else trace?.resolve(message)
     })
-    server.listen(0,'127.0.0.1')
-    await once(server,'listening')
     db=new DatabaseSync(file)
-    const port=server.address().port
+    const port=server.port
     async function post(token,action,body,ready) {
       const raw=JSON.stringify(body)
       const key=String(++sequence)
-      const trace={ready}
+      const trace=Promise.withResolvers()
+      trace.ready=ready
       pending.set(key,trace)
       try {
-        const start=performance.now()
+        let socket
+        const start=now()
         const req=request({agent,host:'127.0.0.1',port,path:'/api/'+action,method:'POST',
-          headers:{'content-type':'application/json','x-demo-session':token,'x-benchmark':key},
+          headers:{'content-type':'application/json','x-demo-session':token,'x-benchmark':key,...(ready?{'x-park':'1'}:{})},
           signal:AbortSignal.timeout(5000)})
+        req.once('socket',()=>{ socket=now() })
         const response=once(req,'response')
         req.end(raw)
         const [res]=await response
-        const chunks=[]
+        const headers=now(),chunks=[]
         for await(const chunk of res) chunks.push(chunk)
-        const end=performance.now()
+        const end=now()
         assert.equal(res.statusCode,200,action+' HTTP '+res.statusCode)
         const payload=Buffer.concat(chunks)
         const parse=performance.now()
         const data=JSON.parse(payload.toString('utf8'))
         const parseMs=performance.now()-parse
-        return {start,end,entered:trace.entered,finished:trace.finished,data,
-          metrics:{httpMs:end-start,serverMs:trace.finished-trace.entered,
-            toEndMs:trace.endCalled-trace.entered,parseMs,
+        // The IPC report is joined after the HTTP timer and decoding stop.
+        const timeout=setTimeout(()=>trace.reject(Error('missing local timing')),5000)
+        const timing=await trace.promise.finally(()=>clearTimeout(timeout))
+        const {entered,bodyRead,endCalled,finished,handlerCpuMs}=timing
+        const parts={socketMs:socket-start,outboundMs:entered-socket,bodyMs:bodyRead-entered,
+          handlerMs:endCalled-bodyRead,inboundMs:headers-endCalled,drainMs:end-headers}
+        assert.ok(Object.values(parts).every(x=>x>=0),'incompatible monotonic clocks or event order')
+        return {start,end,entered,finished,data,
+          metrics:{httpMs:end-start,serverMs:finished-entered,toEndMs:endCalled-entered,
+            ...parts,...(handlerCpuMs==null?{}:{handlerCpuMs}),parseMs,
             requestBytes:Buffer.byteLength(raw),responseBytes:payload.length}}
       } finally {
         pending.delete(key)
       }
     }
-    return await run({post,db,stamp})
+    return await run({post,db,stamp,separateProcess:server.separateProcess})
   } finally {
     agent.destroy()
     db?.close()
-    if(server?.listening) await new Promise(resolve=>server.close(resolve))
+    await server?.close()
     await rm(dir,{recursive:true,force:true})
   }
 }
@@ -108,6 +106,7 @@ export async function fixture({db,post,stamp},scenario) {
     const {eventNumber,game:g}=JSON.parse(data)
     const move={id,version,round:g.round,voiceAfter:eventNumber}
     return {id,version,seat:game.actor(g),
+      privateDraw:seat=>call(seat,'mjprivatedraw',{id,round:g.round,revision:0,enabled:true}),
       turn:index=>call(g.turn,'mjturn',{...move,kind:'discard',index}),
       respond:kind=>call(game.actor(g),'mjrespond',{...move,kind}),
       state:(seat,seen,ready)=>call(seat,'mjstate',{...move,version:seen,drawConsent:true,

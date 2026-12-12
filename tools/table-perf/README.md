@@ -32,3 +32,33 @@ node tools/table-perf/prepare.mjs
 | delivery.serverFanoutMs / threeResponseBytes | 服务端收到出牌请求至最后一家响应 finish / 三家更新正文合计 |
 
 同进程回环含 Node 调度，服务端区间与 HTTP 耗时重叠。重复局面会命中缓存。未覆盖公网、微信运行时、验牌、setData、动画与屏幕呈现，不能据此推算真机耗时。700 ms 是部分刷新路径的调度参数，未计入实测。
+
+## 分进程交错对照
+
+`shared` 为默认值，客户端与服务端共用 Node 事件循环。`split` 将同一个房间服务放入独立子进程，检查进程身份，父进程保留 HTTP 客户端和计时外的局面恢复。两者使用同一主机单调时钟并检查每条样本的事件顺序。只允许这两种模式。
+
+```sh
+out=$(mktemp -d)
+for run in shared-1 split-1 split-2 shared-2; do
+  node tools/table-perf/run.mjs 1000 50 "${run%-*}" > "$out/$run.json" || break
+done
+```
+
+每条请求的 httpMs 分成以下六个连续区间。查看 `slowestPercent` 可得到按 HTTP 总时长排序后，最慢 1% 的同一组请求各段均值，样本数向上取整。它与每段各自的 p99 口径不同。
+
+| 字段 | 起止事件 |
+| --- | --- |
+| socketMs | 客户端发起至分配 socket，含连接池等待与本地调度 |
+| outboundMs | 分配 socket 至服务端 request，含发送、回环传输与服务端排队 |
+| bodyMs | request 至服务端读完请求体 |
+| handlerMs | 读完请求体至调用 res.end，含事务、生成视图与序列化。长轮询还包含挂起时间 |
+| inboundMs | 调用 res.end 至客户端取得响应头，含服务端写出、回环传输及客户端调度 |
+| drainMs | 客户端取得响应头至读完响应体 |
+
+支持 process.threadCpuUsage 的 Node 另报 handlerCpuMs，记录处理区间内服务端主线程的 CPU 时间。它与 handlerMs 重叠，长轮询会计入等待期间处理的其他请求。CPU 与墙钟之差也可能来自 I/O 等等待。进程间计时消息在 finish 时发出，客户端在停止正文计时后合并。消息处理仍可能影响同批其他请求。回环时间包含排队，不能还原纯网络时延。比较两种模式请使用同一版工具和相同参数，保留 runtime 的主机负载读数。
+
+## 页面渲染与出牌动画复演
+
+`node tools/table-perf/render.mjs` 取第 49 张出牌前后及同版本个人流局偏好更新的实际合成快照，在 Node VM 中调用页面的 accept、render 和待确认出牌方法。包括中局首次进入、重复快照和过期快照。每阶段统计 setData 调用次数、补丁 JSON 字节、整次提交全部字段与当前值相同的次数和字节、含手牌与四家视图的补丁大小。相同字段按 JSON 比较，不衡量真实微信桥传输。
+
+复演用虚拟时钟注入 60 和 270 ms 两种回包时刻，记录预览、确认、设置目标位置和清除。模拟同步 setData 回调与固定牌河位置，禁用音频，用占位验牌状态，未执行微信布局、CSS 动画或真实屏幕绘制。时间线仅用于核对调度逻辑。相同牌局版本仍可带来新的个人偏好，不能据此跳过整次 accept。

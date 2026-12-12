@@ -74,3 +74,27 @@ test('旧牌例从头分座独立开局，与共享前缀的三策略对照逐�
   assert.throws(()=>trialReport([...rows,rows[0]]))
   assert.throws(()=>trialReport([rows[0],{...rows[1],split:'dev'}]))
 })
+
+test('首次偏离经典的动作相同，较晚才改变防守仍计为分歧',async()=>{
+  const {trialDeal,trialReport}=await import('../tools/terminator/guard-trial.mjs')
+  const row=trialDeal(47)
+  const path=row.seats[3]
+  assert.equal(path.second,33)
+  assert.equal(path.third,33)
+  assert.deepEqual(path.guard,{step:58,kept:'5m',rejected:'2p',draws:14})
+  const change=trialReport([row]).changes.find(c=>c.seat===3)
+  assert.equal(change.delta,14)
+  assert.equal(change.withoutMa,0)
+})
+
+test('不足一圈或已进听的候选沿用原防守，两边都没有进张时不强攻',async()=>{
+  const {protectDraws}=await import('../tools/terminator/protect.mjs')
+  const g=position(7412,59)
+  const old=decide(g,'terminator-v2')
+  assert.equal(protectDraws({...g,wall:{length:3}},0,old),old)
+  const ready={...old,review:{...old.review,next:{generic:0}}}
+  assert.equal(protectDraws(g,0,ready),ready)
+  // Repeat the zero-draw candidate on both sides to isolate the condition.
+  const empty={...old,classic:old.selected}
+  assert.equal(protectDraws(g,0,empty),empty)
+})

@@ -1,6 +1,6 @@
 # 985 麻将同牌实验
 
-这是仓库根目录下用 Node.js 运行的离线入口。省略策略时使用经典档 `classic`。研究档「麻将终结者」可显式选择第一版 `terminator` 或第二版 `terminator-v2`。没有更改小程序、服务端或任何已有对局。
+这是仓库根目录下用 Node.js 运行的离线入口。省略策略时使用经典档 `classic`。研究档「麻将终结者」可显式选择第一版 `terminator`、第二版 `terminator-v2` 或第三版 `terminator-v3`。没有更改小程序、服务端或任何已有对局。
 
 ```sh
 # 六手离线同牌演示，打开命令输出的 HTML 路径
@@ -13,6 +13,10 @@ node tools/terminator/run.mjs play terminator dev 38 3
 # 第二版，含防守换打与可改听牌例
 node tools/terminator/run.mjs play terminator-v2 dev 319 2
 node tools/terminator/run.mjs play terminator-v2 dev 71 1
+
+# 第三版首次拦截可查 protection。第 47 副先和经典分歧，随后才与第二版分歧
+node tools/terminator/run.mjs play terminator-v3 trial 47 3
+node tools/terminator/guard-trial.mjs 0 64
 
 # 两版和经典的同牌对照。完整确认集可分批并行，单进程运行耗时较长
 node tools/terminator/study.mjs dev 64
@@ -32,7 +36,7 @@ node --test --test-concurrency=1 test/terminator*.test.mjs
 
 ## 分档与信息范围
 
-`strategy.mjs` 的 `chooseAction(g, seat, options, responding, id)` 兼容原四参数。传入本次行动座位和引擎给该座位的合法选项。旧存档无需新增字段。未知 ID 会报错。两档都调用原 `bot.chooseAction`，只提供本人手牌、本人当前摸牌、公开牌河与副露、立直和公开过牌记录、指示牌、弃牌计数、牌墙长度，以及本座可响应牌和动作。换三张统一由原 `suggestExchange` 只用各自手牌完成。
+`strategy.mjs` 的 `chooseAction(g, seat, options, responding, id)` 兼容原四参数。传入本次行动座位和引擎给该座位的合法选项。旧存档无需新增字段。未知 ID 会报错。各档都调用原 `bot.chooseAction`，只提供本人手牌、本人当前摸牌、公开牌河与副露、立直和公开过牌记录、指示牌、弃牌计数、牌墙长度，以及本座可响应牌和动作。换三张统一由原 `suggestExchange` 只用各自手牌完成。
 
 第一版仅在经典档准备普通弃牌、打同一张能合法立直、无人已立直、余墙至少 24 张且合法听口还有未见张时改为立直。未见张包含对手暗手里的牌。该规则检验提前锁定立直收益与保留改听、防守选择之间的取舍。它不会主动改换弃牌、开副或放弃胡牌。
 
@@ -44,6 +48,12 @@ node --test --test-concurrency=1 test/terminator*.test.mjs
 - 有人立直或牌墙余八张以内，经典弃牌后还没听牌时，比较其他弃牌。要求普通向听和成牌资格路线距离都不增加，包牌成本估计不增加，原始和含码风险均降低。带码风险降幅至少 0.21，余墙 16 张以内放宽至 0.11，四张以内放宽至 0.045。保住向听不保证保住相同进张、番数或胡牌率。
 
 风险值是相对排序量。用已有放铳模型估计各家风险，再按每家普通吃胡一分的预计实付倍数折算。未见牌估计中码分布，若当下余墙不够则按整副估计。未来摸牌、立直额外翻牌、抢杠与包牌可能改变实际收付。阈值是实验假设。
+
+### 第三版如何选择
+
+当第二版考虑把经典弃牌换成一张风险较低的牌，且两条路线都为一向听、余墙至少四张时，检查所有未见摸牌。如果换打后没有一步有效进张而经典仍有，改回经典。其余选择沿用第二版。`trial` 的种子域为 `985-terminator-v3`。对照命令末两项为起始编号和牌副数。`vsSecond` 与 `vsClassic` 各自的 `classic` 列表示该组的对照值，按 `reference` 区分。
+
+[第三轮设计](005-V3-PLAN.md) · [第三轮结果](006-V3-RESULTS.md) · [重洗与抢杠付款边界](BOUNDARY.md)
 
 ## 怎么读配对结果
 

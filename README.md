@@ -39,6 +39,8 @@
 
 ## 线上版本记录
 
+巅峰单排按每局牌桌净分提供保护，先按同牌参考分和当前巅峰分计算，再对净赢的玩家保底加 1 分，持平的玩家不扣分。净输时沿用原公式，表现超过预期仍可涨分。
+
 巅峰单排按赛季累计局数计分。前 10 局把表现与预期的差乘 24，四舍五入，最多涨跌 24 分。第 11 局起，倍数和单局涨跌上限均改为 10。已结算的积分不追溯。巅峰榜和结算显示距离下一段位还差多少分，场中达到晋升线仍等第 4 局结束再判定。
 
 版本 `2026.12.13.5` 更新国士无双演出。金龙保持静止，雷光引出金字和十三张幺九字牌。胡家可以随时摇骰。骰子落定后高点亮起，按 13 番加较大点数显示结果，同点只加一次。出场和定番音效跟随牌桌音效设置。题字用 [马善政楷书 Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 绘制，随包只提供题字图。
@@ -353,7 +355,7 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `d031ccdd11e025e1d4e17e75fd4d124ed2b0c9696684433c9a1a076ac7aaf8fa`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `6c68157e9d829565465f7e58a0fd85506482becaafa3d82654d9a4aa85845752`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
 
 使用 esbuild 0.25.12 按 Node ESM 打包 server/mahjong.mjs，并逐字嵌入客户端换牌时钟。核对此次线上版本的行为，请以线上打包文件为准。
 

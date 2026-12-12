@@ -70,7 +70,7 @@ test('本机真实参考工作线程与四局同策略实战逐局相符，断�
   const db=new DatabaseSync(path,{readOnly:true})
   t.after(()=>db.close())
   const read=db.prepare('SELECT data FROM mahjong_rooms WHERE id=?')
-  let running=0
+  let running=0,wins=0
   for (let round=1;round<=4;round++) {
     const initial=room.game
     const h0=initial.wallProof.header
@@ -116,13 +116,14 @@ test('本机真实参考工作线程与四局同策略实战逐局相符，断�
     const result=room.peak.result
     assert.equal(result.reference,reference.players[0].score)
     assert.equal(result.score,result.reference)
-    assert.equal(result.delta,0)
-    assert.equal(result.rating,1000)
+    if (result.score>0) wins++
+    assert.equal(result.delta,result.score>0 ? 1 : 0)
+    assert.equal(result.rating,1000+wins)
     running+=result.score
     assert.equal(room.game.players[0].score,running)
     assert.equal((await call('mjpeak')).mine.played,round)
     await assert.rejects(enter(round-1),e=>e.status===409)
     if (round<4) room=(await call('mjnext',{id,round})).room
   }
-  assert.equal(room.peak.summary.delta,0)
+  assert.equal(room.peak.summary.delta,wins)
 })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import fair from '../../miniprogram/mahjong/fair/protocol.js'
-import {peakDelta,peakRank} from '../../server/mahjong-peak.mjs'
+import {peakBaseDelta,peakRank,protectPeakDelta} from '../../server/mahjong-peak.mjs'
 import {change,gap,pair,reshuffle} from './model.mjs'
 
 const mean = xs => xs.reduce((s,x)=>s+x,0)/xs.length
@@ -17,17 +17,17 @@ function spread(xs) {
 // update factor and cap before rounding. No ma correction in this comparison.
 export function slowerDelta(diff,rating,played) {
   assert.ok(Number.isSafeInteger(played) && played>=0)
-  if (played<10) return peakDelta(diff,0,rating)
+  if (played<10) return peakBaseDelta(diff,rating)
   const signal = Math.tanh(diff/80)-Math.tanh((rating-1000)/400)
   return Math.max(-12,Math.min(12,Math.round(12*signal)))
 }
 export function sequence(diffs,start=1000,slow=false) {
-  return diffs.reduce((r,d,i)=>r+(slow ? slowerDelta(d,r,i) : peakDelta(d,0,r,i)),start)
+  return diffs.reduce((r,d,i)=>r+(slow ? slowerDelta(d,r,i) : peakBaseDelta(d,r,i)),start)
 }
 function rise(slow) {
   let rating=1000
   for (let i=0;i<100;i++) {
-    rating+=slow ? slowerDelta(80,rating,10+i) : peakDelta(80,0,rating,10+i)
+    rating+=slow ? slowerDelta(80,rating,10+i) : peakBaseDelta(80,rating,10+i)
     if (rating>=1120) return i+1
   }
   throw Error('未达到 1120')
@@ -43,16 +43,19 @@ function sample(rows,n,next) {
   }
   return order.slice(0,n)
 }
+function scoreGames(games,weight=0,slow=false) {
+  return games.reduce((r,g,i)=>r+(slow ? protectPeakDelta(g.player.score,slowerDelta(gap(g),r,i))
+    : change(g,r,weight,i)),1000)
+}
 function seasonSamples(rows,n,trials) {
   const next = fair.integers('peak-audit-samples-v1',String(n))
   const current=[],candidate=[],orderGap=[],reversed=[],slow=[],slowReverse=[]
   for (let i=0;i<trials;i++) {
     const games = sample(rows,n,next)
-    const diffs = games.map(g=>gap(g))
-    const a = sequence(diffs), b = sequence(games.map(g=>gap(g,.5)))
-    slow.push(sequence(diffs,1000,true))
-    const reverse = sequence(diffs.reverse())
-    slowReverse.push(sequence(diffs,1000,true))
+    const a = scoreGames(games), b = scoreGames(games,.5)
+    slow.push(scoreGames(games,0,true))
+    const reverse = scoreGames(games.reverse())
+    slowReverse.push(scoreGames(games,0,true))
     current.push(a)
     candidate.push(b)
     orderGap.push(Math.abs(a-reverse))
@@ -128,7 +131,7 @@ export function experiment(first,count) {
   const rows = Array.from({length:count},(_,i)=>pair(first+i))
   const extreme = rows.filter(r=>Math.abs(r.player.ma-r.reference.ma)>=240)
   const largest = rows.reduce((a,b)=>Math.abs(gap(a))>Math.abs(gap(b)) ? a : b)
-  const repeated = Array(10).fill(gap(largest))
+  const repeated = Array(10).fill(largest)
   return {first,count,changedExchange:rows.filter(r=>r.changed).length,comparison:compare(rows),
     asDealer:compare(rows.filter(r=>r.player.dealer===0)),asOther:compare(rows.filter(r=>r.player.dealer!==0)),
     maGapAtLeast240:compare(extreme),sensitivity:sensitivity(rows,32),
@@ -137,7 +140,7 @@ export function experiment(first,count) {
     reversal:example(rows.find(r=>flips(change(r),change(r,1000,.5)))),
     firstButDown:example(rows.find(r=>r.player.rank===1 && !r.player.tied && change(r)<0)),
     lastButUp:example(rows.find(r=>r.player.rank===4 && change(r)>0)),
-    duplicateStress:{largest:example(largest),once:sequence(repeated.slice(0,1)),tenCopies:sequence(repeated)}}
+    duplicateStress:{largest:example(largest),once:scoreGames(repeated.slice(0,1)),tenCopies:scoreGames(repeated)}}
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

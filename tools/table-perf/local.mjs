@@ -90,11 +90,13 @@ export async function fixture({db,post,stamp},scenario) {
   for(const seat of seats) version=(await call(seat,'mjready',{id})).data.room.version
   await call(0,'mjstart',{id,version})
   for(const seat of seats) {
-    const hand=(await call(seat,'mjstate',{id})).data.room.game.players[0].hand
+    const before=(await call(seat,'mjstate',{id})).data.room
+    const hand=before.game.players[0].hand
     const indices=[]
     for(const tile of game.suggestExchange(hand))
       indices.push(hand.findIndex((value,index)=>tile===value && !indices.includes(index)))
-    await call(seat,'mjexchange',{id,round:1,indices})
+    const result=await call(seat,'mjexchange',{id,round:1,indices})
+    if(scenario==='exchange' && seat===3) return {before,indices,after:result.data.room}
   }
 
   const read=db.prepare('SELECT version,data,updated FROM mahjong_rooms WHERE id=?')

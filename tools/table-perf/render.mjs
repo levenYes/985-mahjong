@@ -9,8 +9,8 @@ const source=readFileSync(file,'utf8')
 const load=createRequire(file)
 
 // Execute the real page methods without WeChat, audio, storage or a network API.
-// Timers are virtual. setData callbacks and the synthetic slot lookup are immediate.
-function replay(before,after,changed,replyMs) {
+// Timers are virtual. The original probe uses immediate callbacks and one river slot.
+export function tableHarness({callbackMs=0,geometry=false}={}) {
   const timers=new Map(),timeline={}
   let page,time=0,seq=0,stage
   function advance(until) {
@@ -23,9 +23,19 @@ function replay(before,after,changed,replyMs) {
     }
     throw Error('unexpected timer loop')
   }
+  function schedule(fn,ms) {
+    const id=++seq
+    timers.set(id,{id,fn,at:time+ms})
+    return id
+  }
   const wx={getStorageSync:()=>undefined,createSelectorQuery:()=>({
-    in(){return this},select(){return this},boundingClientRect(){return this},
-    exec(cb){cb([{left:100,top:100,width:24,height:36}])},
+    selectors:[],in(){return this},select(key){this.selectors.push(key);return this},boundingClientRect(){return this},
+    exec(cb){
+      const slot={left:100,top:100,width:24,height:36}
+      if(!geometry) return cb([slot])
+      cb(this.selectors.map(key=>key==='.felt'?{left:0,top:0,width:844,height:390}:
+        key.includes('river')?slot:{left:40,top:300,right:804,bottom:390,width:764,height:90}))
+    },
   })}
   vm.runInNewContext(source,{
     wx,Page:definition=>{page=definition},
@@ -35,11 +45,7 @@ function replay(before,after,changed,replyMs) {
       return load(path)
     },
     Date:class extends Date {static now(){return time}},
-    setTimeout(fn,ms) {
-      const id=++seq
-      timers.set(id,{id,fn,at:time+ms})
-      return id
-    },
+    setTimeout:schedule,
     clearTimeout:id=>timers.delete(id),
   })
   page.active=true
@@ -63,13 +69,19 @@ function replay(before,after,changed,replyMs) {
       if(event==='target' || event==='preview') stage.animations++
     }
     Object.assign(page.data,patch)
-    done?.()
+    if(done && callbackMs) schedule(done,callbackMs)
+    else done?.()
   }
   function measure(fn) {
     stage={renders:0,calls:0,bytes:0,unchangedCalls:0,unchangedBytes:0,boardBytes:[],animations:0}
     fn()
     return stage
   }
+  return {page,advance,measure,timeline}
+}
+
+function replay(before,after,changed,replyMs) {
+  const {page,advance,measure,timeline}=tableHarness()
   const join=measure(()=>page.accept(structuredClone(before)))
   assert.equal(page.g.actor,0)
   const preview=measure(()=>assert.ok(page.startPendingDiscard(13)))

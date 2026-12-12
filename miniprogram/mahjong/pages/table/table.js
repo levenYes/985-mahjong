@@ -421,6 +421,7 @@ Page({
   onResize() { this.measureTable() },
   onHide() {
     kokushiStage.stop(this)
+    if (this.data.kokushiFlying) this.setData({kokushiFlying:false})
     rankCeremony.dismiss(this)
     champion.stop(this)
     this.clearSwipe()
@@ -1514,7 +1515,7 @@ Page({
       } : null,
       phase,
       kokushiRoll:kokushiRollView(g),
-      kokushiFlying:kokushiStage.flying(this,g),
+      ...(g.kokushiRoll ? {kokushiFlying:kokushiStage.flying(this,g)} : {}),
       own,
       submitted:g.submitted,
       players,

@@ -1,0 +1,17 @@
+@import "../pregame/base.wxss";
+.peak-rating { margin:2vh 0; color:#e8c47b; font-size:14px; }
+.peak-rating text { font:600 clamp(32px,10vh,58px)/1 Georgia,serif; }
+.peak-tier { display:flex; align-items:center; flex-wrap:wrap; gap:9px; font-size:14px; color:#eee3c9; }
+.peak-tier text:first-child { padding:3px 8px; color:#ffdf9d; border:1px solid #b89b64; border-radius:5px; }
+.pg .peak-enter { margin-top:3vh; width:85%; max-width:270px; color:#233f31; background:#edcc8c; }
+.peak .pg-card { padding:3vh 2.6vw; }
+.peak-list { height:38vh; }
+.peak-row { display:grid; grid-template-columns:10% 44% 24% 22%; min-height:30px; align-items:center; font-size:14px; border-bottom:1px solid #d8d7c9; }
+.peak-row .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.peak-row .score { text-align:right; font-weight:700; }
+.peak-row.mine { background:#dce9da; }
+.peak-empty { padding-top:12vh; font-size:14px; text-align:center; color:#627369; }
+.peak-last { border-top:1px solid #d2caba; padding-top:6px; font-size:13px; }
+.peak-error { color:#ffcdad; font-size:13px; }
+.peak-rules { margin-top:2vh; max-height:50vh; height:50vh; font-size:14px; line-height:1.6; }
+.peak-rules view+view { margin-top:6px; }

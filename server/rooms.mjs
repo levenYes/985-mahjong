@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { randomInt, randomUUID, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 
-import { mahjongRooms } from './mahjong.mjs'
+import { mahjongRooms,takePeakDeal } from './mahjong.mjs'
 import QRCode from 'qrcode'
 import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
@@ -138,7 +138,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     let account = one('SELECT p.id,p.name FROM wechat_accounts w JOIN people p ON p.id=w.person WHERE w.openid=?', openid)
     if (account && guest && guest.id !== account.id && one('SELECT 1 FROM seats WHERE id=? LIMIT 1',guest.id)) {
       if (!one('SELECT 1 FROM seats WHERE id=? LIMIT 1',account.id) &&
-          !one('SELECT 1 FROM mahjong_weekend_entries WHERE person=? LIMIT 1',account.id)) {
+          !one('SELECT 1 FROM mahjong_weekend_entries WHERE person=? LIMIT 1',account.id) &&
+          !one('SELECT 1 FROM mahjong_peak_entries WHERE person=? LIMIT 1',account.id)) {
         // An earlier sign-in without any rooms must not strand the original device's ledger.
         mahjong.transferSpeaker(account.id,guest.id)
         run('INSERT OR IGNORE INTO player_profiles SELECT ?,gender,avatar FROM player_profiles WHERE person=?',guest.id,account.id)
@@ -238,7 +239,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     // Bind a clear confirmation to the exact list shown, including when a request is retried.
     return {list,version:digest(JSON.stringify([person,...list.map(row=>row.code)]))}
   }
-  function handle(action, token, body) {
+  function handle(action, token, body, preparedDeal) {
     const stamp = now()
     if(action === 'profile') {
       const id=randomUUID(), secret=randomUUID()
@@ -252,7 +253,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     expireRooms(stamp)
     if(action==='myprofile') return {name:me.name,...personalProfile(me.id)}
     if(action==='saveprofile') return saveProfile(me,body)
-    if(action.startsWith('mj')) return mahjong.handle(action, me, body, stamp)
+    if(action.startsWith('mj')) return mahjong.handle(action, me, body, stamp, preparedDeal)
     if(action==='rename') {
       const name=nickname(body.name)
       run('UPDATE people SET name=? WHERE id=?',name,me.id)
@@ -388,17 +389,18 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         if (typeof body.code !== 'string' || !body.code.trim() || body.code.length > 256) fail('微信登录凭证无效')
         openid = await exchange(body.code)
       }
-      function transact() {
+      function transact(preparedDeal) {
         db.exec('BEGIN IMMEDIATE')
         let result
         try {
-          result=action==='login' ? login(openid,token,body.useExisting===true) : handle(action,token,body)
+          result=action==='login' ? login(openid,token,body.useExisting===true) : handle(action,token,body,preparedDeal)
           db.exec('COMMIT')
         } catch (error) { db.exec('ROLLBACK'); throw error }
         pace.flush()
         return result
       }
       let data=transact()
+      if (action==='mjpeakstart' && data.preparePeak) data=transact(await takePeakDeal())
       if (action==='mjreplay' && replay) return res.end(await data)
       if (action==='mjstate' && body.wait===true) {
         let supported=true

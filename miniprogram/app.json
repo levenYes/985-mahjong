@@ -16,6 +16,7 @@
       "pages": [
         "pages/lobby/lobby",
         "pages/weekend/weekend",
+        "pages/peak/peak",
         "pages/learn/learn",
         "pages/hands/hands",
         "pages/watch/watch",

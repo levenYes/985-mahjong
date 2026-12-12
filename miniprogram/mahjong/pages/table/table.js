@@ -739,7 +739,7 @@ Page({
     if (room.version<this.version) return
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,canDissolve:!!room.canDissolve,rematch:room.rematch || null})
+    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,canDissolve:!!room.canDissolve,rematch:room.rematch || null})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     if (!this.watchMode && !this.replayRound && room.game) {
@@ -2161,7 +2161,7 @@ Page({
   },
 
   finishMatch() {
-    if (this.data.weekend) return this.returnToScore()
+    if (this.data.weekend || this.data.peak) return this.returnToScore()
     if (this.g?.matchFinished) return this.send('mjleave',{})
   },
   rematch() {

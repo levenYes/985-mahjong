@@ -1,0 +1,38 @@
+<view class="pg peak">
+  <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
+  <view class="pg-inner">
+    <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
+    <view class="pg-grid">
+      <view class="pg-hero">
+        <text class="pg-title">巅峰单排</text>
+        <block wx:if="{{board}}">
+          <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>
+          <view class="peak-tier"><text>{{board.mine.tier}}</text><text>{{board.mine.stars}} 星</text><text wx:if="{{board.mine.nextTier}}">距{{board.mine.nextTier}} {{board.mine.remaining}} 星</text></view>
+          <text class="pg-lead">赛季最高 {{board.mine.best}} 分 · 已打 {{board.mine.played}} 局</text>
+          <button class="pg-primary peak-enter" disabled="{{busy}}" bindtap="enter">{{busy?'正在进桌…':board.active?'继续未完牌局':'开始单排'}}</button>
+        </block>
+        <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
+        <text wx:if="{{error}}" class="peak-error">{{error}}</text>
+      </view>
+      <view class="pg-surface pg-card" wx:if="{{rules}}">
+        <text class="pg-list-title">赛季规则</text>
+        <scroll-view scroll-y class="peak-rules">
+          <view>每局一人对三个机器人，独立定庄，庄买 20 码。离桌后从原局继续。</view>
+          <view>完赛得 1 星，本局得分超过同牌机器人的参考分再得 1 星。升段所需总星数为白银 6、黄金 18、铂金 38、钻石 68、王者 110。</view>
+          <view>巅峰分从 1000 起步，表现好于当前分数对应的预期就涨分，每局最多涨跌 24 分。满 10 局按当前巅峰分排名，同分并列。</view>
+          <view>每季 28 天。赛季结束后重新定段计分，未完牌局随赛季结束。</view>
+        </scroll-view>
+      </view>
+      <view wx:else class="pg-surface pg-card">
+        <view class="pg-list-head"><text class="pg-list-title">巅峰榜</text><text wx:if="{{board.mine.rank}}" class="pg-note">我排第 {{board.mine.rank}}</text></view>
+        <text wx:if="{{board && board.mine.played<board.qualify}}" class="pg-note">再打 {{board.qualify-board.mine.played}} 局上榜</text>
+        <text wx:elif="{{board.mine.gap}}" class="pg-note">距上一名 {{board.mine.gap}} 分</text>
+        <scroll-view scroll-y class="peak-list">
+          <view wx:if="{{board && !board.rows.length}}" class="peak-empty">满 10 局的牌友将在这里上榜</view>
+          <view class="peak-row {{item.mine?'mine':''}}" wx:for="{{board.rows}}" wx:key="index"><text>{{item.rank}}</text><text class="name">{{item.name}}</text><text>{{item.tier}}</text><text class="score">{{item.rating}}</text></view>
+        </scroll-view>
+        <view wx:if="{{board.last}}" class="peak-last">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}} · 段位 +{{board.last.starsEarned}} 星</view>
+      </view>
+    </view>
+  </view>
+</view>

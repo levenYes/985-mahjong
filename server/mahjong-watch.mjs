@@ -53,6 +53,7 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
       one('SELECT * FROM mahjong_rooms WHERE id=?',String(body.id || ''))
     if (!row) fail('房间已结束或不存在',404)
     const {id}=row, r=JSON.parse(row.data)
+    if (r.peak) fail('巅峰单排不开放观战',403)
     if (r.weekend) fail('周末赛不开放观战',403)
     const self=r.people.findIndex(p=>p?.id===me.id)
     if (action==='mjwatchlist' || action==='mjwatchdecide') {

@@ -46,7 +46,7 @@
   </button>
 </template>
 <template name="match-end-control">
-  <button class="secondary" bindtap="finishMatch">{{weekend?'查看排名':'离桌'}}</button>
+  <button class="secondary" bindtap="finishMatch">{{weekend || peak?'查看排名':'离桌'}}</button>
   <button wx:if="{{rematch}}" class="secondary" bindtap="rematch" disabled="{{rematch.mine}}">
     <text>{{rematch.mine?'已确认续桌':'原班再来一场'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
   </button>
@@ -106,7 +106,7 @@
         <block wx:if="{{sheet==='menu' || sheet==='settings'}}">
           <view class="menu-scrim" catchtap="closeSheet" catchtouchmove="noop"></view>
           <view class="menu-drawer" catchtap="noop" catchtouchmove="noop">
-            <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend?'周末挑战赛':'房间 '+number}}</text>
+            <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
             <scroll-view wx:if="{{sheet==='settings'}}" class="drawer-settings" scroll-y>
               <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
@@ -210,7 +210,7 @@
               </button>
               <button wx:else class="drawer-row" bindtap="returnToScore">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/{{replayMode?'exit':'home'}}.png"/>
-                <text>{{replayMode?'退出回放':weekend?'返回排行榜':'返回大厅'}}</text>
+                <text>{{replayMode?'退出回放':(weekend || peak)?'返回排行榜':'返回大厅'}}</text>
               </button>
             </scroll-view>
           </view>
@@ -274,6 +274,7 @@
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
         </view>
       </view>
+      <view class="round-label" wx:elif="{{peak}}">巅峰单排 · 第 {{peak.number}} 局</view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
@@ -443,7 +444,7 @@
           </view>
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
-          <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
+          <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}</text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
           <view wx:if="{{player.fourthPayer}}" class="risk-badge payer-badge fourth-payer" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.fourthPayer.label}}，{{player.fourthPayer.detail}}，查看详情">
             <text>{{player.fourthPayer.label}}</text><text class="payer-detail">{{player.fourthPayer.detail}}</text>
@@ -582,9 +583,10 @@
       </view>
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
       <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">
+        <text wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}} +{{peak.result.starsEarned}} 星 · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}</text>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
-        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend}}"/>
+        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
       </view>
       <view class="actions tactical {{canToggleNoPon || autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing}}">
@@ -692,6 +694,10 @@
         <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
       </view>
     </view>
+    <view wx:if="{{peak.result}}" class="round-bill peak-result">
+      <view>{{peak.result.tier}} · {{peak.result.stars}} 星（本局 +{{peak.result.starsEarned}} 星）　巅峰分 {{peak.result.previous}} → {{peak.result.rating}}（{{peak.result.delta>0?'+':''}}{{peak.result.delta}}）</view>
+      <text>本局 {{peak.result.score}} 分 · 同牌机器人 {{peak.result.reference}} 分</text>
+    </view>
     <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次，扣 {{weekend.penalty}} 分<text wx:if="{{weekend.finishOrder}}">　第 {{weekend.finishOrder}} 位完赛，奖励 {{weekend.bonus}} 分</text>　本局净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>
     <view wx:if="{{bills[billSeat]}}" class="round-bill">
       <view><text>{{billSeat===0?'我的':players[billSeat].name+'的'}}本局账单</text><block wx:for="{{bills[billSeat].amounts}}" wx:key="label">　{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></block></view>
@@ -738,7 +744,7 @@
     </scroll-view>
     <view wx:if="{{!replayMode && !watchMode}}" class="result-footer">
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
-      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend}}"/>
+      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak}}"/>
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
     </view>
   </view>

@@ -1,4 +1,6 @@
 import {initializeArchives, replayRows} from './replay-storage.mjs'
+import {peakContest} from './mahjong-peak.mjs'
+export {takePeakDeal} from './mahjong-peak.mjs'
 import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { randomUUID } from 'node:crypto'
@@ -142,7 +144,7 @@ function finishAgreedDraw(room, seat, now) {
 }
 
 function drawConsent(room, self) {
-  if (room.weekend || !canRequestDraw(room.game)) return null
+  if (room.weekend || room.peak || !canRequestDraw(room.game)) return null
   const vote = room.drawVote
   const state = {privateDraw:privateDrawFor(room,self), round:room.game.round,revision:vote?.revision || 0}
   if (!vote) return state
@@ -324,6 +326,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`)
   const offers = wallOffers({db,one,run,fail})
   const responses = responseHistory(db,sichuan)
+  const peak=peakContest({db,one,all,run,fail})
   const weekend=weekendContest({db,one,all,run,fail})
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished})
   function startRound(room,offers,id,scope,now,deal) {
@@ -333,7 +336,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     weekend.startStars(room,now)
     room.emotes = []
     resetWeekendTimer(room.weekend)
-    room.recordReplay = !room.weekend
+    room.recordReplay = !room.weekend && !room.peak
     room.pickIndices = seats.map(()=>null)
     room.picks = seats.map(()=>null)
     room.marks = seats.map(()=>[])
@@ -354,6 +357,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   }
   function expire(before,now) {
     weekend.expire(now)
+    peak.expire(now)
     offers.expire(before-86400000)
     run(`DELETE FROM mahjong_frames AS f WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)
       AND NOT EXISTS (SELECT 1 FROM mahjong_frames end WHERE end.person=f.person AND end.room=f.room
@@ -400,6 +404,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   function nextDue(r) { return automaticMove(r) ? r.due : null }
   function tick(row,now) {
     const r=JSON.parse(row.data), g=r.game
+    if (r.peak && now>=r.peak.endsAt) {peak.expire(now);return}
     if (r.weekend && now>=r.weekend.endsAt) {
       weekend.expire(now)
       return
@@ -416,7 +421,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const g=r.game
     row.version++
     if (g?.pending) g.pending.sinceVersion ??= row.version
-    if (r.weekend) {
+    if (r.peak) {
+      if(g.phase==='ended' && before.phase!=='ended') peak.settle(row.id,r)
+    } else if (r.weekend) {
       if (g.phase==='ended' && before.phase!=='ended') weekend.settle(row.id,r,now)
     } else {
       responses.record(row,r,now,before,respondingSeat,action)
@@ -429,8 +436,19 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   function multiplayerMatch(room) {
     return room.people.filter(Boolean).length >= 2 && !matchFinished(room)
   }
-  function handle(action, me, body, now) {
+  function handle(action, me, body, now, preparedDeal) {
     responses.expire(now)
+    if (action==='mjpeak' || action==='mjpeakstart') {
+      if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加巅峰单排',403)
+      if (action==='mjpeak') return peak.board(me,now)
+      const id=peak.enter(me,body,now,preparedDeal,(id,event,deal)=>{
+        const room={host:0,peak:event,peakReference:deal.reference,roundLimit:1,minDealerMa:match.defaultMinDealerMa,
+          people:[{...memberWithSpeaker(me),ready:true},null,null,null],game:null}
+        startRound(room,offers,id,null,now,deal)
+        run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
+      })
+      return id ? handle('mjstate',me,{id},now) : {preparePeak:true}
+    }
     if (action==='mjweekend' || action==='mjweekendstart') {
       if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加周末赛',403)
       if (action==='mjweekend') return weekend.standings(me,now)
@@ -540,16 +558,16 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!id) fail('没有找到这个麻将房间',404)
       if (mine && mine!==id) fail('请先退出当前麻将房间',409)
     } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {
-      if (typeof id!=='string' || !one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id))
+      if (typeof id!=='string' || !(one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_peak_entries WHERE room=? AND person=?',id,me.id)))
         fail('你已不在这个麻将房间',403)
     }
     const row = one('SELECT * FROM mahjong_rooms WHERE id=?',id)
     if (!row) fail('房间已结束',404)
     const r = JSON.parse(row.data)
-    if (r.weekend) {
+    if (r.weekend || r.peak) {
       if (action==='mjleave') return {room:null}
       if (!['mjstate','mjexchange','mjturn','mjrespond','mjkokushiroll','mjnext','mjvoice','mjemote'].includes(action))
-        fail('周末赛不支持此操作',403)
+        fail((r.peak?'巅峰单排':'周末赛')+'不支持此操作',403)
     }
     // Pre-limit rooms already beyond the default can finish their current hand.
     r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
@@ -800,17 +818,17 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         run('UPDATE mahjong_rooms SET updated=? WHERE id=?', lastSeenMinute, id)
     }
     if (action==='mjleave') return {room:null}
-    const watchInfo=body.watchInfo && !r.weekend ? watch.info(id,r,self,now) : undefined
+    const watchInfo=body.watchInfo && !r.weekend && !r.peak ? watch.info(id,r,self,now) : undefined
     const emotes = action==='mjstate' && Number.isSafeInteger(body.emoteAfter)
       ? (r.emotes || []).filter(e=>e.id>body.emoteAfter && now-e.at<4000 && r.game?.phase!=='ended')
         .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,peak:r.peak,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
-      ...(!r.weekend && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,
+      ...(!r.weekend && !r.peak && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,
         count:r.people.filter(p=>p?.rematchReady).length,total:r.people.filter(Boolean).length}} : {}),
       ...(r.game?.phase==='ended' && !matchFinished(r) ? {
         selfNextReady:r.people[self].nextReadyRound===r.game.round, nextReadyCount:nextReadyCount(r),

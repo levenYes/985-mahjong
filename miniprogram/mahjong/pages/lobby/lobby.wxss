@@ -43,3 +43,8 @@
 .lobby .choice-options { flex-direction:column; gap:6px; }
 .lobby .choice-card button.choice-option { flex:none; min-height:36px; }
 .lobby .brand-name {font-size:clamp(22px,7vh,44px);letter-spacing:.03em}
+
+.contest-links { display:flex; gap:8px; margin:3vh 0 0; max-width:320px; }
+.contest-links navigator { box-sizing:border-box; flex:1; min-width:0; margin:0; width:auto; padding:5px 8px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; }
+.peak-link { color:#244332; background:#e8c888; border-radius:10px; font-size:clamp(15px,4.3vh,21px); font-weight:650; }
+.peak-link text+text { font-size:13px; font-weight:400; }

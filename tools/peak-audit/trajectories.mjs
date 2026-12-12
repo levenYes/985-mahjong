@@ -40,7 +40,7 @@ export function season(seed,scale,extra={}) {
       result[name]=replay(levels,before.at(-1),changeAfter)
     return result
   }
-  const current=play((gap,rating)=>peakDelta(gap,0,rating)), slow=play(slowerDelta)
+  const current=play((gap,rating,played)=>peakDelta(gap,0,rating,played)), slow=play(slowerDelta)
   assert.deepEqual(current.before.slice(0,placement),slow.before.slice(0,placement))
   return {current,slow}
 }

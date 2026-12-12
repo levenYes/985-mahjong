@@ -3,6 +3,8 @@
 .peak-rating text { font:600 clamp(32px,10vh,58px)/1 Georgia,serif; }
 .peak-tier { display:flex; align-items:center; flex-wrap:wrap; gap:9px; font-size:14px; color:#eee3c9; }
 .peak-tier text:first-child { padding:3px 8px; color:#ffdf9d; border:1px solid #b89b64; border-radius:5px; }
+.peak-goal { margin-top:1.3vh; font-size:14px; color:#ffe1a4; }
+.peak-goal text { font:700 19px/1 Georgia,serif; }
 .pg .peak-enter { margin-top:3vh; width:85%; max-width:270px; color:#233f31; background:#edcc8c; }
 .peak .pg-card { padding:3vh 2.6vw; }
 .peak-list { height:38vh; }

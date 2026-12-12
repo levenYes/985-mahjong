@@ -190,3 +190,18 @@ test('所有段位在各阶段均能绘制，静音、跳过和延迟回调不�
   await tick()
   assert.equal(played, 1)
 })
+
+test('四局动画以结算后的段位显示距下段的分差，王者和定位期除外',async()=>{
+  const {drawFrame}=await import('../miniprogram/mahjong/pages/table/peak-stage.js')
+  const images=Array.from({length:6},()=>({width:520,height:360}))
+  for(const [kind,before,level,rating,goal] of [
+    ['gain',1,1,1042,'距黄金还差 18 分'],['up',1,2,1062,'距铂金还差 118 分'],
+    ['loss',2,2,1030,'距铂金还差 150 分'],['down',2,1,1029,'距黄金还差 31 分'],
+    ['king',4,5,1420,null],['gain',-1,-1,1042,null],
+  ]){
+    const labels=[]
+    const ctx=new Proxy({fillText:s=>labels.push(s)},{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))})
+    drawFrame(ctx,1280,600,{kind,before,level,previous:1040,rating,delta:rating-1040},images,8)
+    assert.deepEqual(labels.filter(s=>String(s).includes('还差')),goal?[goal]:[])
+  }
+})

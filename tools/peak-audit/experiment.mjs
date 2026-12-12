@@ -13,7 +13,7 @@ function spread(xs) {
     p10:sorted[Math.floor(xs.length*.1)],p50:sorted[Math.floor(xs.length*.5)],p90:sorted[Math.floor(xs.length*.9)]}
 }
 
-// Second, independent candidate: leave placement unchanged, then halve the
+// Second, independent candidate: leave placement unchanged, then use 12 as the
 // update factor and cap before rounding. No ma correction in this comparison.
 export function slowerDelta(diff,rating,played) {
   assert.ok(Number.isSafeInteger(played) && played>=0)
@@ -22,12 +22,12 @@ export function slowerDelta(diff,rating,played) {
   return Math.max(-12,Math.min(12,Math.round(12*signal)))
 }
 export function sequence(diffs,start=1000,slow=false) {
-  return diffs.reduce((r,d,i)=>r+(slow ? slowerDelta(d,r,i) : peakDelta(d,0,r)),start)
+  return diffs.reduce((r,d,i)=>r+(slow ? slowerDelta(d,r,i) : peakDelta(d,0,r,i)),start)
 }
 function rise(slow) {
   let rating=1000
   for (let i=0;i<100;i++) {
-    rating+=slow ? slowerDelta(80,rating,10+i) : peakDelta(80,0,rating)
+    rating+=slow ? slowerDelta(80,rating,10+i) : peakDelta(80,0,rating,10+i)
     if (rating>=1120) return i+1
   }
   throw Error('未达到 1120')

@@ -3392,10 +3392,11 @@ function matchSummary(start, round, result) {
     starsEarned: starChange(before, result)
   };
 }
-function peakDelta(score, reference, rating) {
+function peakDelta(score, reference, rating, played = 0) {
+  const factor = played < qualify ? 24 : 10;
   const performance = Math.tanh((score - reference) / 80);
   const expectation = Math.tanh((rating - 1e3) / 400);
-  return Math.max(-24, Math.min(24, Math.round(24 * (performance - expectation))));
+  return Math.max(-factor, Math.min(factor, Math.round(factor * (performance - expectation))));
 }
 function prepareDeal() {
   const ticket = randomUUID(), secret = randomBytes(32).toString("hex");
@@ -3495,7 +3496,7 @@ function peakContest({ db, one, all, run, fail }) {
     const row = one("SELECT * FROM mahjong_peak_entries WHERE room=?", id);
     if (!row || row.played !== r.peak.number - 1) fail("\u5355\u6392\u7ED3\u7B97\u8FDB\u5EA6\u5DF2\u66F4\u65B0", 409);
     const score = r.game.players[0].score - r.game.openingScores[0], reference = r.peakReference;
-    const delta = peakDelta(score, reference, row.rating), rating = row.rating + delta;
+    const delta = peakDelta(score, reference, row.rating, row.played), rating = row.rating + delta;
     const before = entryRank(row);
     const level = before.level < 0 || r.game.round === r.roundLimit ? settledLevel(rating, before.level) : before.level;
     const result = rankedResult({ number: r.peak.number, score, reference, delta, previous: row.rating, rating }, before, level);

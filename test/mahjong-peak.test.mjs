@@ -168,3 +168,32 @@ test('既有玩家按当前分数定段，段内进度与历史完赛星无关',
   assert.equal(result.rows.length,expected.size)
   for(const row of result.rows)assert.deepEqual([row.tier,row.stars],expected.get(row.rating))
 })
+
+test('第 10 至 13 局同场跨定段，重进后以赛季累计局数决定计分力度',async t=>{
+  let file
+  const h=await localTable(t,path=>{file=path}), player=h.device()
+  await player.boot()
+  const call=(a,b={})=>player.page.call(a,b)
+  const {season}=await call('mjpeak')
+  const db=new DatabaseSync(file)
+  t.after(()=>db.close())
+  db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played) VALUES(?,?,?,9)')
+    .run(season,player.page.profile.id,'定位测试')
+  let {room}=await call('mjpeakstart',{season,played:9,roundLimit:4})
+  const id=room.id
+  let rating=1000
+  for(let i=1;i<=4;i++) {
+    room=await playHand(h,call,room)
+    const r=room.peak.result, k=i===1 ? 24 : 10
+    const d=Math.round(k*(Math.tanh((r.score-r.reference)/80)-Math.tanh((rating-1000)/400)))
+    const delta=Math.max(-k,Math.min(k,d)) || 0
+    assert.equal(r.number,i+9)
+    assert.equal(r.delta,delta)
+    rating+=delta
+    assert.equal(r.rating,rating)
+    if(i===1) await h.restart()
+    if(i<4) ({room}=await call('mjnext',{id,round:i}))
+  }
+  assert.equal(room.peak.summary.delta,rating-1000)
+  assert.equal((await call('mjpeak')).mine.rating,rating)
+})

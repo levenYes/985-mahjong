@@ -463,7 +463,10 @@ function drawFrame(c, width, height, show, images, seconds) {
         text(index > 0 && points < lo ? '保段线 ' + (lo - protection) : names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
         text(names[index + 1] + ' ' + hi, 1118, 740, 22, paper, sans, 500, 0, 'right')
       } else if (index < 0) text('定位进度  ' + show.number + ' / 10', 800, 691, 23, ice, sans)
-      if (final && q > 0.95) text(previous + '  →  ' + rating, 800, 740, 25, paper, num, 600)
+      if (final && q > 0.95) {
+        if (index >= 0 && hi) text('距' + names[index + 1] + '还差 ' + (hi - rating) + ' 分', 800, 740, 28, gold, sans, 600)
+        else text(previous + '  →  ' + rating, 800, 740, 25, paper, num, 600)
+      }
     })
   }
   bg(t)

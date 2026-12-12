@@ -33,10 +33,9 @@ class WinPresentation {
   }
   start(cue) {
     const page = this.page, first = this.winners[0], source = first.source
-    const speaker = page.speakerAt(first.seat)
     const selfDraw = source===null
-    // The self-draw stays beside the rack; the opening call can finish after contact.
-    const duration = selfDraw ? 600 : page.data.sound ? (speaker==='dylan'?880:1760) : 760
+    // Contact is fixed for both voices. afterLanding joins motion and speech.
+    const duration = selfDraw ? 600 : 880
     const launch = boxes => {
       if (this.closed || this.launched) return
       this.launched = true
@@ -50,20 +49,29 @@ class WinPresentation {
         const from = origin || sourceRack
         const start = source!==null && from ? center(from) : end
         const dx = Math.round(start.x-end.x), dy = Math.round(start.y-end.y)
-        const lift = source===null ? Math.max(22,box.height*.65) : 22
-        const mx = dx*.48 + (source===null ? dir[0]*lift : 0)
-        const my = dy*.48 + (source===null ? dir[1]*lift : -lift)
-        const rise = Math.max(18,Math.min(38,box.height*.7))
-        const gripHeight = Math.round(Math.min(144, Math.max(48, (w.seat%2 ? box.width : box.height)*3)))
-        const fromAngle = source===null ? angle[w.seat] : [0,-90,180,90][source]
-        const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
         const side = w.seat===1 || w.seat===3
+        const height = side ? box.width : box.height
+        const rise = Math.min(50, Math.max(26,height*.86))
+        // Offset the carry perpendicular to the river-to-rack path. The
+        // self-draw traces a short hook beside the winner’s rack.
+        const distance = Math.hypot(dx,dy)
+        const bend = Math.min(.18,40/(distance || 1))
+        const arcX = Math.round(selfDraw ? -dir[1]*rise*.42 : -dy*bend)
+        const arcY = Math.round(selfDraw ? dir[0]*rise*.42 : dx*bend)
+        const gripHeight = Math.round(Math.min(175, Math.max(52,height*3)))
+        const fromAngle = selfDraw ? angle[w.seat] : [0,-90,180,90][source]
+        const turn = (fromAngle-angle[w.seat]+540)%360-180
+        // A sideways discard presents its short edge to the thumb first.
+        const span = Math.abs(turn)===90 ? Math.max(.68, (side ? box.height : box.width)/height) : 1
+        const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
+        const apexScale = Math.max(1.22,Math.min(1.85,47/height))
         const style = 'left:'+end.x+'px;top:'+end.y+'px;width:'+box.width+'px;height:'+box.height+'px;'+
           '--art-width:'+(side ? box.height : box.width)+'px;--art-height:'+(side ? box.width : box.height)+'px;'+
-          '--dx:'+dx+'px;--dy:'+dy+'px;--mx:'+Math.round(mx)+'px;--my:'+Math.round(my)+'px;'+
-          '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise-8)+'px;'+
-          '--grip-height:'+gripHeight+'px;--grip-width:'+Math.round(gripHeight*1312/1199)+'px;'+
-          '--wrist-angle:'+wristAngle(w.seat,end,gripHeight,page.tableSize)+'deg;--start-scale:'+startScale+';--from-angle:'+fromAngle+'deg;--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
+          '--dx:'+dx+'px;--dy:'+dy+'px;--arc-x:'+arcX+'px;--arc-y:'+arcY+'px;'+
+          '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise)+'px;'+
+          '--grip-height:'+gripHeight+'px;--apex:'+apexScale+';--turn:'+turn+'deg;'+
+          '--wrist-angle:'+wristAngle(w.seat,end,gripHeight,page.tableSize)+'deg;'+
+          '--span:'+span+';--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,selfDraw,style})
         this.pendingSeats.add(w.seat)
       })

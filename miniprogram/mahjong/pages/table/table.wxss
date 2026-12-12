@@ -508,12 +508,7 @@ button.display-setting { padding:6px 3px; }
   background:linear-gradient(105deg,#ffdc68,#ffa320 42%,#e97708 92%);
   box-shadow:inset .12vh .12vh .24vh #fff19c,0 .24vh .34vh #6b391c80;
 }
-.discard-flash, .burst { position: absolute; z-index: 4; top: 18%; left: 50%; transform: translateX(-50%); pointer-events: none; }
-.discard-flash { display: flex; align-items: center; flex-direction: column; }
-.flash-3 { left: 34%; } .flash-1 { left: 66%; }
-.flash-face { width: 12vh; height: 15.5vh; border: 1px solid #f7d990; border-radius: 5px; box-shadow: 0 0 0 2px #c19848, 0 3px 6px #183b30; }
-.discard-flash text { font-size: 10px; margin-top: 4px; padding: 1px 5px; color: #fff1c3; border-radius: 5px; background: #173c35ee; }
-.burst { top: 31%; font: bold 36px "Songti SC",serif; color: #ffdb82; text-shadow: 0 2px #834722; animation: burst .9s both; }
+.burst { position: absolute; z-index: 4; top: 31%; left: 50%; transform: translateX(-50%); pointer-events: none; font: bold 36px "Songti SC",serif; color: #ffdb82; text-shadow: 0 2px #834722; animation: burst .9s both; }
 @keyframes burst { 0%,100% { opacity: 0; } 18%,70% { opacity: 1; } }
 .melds {
   display: flex; flex: none; align-items: center; gap: clamp(3px,.85vh,7px);
@@ -1128,7 +1123,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 }
 .tile-body { --dora-size: clamp(11px, 3.25vh, 19px); }
 .tile-body .dora-badge { top: 5%; left: 6%; }
-.flash-face, .exchange-face { --dora-size: clamp(12px, 3.4vh, 22px); }
+.exchange-face { --dora-size: clamp(12px, 3.4vh, 22px); }
 .table-piece, .record-meld, .rack-face { --dora-size: clamp(6px, 1.55vh, 9px); }
 .dora-inline-face { position: relative; display: inline-flex; flex: none; }
 
@@ -1207,25 +1202,46 @@ button.next-round-button {
 }
 button.next-round-pressed { transform: translateY(1px); background: #f5bd58; }
 .stone.pending-stone .tile-body { transform:translateY(-16px); filter:drop-shadow(0 0 3px #ffcc72); }
+.river-landing { visibility:hidden; pointer-events:none; width:var(--tile-w); height:var(--tile-h); }
+/* The flying tile and its final cell share a clock. Never expose two full tiles. */
+.landing-wait .last-discard { animation:river-wait .14s step-end both; }
+@keyframes river-wait { from { opacity:0; } to { opacity:1; } }
+.landing-self .last-discard { animation:river-arrive .26s linear both; }
+.landing-peer .last-discard { animation:river-arrive .32s linear both; }
+@keyframes river-arrive {
+  0%,86% { opacity:0; }
+  100% { opacity:1; }
+}
 .face.pending-flight {
-  position:fixed; z-index:7; pointer-events:none; transform:translate(-50%,-50%);
-  animation:land-discard .26s ease-out both;
+  position:fixed; z-index:7; pointer-events:none;
+  animation:land-discard .26s cubic-bezier(.2,.52,.36,1) both, flight-fade .26s linear both;
 }
 @keyframes land-discard {
-  from { left:var(--from-x); top:var(--from-y); width:12vh; height:15vh; }
-  82% { opacity:1; }
-  to { opacity:0; }
+  from { transform:translate3d(calc(var(--from-x) - var(--end-x)),calc(var(--from-y) - var(--end-y)),0) translate(-50%,-50%) scale(1.65); }
+  to { transform:translate3d(0,0,0) translate(-50%,-50%) scale(1); }
 }
-.discard-flight { position:fixed; z-index:6; pointer-events:none; transform:translate(-50%,-50%); }
-.flying-face { position:absolute; left:50%; top:50%; width:100%; height:100%; animation:to-river .32s linear both; }
+.discard-flight {
+  position:fixed; z-index:6; pointer-events:none;
+  animation:to-river .32s cubic-bezier(.22,.52,.38,1) both, flight-fade .32s linear both;
+}
 @keyframes to-river {
-  0% { width:170%; height:170%; transform:translate(var(--dx),var(--dy)) translate(-50%,-50%) rotate(0deg); opacity:.85; }
-  48% { width:14vh; height:18vh; transform:translate(var(--mid-x),var(--mid-y)) translate(-50%,-50%) rotate(0deg); opacity:1;
-    box-shadow:0 0 0 .25vh #c4db77,0 0 .8vh #d4eb679e; }
-  90% { width:100%; height:100%; transform:translate(0,0) translate(-50%,-50%) rotate(var(--angle)); opacity:1; }
-  100% { transform:translate(0,0) translate(-50%,-50%) rotate(var(--angle)); opacity:0; }
+  from { transform:translate3d(var(--dx),var(--dy),0) translate(-50%,-50%); }
+  to { transform:translate3d(0,0,0) translate(-50%,-50%); }
 }
-@media (prefers-reduced-motion:reduce) { .face.pending-flight,.flying-face { animation:none; opacity:0; } }
+.flying-face { position:absolute; inset:0; animation:turn-face .32s both; }
+@keyframes turn-face {
+  0% { transform:rotate(0deg) scale(1.48); }
+  36% { transform:rotate(0deg) scale(1.85); animation-timing-function:cubic-bezier(.3,.18,.3,1); }
+  100% { transform:rotate(var(--angle)) scale(1); }
+}
+@keyframes flight-fade {
+  0%,86% { opacity:1; }
+  100% { opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .table-plane .last-discard { animation:none; }
+  .face.pending-flight,.discard-flight,.flying-face { animation:none; opacity:0; }
+}
 .indicator-stage,.ma-stage {
   position:absolute; inset:0; z-index:11; display:flex; align-items:center; justify-content:center;
   background:radial-gradient(ellipse at center,#08251f6b,#031b19b8);
@@ -1300,7 +1316,7 @@ button.ma-summary {
   padding:5px 9px; border:1px solid #c5ad7270; border-radius:6px; background:#143f35;
   color:#f8dfac; font-size:clamp(11px,3vh,15px); line-height:1.4;
 }
-@media (prefers-reduced-motion:reduce) { .flying-face { animation:none; }.flying-face { transform:translate(-50%,-50%) rotate(var(--angle)); }.ma-turn { animation:none;transform:rotateY(180deg); } }
+@media (prefers-reduced-motion:reduce) { .ma-turn { animation:none;transform:rotateY(180deg); } }
 
 /* Reserve an outer strip for scores. The near ends of the projected racks
    lean out toward that strip, so their anchors need extra clearance. */
@@ -1318,8 +1334,6 @@ button.ma-summary {
 .table-ended .seat-id > text:first-child { max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden; }
 .table-ended .seat-net { flex:0 0 100%;text-align:center; }
 
-.discard-flash { animation:discard-fallback .32s linear both; }
-@keyframes discard-fallback { 0%,32% { opacity:0; } 50% { opacity:1; } 100% { opacity:0; transform:translate(-50%,1.6vh); } }
 /* Settlement places the portraits higher, leaving more room toward the edge. */
 .table-ended .seat-1,.table-ended .seat-3 { top:31%; --side-inset-trim:min(7vh,28px); }
 .table-ended .seat-2 { left:auto; right:calc(var(--rack-right) + 5.5vh + .75vw); width:min(var(--score-width),8vw); }

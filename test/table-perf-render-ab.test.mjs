@@ -9,11 +9,13 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
   const current=readFileSync(new URL('../miniprogram/mahjong/pages/table/table.js',import.meta.url))
   assert.equal(report.pageSha256,createHash('sha256').update(current).digest('hex'))
   assert.notEqual(report.baselineSha256,report.pageSha256)
-  assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[26715,13798])
-  assert.equal(report.afterGlow.savedBytes,12917)
+  // The active player now carries one empty-cell coordinate per board.
+  const landingBytes=Buffer.byteLength(',"landing":{"row":2,"column":6}')
+  assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[26715+2*landingBytes,13798+landingBytes])
+  assert.equal(report.afterGlow.savedBytes,12917+landingBytes)
   for (const run of report.discards) {
     assert.deepEqual([run.join.a.renders,run.join.b.renders],[2,1])
-    assert.equal(run.join.savedBytes,12917)
+    assert.equal(run.join.savedBytes,12917+landingBytes)
     assert.equal(run.join.a.calls-run.join.b.calls,1)
     assert.equal(run.join.a.boardBytes.at(-1),run.join.savedBytes)
     assert.ok(run.preferenceChanged && run.returnNotice)

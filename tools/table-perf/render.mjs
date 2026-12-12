@@ -10,7 +10,7 @@ const load=createRequire(file)
 
 // Execute the real page methods without WeChat, audio, storage or a network API.
 // Timers are virtual. The original probe uses immediate callbacks and one river slot.
-export function tableHarness({callbackMs=0,geometry=false,api={},locate}={},source=pageSource) {
+export function tableHarness({callbackMs=0,geometry=false,api={},locate,premeasure=false}={},source=pageSource) {
   const timers=new Map(),timeline={}
   let page,time=0,seq=0,stage
   function advance(until) {
@@ -30,11 +30,14 @@ export function tableHarness({callbackMs=0,geometry=false,api={},locate}={},sour
   }
   const wx={getStorageSync:()=>undefined,createSelectorQuery:()=>({
     selectors:[],in(){return this},select(key){this.selectors.push(key);return this},boundingClientRect(){return this},
+    selectAll(key){return this.select(key)},
     exec(cb){
+      if(this.selectors[0].includes('river-landing') && !premeasure) return cb([])
       if(locate && this.selectors.length===1) return locate(cb)
       const slot={left:100,top:100,width:24,height:36}
       if(!geometry) return cb([slot])
       cb(this.selectors.map(key=>key==='.felt'?{left:0,top:0,width:844,height:390}:
+        key==='.hand .stone'?Array(14).fill({left:680,top:292,width:40,height:76}):
         key.includes('river')?slot:{left:40,top:300,right:804,bottom:390,width:764,height:90}))
     },
   })}
@@ -66,6 +69,7 @@ export function tableHarness({callbackMs=0,geometry=false,api={},locate}={},sour
     if('pendingDiscard' in patch) {
       const p=patch.pendingDiscard
       const event=!p?'cleared':p.target?'target':p.confirmed?'confirmed':'preview'
+      if(p?.confirmed && !page.data.pendingDiscard?.confirmed)timeline.confirmed=time
       timeline[event]=time
       if(event==='target' || event==='preview') stage.animations++
     }

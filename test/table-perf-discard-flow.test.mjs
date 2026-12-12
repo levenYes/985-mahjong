@@ -149,7 +149,7 @@ test('慢回包时不悬牌，取得真实落点马上落牌，缺失和过期�
 test('飞牌在下一次常规机器人动作前落地，中段没有定格关键帧',()=>{
   const read=ext=>readFileSync(new URL('../miniprogram/mahjong/pages/table/table.'+ext,import.meta.url),'utf8')
   const styles=read('wxss'),template=read('wxml')
-  assert.match(styles,/animation:to-river \.32s linear/)
+  assert.match(styles,/animation:to-river \.32s cubic-bezier/)
   assert.doesNotMatch(styles,/lift-discard|23%,62%/)
   assert.match(template,/wx:if="{{pendingDiscard && pendingDiscard.target}}"/)
   assert.match(styles,/\.stone\.pending-stone \.tile-body/)

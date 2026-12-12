@@ -418,8 +418,9 @@ Page({
     })
   },
   onReady() { this.measureTable() },
-  onResize() { this.measureTable() },
+  onResize() { this.nextLanding=null; this.measureTable() },
   onHide() {
+    this.nextLanding=null
     kokushiStage.stop(this)
     if (this.data.kokushiFlying) this.setData({kokushiFlying:false})
     rankCeremony.dismiss(this)
@@ -1356,10 +1357,15 @@ Page({
     }
     const reveals = g.players.map(finalTiles)
     const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / riverLineSize)))
+    const wideRivers=riverGroups.some(groups=>groups>3)
     const players = g.players.map((player, i) => ({
       photo:avatarUrl(player.avatar,i),
       stars:player.stars || 0,
       riverGroups: riverGroups[i],
+      // Avoid adding a grid row or crossing the deep-river layout boundary.
+      ...(phase==='turn' && actor===i && !this.replayRound && !this.watchMode &&
+        player.river.length!==2*riverLineSize && player.river.length<riverGroups[i]*riverLineSize
+        ? {landing:riverCell(i,player.river.length,riverGroups[i])} : {}),
       seat: i,
       progress: blood && phase!=='ended' && player.missing ? (player.won?'已胡':'缺'+suitName[player.missing]) :
         !this.replayRound && progressLabels[player.progress] || '',
@@ -1522,7 +1528,7 @@ Page({
       activeSeat: publicSeat === null ? -1 : publicSeat,
       discardSeat,
       riverLineSize,
-      wideRivers: riverGroups.some(groups => groups > 3),
+      wideRivers,
       wallCount: Number.isInteger(g.wallCount) ? g.wallCount : null,
       wallRows,
       fieldStyle: [0, 2].map(seat => {
@@ -1650,6 +1656,20 @@ Page({
     if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = blood?'result':firstWin ? 'winReveal' : this.data.peak?.summary ? 'result' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent
+    const ready=this.nextLanding
+    if (newEvent) this.nextLanding=null
+    if (newEvent && discarded && ready?.slot && ready.round===g.round &&
+        ready.event+1===g.eventNumber && ready.seat===discardSeat &&
+        ready.index+1===players[discardSeat].river.length && !players[discardSeat].river[ready.index].declaration &&
+        ready.wide===wideRivers && phase!=='ended' &&
+        (!wideRivers && ready.index<2*riverLineSize || ready.field===output.fieldStyle)) {
+      if (output.pendingDiscard?.confirmed) {
+        output.pendingDiscard.target=this.discardTarget(pending,ready.slot)
+        this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),280)
+      } else if (ready.rack) {
+        output.discardFlight=this.discardPath(g,ready.rack,ready.slot)
+      }
+    }
     const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
     if (perform) output.winStage='claim'
     // The discard reply and the live wait can confirm the same tile. Keep
@@ -1664,11 +1684,39 @@ Page({
     this.setData(output, () => {
       if (this.g===g && (g.kokushiRoll || this.kokushiRun)) kokushiStage.sync(this)
       if (phase==='ended') rankCeremony.present(this)
-      if (newEvent && !this.confirmPendingDiscard(g)) this.animateDiscard(g)
+      if (newEvent && !output.pendingDiscard?.target && !output.discardFlight?.length &&
+          !this.confirmPendingDiscard(g)) this.animateDiscard(g)
+      if (players[actor]?.landing && this.g?.round===g.round && this.g.eventNumber===g.eventNumber &&
+          this.g.actor===actor && this.g.phase==='turn') this.prepareLanding(this.g)
       if (perform && this.active && this.data.sheet==='winReveal' && this.g.round===g.round) this.playWin(summary)
     })
     if (!perform && output.sheet==='winReveal') this.scheduleMaReveal()
     this.lastEvent = g.eventNumber
+  },
+  // Measure the empty grid cell during this turn. Only a matching server
+  // event may use it. A late measurement must never change the current view.
+  prepareLanding(g) {
+    if (!this.active || typeof wx==='undefined' || typeof wx.createSelectorQuery!=='function') return
+    const seat=g.actor, index=g.players[seat].river.length
+    const previous=this.nextLanding
+    if (previous?.round===g.round && previous.event===g.eventNumber && previous.seat===seat &&
+        previous.index===index && previous.pairs===this.data.sevenPairsMode) return
+    const landing={round:g.round,event:g.eventNumber,seat,index,pairs:this.data.sevenPairsMode,
+      wide:this.data.wideRivers,field:this.data.fieldStyle}
+    this.nextLanding=landing
+    const query=wx.createSelectorQuery().in(this)
+    query.select('.river-'+seat+' .river-landing').boundingClientRect()
+    query.select(seat ? '.rack-'+seat : '.hand').boundingClientRect()
+    if (!seat && query.selectAll) query.selectAll('.hand .stone').boundingClientRect()
+    query.exec(([slot,rack,stones])=>{
+      if (this.nextLanding!==landing || !slot?.width || !slot.height || !rack?.width || !rack.height) return
+      Object.assign(landing,{slot,rack,stones})
+    })
+  },
+  discardTarget(pending,slot) {
+    const x=slot.left+slot.width/2,y=slot.top+slot.height/2
+    return pending.origin+'left:'+x+'px;top:'+y+'px;width:'+slot.width+'px;height:'+slot.height+
+      'px;--end-x:'+x+'px;--end-y:'+y+'px;'
   },
   clearPendingDiscard() {
     clearTimeout(this.pendingTimer)
@@ -1680,7 +1728,9 @@ Page({
     const touch=this.discardTouch
     const tapped=touch && touch.round===g.round && touch.number===g.eventNumber && touch.tile===tile
     const slot=this.data.sevenPairsMode ? this.data.hand[index].slot : index
+    const stone=this.nextLanding?.pairs===this.data.sevenPairsMode && this.nextLanding?.stones?.[index]
     const origin=tapped ? '--from-x:'+touch.x+'px;--from-y:'+touch.y+'px;' :
+      stone?.width ? '--from-x:'+(stone.left+stone.width/2)+'px;--from-y:'+(stone.top+stone.height/2-12)+'px;' :
       '--from-x:'+(6+88*(slot+.5)/g.players[0].hand.length)+'vw;--from-y:84vh;'
     const key=g.round+'-'+g.eventNumber
     clearTimeout(this.pendingTimer)
@@ -1706,8 +1756,7 @@ Page({
     query.exec(([slot])=>{
       if (this.data.pendingDiscard?.key!==pending.key || this.data.pendingDiscard.target) return
       if (!slot || this.g?.round!==g.round || this.g.eventNumber!==g.eventNumber) return this.clearPendingDiscard()
-      const target=pending.origin+'left:'+(slot.left+slot.width/2)+'px;top:'+(slot.top+slot.height/2)+
-        'px;width:'+slot.width+'px;height:'+slot.height+'px'
+      const target=this.discardTarget(pending,slot)
       clearTimeout(this.pendingTimer)
       this.setData({pendingDiscard:{...pending,target}})
       this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),280)
@@ -1722,17 +1771,21 @@ Page({
     query.select('.river-'+seat+' .last-discard').boundingClientRect()
     query.exec(([rack,river])=>{
       if (!rack || !river || this.g?.round !== g.round || this.g.eventNumber !== g.eventNumber || !this.data.flashTile) return
-      const touch = seat === 0 && this.discardTouch
-      const useTouch = touch && touch.round === g.round && touch.number+1 === g.eventNumber && touch.tile === g.event.tile
-      const x = useTouch ? touch.x : rack.left + rack.width*(seat===0 ? .84 : .5)
-      const y = useTouch ? touch.y : rack.top + rack.height/2
-      const endX = river.left+river.width/2, endY = river.top+river.height/2
-      const w = seat%2 ? river.height : river.width, h = seat%2 ? river.width : river.height
-      const dx = Math.round(x-endX), dy = Math.round(y-endY)
-      const style = 'left:'+endX+'px;top:'+endY+'px;width:'+w+'px;height:'+h+'px;'+
-        '--dx:'+dx+'px;--dy:'+dy+'px;--mid-x:'+Math.round(dx*(seat%2 ? .31 : .48))+'px;--mid-y:'+Math.round(dy*.48+(seat%2 ? h*.13 : -9))+'px;--angle:'+([0,-90,180,90][seat])+'deg;'
-      this.setData({discardFlight:[{key:g.round+'-'+g.eventNumber, tile:g.event.tile,style}]})
+      this.setData({discardFlight:this.discardPath(g,rack,river)})
     })
+  },
+  discardPath(g,rack,river) {
+    const seat=g.event.seat
+    const touch = seat === 0 && this.discardTouch
+    const useTouch = touch && touch.round === g.round && touch.number+1 === g.eventNumber && touch.tile === g.event.tile
+    const x = useTouch ? touch.x : rack.left + rack.width*(seat===0 ? .84 : .5)
+    const y = useTouch ? touch.y : rack.top + rack.height/2
+    const endX = river.left+river.width/2, endY = river.top+river.height/2
+    const w = seat%2 ? river.height : river.width, h = seat%2 ? river.width : river.height
+    const dx = Math.round(x-endX), dy = Math.round(y-endY)
+    const style = 'left:'+endX+'px;top:'+endY+'px;width:'+w+'px;height:'+h+'px;'+
+      '--dx:'+dx+'px;--dy:'+dy+'px;--angle:'+([0,-90,180,90][seat])+'deg;'
+    return [{key:g.round+'-'+g.eventNumber, tile:g.event.tile,style}]
   },
   speakerAt(seat) {
     // Each viewer sees themselves at seat zero. Resolve the room seat before queueing a call.

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>听口复盘 · 985 麻将</title>
+<style>/* style */</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><b>985</b> 听口复盘</div>
+  <div class="actions"><button id="reset" hidden>回到示例</button>
+    <button id="load">导入本人回放</button>
+    <input id="files" type="file" multiple accept=".json,application/json" hidden>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="strip"><strong id="source"></strong><span>仅在本机读取 · 不上传</span></div>
+  <div id="notice" role="status"></div>
+  <nav id="tables" aria-label="按桌型筛选"></nav>
+  <section id="detail" aria-live="polite"></section>
+  <details id="stats">
+    <summary>样本范围与缺失</summary>
+    <div id="coverage"></div>
+    <p>每份文件按一局本人视角计，未跨文件去重。按换牌阶段的自动座位分桌，缺少依据的单列。片段指缺换牌开头、缺结算或事件序号不连续。</p>
+    <p>只对照能核实的普通出牌，且两种打法均有合法听口、未见总数不同。立直、其他动作和证据不足的回合跳过。回放可能包含托管或超时出牌，无法判断操作意图。</p>
+    <p>样本由导入者选取，未覆盖全部牌局。视角受限，未见牌可能在他人手中。未计算防守、点炮风险、实际收益或胜率，不作失误判定和水平排名。</p>
+    <p>导入格式为普通 985 牌桌的本人回放 JSON，每份含一局 frames。仅使用有权查看的文件。刷新页面即可清除导入内容。</p>
+  </details>
+</main>
+<script>/* code */</script>
+</body>
+</html>

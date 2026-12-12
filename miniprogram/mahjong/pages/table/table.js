@@ -404,6 +404,7 @@ Page({
       return
     }
     this.refresh()
+    kokushiStage.prepare(this)
   },
   measureTable() {
     if (typeof wx==='undefined' || typeof wx.createSelectorQuery!=='function') return
@@ -420,6 +421,7 @@ Page({
   onResize() { this.measureTable() },
   onHide() {
     kokushiStage.stop(this)
+    if (this.data.kokushiFlying) this.setData({kokushiFlying:false})
     rankCeremony.dismiss(this)
     champion.stop(this)
     this.clearSwipe()
@@ -887,8 +889,6 @@ Page({
     if (this.data.returnNotice && (g.phase!==previous?.phase || g.round!==previous?.round ||
         g.eventNumber!==previous?.eventNumber || g.actor!==previous?.actor)) this.clearReturnNotice()
     if (g.kokushiRoll && previous?.phase !== 'kokushiRoll') this.setData({sheet:''})
-    if (g.kokushiRoll?.dice && previous?.eventNumber !== g.eventNumber && this.active && this.data.sound)
-      this.playDice(0)
     this.syncTurnClock(room.turnRemainingMs)
     if (this.resumePending) {
       this.resumePending=false
@@ -1515,6 +1515,7 @@ Page({
       } : null,
       phase,
       kokushiRoll:kokushiRollView(g),
+      ...(g.kokushiRoll ? {kokushiFlying:kokushiStage.flying(this,g)} : {}),
       own,
       submitted:g.submitted,
       players,

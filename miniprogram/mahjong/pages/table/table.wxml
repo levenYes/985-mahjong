@@ -568,10 +568,10 @@
       <button wx:if="{{!replayMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
       <view wx:if="{{kokushiRoll}}" class="kokushi-backdrop" aria-hidden="true"></view>
       <view wx:if="{{kokushiRoll}}" class="kokushi-stage" catchtap="noop" aria-live="polite">
-        <image class="kokushi-dragon" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="scaleToFill" aria-hidden="true"/>
+        <image wx:if="{{!kokushiFlying}}" class="kokushi-dragon" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="scaleToFill" aria-hidden="true"/>
         <view class="kokushi-shade"></view>
         <canvas wx:if="{{!replayMode}}" type="2d" id="kokushi-light" aria-hidden="true"></canvas>
-        <view wx:if="{{!kokushiRoll.dice}}" class="kokushi-intro">
+        <view wx:if="{{!kokushiRoll.dice && !kokushiFlying}}" class="kokushi-intro">
           <view class="kokushi-signature"><text>{{kokushiRoll.name}}</text></view>
           <view class="kokushi-calligraphy" aria-label="国士无双">
             <view wx:for="{{['国','士','无','双']}}" wx:key="*this" class="kokushi-glyph" style="animation-delay:{{245+index*134}}ms">
@@ -588,7 +588,7 @@
             <text class="kokushi-rule">13 番起 · 双骰取高</text>
           </view>
         </view>
-        <view wx:else class="kokushi-panel">
+        <view wx:elif="{{kokushiRoll.dice}}" class="kokushi-panel">
           <view class="kokushi-owner"><image src="/mahjong/assets/table/kokushi-gold.png" mode="scaleToFill" aria-label="国士无双"/><text>{{kokushiRoll.name}}</text></view>
           <view class="kokushi-pair">
             <view wx:for="{{kokushiRoll.dice}}" wx:key="color" class="kokushi-slot">

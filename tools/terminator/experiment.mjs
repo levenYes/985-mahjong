@@ -5,8 +5,8 @@ import {compareActions, strategyName} from './strategy.mjs'
 
 export function deal(index, split) {
   assert.ok(Number.isSafeInteger(index) && index >= 0, '需要非负整数种子')
-  assert.ok(split === 'dev' || split === 'eval', '请选择 dev 或 eval')
-  const key = fair.hash(['985-terminator-v1', split, index])
+  assert.ok(split === 'dev' || split === 'eval' || split === 'confirm', '请选择 dev、eval 或 confirm')
+  const key = fair.hash([split === 'confirm' ? '985-terminator-v2' : '985-terminator-v1', split, index])
   const g = game.newRound(undefined, 20, {key})
   game.exchangeAll(g, g.players.map(p => game.suggestExchange(p.hand)))
   return g
@@ -59,11 +59,15 @@ function finish(g, decide) {
   return {outcomes:outcomes(g), actions, final:g}
 }
 
-function describe(g, seat, step, {classic, selected, hint}) {
+function describe(g, seat, step, {classic, selected, hint, review}) {
   return {
     step, seat, wallCount:g.wall.length, indicators:g.indicators.slice(),
-    hand:g.players[seat].hand.slice(), classic, selected, hint,
+    hand:g.players[seat].hand.slice(), classic, selected, ...(hint ? {hint} : {}), ...(review ? {review} : {}),
   }
+}
+
+function differs({classic,selected}) {
+  return selected.kind !== classic.kind || selected.tile !== classic.tile
 }
 
 // Independent full run, also usable for a serialized post-exchange position.
@@ -74,7 +78,7 @@ export function play(initial, id = 'classic', target = 0) {
   const result = finish(structuredClone(initial), (args, step) => {
     const [g, seat] = args
     const choice = compareActions(...args, seat === target ? id : 'classic')
-    if (choice.hint && !change) change = describe(g, seat, step, choice)
+    if (!change && differs(choice)) change = describe(g, seat, step, choice)
     return choice.selected
   })
   return {...result, change}
@@ -89,7 +93,7 @@ export function paired(index, split, id) {
   const base = finish(structuredClone(initial), (args, step) => {
     const [g, seat] = args
     const choice = compareActions(...args, branches.has(seat) ? 'classic' : id)
-    if (choice.selected.kind !== choice.classic.kind || choice.selected.tile !== choice.classic.tile) {
+    if (differs(choice)) {
       const copy = structuredClone(g)
       apply(copy, seat, choice.selected)
       const alt = play(copy, id, seat)

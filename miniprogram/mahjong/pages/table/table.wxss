@@ -1855,6 +1855,9 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .draw-vote button.draw-agree { background:#e5c885; color:#203932; }
 
 
+button.share-final { flex:none; margin:0 8px 0 auto; padding:4px 10px; font:600 12px/1.6 sans-serif; color:#163d34; background:#ffdc93; border-radius:6px; }
+.share-final + button.wall-audit-link { margin-left:0; }
+.final-canvas { position:fixed; left:-1200px; top:0; width:1px; height:1px; pointer-events:none; }
 button.wall-audit-link { margin:0 8px 0 auto; padding:2px 8px; font:600 12px/1.6 sans-serif; background:#214a46; color:#ffe3a1; border-radius:5px; }
 
 .pf-overlay{position:fixed;inset:0;z-index:1000;background:#071e19ab;display:flex;align-items:center;justify-content:center}

@@ -420,6 +420,7 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.nextLanding=null; this.measureTable() },
   onHide() {
+    this.cancelFinalShare()
     this.nextLanding=null
     kokushiStage.stop(this)
     if (this.data.kokushiFlying) this.setData({kokushiFlying:false})
@@ -2315,7 +2316,38 @@ Page({
       this.setData({ winnerAnchor: 'winner-' + seat })
     }
   },
+  makeFinalImage() { return require('./final-image').exportFinal(this) },
+  cancelFinalShare() {
+    if (!this.finalShare) return
+    this.finalShare=null
+    this.setData({sharingFinal:false})
+  },
+  async shareFinal() {
+    const {sheet,phase,matchFinished,watchMode,replayMode,players}=this.data
+    if (this.finalShare || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
+    const request={}
+    const current=()=>this.finalShare===request && this.data.sheet==='result' && this.data.matchFinished && !this.leftRoom
+    this.finalShare=request
+    this.setData({sharingFinal:true})
+    try {
+      const path=await this.makeFinalImage()
+      if (!current()) return
+      await new Promise((resolve,reject)=>{
+        const preview=()=>wx.previewImage({current:path,urls:[path],success:resolve,fail:reject})
+        if (!wx.showShareImageMenu) return preview()
+        wx.showShareImageMenu({path,needShowEntrance:false,success:resolve,fail:error=>{
+          if (!current() || /cancel/i.test(error.errMsg || '')) return resolve()
+          preview()
+        }})
+      })
+    } catch (_) {
+      if (current()) wx.showToast({title:'无法打开成绩图，请重试',icon:'none'})
+    } finally {
+      if (this.finalShare===request) this.cancelFinalShare()
+    }
+  },
   closeSheet() {
+    this.cancelFinalShare()
     this.cancelWinShow()
     this.setData({ sheet: '', winnerAnchor: '' },()=>rankCeremony.present(this))
     if (this.data.autoDiscardOn) this.render()

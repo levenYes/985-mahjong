@@ -16,22 +16,22 @@
 <import src="../tiles/face.wxml"/>
 <template name="wait-preview">
   <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
-    <button class="wait-toggle {{selectedWait && !sheet && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌明细'}}">
-      <block wx:if="{{selectedWait && !sheet && !pendingDiscard}}">
+    <button class="wait-toggle {{selectedWait && !expanded && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{expanded?'收起听牌提示':'查看听牌明细'}}">
+      <block wx:if="{{selectedWait && !expanded && !pendingDiscard}}">
         <text class="wait-discard">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
         <text class="wait-inline">未见<block wx:for="{{readyHint.cards}}" wx:key="tile"><text wx:if="{{index<3}}"> {{item.label}}×{{item.remaining}}</text></block><text wx:if="{{readyHint.cards.length>3}}"> 等{{readyHint.cards.length}}种</text></text>
       </block>
       <block wx:else><text>听</text><text class="wait-count">{{readyHint.total}}张</text></block>
     </button>
-    <block wx:if="{{sheet==='waits'}}">
-      <view class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
-      <view class="wait-panel" catchtap="noop">
+    <block wx:if="{{expanded}}">
+      <view wx:if="{{sheet==='waits'}}" class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
+      <view class="wait-panel" style="--wait-kinds:{{readyHint.cards.length}};--wait-limit:{{!sheet && hasChoices?'46vw':'76vw'}}" catchtap="noop">
         <view class="wait-total">
           <text class="wait-total-label">合计未见</text>
           <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
         </view>
         <view class="wait-details">
-          <text wx:if="{{readyHint.discard}}" class="wait-heading">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后</text>
+          <text wx:if="{{readyHint.discard}}" class="wait-heading">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
           <scroll-view scroll-y class="wait-scroll">
             <view class="wait-grid">
               <view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card {{item.remaining===0?'wait-empty':''}}" aria-label="{{item.label}}，{{item.fan}}，未见{{item.remaining}}张">
@@ -568,7 +568,8 @@
           <view class="auto-track"><view class="auto-thumb"/></view><text>本局不碰</text>
         </button>
       </view>
-      <template is="wait-preview" data="{{readyHint:swipeArmed ? swipeWait : readyHint, selectedWait:swipeArmed || selectedWait, choosingRiichi, sheet, pendingDiscard, publicDora}}"/>
+      <template is="wait-preview" data="{{readyHint:swipeArmed ? swipeWait : readyHint, selectedWait, choosingRiichi, sheet, pendingDiscard, publicDora, hasChoices,
+        expanded:!pendingDiscard && (sheet==='waits' || swipeArmed || selectedWait && !waitCollapsed)}}"/>
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsMode ? item.slot : 0}}"

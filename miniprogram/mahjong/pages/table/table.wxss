@@ -1081,6 +1081,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .discard-wait.empty { background:#625f58; color:white; }
 .wait-dismiss { position:absolute; inset:0; z-index:6; }
 .wait-panel {
+  max-width:min(var(--wait-limit),calc(132px + var(--wait-kinds) * 152px));
   position:absolute; z-index:7; left:12vw; right:12vw; bottom:calc(var(--hand-zone) + clamp(32px,9vh,42px) + 11px);
   display:flex; align-items:stretch; gap:10px; box-sizing:border-box; padding:9px 10px;
   background:#fff4df; color:#482d19; border:2px solid #365c50; border-radius:9px;

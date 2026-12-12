@@ -1803,7 +1803,7 @@ Page({
     clearTimeout(this.maRevealTimer)
     const show = new WinPresentation(this, wx)
     this.winShow = show
-    this.setData({winStage:'claim',winFlights:[],winPattern:null,winFallback:false},()=>{
+    this.setData({winStage:'claim',winFlights:[],winBursts:[],winPattern:null,winFallback:false},()=>{
       if (this.winShow===show) show.start(summary.callCue)
     })
   },
@@ -1814,7 +1814,7 @@ Page({
   cancelWinShow() {
     this.winShow?.stop()
     this.winShow=null
-    if (this.data.winStage) this.setData({winStage:'',winFlights:[],winPattern:null,winFallback:false})
+    if (this.data.winStage) this.setData({winStage:'',winFlights:[],winBursts:[],winPattern:null,winFallback:false})
   },
   async prepareTableAudio() {
     if (this.audioPackReady || this.audioPackLoading || typeof require.async !== 'function') return

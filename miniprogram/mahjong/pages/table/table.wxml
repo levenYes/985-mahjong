@@ -513,10 +513,12 @@
       </view>
       <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
       <view wx:if="{{sheet==='winReveal' && winStage}}">
+        <view wx:for="{{winBursts}}" wx:key="seat" class="win-burst" style="{{item.style}}" aria-hidden="true">
+          <image class="win-bolt" src="/assets/win-bolt.png" mode="scaleToFill"/>
+          <image class="win-wave" src="/assets/win-wave.png" mode="scaleToFill"/>
+          <image class="win-spark" src="/assets/win-spark.png" mode="scaleToFill"/>
+        </view>
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight {{item.selfDraw?'win-self-draw':''}}" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
-          <view class="win-impact" aria-hidden="true">
-            <view class="win-ray" wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:for-item="deg" wx:key="*this" style="transform:rotate({{deg}}deg)"></view>
-          </view>
           <view class="win-arc">
             <view class="win-carry">
               <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>

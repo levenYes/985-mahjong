@@ -1,11 +1,12 @@
 const rack = seat => seat ? '.rack-' + seat : '.hand'
 const center = box => ({x:box.left + box.width/2, y:box.top + box.height/2})
 const angle = [0,-90,0,90]
+const grip = [0,-90,180,90]
 const inward = [[0,-1],[-1,0],[0,1],[1,0]]
 
 // Swing the wrist along the edge if the usual grip would disappear into a corner.
 function wristAngle(seat, point, handHeight, viewport) {
-  const preferred = [0,-90,180,90][seat]
+  const preferred = grip[seat]
   if (!viewport?.windowWidth || !viewport.windowHeight) return preferred
   const reach = handHeight * .82
   function overflow(degrees) {
@@ -36,12 +37,13 @@ class WinPresentation {
     const selfDraw = source===null
     // Contact is fixed for both voices. afterLanding joins motion and speech.
     const duration = selfDraw ? 600 : 880
+    const contactMs = Math.round(duration*.78)
     const launch = boxes => {
       if (this.closed || this.launched) return
       this.launched = true
       clearTimeout(this.landTimer)
       const [origin, sourceRack, ...targets] = boxes
-      const flights = []
+      const flights = [], bursts = []
       this.winners.forEach((w,i) => {
         const box = targets[i]
         if (!box?.width || !box.height) return
@@ -51,7 +53,7 @@ class WinPresentation {
         const dx = Math.round(start.x-end.x), dy = Math.round(start.y-end.y)
         const side = w.seat===1 || w.seat===3
         const height = side ? box.width : box.height
-        const rise = Math.min(50, Math.max(26,height*.86))
+        const rise = Math.min(80, Math.max(36,height*1.36))
         // Offset the carry perpendicular to the river-to-rack path. The
         // self-draw traces a short hook beside the winner’s rack.
         const distance = Math.hypot(dx,dy)
@@ -62,26 +64,36 @@ class WinPresentation {
         const bend = Math.min(.18,40/(distance || 1)) * (reverse ? -1 : 1)
         const arcX = Math.round(selfDraw ? -dir[1]*rise*.42 : -dy*bend)
         const arcY = Math.round(selfDraw ? dir[0]*rise*.42 : dx*bend)
-        const gripHeight = Math.round(Math.min(175, Math.max(52,height*3)))
-        const fromAngle = selfDraw ? angle[w.seat] : [0,-90,180,90][source]
-        const turn = (fromAngle-angle[w.seat]+540)%360-180
+        const gripHeight = Math.round(Math.min(220, Math.max(52,height*3)))
+        const fromAngle = selfDraw ? angle[w.seat] : grip[source]
+        const wrist = wristAngle(w.seat,end,gripHeight,page.tableSize)
+        const tilt = wrist-grip[w.seat]
+        const delta = (fromAngle-angle[w.seat]+540)%360-180
+        const turn = delta===-180 && tilt>0 ? 180 : delta
         // A sideways discard presents its short edge to the thumb first.
         const shortSpan = Math.max(.68, (side ? box.height : box.width)/height)
         const span = Math.abs(turn)===90 ? shortSpan : 1
-        const rollingSpan = turn===-180 ? shortSpan : 1
+        const rollingSpan = Math.abs(turn)===180 ? shortSpan : 1
         const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
-        const apexScale = Math.max(1.22,Math.min(1.85,47/height))
-        const style = 'left:'+end.x+'px;top:'+end.y+'px;width:'+box.width+'px;height:'+box.height+'px;'+
+        const apexScale = Math.max(1.46,Math.min(2.18,66/height))
+        // Leave room for the raised fingers when a side rack ends near a corner.
+        const margin = Math.round(height*apexScale)
+        const edgeLift = side && page.tableSize?.windowHeight
+          ? Math.max(0,margin-end.y) - Math.max(0,end.y+margin-page.tableSize.windowHeight) : 0
+        const position = 'left:'+end.x+'px;top:'+end.y+'px;'
+        const style = position+'width:'+box.width+'px;height:'+box.height+'px;'+
           '--art-width:'+(side ? box.height : box.width)+'px;--art-height:'+(side ? box.width : box.height)+'px;'+
           '--dx:'+dx+'px;--dy:'+dy+'px;--arc-x:'+arcX+'px;--arc-y:'+arcY+'px;'+
-          '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise)+'px;'+
+          '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise+edgeLift)+'px;'+
           '--grip-height:'+gripHeight+'px;--apex:'+apexScale+';--turn:'+turn+'deg;'+
-          '--wrist-angle:'+wristAngle(w.seat,end,gripHeight,page.tableSize)+'deg;'+
+          '--wrist-angle:'+wrist+'deg;--rest-angle:'+grip[w.seat]+'deg;--tilt:'+tilt+'deg;'+
           '--span:'+span+';--roll-span:'+rollingSpan+';--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,selfDraw,style})
+        // The shockwave stays on the felt as the wrist retracts and the flight unmounts.
+        bursts.push({seat:w.seat,style:position+'--hit:'+contactMs+'ms;'})
         this.pendingSeats.add(w.seat)
       })
-      page.setData({winFlights:flights,winFallback:!flights.length},()=>{
+      page.setData({winFlights:flights,winBursts:bursts,winFallback:!flights.length},()=>{
         if (this.closed) return
         this.landTimer = setTimeout(()=>this.landed(),(flights.length ? duration : 720) + 100)
         this.playCue(cue,first.seat,()=>{},()=>{
@@ -95,8 +107,7 @@ class WinPresentation {
           impact.onError(()=>this.releaseImpact())
           impact.onEnded(()=>this.releaseImpact())
           impact.src='/assets/tile-slap.wav'
-          const contactMs=flights.length ? duration*.78 : 720*.90
-          this.impactTimer=setTimeout(()=>this.playImpact(),Math.round(contactMs))
+          this.impactTimer=setTimeout(()=>this.playImpact(),flights.length ? contactMs : 720*.90)
         }
       })
     }

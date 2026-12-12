@@ -38,7 +38,7 @@ function stats(times) {
 }
 
 const id=process.argv[2]??'terminator'
-assert.ok(['terminator','terminator-v2','terminator-v3'].includes(id), '请选择研究策略版本')
+assert.ok(['terminator','terminator-v2','terminator-v3','terminator-v4'].includes(id), '请选择研究策略版本')
 const deals = 96
 const times = {classic:[], [id]:[]}
 let changes = 0

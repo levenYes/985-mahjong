@@ -50,3 +50,36 @@ test('一向听仍有进张也考虑危险与巡目，保持玩家视角',()=>{
     if(i===25) assert.equal(choice.review.reason,'limit-push')
   }
 })
+
+test('独立行动轨迹核对首次分歧、较晚分歧和无分歧，四座仍各自结算',async()=>{
+  const {policy,compareDeal}=await import('../tools/terminator/independent.mjs')
+  const {fourthDeal,fourthReport}=await import('../tools/terminator/fourth-study.mjs')
+  const deals=[0,16,171].map(fourthDeal)
+  for(const row of deals){
+    const direct=compareDeal(deal(row.index,'fourth'),policy(compareActions,'terminator-v3'),policy(compareActions,id))
+    for(const [i,{classic,v3,v4,revision}] of row.seats.entries()){
+      const other=direct.seats[i]
+      assert.deepEqual([classic,v3,v4],[other.classic,other.left,other.right])
+      assert.equal(revision?.step,other.change?.step)
+      assert.deepEqual(revision?.previous,other.change?.left)
+      assert.deepEqual(revision?.selected,other.change?.right)
+    }
+  }
+  const late=deals[2].seats[3]
+  assert.equal(late.first,70)
+  assert.equal(late.revision.step,82)
+  assert.equal(late.revision.reason,'limit-push')
+  assert.equal(fourthReport(deals).vsThird.pairs,12)
+  assert.throws(()=>fourthReport([deals[0],deals[0]]))
+})
+
+test('没有可组成顺子的伴张且同牌用尽时，不一律取消加杠',async()=>{
+  const {fourthChoice}=await import('../tools/terminator/fourth.mjs')
+  const hand=['east','2m','3m','4m','5m','6m','7m','2s','3s','4s','5s']
+  const players=[{hand,melds:[{kind:'pon',tile:'east'}],river:[],riichi:false},
+    ...Array.from({length:3},()=>({melds:[],river:[],riichi:false}))]
+  const classic={kind:'addedKan',tile:'east'}
+  const view={players,wall:{length:65},dealerMaCount:0,dealer:0,indicators:['9m']}
+  const base={classic,selected:classic}
+  assert.equal(fourthChoice(view,0,base,base),base)
+})

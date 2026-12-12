@@ -1,6 +1,6 @@
 # 985 麻将同牌实验
 
-这是仓库根目录下用 Node.js 运行的离线入口。省略策略时使用经典档 `classic`。研究档「麻将终结者」可显式选择第一版 `terminator`、第二版 `terminator-v2` 或第三版 `terminator-v3`。没有更改小程序、服务端或任何已有对局。
+这是仓库根目录下用 Node.js 运行的离线入口。省略策略时使用经典档 `classic`。研究档「麻将终结者」可显式选择第一版 `terminator`、第二版 `terminator-v2`、第三版 `terminator-v3` 或第四版 `terminator-v4`。没有更改小程序、服务端或任何已有对局。
 
 ```sh
 # 六手离线同牌演示，打开命令输出的 HTML 路径
@@ -54,6 +54,10 @@ node --test --test-concurrency=1 test/terminator*.test.mjs
 当第二版考虑把经典弃牌换成一张风险较低的牌，且两条路线都为一向听、余墙至少四张时，检查所有未见摸牌。如果换打后没有一步有效进张而经典仍有，改回经典。其余选择沿用第二版。`trial` 的种子域为 `985-terminator-v3`。对照命令末两项为起始编号和牌副数。`vsSecond` 与 `vsClassic` 各自的 `classic` 列表示该组的对照值，按 `reference` 区分。
 
 [第三轮设计](005-V3-PLAN.md) · [第三轮结果](006-V3-RESULTS.md) · [重洗与抢杠付款边界](BOUNDARY.md)
+
+### 第四版的攻守对照
+
+在第三版保住进张时加入巡目与代价比较，加杠前估计被抢的额外付款。用 `node tools/terminator/fourth-study.mjs 0 64` 查看第四版与第三版、经典的配对差异。新组 `fourth` 与旧三轮分开。详见[设计](007-V4-PLAN.md)、[结果](008-V4-RESULTS.md)和[独立复验](INDEPENDENT.md)。
 
 ## 怎么读配对结果
 

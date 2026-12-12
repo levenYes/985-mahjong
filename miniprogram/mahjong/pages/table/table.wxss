@@ -1222,11 +1222,14 @@ button.next-round-pressed { transform: translateY(1px); background: #f5bd58; }
 }
 .discard-flight {
   position:fixed; z-index:6; pointer-events:none;
-  animation:to-river .32s cubic-bezier(.22,.52,.38,1) both, flight-fade .32s linear both;
+  animation:to-river .32s cubic-bezier(.22,.52,.38,1) both;
 }
+/* A new opponent tile can paint its blank base one frame before its symbol.
+   Keep it at the rack until the fade-in starts, within the same 320 ms. */
 @keyframes to-river {
-  from { transform:translate3d(var(--dx),var(--dy),0) translate(-50%,-50%); }
-  to { transform:translate3d(0,0,0) translate(-50%,-50%); }
+  0%,7% { opacity:0; transform:translate3d(var(--dx),var(--dy),0) translate(-50%,-50%); }
+  14%,86% { opacity:1; animation-timing-function:linear; }
+  100% { opacity:0; transform:translate3d(0,0,0) translate(-50%,-50%); }
 }
 .flying-face { position:absolute; inset:0; animation:turn-face .32s both; }
 @keyframes turn-face {

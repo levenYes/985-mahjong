@@ -136,3 +136,13 @@ test('翻行、第三行和宽牌河保留真实坐标，换布局时不沿用�
     }
   })
 })
+
+test('他家首次出牌给花色图片留出首帧，飞行结束仍与牌河同步',()=>{
+  const css=readFileSync(new URL('../miniprogram/mahjong/pages/table/table.wxss',import.meta.url),'utf8')
+  const frames=css.match(/@keyframes to-river \{([\s\S]*?)\n\}/)?.[1] || ''
+  assert.match(frames,/0%,7%\s*\{[^}]*opacity:0;[^}]*transform:translate3d\(var\(--dx\)/)
+  assert.match(frames,/14%,86%\s*\{\s*opacity:1;/)
+  assert.match(frames,/100%\s*\{[^}]*opacity:0;[^}]*transform:translate3d\(0,0,0\)/)
+  assert.match(css,/\.discard-flight\s*\{[^}]*animation:to-river \.32s [^;]* both;/)
+  assert.match(css,/\.landing-peer \.last-discard\s*\{ animation:river-arrive \.32s linear both;/)
+})

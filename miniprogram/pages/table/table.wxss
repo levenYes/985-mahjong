@@ -76,7 +76,7 @@ button::after {border:0}
 .error,.notice {display:block;padding:15rpx;color:#9e3229;background:#fff1eb;font-size:25rpx}.notice {position:fixed;bottom:120rpx;left:25rpx;right:25rpx;border-radius:12rpx}
 
 .scorePositive {color:#c52227}
-.scoreZero {color:#14743b}
+.scoreZero {color:#000}
 .scoreNegative {color:#000}
 .giveScore { width:74rpx; display:flex; align-items:center; justify-content:center }
 .giveScore text { width:50rpx; height:50rpx; line-height:48rpx; border:2rpx solid #df715e; color:#c95340; border-radius:50%; font-size:38rpx }

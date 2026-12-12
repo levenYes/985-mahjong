@@ -57,6 +57,46 @@ test('默听摸打只作用于自己的下一次普通摸牌，保留选择和�
   t.mock.timers.tick(3000);assert.equal(calls.length,1)
 })
 
+test('默听的最后一张听牌已经可见时，停止自动摸打并保留换听选择', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), client=h.device()
+  await client.boot()
+  const {room}=await client.page.call('mjsolo')
+  t.mock.timers.enable({apis:['setTimeout']})
+  const messages=[], sent=[]
+  const ui=mounted('table',{}, {showToast:({title})=>messages.push(title)}), p=ui.page
+  p.onLoad({id:room.id})
+  p.active=true
+  p.setData({sound:false})
+  p.send=(action,body)=>sent.push([action,body.index])
+  const ready=tiles.parseCompactTiles('1122m 3344p 5566s E')
+  function show(eventNumber, exhausted, drawn) {
+    const g=structuredClone(room.game)
+    Object.assign(g,{round:1,phase:'turn',actor:drawn?0:1,drawn,options:[],event:{},eventNumber,indicators:[]})
+    g.players[0].hand=drawn ? ready.concat(drawn) : ready.slice()
+    g.players[1].river=['east']
+    g.players[2].river=['east']
+    g.players[3].river=exhausted?['east']:[]
+    p.g=g
+    p.render()
+  }
+  show(2,false)
+  assert.equal(p.defaultWait.total,1)
+  await ui.use('toggleAutoDiscard')
+  show(3,true,'south')
+  p.render()
+  t.mock.timers.tick(3000)
+  assert.deepEqual(sent,[])
+  assert.equal(p.defaultWait.total,0)
+  assert.equal(p.data.autoDiscardOn,false)
+  assert.ok(!ui.find(ui.draw(),'bindtap','toggleAutoDiscard'))
+  assert.deepEqual(messages,['听口已尽，自动摸打已关闭'])
+  p.pick({currentTarget:{dataset:{index:12}}})
+  assert.equal(p.data.readyHint.total,3)
+  assert.equal(p.data.readyHint.cards[0].tile,'south')
+  p.pick({currentTarget:{dataset:{index:12}}})
+  assert.deepEqual(sent,[['mjturn',12]])
+})
+
 test('设置可隐藏自动摸打并取消待出牌，剩余牌数与长按同步且重进桌保留', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), client=h.device()
   await client.boot()

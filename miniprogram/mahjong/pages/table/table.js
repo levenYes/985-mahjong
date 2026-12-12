@@ -1245,11 +1245,17 @@ Page({
     const ownTurn = g.phase === 'turn' && g.actor === 0
     const afterCall = ownTurn && (!g.drawn || (g.event.seat === 0 && g.event.voice === 'kong'))
     const openingDealer = ownTurn && g.event.text === '换牌完成'
-    const available = playing && !!ready && !this.choosingRiichi && !afterCall && !openingDealer
+    // Count all waits on the unchanged hand, even when a different discard is highlighted.
+    const exhausted = g.variant !== 'sichuan' && ready?.total === 0
+    const available = playing && !!ready && !exhausted && !this.choosingRiichi && !afterCall && !openingDealer
     // After a call the player must discard first, then check the resulting hand.
     const manualDecision = afterCall || this.choosingRiichi || g.phase === 'rob'
     const enabled = this.data.autoDiscardOn && this.autoRound === g.round &&
       playing && (available || manualDecision)
+    if (exhausted && playing && this.active && this.autoRound === g.round && this.data.autoDiscardOn &&
+        !manualDecision && !g.options.some(o => o.kind === 'win')) {
+      wx.showToast({title:'听口已尽，自动摸打已关闭',icon:'none'})
+    }
     if (this.autoRound !== g.round) this.manualDraw = null
     this.autoRound = g.round
 

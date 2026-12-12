@@ -5,7 +5,7 @@ import {touchBenchmark} from '../tools/table-perf/touch.mjs'
 test('上滑松手经真实房间到三席牌河与飞牌，回前台缺口单独观测',async()=>{
   const report=await touchBenchmark({samples:1,warmup:0})
   assert.equal(report.separateProcess,true)
-  for(const name of ['subscribed','returning','immediate']) {
+  for(const name of ['subscribed','prior','current','priorOutstanding','currentOutstanding']) {
     const m=report.scenarios[name]
     assert.equal(m.peerRiverMs.n,3)
     assert.equal(m.allRiversMs.n,1)
@@ -19,12 +19,17 @@ test('上滑松手经真实房间到三席牌河与飞牌，回前台缺口单�
     assert.equal(m.peerUpdates.n,1)
     assert.equal(m.peerUpdates.max,3)
   }
-  for(const arm of ['returning','immediate']) {
+  for(const arm of ['prior','current','priorOutstanding','currentOutstanding']) {
     const row=report.scenarios[arm]
     assert.ok(row.nextRequestMs.p50<row.seatZeroRiverMs.p50)
     assert.ok(row.snapshotToReleaseMs.p50>0)
   }
-  assert.ok(report.scenarios.immediate.nextRequestMs.p50<=0)
+  for (const name of ['current','currentOutstanding']) {
+    assert.ok(report.scenarios[name].nextRequestMs.p50<=0)
+  }
+  assert.equal(report.scenarios.current.renewals.max,1)
+  assert.equal(report.scenarios.subscribed.selfUpdates.max,1)
+  assert.equal(report.scenarios.subscribed.repeatedBoardBytes.max,0)
   assert.doesNotMatch(JSON.stringify(report),/token|session|secret|ticket|[0-9a-f]{8}-[0-9a-f]{4}-/i)
 })
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {loadavg} from 'node:os'
@@ -15,6 +16,13 @@ const receiptFile=new URL('fair/receipts.js',root)
 const receiptRequire=createRequire(receiptFile)
 const receiptScript=new vm.Script(readFileSync(receiptFile,'utf8'))
 const tableScript=new vm.Script(pageSource)
+// Only swap the returning player's refresh method. Both arms use the same
+// board rendering and the real timers. No delay override in the harness.
+const prior=readFileSync(new URL('./refresh.3e5d169.txt',import.meta.url),'utf8')
+assert.equal(createHash('sha256').update(prior).digest('hex'),'fdfd196e3e228fe4519bc6f5c205210f544c062cb2475c2aa24d5f6b198f06dd')
+const refresh=/^  async refresh\([^\n]*?\) \{\n[\s\S]*?^  \},\n/gm
+assert.equal(pageSource.match(refresh)?.length,1)
+const baseline=new vm.Script(pageSource.replace(refresh,()=>prior))
 const seats=[0,1,2,3]
 
 // Private proof state for each synthetic phone. Run the real observe() and
@@ -62,12 +70,16 @@ function phone(mid,seat,initial,mode,run) {
       run.sends++
       trace.sent=now()
     }
-    if(body.wait) trace.requested??=now()
+    const epoch=page.visibilityEpoch
+    if(body.wait) {
+      trace.requested??=now()
+      if(trace.fullRead) trace.renewals=(trace.renewals || 0)+1
+    }
     if(body.version===0) trace.fullRead=true
     const reply=Promise.withResolvers()
     const parked=body.wait ? parked=>{if(parked) trace.parked.resolve()} : undefined
     const task=mid.request(seat,action,body,parked,data=>{
-      if(data.room?.version===mid.version+1) trace.decoded??=now()
+      if(epoch===page.visibilityEpoch && data.room?.version===mid.version+1) trace.decoded??=now()
       if(action==='mjturn') trace.ack=now()
       reply.resolve(data)
     })
@@ -76,7 +88,8 @@ function phone(mid,seat,initial,mode,run) {
     return reply.promise
   }}
   let page
-  tableScript.runInNewContext({wx,Page:p=>{page=p},setTimeout:later,clearTimeout,
+  const script=seat===0 && mode.startsWith('prior') ? baseline : tableScript
+  script.runInNewContext({wx,Page:p=>{page=p},setTimeout:later,clearTimeout,
     require:path=>path==='../../room'?api:path==='../../fair/receipts'?proof:pageRequire(path)})
   page.setData=(patch,done)=>{
     const t=now()
@@ -111,13 +124,11 @@ function phone(mid,seat,initial,mode,run) {
   assert.equal(page.wallReceipt?.status,'pending')
   const schedule=page.schedule
   page.schedule=function(ms) {
-    // Stop only after receiving the new version. In the counterfactual arm,
-    // change just the post-snapshot subscription delay on the returning seat.
+    // Stop only after receiving the new version.
     if(this.version!==mid.version) return
     if(trace.fullRead && trace.scheduled===undefined) {
       trace.scheduled=now()
       trace.snapshot.resolve()
-      if(mode==='immediate' && seat===0 && !this.needsSnapshot) ms=0
     }
     schedule.call(this,ms)
   }
@@ -139,11 +150,13 @@ async function sample(mid,initial,mode) {
   async function play() {
     const owner=devices[mid.seat],others=devices.filter(d=>d!==owner)
     const returning=mode!=='subscribed'
-    const armed=returning?devices.slice(1):devices
+    const outstanding=mode.endsWith('Outstanding')
+    const armed=returning && !outstanding ? devices.slice(1) : devices
     const readers=armed.map(d=>d.page.refresh(true))
     await Promise.all(armed.map(d=>d.trace.parked.promise))
     if(returning) {
       const front=devices[0]
+      front.trace.requested=undefined
       front.page.onHide()
       front.page.onShow()
       await front.trace.snapshot.promise
@@ -189,7 +202,7 @@ async function sample(mid,initial,mode) {
       otherTwoRiversMs:Math.max(...arrival.slice(1)),seatZeroRiverMs:front.river-t,
       peerUpdates:peers.reduce((n,p)=>n+p.updates,0),selfUpdates:self.updates,
       repeatedBoardBytes:duplicate?Buffer.byteLength(JSON.stringify(repeat.patch)):0,
-      ...(returning?{snapshotToReleaseMs:t-front.scheduled,nextRequestMs:front.requested-t}:{}),
+      ...(returning?{snapshotToReleaseMs:t-front.scheduled,nextRequestMs:front.requested-t,renewals:front.renewals}:{}),
     }
   }
   try {return await Promise.race([play(),failure.promise])}
@@ -206,7 +219,7 @@ export async function touchBenchmark({samples=20,warmup=2}={}) {
     const mid=await fixture(env,'mid')
     assert.equal(mid.seat,3)
     const initial=await Promise.all(seats.map(async i=>(await mid.state(i,0)).data.room))
-    const groups={subscribed:{},returning:{},immediate:{}}
+    const groups={subscribed:{},prior:{},current:{},priorOutstanding:{},currentOutstanding:{}}
     const load1Start=loadavg()[0]
     for(let i=-warmup;i<samples;i++) {
       const order=Object.keys(groups)
@@ -223,7 +236,7 @@ export async function touchBenchmark({samples=20,warmup=2}={}) {
       scenarios[mode]=Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,distribution(v)]))
     }
     return {samples,warmup,node:process.version,separateProcess:env.separateProcess,load1Start,load1End:loadavg()[0],scenarios}
-  },'split',5) // four outstanding reads plus the active player's action
+  },'split',6) // four reads, a resumed page and the active player's action
 }
 
 if(import.meta.main) {

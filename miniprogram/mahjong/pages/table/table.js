@@ -482,13 +482,16 @@ Page({
     if (!this.active || this.leftRoom || this.reading || (this.sending && !this.needsSnapshot)) return
     this.reading = true
     const epoch=this.visibilityEpoch
-    let delay=700
+    let delay=700, request
     try {
       if (this.watchMode) return await this.readWatch()
       const version=this.needsSnapshot ? 0 : this.version
       const sendCount=this.emoteSendCount
       const wait=waitForChange && !!version && !this.needsSnapshot && !this.data.syncError
-      const result = await api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
+      const previousWait=this.longPoll
+      request=api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
+      if (wait && !previousWait) this.longPoll=request
+      const result=await request
       if (this.leftRoom || epoch!==this.visibilityEpoch) return
       if (result.liveWait) {
         this.paceCursor=result.cursor
@@ -503,10 +506,20 @@ Page({
           ...(sendCount===this.emoteSendCount && Number.isFinite(result.emoteCooldownMs)
             ? {emoteCooldownSeconds:Math.ceil(result.emoteCooldownMs/1000)} : {})})
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
+        if (version===0 && result.room?.game && this.version && !this.redirecting) delay=0
+        // A pre-hide wait may still own the server's one slot for this seat.
+        // Use its completion only to wake a fresh read, never apply its data.
+        if (wait && previousWait && result.liveWait===false && result.unchanged) {
+          previousWait.then(()=>{
+            if (epoch===this.visibilityEpoch && this.version===version && !this.needsSnapshot && !this.data.syncError)
+              this.refresh(true)
+          },()=>{})
+        }
       }
     } catch (error) {
       if (epoch===this.visibilityEpoch) this.problem(error)
     } finally {
+      if (this.longPoll===request) this.longPoll=null
       if (epoch===this.visibilityEpoch) {
         this.reading=false
         this.schedule(delay)
@@ -1627,6 +1640,15 @@ Page({
     const newEvent = g.eventNumber !== this.lastEvent
     const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
     if (perform) output.winStage='claim'
+    // The discard reply and the live wait can confirm the same tile. Keep
+    // the first layout callback and any changed fields, even at one version.
+    if (!newEvent && phase!=='ended' && pending?.confirmed && discardSeat===0) {
+      const unchanged=Object.keys(output).every(key=>{
+        const value=output[key], shown=this.data[key]
+        return value===shown || (value && typeof value==='object' && JSON.stringify(value)===JSON.stringify(shown))
+      })
+      if (unchanged) return
+    }
     this.setData(output, () => {
       if (phase==='ended') rankCeremony.present(this)
       if (newEvent && !this.confirmPendingDiscard(g)) this.animateDiscard(g)

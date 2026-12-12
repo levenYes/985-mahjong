@@ -535,7 +535,7 @@
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
       <template wx:elif="{{!replayMode && !watchMode && !motionStage && (!sheet || sheet==='waits' && sevenPairsMode)}}" is="rack-feedback"
-        data="{{error:syncError, hint:sevenPairsMode && !pendingDiscard && (swipeArmed?swipePairHint:pairHint), river:!sheet && !(sevenPairsMode && swipeArmed) && riverMatchLabel, above:!sheet && (canToggleNoPon || autoDiscardAvailable), actions:!sheet && hasChoices}}"/>
+        data="{{error:syncError, hint:sevenPairsMode && !pendingDiscard && (swipeArmed?swipePairHint:pairHint), river:!sheet && !swipeArmed && riverMatchLabel, above:!sheet && (canToggleNoPon || autoDiscardAvailable), actions:!sheet && hasChoices}}"/>
       <view wx:if="{{!sheet && !motionStage && !exchangeFaces && (canToggleNoPon || autoDiscardAvailable)}}" class="auto-controls">
         <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>

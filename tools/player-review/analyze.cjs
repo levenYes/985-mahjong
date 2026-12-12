@@ -1,4 +1,5 @@
 'use strict'
+const {approach,progression}=require('./draws.cjs')
 const {discardHints}=require('../../miniprogram/mahjong/engine/wait-hint')
 const {isSevenPairs}=require('../../miniprogram/mahjong/engine/decompose')
 const {tileIndex,isTileId,countsFromTiles,physicalTilesForMeld,validatePhysicalCounts,tileLabel}=require('../../miniprogram/mahjong/engine/tiles')
@@ -109,7 +110,7 @@ function analyze(replay){
   if(!Number.isSafeInteger(round) || round<1 ||
     frames.some(f=>!isPlayerFrame(f) || f.round!==round || f.viewSeat!==viewSeat))
     throw Error('需要同一局同一视角的 985 回放')
-  const points=[],reasons={}
+  const points=[],approaches=[],reasons={}
   let checked=0,skipped=0,gaps=0
   for(const [i,before] of frames.entries()){
     const after=frames[i+1]
@@ -125,11 +126,16 @@ function analyze(replay){
       continue
     }
     checked++
+    const location={frame:i+1,event:after.eventNumber,opening:before.event?.text==='换牌完成'}
     const point=compare(snapshot,after.event.tile)
-    if(point) points.push({...point,frame:i+1,event:after.eventNumber,opening:before.event?.text==='换牌完成'})
+    if(point) points.push({...point,...location})
+    else {
+      const candidate=approach(snapshot,after.event.tile)
+      if(candidate) approaches.push({...candidate,...location})
+    }
   }
   clearShantenCache()
-  return {table:tableType(frames),round,checked,skipped,reasons,gaps,points,
+  return {table:tableType(frames),round,checked,skipped,reasons,gaps,points,approaches,
     partial:!!gaps || frames[0].phase!=='exchange' || frames.at(-1).phase!=='ended'}
 }
 
@@ -138,7 +144,7 @@ function group(rows){
     const samples=rows.filter(r=>r.table===table)
     const sum=fn=>samples.reduce((n,r)=>n+fn(r),0)
     return {table,label,samples:samples.length,partial:sum(r=>Number(r.partial)),checked:sum(r=>r.checked),
-      skipped:sum(r=>r.skipped),points:sum(r=>r.points.length)}
+      skipped:sum(r=>r.skipped),points:sum(r=>r.points.length),approaches:sum(r=>r.approaches.length)}
   })
 }
-module.exports={analyze,group,tables,decisionView}
+module.exports={analyze,group,tables,decisionView,progression}

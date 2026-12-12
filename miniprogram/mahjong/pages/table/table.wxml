@@ -1,5 +1,3 @@
-<template name="rank-wing"><view class="rank-wings"><view></view><view></view><view></view></view></template>
-<template name="rank-jewel"><view class="rank-gem"><view class="rank-inlay"><text>雀</text></view></view></template>
 <template name="champion-stars">
   <view wx:if="{{count}}" class="champion-stars stars-{{count>3?'many':count}}" aria-label="周末赛冠军 {{count}} 次">
     <image src="/assets/champion-star.png"/>
@@ -611,7 +609,7 @@
         <button wx:if="{{phase==='ended'}}" class="replay-key" bindtap="showSheet" data-sheet="result">结算</button>
       </view>
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
-      <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal' && !peak.result.change)}}">
+      <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal' && !peak.summary)}}">
         <text wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}} · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}</text>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
@@ -849,30 +847,7 @@
       <scroll-view class="pf-sheet-scroll" scroll-y><template is="proof-purpose"/><template is="proof-detail" data="{{item:proofItem,guide:proofGuide}}"/></scroll-view>
     </view>
   </view>
-  <view wx:if="{{rankCeremony}}" class="rank-stage rank-{{rankCeremony.kind}} rank-metal-{{rankCeremony.level}}" catchtap="dismissRankCeremony" catchtouchmove="noop" aria-role="button" aria-label="{{rankCeremony.title}}，{{rankCeremony.tier}}。轻触继续">
-    <view class="rank-horizon"></view><view class="rank-wave"></view>
-    <view class="rank-seal">
-      <view wx:if="{{rankCeremony.kind==='up'}}" class="rank-trail"></view>
-      <view class="rank-arrival">
-        <view class="rank-orbit"></view>
-        <template is="rank-wing"/>
-        <view class="rank-reflection"><template is="rank-wing"/></view>
-        <template is="rank-jewel"/>
-        <view class="rank-glint"></view>
-      </view>
-      <view wx:if="{{rankCeremony.kind==='down'}}" class="rank-fracture rank-metal-{{rankCeremony.previousLevel}}" aria-hidden="true">
-        <view class="rank-piece wing-left"><template is="rank-wing"/></view>
-        <view class="rank-piece wing-right"><view class="rank-reflection"><template is="rank-wing"/></view></view>
-        <view class="rank-piece gem-left"><template is="rank-jewel"/></view>
-        <view class="rank-piece gem-right"><template is="rank-jewel"/></view>
-        <view class="rank-crack"></view>
-      </view>
-    </view>
-    <view class="rank-copy">
-      <text class="rank-verdict">{{rankCeremony.title}}</text>
-      <text class="rank-name">{{rankCeremony.tier}}</text>
-      <text class="rank-path">{{rankCeremony.from}} → {{rankCeremony.tier}}　·　{{rankCeremony.previous}} → {{rankCeremony.rating}} 分</text>
-    </view>
-    <text class="rank-skip">轻触继续</text>
+  <view wx:if="{{rankCeremony}}" class="rank-stage" catchtap="dismissRankCeremony" catchtouchmove="noop" aria-role="button" aria-label="{{rankCeremony.title}}，{{rankCeremony.tier}}，巅峰分 {{rankCeremony.rating}}。轻触继续">
+    <canvas type="2d" id="peak-stage" class="rank-canvas"></canvas>
   </view>
 </view>

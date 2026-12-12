@@ -1,0 +1,192 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import stage from '../miniprogram/mahjong/pages/table/peak-ceremony.js'
+
+function fixture(t) {
+  const saved = new Map()
+  t.mock.method(globalThis, 'setTimeout', () => 0)
+  globalThis.wx = { getStorageSync: (k) => saved.get(k), setStorageSync: (k, v) => saved.set(k, v) }
+  t.after(() => delete globalThis.wx)
+  const p = {
+    active: true,
+    id: 'table',
+    g: { phase: 'ended' },
+    data: { sheet: 'result' },
+    setData(x) {
+      Object.assign(this.data, x)
+    },
+  }
+  function finish(round, delta = 18, previousTier = '白银', tier = '黄金', total = 38, change = null) {
+    p.g.round = round
+    p.g.matchFinished = round === 4
+    p.data.peak = {
+      season: 100,
+      result: { number: 12 + round, tier, delta, rating: 1032 + total, change },
+      summary: round === 4 ? { previousTier, previous: 1032, delta: total } : undefined,
+    }
+    stage.present(p)
+    return p.data.rankCeremony
+  }
+  return { p, finish }
+}
+test('前三局即使升段也只计本局，第四局按四把总变化播一次', (t) => {
+  const { p, finish } = fixture(t)
+  for (const [i, d] of [16, -8, 12].entries()) {
+    assert.ok(!finish(i + 1, d, '白银', '黄金', 20, { kind: 'up', from: '白银' }))
+    stage.present(p)
+  }
+  const show = finish(4)
+  assert.equal(show.kind, 'up')
+  assert.deepEqual(show.hands, [16, -8, 12, 18])
+  assert.equal(show.previous, 1032)
+  assert.equal(show.delta, 38)
+  stage.dismiss(p)
+  stage.present(p)
+  assert.ok(!p.data.rankCeremony)
+})
+for (const [from, to, total, kind] of [
+  ['白银', '白银', 3, 'gain'],
+  ['白银', '白银', -5, 'loss'],
+  ['白银', '白银', 0, 'even'],
+  ['白银', '青铜', -56, 'down'],
+  ['定位中', '黄金', 25, 'place'],
+  ['定位中', '定位中', -1, 'loss'],
+  ['钻石', '王者', 280, 'king'],
+])
+  test('只比较整场首尾 ' + kind, (t) => {
+    const { finish } = fixture(t)
+    const show = finish(4, 2, from, to, total, { kind: 'up', from: '青铜' })
+    assert.equal(show.kind, kind)
+    assert.equal(show.hands, null, '缺少前局记录不能编造分数')
+  })
+test('先完成胡牌展示，离开牌桌不再播放', (t) => {
+  const { p, finish } = fixture(t)
+  p.data.sheet = 'maReveal'
+  assert.ok(!finish(4))
+  p.data.sheet = 'result'
+  p.active = false
+  stage.present(p)
+  assert.ok(!p.data.rankCeremony)
+  p.active = true
+  stage.present(p)
+  assert.equal(p.data.rankCeremony.kind, 'up')
+})
+
+test('本机重进续上前三局，其他桌和同桌错误总分不混用', (t) => {
+  const { p, finish } = fixture(t)
+  finish(1, 16)
+  finish(2, -8)
+  delete p.peakCard
+  finish(3, 12)
+  assert.deepEqual(finish(4).hands, [16, -8, 12, 18])
+  stage.dismiss(p)
+  p.id = 'another'
+  assert.equal(finish(4).hands, null)
+  stage.dismiss(p)
+  p.id = 'third'
+  for (let i = 1; i <= 3; i++) finish(i, 1)
+  assert.equal(finish(4).hands, null)
+})
+
+test('所有段位在各阶段均能绘制，静音、跳过和延迟回调不遗留播放', async (t) => {
+  const { drawFrame } = await import('../miniprogram/mahjong/pages/table/peak-stage.js')
+  const ctx = new Proxy(
+    {},
+    {
+      get(o, k) {
+        return o[k] ?? (() => ({ addColorStop() {} }))
+      },
+    },
+  )
+  const images = Array.from({ length: 6 }, () => ({ width: 520, height: 360 }))
+  for (const [kind, before, level] of [
+    ['gain', -1, -1],
+    ['place', -1, 0],
+    ['up', 0, 1],
+    ['up', 1, 2],
+    ['down', 4, 3],
+    ['loss', 4, 4],
+    ['king', 4, 5],
+    ['even', 5, 5],
+  ]) {
+    for (let frame = 0; frame < 160; frame++)
+      drawFrame(
+        ctx,
+        1280,
+        600,
+        { kind, before, level, previous: 1032, rating: 1070, delta: 38, hands: [16, -8, 12, 18] },
+        images,
+        frame / 20,
+      )
+  }
+  const { p, finish } = fixture(t)
+  let played = 0,
+    closed = 0,
+    stopped = 0,
+    after
+  const canvas = {
+    createImage() {
+      return {
+        set src(v) {
+          this.onload()
+        },
+      }
+    },
+    getContext: () => ctx,
+    requestAnimationFrame: (fn) => {
+      after = fn
+      return 1
+    },
+    cancelAnimationFrame: () => {
+      stopped++
+    },
+  }
+  globalThis.wx.createSelectorQuery = () => ({
+    in() {
+      return this
+    },
+    select() {
+      return this
+    },
+    fields() {},
+    exec(fn) {
+      fn([{ node: canvas, width: 900, height: 420 }])
+    },
+  })
+  globalThis.wx.createInnerAudioContext = () => ({
+    onEnded() {},
+    onError() {},
+    play() {
+      played++
+    },
+    destroy() {
+      closed++
+    },
+  })
+  p.setData = (x, cb) => {
+    Object.assign(p.data, x)
+    cb?.()
+  }
+  p.data.effectsVolume = 60
+  p.data.sound = true
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  finish(4)
+  await tick()
+  assert.equal(played, 1)
+  assert.equal(p.rankAudio.volume, 0.6)
+  stage.dismiss(p)
+  after()
+  assert.deepEqual([closed, stopped, p.rankRun], [1, 1, null])
+  p.id = 'muted'
+  p.data.sound = false
+  finish(4)
+  await tick()
+  assert.equal(played, 1)
+  stage.dismiss(p)
+  p.id = 'left'
+  p.data.sound = true
+  finish(4)
+  stage.dismiss(p)
+  await tick()
+  assert.equal(played, 1)
+})

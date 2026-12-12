@@ -374,6 +374,12 @@ node tools/check_mahjong_selfplay.mjs 98500 128
 
 自对局参数依次为起始种子和局数。每一步检查分数收支、136 张实体牌、响应优先级及胡牌裁决；失败时输出单局重跑命令和操作序列。日常测试包含短种子集。涉及按钮、动画或布局的变更沿用微信预览包验收流程。
 
+## 离线研究与复盘
+
+- [机器人同牌对照](tools/terminator/README.md)保留经典默认，研究档「麻将终结者」只在本地实验中启用。运行 `node tools/terminator/showcase.mjs`，用浏览器打开输出路径，选默听或立直，再看两边如何结算。
+- [听口复盘](tools/player-review/README.md)只用本人视角。运行 `node tools/player-review/build.mjs`，打开生成的 HTML 查看合成示例，也可在本机导入本人有权查看的单局 985 回放。
+- [规则核对](tools/985-audit/AUDIT.md)包括多人响应、包牌、庄码与线下结算的手算牌例。[四席延迟基准](tools/table-perf/README.md)使用临时数据库和本机回环地址。
+
 ## 本地运行与测试
 
 使用 Node.js 24，在仓库根目录执行以下命令。测试会创建临时数据库。

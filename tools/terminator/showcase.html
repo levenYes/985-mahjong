@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>985 麻将 · 同牌试打</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#172f2a;background:#f4f2eb;font:16px/1.55 "PingFang SC","Microsoft Yahei",sans-serif}
+main{max-width:890px;margin:auto;padding:clamp(18px,4vw,42px) 20px}
+header,.bar,.line,.choices,#tabs{display:flex;align-items:center;justify-content:space-between}
+header{font-size:14px;font-weight:600;letter-spacing:1px;border-bottom:1px solid #d6d6ca;padding-bottom:15px}
+header b{font:bold 24px Georgia;margin-right:7px;letter-spacing:0}
+button{cursor:pointer;color:inherit;font:inherit;background:none;border:0;touch-action:manipulation}
+button:focus-visible{outline:3px solid #cd761f;outline-offset:2px}
+#tabs{gap:4px;background:#e7e7dd;padding:4px;border-radius:30px}
+#tabs button{min-height:34px;padding:3px 17px;border-radius:24px;font-size:14px}
+#tabs [aria-pressed=true]{background:#18483e;color:white}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.25;letter-spacing:1px;margin:26px 0 8px}
+p{margin:0}
+#intro,footer,small{color:#576761}
+.felt{margin:21px 0;border-radius:16px;color:#fff9ea;background:radial-gradient(ellipse at top,#206151,#124339 90%);padding:clamp(16px,3vw,29px)}
+.bar{font-size:14px;color:#d0e3d9}
+.bar b{color:#fae1ad}
+#hand{display:flex;gap:.45%;margin:36px 0 19px}
+#hand img{width:6.55%;display:block;aspect-ratio:3/4;object-fit:contain;padding:.6% .46% .52%;background:linear-gradient(#fffef8,#efebdd);border-radius:10% / 8%;box-shadow:0 3px #bcb7a9,0 6px 6px #08231855}
+#hand img:last-child{margin-left:2%}
+#hand .up{transform:translateY(-17%);outline:2px solid #fac871;outline-offset:1px;border-radius:8%}
+#clue{border-top:1px solid #ffffff30;padding-top:15px;font-size:15px}
+#clue b{color:#ffe3a9;font-size:18px}
+#clue span{display:block;color:#d1e7dd;margin-top:3px;font-size:14px}
+.choices{gap:14px;align-items:stretch}
+.choices button{background:#fffefa;border:1px solid #c9d0c4;border-radius:13px;text-align:left;padding:17px 20px;flex:1;transition:background .15s}
+.choices button:hover{border-color:#236450}
+.choices button[aria-pressed=true]{background:#e0ede3;box-shadow:inset 0 0 0 1px #236450;border-color:#236450}
+.choices b{display:block;font-size:21px;margin:5px 0 2px}
+.choices small{font-size:14px}
+.choices button[aria-pressed=true] .line::after{content:'已选';color:#1e6049;font-size:13px}
+#result{margin-top:20px;padding:18px 20px;background:#fffefa;border-radius:14px;border:1px solid #deded2}
+#result h2{font-size:20px;line-height:1.4;margin:0 0 7px}
+#result article{border-block-start:1px solid #e1e4db;padding-top:11px;margin-top:13px}
+#result strong{font:700 24px Georgia;color:#126045}
+#result strong.zero{color:#171717}
+#result small{display:block;margin-top:4px}
+#result .more{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.more button{font-size:14px;padding:10px 15px;border-radius:24px;background:#ebece5}
+.more button:last-child{background:#18483e;color:white}
+footer{font-size:13px;line-height:1.7;margin-top:23px;padding-top:15px;border-top:1px solid #d6d6ca}
+@media(max-width:540px){
+  main{padding:16px 14px}
+  header{font-size:13px;letter-spacing:0;padding-bottom:12px}
+  header b{font-size:20px;margin-right:4px}
+  #tabs button{padding:2px 12px;min-height:33px;font-size:13px}
+  h1{margin-top:21px;font-size:25px}
+  #intro,#result p{font-size:14px}
+  .felt{padding:16px 10px;margin:17px 0}
+  .bar,#clue span{font-size:12px}
+  #hand{margin:24px 0 14px}
+  #hand .up{outline-width:1px}
+  #clue{padding-top:12px}
+  #clue b{font-size:16px}
+  .choices{gap:9px}
+  .choices button{padding:13px 10px}
+  .choices small{font-size:12px}
+  .choices b{font-size:17px}
+  .choices button[aria-pressed=true] .line::after{font-size:11px}
+  #result{padding:15px 12px;font-size:14px}
+  #result h2{font-size:18px}
+  #result strong{font-size:21px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><b>985</b>麻将 · 同牌试打</div>
+  <div id="tabs" role="group" aria-label="切换牌例">
+    <button>第一手</button><button>第二手</button>
+  </div>
+</header>
+<h1 id="title"></h1>
+<p id="intro">都打同一张做七对。选一种打法，看两边的结局。</p>
+<section class="felt" aria-label="本人手牌">
+  <div class="bar"><b id="stage"></b><span id="draw"></span></div>
+  <div id="hand"></div>
+  <p id="clue"></p>
+</section>
+<div class="choices" role="group" aria-label="选择打法">
+  <button><span class="line"><small>经典</small></span><b>先默听</b><small>留着改听的机会</small></button>
+  <button><span class="line"><small>麻将终结者</small></span><b>现在立直</b><small>锁定听口，争取加番</small></button>
+</div>
+<div aria-live="polite">
+<section id="result" hidden>
+  <h2 id="verdict"></h2>
+  <p id="reason"></p>
+  <div id="scores"></div>
+  <div class="more"><button id="again">重新选</button><button id="next">换一手 →</button></div>
+</section>
+</div>
+<footer>两手都来自固定种子的开发局，特意选了提前立直多得分和少得分的例子。每局只替换本座，另三家沿用经典。结算含庄家买的 20 码。仅凭这两手无法判断哪档整体更强。<br><span id="source"></span></footer>
+</main>
+<script>
+const {rows,faces}=/* data */
+const el=id=>document.getElementById(id)
+const tabs=Array.from(el('tabs').children),choices=Array.from(document.querySelectorAll('.choices button'))
+const name=id=>faces[id].label
+const signed=n=>n>0?'+'+n:String(n)
+const press=(buttons,selected)=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+let current=0
+function show(index){
+  current=index
+  press(tabs,index)
+  press(choices,-1)
+  el('result').hidden=true
+  el('scores').replaceChildren()
+  const {hand,wait,discard,unseen,riverSeat,wallCount,step,index:seed}=rows[index]
+  el('title').textContent='听'+name(wait)+'，这手要立直吗？'
+  el('source').textContent='开发局 '+seed+' · 第 '+step+' 步 · 离线演示'
+  el('stage').textContent='牌墙余 '+wallCount+' 张 · 无人立直'
+  el('draw').textContent='刚摸到 '+name(hand.at(-1))
+  el('hand').innerHTML=hand.map(id=>'<img class="'+(id===discard?'up':'')+'" src="'+faces[id].src+'" alt="'+name(id)+'">').join('')
+  el('clue').innerHTML='打 <b>'+name(discard)+'</b>，听 <b>'+name(wait)+'</b> · 还有 <b>'+unseen+' 张</b> 未见'+
+    '<span>手里和'+riverSeat+'牌河各有一张。未见的牌也可能在别人手里。</span>'
+}
+function reveal(choice){
+  const {lines}=rows[current]
+  press(choices,choice)
+  const delta=lines[choice].net-lines[1-choice].net
+  el('verdict').textContent='你选了'+lines[choice].action+'，这局'+(delta>0?'多得 ':'少得 ')+Math.abs(delta)+' 分'
+  el('reason').textContent=current===0?'下一次摸牌，两边都摸到 3万。立直加 2 番，初摸再加 2 番，从 8 番变成 12 番。':
+    '后来摸到 7索。经典打 4索改听 7索并立直，最后吃胡。麻将终结者已经立直，只能打掉 7索，最终流局。'
+  el('scores').innerHTML=lines.map(r=>'<article><div class="line"><b>'+r.name+' · '+r.win+'</b><strong class="'+(r.net?'':'zero')+'">'+signed(r.net)+'</strong></div>'+
+    (r.fan?'<small>'+r.scoring+' ＝ '+r.fan+' 番</small>':'')+
+    '<small>去庄码 '+signed(r.withoutMa)+'　庄码 '+signed(r.net-r.withoutMa)+'</small></article>').join('')
+  el('result').hidden=false
+  el('result').scrollIntoView({block:'nearest'})
+}
+choices.forEach((b,i)=>b.onclick=()=>reveal(i))
+tabs.forEach((b,i)=>b.onclick=()=>show(i))
+el('again').onclick=()=>{show(current);choices[0].focus()}
+el('next').onclick=()=>{show(1-current);tabs[current].focus();window.scrollTo(0,0)}
+show(0)
+</script>
+</body>
+</html>

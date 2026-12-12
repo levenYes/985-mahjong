@@ -3,6 +3,9 @@
 这是仓库根目录下用 Node.js 运行的离线入口。省略策略时使用经典档 `classic`。显式选择 `terminator` 才启用研究档「麻将终结者」。没有更改小程序、服务端或任何已有对局。
 
 ```sh
+# 离线同牌演示，打开命令输出的 HTML 路径
+node tools/terminator/showcase.mjs
+
 # 同一副牌、同一座位，从换牌后跑到结算
 node tools/terminator/run.mjs play classic dev 38 3
 node tools/terminator/run.mjs play terminator dev 38 3

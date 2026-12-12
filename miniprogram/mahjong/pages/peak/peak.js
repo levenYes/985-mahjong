@@ -28,7 +28,7 @@ Page({
     clearTimeout(this.timer)
     this.setData({busy:true,error:''})
     try{
-      const {room}=await api.call('mjpeakstart',{season:board.season,played:board.mine.played})
+      const {room}=await api.call('mjpeakstart',{season:board.season,played:board.mine.played,roundLimit:4})
       if(this.visible)await wx.navigateTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id)})
     }catch(error){if(this.visible)this.setData({error:error.message || '暂时无法进入牌桌'})}
     finally{

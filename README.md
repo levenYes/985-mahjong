@@ -37,7 +37,7 @@
 
 ## 线上版本记录
 
-版本 `2026.12.12.24` 在巅峰单排结算时增加「下一局」，可直接开始下一局，也可点「查看排名」返回赛季榜。
+版本 `2026.12.12.24` 将巅峰单排改为每场 4 局，各局继续按同牌参考分计星和巅峰分。前 3 局点「下一局」在原桌继续，第 4 局自动展示本场总星数、巅峰分变化和段位，可直接再开一场。
 
 版本 `2026.12.12.23` 可在 985 或川麻人机练习开桌前选择 4、8、16、32 局。每局结算后点「下一局」继续，打满所选局数后结算整场。
 
@@ -305,7 +305,7 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `f49182556fa815e337b133b5878adb08fd6db36558717b2ee544d678760a4116`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `ca9716c208f466ae176b3716efcb4ea4c800e274897da8b883a9b5ccbad6fba7`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
 
 使用 web 锁定的 esbuild 0.25.12 按 Node ESM 打包 server/mahjong.mjs，并逐字嵌入客户端换牌时钟。核对此次线上版本的行为，请以线上打包文件为准。
 

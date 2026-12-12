@@ -441,8 +441,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (action==='mjpeak' || action==='mjpeakstart') {
       if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加巅峰单排',403)
       if (action==='mjpeak') return peak.board(me,now)
-      const id=peak.enter(me,body,now,preparedDeal,(id,event,deal)=>{
-        const room={host:0,peak:event,peakReference:deal.reference,roundLimit:1,minDealerMa:match.defaultMinDealerMa,
+      const id=peak.enter(me,body,now,preparedDeal,(id,event,deal,start)=>{
+        // Older clients only know how to open single-hand ranked rooms.
+        const roundLimit=body.roundLimit===4 ? 4 : 1
+        const room={host:0,peak:event,peakReference:deal.reference,peakStart:roundLimit===4 ? start : undefined,roundLimit,minDealerMa:match.defaultMinDealerMa,
           people:[{...memberWithSpeaker(me),ready:true},null,null,null],game:null}
         startRound(room,offers,id,null,now,deal)
         run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
@@ -742,11 +744,17 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (matchFinished(r)) fail('本场已结束',409)
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
-      if (!r.weekend) offers.contribute(nextScope,me.id,body.wallShare,now)
+      if (r.peak && !preparedDeal) return {preparePeak:true}
+      if (!r.weekend && !r.peak) offers.contribute(nextScope,me.id,body.wallShare,now)
       if (person.nextReadyRound!==g.round) {
         person.nextReadyRound = g.round
         if (nextReadyCount(r)===4) {
-          const deal=r.weekend && weekend.deal(id,r.weekend.offset+g.round)
+          const deal=r.peak ? preparedDeal : r.weekend && weekend.deal(id,r.weekend.offset+g.round)
+          if (r.peak) {
+            r.peak.number++
+            r.peakReference=deal.reference
+            delete r.peak.result
+          }
           startRound(r,offers,id,nextScope,now,deal)
         }
         changed = true

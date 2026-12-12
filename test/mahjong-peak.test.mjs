@@ -4,6 +4,23 @@ import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
 
+async function playHand(h,call,first) {
+  const id=first.id
+  const hand=first.game.players[0].hand,indices=[]
+  for(const tile of game.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile&&!indices.includes(i)))
+  let {room}=await call('mjexchange',{id,round:first.game.round,indices})
+  for(let i=0;i<600 && room.game.phase!=='ended';i++){
+    h.advance(9000)
+    const g=room.game
+    if(g.actor!==0) ({room}=await call('mjstate',{id}))
+    else if(g.phase==='kokushiRoll') ({room}=await call('mjkokushiroll',{id,round:first.game.round,version:room.version}))
+    else if(g.phase==='turn') ({room}=await call('mjturn',{id,version:room.version,kind:'discard',index:g.players[0].hand.length-1}))
+    else ({room}=await call('mjrespond',{id,version:room.version,kind:'pass',passWin:true}))
+  }
+  assert.equal(room.game.phase,'ended')
+  return room
+}
+
 test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',async t=>{
   let file
   const h=await localTable(t,path=>{file=path}), player=h.device(), peer=h.device()
@@ -24,18 +41,7 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
   await assert.rejects(call('mjdrawrequest',{id}),/不支持/)
   await call('mjleave',{id});await h.restart()
   assert.deepEqual((await enter()).room.game.players[0].hand,first.room.game.players[0].hand)
-  const hand=first.room.game.players[0].hand,indices=[]
-  for(const tile of game.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile&&!indices.includes(i)))
-  let {room}=await call('mjexchange',{id,round:1,indices})
-  for(let i=0;i<600 && room.game.phase!=='ended';i++){
-    h.advance(9000)
-    const g=room.game
-    if(g.actor!==0) ({room}=await call('mjstate',{id}))
-    else if(g.phase==='kokushiRoll') ({room}=await call('mjkokushiroll',{id,round:1,version:room.version}))
-    else if(g.phase==='turn') ({room}=await call('mjturn',{id,version:room.version,kind:'discard',index:g.players[0].hand.length-1}))
-    else ({room}=await call('mjrespond',{id,version:room.version,kind:'pass',passWin:true}))
-  }
-  assert.equal(room.game.phase,'ended')
+  const room=await playHand(h,call,first.room)
   const r=room.peak.result
   assert.equal(r.score,room.game.players[0].score)
   assert.equal(r.rating,1000+r.delta)
@@ -64,4 +70,46 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
   assert.equal(next.mine.rating,1000)
   assert.equal(next.last,null)
   await assert.rejects(enter(),/赛季/)
+})
+
+test('四局同场逐局独立比牌，结算可续打，全场汇总与赛季账一致',async t=>{
+  const h=await localTable(t), player=h.device()
+  await player.boot()
+  const call=(a,b={})=>player.page.call(a,b)
+  const board=await call('mjpeak'), season=board.season
+  const enter=played=>call('mjpeakstart',{season,played,roundLimit:4})
+  let {room}=await enter(0)
+  const id=room.id, tickets=new Set()
+  let stars=0,delta=0,score=0
+  for(let i=1;i<=4;i++){
+    assert.equal(room.roundLimit,4)
+    assert.equal(room.game.round,i)
+    assert.equal(room.peak.number,i)
+    assert.equal(room.peak.result,undefined)
+    tickets.add(room.game.wallProof.header.ticket)
+    room=await playHand(h,call,room)
+    const r=room.peak.result
+    stars+=r.starsEarned;delta+=r.delta;score+=r.score
+    assert.equal(room.game.players[0].score,score)
+    assert.equal(r.rating,1000+delta)
+    assert.equal(room.game.matchFinished,i===4)
+    const after=await call('mjpeak')
+    assert.equal(after.mine.played,i)
+    assert.equal(after.active,i<4)
+    if(i<4){
+      assert.equal(room.peak.summary,undefined)
+      if(i===2)await h.restart()
+      assert.equal((await enter(i)).room.id,id)
+      const next=()=>call('mjnext',{id,round:i})
+      const responses=await Promise.allSettled([next(),next()])
+      assert.equal(responses.filter(x=>x.status==='fulfilled').length,1)
+      room=responses.find(x=>x.status==='fulfilled').value.room
+    }
+  }
+  assert.equal(tickets.size,4)
+  assert.deepEqual([room.peak.summary.starsEarned,room.peak.summary.delta,room.peak.summary.previous],[stars,delta,1000])
+  await assert.rejects(call('mjnext',{id,round:4}),/本场已结束/)
+  const fresh=(await enter(4)).room
+  assert.notEqual(fresh.id,id)
+  assert.deepEqual([fresh.game.round,fresh.peak.number,fresh.peak.summary],[1,5,undefined])
 })

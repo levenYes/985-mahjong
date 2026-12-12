@@ -60,7 +60,8 @@ export function peakContest({db,one,all,run,fail}) {
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`)
   function currentEntry(season,person) {
-    return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended',0) AS active
+    return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended'
+      OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
       FROM mahjong_peak_entries e LEFT JOIN mahjong_rooms r ON r.id=e.room
       WHERE e.season=? AND e.person=?`,season,person)
   }
@@ -89,7 +90,9 @@ export function peakContest({db,one,all,run,fail}) {
     if(entry?.room) run('DELETE FROM mahjong_rooms WHERE id=?',entry.room)
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`,season,me.id,me.name,id)
-    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier:tierAt(entry?.stars || 0).tier},deal)
+    const tier=tierAt(entry?.stars || 0).tier
+    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier},deal,
+      {rating:entry?.rating ?? 1000,stars:entry?.stars || 0,tier})
     return id
   }
   function settle(id,r) {
@@ -104,6 +107,10 @@ export function peakContest({db,one,all,run,fail}) {
       result.stars,rating,rating,JSON.stringify(result),id)
     r.peak.result=result
     r.peak.tier=result.tier
+    if(r.peakStart && r.game.round===r.roundLimit){
+      r.peak.summary={starsEarned:result.stars-r.peakStart.stars,previous:r.peakStart.rating,
+        delta:rating-r.peakStart.rating,previousTier:r.peakStart.tier}
+    }
   }
   function expire(now) {
     const season=seasonAt(now)

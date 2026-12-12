@@ -46,7 +46,7 @@
   </button>
 </template>
 <template name="match-end-control">
-  <button wx:if="{{peak.result}}" class="primary peak-next" disabled="{{openingPeak}}" bindtap="nextPeak">{{openingPeak?'进桌中…':'下一局'}}</button>
+  <button wx:if="{{peak.result}}" class="primary peak-next" disabled="{{openingPeak}}" bindtap="nextPeak">{{openingPeak?'进桌中…':'再开一场'}}</button>
   <button class="secondary" disabled="{{openingPeak}}" bindtap="finishMatch">{{weekend || peak?'查看排名':'离桌'}}</button>
   <button wx:if="{{rematch}}" class="secondary" bindtap="rematch" disabled="{{rematch.mine}}">
     <text>{{rematch.mine?'已确认续桌':'原班再来一场'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
@@ -275,7 +275,7 @@
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
         </view>
       </view>
-      <view class="round-label" wx:elif="{{peak}}">巅峰单排 · 第 {{peak.number}} 局</view>
+      <view class="round-label" wx:elif="{{peak}}">巅峰单排 · 本场 {{round}}/{{roundLimit}} 局</view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
@@ -695,7 +695,11 @@
         <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
       </view>
     </view>
-    <view wx:if="{{peak.result}}" class="round-bill peak-result">
+    <view wx:if="{{peak.summary}}" class="round-bill peak-result">
+      <view>本场 +{{peak.summary.starsEarned}} 星　巅峰分 {{peak.summary.delta>0?'+':''}}{{peak.summary.delta}}（{{peak.summary.previous}} → {{peak.result.rating}}）</view>
+      <text>{{peak.summary.previousTier!==peak.result.tier?peak.summary.previousTier+' → ':''}}{{peak.result.tier}} · 累计 {{peak.result.stars}} 星</text>
+    </view>
+    <view wx:elif="{{peak.result}}" class="round-bill peak-result">
       <view>{{peak.result.tier}} · {{peak.result.stars}} 星（本局 +{{peak.result.starsEarned}} 星）　巅峰分 {{peak.result.previous}} → {{peak.result.rating}}（{{peak.result.delta>0?'+':''}}{{peak.result.delta}}）</view>
       <text>本局 {{peak.result.score}} 分 · 同牌机器人 {{peak.result.reference}} 分</text>
     </view>
@@ -710,7 +714,7 @@
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
       <view wx:if="{{blood && event.drawReason==='wall'}}" class="sc-wall-end"><text>牌墙摸完</text><text>{{wallSummary}}</text></view>
-      <view wx:if="{{drawnRound && !blood}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished || weekend?'':'原庄连庄。'}}</text></view>
+      <view wx:if="{{drawnRound && !blood}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished || weekend || peak?'':'原庄连庄。'}}</text></view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">
           <view class="win-identity"><text class="win-title">{{win.position}} · {{win.title}}</text><text>{{win.sourceLabel}} · 胡{{win.tileName}}</text></view>

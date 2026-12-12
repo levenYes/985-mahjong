@@ -706,7 +706,7 @@ Page({
     try {
       if (action==='mjturn' && ['discard','riichi'].includes(body.kind))
         preview=this.startPendingDiscard(body.index)
-      const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},this.data.weekend ? {weekend:true} : this.nextOffer)
+      const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
       if (this.active) {
         if (result.room) this.accept(result.room)
         else {
@@ -775,7 +775,7 @@ Page({
       const last = ready ? ready.indexOf(false) : room.game.players.findIndex(p => p.progress === 'unready')
       const count = room.nextReadyCount ?? room.game.players.filter(p => p.progress === 'ready').length
       const name = ready ? room.seats[last]?.name : room.game.names[last]
-      nextReadyLabel = room.weekend ? '本场 '+room.game.round+'/'+room.roundLimit :
+      nextReadyLabel = (room.weekend || room.peak) ? '本场 '+room.game.round+'/'+room.roundLimit :
         count === 3 && name ? '等' + name : count + '/4 就绪'
     }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
@@ -895,7 +895,7 @@ Page({
     this.needRiichiBaseline = false
     this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyLabel,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
-    if (!room.weekend && this.active && !this.watchMode && !this.replayRound && g.phase==='ended' && !g.matchFinished && !room.selfNextReady) {
+    if (!room.weekend && !room.peak && this.active && !this.watchMode && !this.replayRound && g.phase==='ended' && !g.matchFinished && !room.selfNextReady) {
       if (!this.nextOffer || this.nextOffer.id!==this.id || this.nextOffer.round!==g.round) {
         // Only fetch the commitment. Generating and submitting our share requires a tap.
         const offer=api.call('mjwalloffer',{id:this.id,for:'mjnext',round:g.round}).catch(()=>null)
@@ -1373,7 +1373,7 @@ Page({
       ? '点两次或上滑出牌，滑回可取消'
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
     if (phase === 'ended')
-      hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : drawLabel(g)+(this.data.weekend?'':'，庄家连庄')
+      hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : drawLabel(g)+(this.data.weekend || this.data.peak?'':'，庄家连庄')
     else if (p.won) hint='你已胡牌，等待其他牌友打完'
     else if (phase==='dingque') hint=p.missing?'已选缺'+suitName[p.missing]+'，等待其他牌友':'请选择定缺花色'
     else if (blood && own && phase==='turn' && p.hand.some(t=>t[1]===p.missing)) hint='请先打完'+suitName[p.missing]+'牌'
@@ -1598,7 +1598,7 @@ Page({
       } else output.pendingDiscard=null
     }
     if (output.winOffered && this.data.sheet==='emotes') output.sheet=''
-    if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = blood?'result':firstWin ? 'winReveal' : ''
+    if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = blood?'result':firstWin ? 'winReveal' : this.data.peak?.summary ? 'result' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent
     const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
@@ -2131,7 +2131,7 @@ Page({
     } else if (this.g.dealerMa?.cards.length) {
       this.viewWinResult()
     } else {
-      this.setData({sheet:''})
+      this.setData({sheet:this.data.peak?.summary ? 'result' : ''})
     }
   },
   viewWinResult() {
@@ -2141,7 +2141,7 @@ Page({
   },
   openMaResult() {
     clearTimeout(this.maRevealTimer)
-    if (this.data.sheet === 'maReveal') this.setData({sheet:''})
+    if (this.data.sheet === 'maReveal') this.setData({sheet:this.data.peak?.summary ? 'result' : ''})
   },
   inspectWinner(e) {
     const seat = Number(e.currentTarget.dataset.seat)
@@ -2166,7 +2166,7 @@ Page({
     clearTimeout(this.timer)
     this.setData({openingPeak:true})
     try {
-      const {room}=await api.call('mjpeakstart',{season:peak.season,played:peak.number})
+      const {room}=await api.call('mjpeakstart',{season:peak.season,played:peak.number,roundLimit:4})
       if (this.active) await wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id)})
     } catch (error) {
       if (this.active) wx.showToast({title:error.message || '未能进入下一局，请重试',icon:'none'})

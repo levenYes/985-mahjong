@@ -3365,7 +3365,8 @@ function peakContest({ db, one, all, run, fail }) {
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`);
   function currentEntry(season, person) {
-    return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended',0) AS active
+    return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended'
+      OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
       FROM mahjong_peak_entries e LEFT JOIN mahjong_rooms r ON r.id=e.room
       WHERE e.season=? AND e.person=?`, season, person);
   }
@@ -3399,7 +3400,13 @@ function peakContest({ db, one, all, run, fail }) {
     if (entry?.room) run("DELETE FROM mahjong_rooms WHERE id=?", entry.room);
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`, season, me.id, me.name, id);
-    create(id, { season, endsAt: season + seasonLength, number: body.played + 1, tier: tierAt(entry?.stars || 0).tier }, deal);
+    const tier = tierAt(entry?.stars || 0).tier;
+    create(
+      id,
+      { season, endsAt: season + seasonLength, number: body.played + 1, tier },
+      deal,
+      { rating: entry?.rating ?? 1e3, stars: entry?.stars || 0, tier }
+    );
     return id;
   }
   function settle(id, r) {
@@ -3428,6 +3435,14 @@ function peakContest({ db, one, all, run, fail }) {
     );
     r.peak.result = result;
     r.peak.tier = result.tier;
+    if (r.peakStart && r.game.round === r.roundLimit) {
+      r.peak.summary = {
+        starsEarned: result.stars - r.peakStart.stars,
+        previous: r.peakStart.rating,
+        delta: rating - r.peakStart.rating,
+        previousTier: r.peakStart.tier
+      };
+    }
   }
   function expire(now) {
     const season = seasonAt(now);
@@ -4438,12 +4453,14 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     if (action === "mjpeak" || action === "mjpeakstart") {
       if (!one("SELECT 1 FROM wechat_accounts WHERE person=?", me.id)) fail("\u8BF7\u4F7F\u7528\u5FAE\u4FE1\u5C0F\u7A0B\u5E8F\u53C2\u52A0\u5DC5\u5CF0\u5355\u6392", 403);
       if (action === "mjpeak") return peak.board(me, now);
-      const id2 = peak.enter(me, body, now, preparedDeal, (id3, event, deal) => {
+      const id2 = peak.enter(me, body, now, preparedDeal, (id3, event, deal, start) => {
+        const roundLimit = body.roundLimit === 4 ? 4 : 1;
         const room = {
           host: 0,
           peak: event,
           peakReference: deal.reference,
-          roundLimit: 1,
+          peakStart: roundLimit === 4 ? start : void 0,
+          roundLimit,
           minDealerMa: import_match2.default.defaultMinDealerMa,
           people: [{ ...memberWithSpeaker(me), ready: true }, null, null, null],
           game: null
@@ -4776,11 +4793,17 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (matchFinished(r)) fail("\u672C\u573A\u5DF2\u7ED3\u675F", 409);
       if (body.round === void 0 ? body.version !== row.version : body.round !== g.round) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const person = r.people[self];
-      if (!r.weekend) offers.contribute(nextScope, me.id, body.wallShare, now);
+      if (r.peak && !preparedDeal) return { preparePeak: true };
+      if (!r.weekend && !r.peak) offers.contribute(nextScope, me.id, body.wallShare, now);
       if (person.nextReadyRound !== g.round) {
         person.nextReadyRound = g.round;
         if (nextReadyCount(r) === 4) {
-          const deal = r.weekend && weekend.deal(id, r.weekend.offset + g.round);
+          const deal = r.peak ? preparedDeal : r.weekend && weekend.deal(id, r.weekend.offset + g.round);
+          if (r.peak) {
+            r.peak.number++;
+            r.peakReference = deal.reference;
+            delete r.peak.result;
+          }
           startRound(r, offers, id, nextScope, now, deal);
         }
         changed = true;

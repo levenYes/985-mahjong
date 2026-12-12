@@ -3,7 +3,7 @@ const prepares=['mjsolo','mjready','mjnext','mjrematch']
 async function call(action,data={},prefetch) {
   const request=(a,b)=>getApp().account.call(a,b)
   let offer
-  if (prepares.includes(action) && !(action==='mjnext' && prefetch?.weekend)) {
+  if (prepares.includes(action) && !(action==='mjnext' && prefetch?.contest)) {
     offer=await receipts.contribution(request,action,data,prefetch)
     if (offer) data={...data,wallShare:{ticket:offer.ticket,share:offer.share}}
   }

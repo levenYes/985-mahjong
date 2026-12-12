@@ -1,17 +1,23 @@
 <view class="pg peak">
-  <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
+  <image class="peak-scene" src="./summit.svg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
     <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">巅峰单排</text>
         <block wx:if="{{board}}">
+          <view class="peak-emblem" aria-hidden="true">
+            <view class="peak-orbit"/><view class="peak-spark"/>
+            <image wx:if="{{board.mine.level>=0}}" class="peak-badge" src="/assets/peak/{{board.mine.level}}.png" mode="aspectFit"/>
+            <view wx:else class="peak-tile">雀</view>
+          </view>
           <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>
           <view class="peak-tier"><text>{{board.mine.tier}}</text><text wx:if="{{board.mine.nextTier}}">段内 {{board.mine.stars}} 星</text><text wx:if="{{board.mine.protected}}">保段线 {{board.mine.demotion}} 分</text></view>
-          <view class="peak-goal" wx:if="{{board.mine.nextTier && board.mine.remaining===0}}">已达{{board.mine.nextTier}}晋升线，场末判定</view>
+          <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} 局定段上榜</view>
+          <view class="peak-goal" wx:elif="{{board.mine.nextTier && board.mine.remaining===0}}">已达{{board.mine.nextTier}}晋升线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.pending}}">低于保段线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier}}">距{{board.mine.nextTier}}还差 <text>{{board.mine.remaining}}</text> 分</view>
-          <text class="pg-lead">赛季最高 {{board.mine.best}} 分 · 已打 {{board.mine.played}} 局</text>
+          <text class="pg-lead">赛季最高 {{board.mine.best}} · {{board.mine.played}} 局</text>
           <button class="pg-primary peak-enter" disabled="{{busy}}" bindtap="enter">{{busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
         </block>
         <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
@@ -27,15 +33,34 @@
           <view>每季 28 天。赛季结束后重新定段计分，未完牌局随赛季结束。</view>
         </scroll-view>
       </view>
-      <view wx:else class="pg-surface pg-card">
-        <view class="pg-list-head"><text class="pg-list-title">巅峰榜</text><text wx:if="{{board.mine.rank}}" class="pg-note">我排第 {{board.mine.rank}}</text></view>
-        <text wx:if="{{board && board.mine.played<board.qualify}}" class="pg-note">再打 {{board.qualify-board.mine.played}} 局定段上榜</text>
-        <text wx:elif="{{board.mine.gap}}" class="pg-note">距上一名 {{board.mine.gap}} 分</text>
-        <scroll-view scroll-y class="peak-list">
-          <view wx:if="{{board && !board.rows.length}}" class="peak-empty">满 10 局的牌友将在这里上榜</view>
-          <view class="peak-row {{item.mine?'mine':''}}" wx:for="{{board.rows}}" wx:key="index"><text>{{item.rank}}</text><text class="name">{{item.name}}</text><text>{{item.tier}}</text><text class="score">{{item.rating}}</text></view>
-        </scroll-view>
-        <view wx:if="{{board.last}}" class="peak-last">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}</view>
+      <view wx:else class="pg-card peak-board">
+        <view class="peak-heading"><text>巅峰榜</text></view>
+        <block wx:if="{{board}}">
+          <scroll-view scroll-y class="peak-list">
+            <view class="podium {{board.rows.length<=3?'compact':''}}">
+              <view wx:for="{{[board.rows[0] || {rank:1,vacant:true}, board.rows[1] || {rank:2,vacant:true}, board.rows[2] || {rank:3,vacant:true}]}}" wx:key="index" class="seat rank-{{item.rank}} {{item.mine?'mine':''}} {{item.vacant?'vacant':''}}">
+                <image class="medal" mode="aspectFit" src="./medal-{{item.rank}}.svg" aria-label="第{{item.rank}}名{{item.vacant?'空缺':''}}"/>
+                <view class="plinth">
+                  <view class="player"><text class="name">{{item.vacant?'虚位以待':item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text></view>
+                  <view class="result" wx:if="{{!item.vacant}}"><text>{{item.tier}}</text><text class="score">{{item.rating}}</text></view>
+                </view>
+              </view>
+            </view>
+            <view wx:for="{{board.rows}}" wx:if="{{index>=3}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
+              <image wx:if="{{item.rank<=3}}" class="medal" mode="aspectFit" src="./medal-{{item.rank}}.svg" aria-label="第{{item.rank}}名"/>
+              <text wx:else class="position">{{item.rank}}</text>
+              <view class="player"><text class="name">{{item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text></view>
+              <text class="tier">{{item.tier}}</text><text class="score">{{item.rating}}</text>
+            </view>
+          </scroll-view>
+          <view class="peak-standing">
+            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
+            <text wx:if="{{board.last}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}</text>
+            <text wx:if="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>
+            <text wx:elif="{{board.rows.length}}">共 {{board.rows.length}} 人上榜</text>
+            <text wx:else>暂无上榜牌友</text>
+          </view>
+        </block>
       </view>
     </view>
   </view>

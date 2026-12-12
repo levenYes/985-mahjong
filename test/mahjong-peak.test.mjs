@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
+import {peakReplayRows,archiveBatch,archiveView} from '../server/replay-storage.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
 
 async function playHand(h,call,first) {
@@ -75,7 +76,11 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
 })
 
 test('四局同场逐局独立比牌，结算可续打，全场汇总与赛季账一致',async t=>{
-  const h=await localTable(t), player=h.device()
+  let file
+  const h=await localTable(t,path=>{file=path}), player=h.device(), peer=h.device()
+  await peer.boot()
+  const db=new DatabaseSync(file)
+  t.after(()=>db.close())
   await player.boot()
   const call=(a,b={})=>player.page.call(a,b)
   const board=await call('mjpeak'), season=board.season
@@ -88,9 +93,23 @@ test('四局同场逐局独立比牌，结算可续打，全场汇总与赛季�
     assert.equal(room.game.round,i)
     assert.equal(room.peak.number,i)
     assert.equal(room.peak.result,undefined)
+    const opening=room.game.players[0].hand
     tickets.add(room.game.wallProof.header.ticket)
     room=await playHand(h,call,room)
     const r=room.peak.result
+    assert.equal(room.replayAvailable,false)
+    assert.equal((await call('mjreplays')).items.length,0)
+    assert.equal((await call('mjmatches')).items.length,0)
+    await assert.rejects(call('mjmatchrounds',{id}),e=>e.status===404)
+    for(const p of [player,peer])await assert.rejects(p.page.call('mjreplay',{id,round:i}),e=>e.status===404)
+    const person=db.prepare('SELECT person FROM mahjong_peak_entries WHERE room=?').get(id).person
+    const frames=peakReplayRows(db,id,i,person).map(f=>JSON.parse(f.frame))
+    assert.equal(frames[0].phase,'exchange')
+    assert.deepEqual(frames[0].players[0].hand,opening)
+    assert.ok(frames.length>=3)
+    assert.ok(frames.every(f=>f.round===i && f.peak.number===i))
+    assert.equal(frames.filter(f=>f.phase==='ended').length,1)
+    assert.deepEqual(frames.at(-1).peak.result,r)
     stars+=r.starsEarned;delta+=r.delta;score+=r.score
     assert.equal(room.game.players[0].score,score)
     assert.equal(r.rating,1000+delta)
@@ -111,8 +130,20 @@ test('四局同场逐局独立比牌，结算可续打，全场汇总与赛季�
   assert.equal(tickets.size,4)
   assert.deepEqual([room.peak.summary.starsEarned,room.peak.summary.delta,room.peak.summary.previous],[stars,delta,1000])
   await assert.rejects(call('mjnext',{id,round:4}),/本场已结束/)
+  const {person}=db.prepare('SELECT person FROM mahjong_peak_entries WHERE room=?').get(id)
+  const read=()=>[1,2,3,4].map(i=>peakReplayRows(db,id,i,person))
+  const original=read()
   const fresh=(await enter(4)).room
   assert.notEqual(fresh.id,id)
+  h.advance(28*86400000)
+  await call('mjpeak')
+  await h.restart()
+  const later=board.endsAt+86400000
+  for(const key of archiveBatch(db,later))archiveView(db,key,later)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_peak_archives WHERE room=?').get(id).n,4)
+  assert.deepEqual(structuredClone(read()),structuredClone(original))
+  assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE room=?').get(id).n,0)
+  await assert.rejects(call('mjreplay',{id,round:1}),e=>e.status===404)
   assert.deepEqual([fresh.game.round,fresh.peak.number,fresh.peak.summary],[1,5,undefined])
 })
 
@@ -126,7 +157,7 @@ test('既有玩家按当前分数定段，段内进度与历史完赛星无关',
   t.after(()=>db.close())
   const insert=db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,stars) VALUES(?,?,?,?,?,999)')
   const expected=new Map()
-  for(const [floor,below,above] of [[980,'青铜','白银'],[1050,'白银','黄金'],[1120,'黄金','铂金'],[1200,'铂金','钻石'],[1300,'钻石','王者']]){
+  for(const [floor,below,above] of [[940,'青铜','白银'],[1060,'白银','黄金'],[1180,'黄金','铂金'],[1300,'铂金','钻石'],[1420,'钻石','王者']]){
     for(const [rating,tier,stars] of [[floor-1,below,4],[floor,above,0]]){
       insert.run(season,String(rating),String(rating),10,rating)
       expected.set(rating,[tier,stars])

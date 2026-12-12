@@ -3,31 +3,61 @@ import {Worker,parentPort,workerData} from 'node:worker_threads'
 import game from '../miniprogram/mahjong/engine/table.js'
 import fair from '../miniprogram/mahjong/fair/protocol.js'
 import match from '../miniprogram/mahjong/match.js'
+import ranks from '../miniprogram/mahjong/peak-rank.js'
 
 const seasonLength=28*86400000
 const firstSeason=Date.UTC(2026,11,11,16) // 12月12日，北京时间零点
 const qualify=10
-const tiers=[['青铜',900],['白银',980],['黄金',1050],['铂金',1120],['钻石',1200],['王者',1300]]
+const {names:tierNames,borders,protection}=ranks
 
 function seasonAt(now) {
   return firstSeason+Math.floor((now-firstSeason)/seasonLength)*seasonLength
 }
-export function peakRank(rating,played) {
+function levelAt(rating) {
+  return Math.max(0,borders.findLastIndex(floor=>rating>=floor))
+}
+export function peakRank(rating,played,level=levelAt(rating)) {
   if (played<qualify) return {tier:'定位中',level:-1,stars:0,nextTier:'',remaining:0}
-  const level=Math.max(0,tiers.findLastIndex(([,floor])=>rating>=floor))
-  const [tier,floor]=tiers[level], next=tiers[level+1]
-  const stars=next ? Math.max(0,Math.floor(5*(rating-floor)/(next[1]-floor))) : 0
-  return {tier,level,stars,nextTier:next?.[0] || '',remaining:next ? next[1]-rating : 0}
+  const floor=borders[level],next=borders[level+1]
+  const stars=next ? Math.max(0,Math.min(4,Math.floor(5*(rating-floor)/(next-floor)))) : 0
+  const demotion=level>0 ? floor-protection : null
+  return {tier:tierNames[level],level,stars,nextTier:tierNames[level+1] || '',remaining:next ? Math.max(0,next-rating) : 0,
+    demotion,protected:level>0 && rating<floor && rating>=demotion,
+    pending:rating>=next || (level>0 && rating<demotion)}
+}
+function settledLevel(rating,held) {
+  return Math.max(levelAt(rating),Math.min(held,levelAt(rating+protection)))
+}
+// A v2 result is authoritative even across a restart in the middle of a match.
+// Migrate legacy results once using their earned tier and the new protection band.
+function entryRank(row) {
+  const last=row.last && JSON.parse(row.last)
+  const level=last?.rankVersion===2 && last.number===row.played ? last.level
+    : settledLevel(row.rating,last?.level ?? -1)
+  return peakRank(row.rating,row.played,level)
 }
 function starChange(before,after) {
   return before.level<0 ? 0 : (after.level-before.level)*5+after.stars-before.stars
 }
-function rankedResult(hand) {
-  const before=peakRank(hand.previous,hand.number-1), after=peakRank(hand.rating,hand.number)
-  return {...hand,...after,starsEarned:starChange(before,after)}
+function rankedResult(hand,before,level) {
+  const after=peakRank(hand.rating,hand.number,level)
+  const result={...hand,...after,rankVersion:2,starsEarned:starChange(before,after)}
+  if(before.level!==after.level) {
+    result.change={kind:before.level<0 ? 'place' : after.level>before.level ? 'up' : 'down',from:before.tier}
+  }
+  return result
+}
+// Old rooms stored only the opening score. Recover their original tier before migration.
+function legacyLevel(rating) {
+  return settledLevel(rating,[980,1050,1120,1200,1300].filter(floor=>rating>=floor).length)
+}
+function legacyResult(hand) {
+  const {number,score,reference,delta,previous,rating}=hand
+  const before=peakRank(previous,number-1,legacyLevel(previous))
+  return rankedResult({number,score,reference,delta,previous,rating},before,settledLevel(rating,hand.level ?? -1))
 }
 function matchSummary(start,round,result) {
-  const before=peakRank(start.rating,result.number-round)
+  const before=peakRank(start.rating,result.number-round,start.level ?? legacyLevel(start.rating))
   return {previous:start.rating,delta:result.rating-start.rating,previousTier:before.tier,
     starsEarned:starChange(before,result)}
 }
@@ -83,17 +113,22 @@ export function peakContest({db,one,all,run,fail}) {
   function board(me,now){
     const season=seasonAt(now)
     const entry=currentEntry(season,me.id)
-    const qualified=all(`SELECT name,rating,played,person=? AS mine,
+    const qualified=all(`SELECT name,rating,played,last,person=? AS mine,
       rank() OVER (ORDER BY rating DESC) AS rank FROM mahjong_peak_entries
       WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,me.id,season,qualify)
     const mine=entry || {played:0,rating:1000,best:1000,stars:0}
     const rank=qualified.find(row=>row.mine)?.rank || null
     const above=rank && qualified.filter(row=>row.rating>mine.rating).at(-1)
-    return {season,endsAt:season+seasonLength,qualify,rows:qualified.map(row=>({...row,...peakRank(row.rating,row.played)})),
+    const last=entry?.last && JSON.parse(entry.last)
+    return {season,endsAt:season+seasonLength,qualify,protection,
+      rows:qualified.map(row=>{
+        const {last,...visible}=row
+        return {...visible,...entryRank(row)}
+      }),
       active:!!entry?.active,
-      mine:{...peakRank(mine.rating,mine.played),played:mine.played,rating:mine.rating,best:mine.best,rank,gap:above?above.rating-mine.rating:0},
-      thresholds:tiers.slice(1).map(([tier,rating])=>({tier,rating})),
-      last:entry?.last ? rankedResult(JSON.parse(entry.last)) : null}
+      mine:{...entryRank(mine),played:mine.played,rating:mine.rating,best:mine.best,rank,gap:above?above.rating-mine.rating:0},
+      thresholds:tierNames.slice(1).map((tier,i)=>({tier,rating:borders[i+1]})),
+      last:last ? (last.rankVersion===2 ? last : legacyResult(last)) : null}
   }
   function enter(me,body,now,deal,create) {
     const season=seasonAt(now)
@@ -106,9 +141,9 @@ export function peakContest({db,one,all,run,fail}) {
     if(entry?.room) run('DELETE FROM mahjong_rooms WHERE id=?',entry.room)
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`,season,me.id,me.name,id)
-    const {tier}=peakRank(entry?.rating ?? 1000,body.played)
-    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier,rankVersion:1},deal,
-      {rating:entry?.rating ?? 1000})
+    const {tier,level}=entryRank(entry || {rating:1000,played:0})
+    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier,rankVersion:2},deal,
+      {rating:entry?.rating ?? 1000,level})
     return id
   }
   function settle(id,r) {
@@ -116,14 +151,12 @@ export function peakContest({db,one,all,run,fail}) {
     if(!row || row.played!==r.peak.number-1) fail('单排结算进度已更新',409)
     const score=r.game.players[0].score-r.game.openingScores[0],reference=r.peakReference
     const delta=peakDelta(score,reference,row.rating),rating=row.rating+delta
-    const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating})
-    const before=peakRank(row.rating,row.played)
-    if(before.level!==result.level) {
-      result.change={kind:before.level<0 ? 'place' : result.level>before.level ? 'up' : 'down',from:before.tier}
-    }
+    const before=entryRank(row)
+    const level=before.level<0 || r.game.round===r.roundLimit ? settledLevel(rating,before.level) : before.level
+    const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating},before,level)
     run(`UPDATE mahjong_peak_entries SET played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
       result.stars,rating,rating,JSON.stringify(result),id)
-    r.peak.rankVersion=1
+    r.peak.rankVersion=2
     r.peak.result=result
     r.peak.tier=result.tier
     if(r.peakStart && r.game.round===r.roundLimit){
@@ -133,13 +166,13 @@ export function peakContest({db,one,all,run,fail}) {
   // Older rooms can still be resumed after the scoring update.
   function view(id,room) {
     const event=room.peak
-    if(!event || event.rankVersion===1) return event
+    if(!event || event.rankVersion===2) return event
     if(event.result){
-      const result=rankedResult(event.result)
+      const result=legacyResult(event.result)
       return {...event,tier:result.tier,result,summary:event.summary && matchSummary(room.peakStart,room.game.round,result)}
     }
-    const row=one('SELECT rating,played FROM mahjong_peak_entries WHERE room=?',id)
-    return {...event,tier:peakRank(row.rating,row.played).tier}
+    const row=one('SELECT rating,played,last FROM mahjong_peak_entries WHERE room=?',id)
+    return {...event,tier:entryRank(row).tier}
   }
   function expire(now) {
     const season=seasonAt(now)

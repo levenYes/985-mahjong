@@ -96,6 +96,14 @@ test('快打时只保留最新待报牌名，动作告警依次播放，静音�
   assert.deepEqual(p.voiceQueue,[])
 })
 
+test('捏牌动作图按两行八列排布，单帧比例与手腕定位一致',()=>{
+  const sheet=readFileSync(new URL('../miniprogram/assets/win-grip.png',import.meta.url))
+  const w=sheet.readUInt32BE(16),h=sheet.readUInt32BE(20)
+  assert.equal(w%8,0)
+  assert.equal(h%2,0)
+  assert.equal((w/8)/(h/2),1024/704)
+})
+
 test('先落胡牌，再随每段音频的实际播放显示对应牌型，结算刷新或迟到回调不会抢播',t=>{
   t.mock.timers.enable({apis:['setTimeout']})
   const {scoreWinningHand}=require('../miniprogram/mahjong/engine/scoring')
@@ -115,7 +123,7 @@ test('先落胡牌，再随每段音频的实际播放显示对应牌型，结�
   assert.ok(selectors.includes('.river-2 .losing-piece'))
   assert.ok(selectors.includes('.hand .winning-piece'))
   assert.match(p.data.winFlights[0].style,/--dx:-120px/)
-  assert.match(p.data.winFlights[0].style,/--grip-height:92px;.*--turn:0deg;/,'对家来牌按长边捏住，不在指间空转半圈')
+  assert.match(p.data.winFlights[0].style,/--grip-width:158px;--grip-height:109px;--grip-offset:0px;.*--turn:0deg;/,'对家来牌在牌角捏住，不在指间空转半圈')
   assert.deepEqual(p.data.winBursts,[{seat:0,style:'left:490px;top:245px;--hit:686ms;'}])
   assert.match(tracks[0].src,/dylan\/discard-win.mp3$/)
   tracks[0].begin();tracks[0].end()
@@ -167,7 +175,7 @@ test('小屏右上角自摸从本人手边短提，小屏左下角腕部也朝�
     assert.match(flight.style,/--dx:0px;--dy:0px;/)
     assert.match(flight.style,/--travel:600ms/)
     assert.match(flight.style,seat===1?/--raise-y:34px;/:/--raise-y:-25px;/)
-    assert.match(flight.style,/--grip-height:65px;/)
+    assert.match(flight.style,/--grip-width:111px;--grip-height:76px;--grip-offset:0px;/)
     assert.match(flight.style,seat===1?/--rest-angle:-90deg;--tilt:45deg;/:/--rest-angle:90deg;--tilt:45deg;/)
     show.stop()
   }
@@ -595,9 +603,9 @@ test('吃胡不按音色拉长动作，转向走短弧，落牌后仍等报胡�
     p.show.start('discard-win')
     const f=p.data.winFlights[0]
     assert.match(f.style,/--travel:880ms/)
-    assert.match(f.style,/--turn:-90deg/)
+    assert.match(f.style,/--turn:90deg;--rest-angle:-90deg;--tilt:45deg;/,'右上角横牌沿短弧转动')
     assert.match(f.style,/--arc-y:[1-9]\d*px/,'靠上边的胡牌应向桌内划弧')
-    assert.match(f.style,/--grip-height:92px;/,'侧家按横牌的短边宽度捏住')
+    assert.match(f.style,/--grip-width:158px;--grip-height:109px;/,'同尺寸的横牌与竖牌应使用相同大小的手势')
     assert.equal(f.selfDraw,false)
     t.mock.timers.tick(685)
     assert.ok(!tracks[1]?.hit)

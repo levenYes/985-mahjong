@@ -372,15 +372,19 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       ON CONFLICT(person) DO UPDATE SET speaker=excluded.speaker,chosen_at=excluded.chosen_at
       WHERE excluded.chosen_at > mahjong_speaker_preferences.chosen_at`,to,from)
   }
+  // Every authenticated request runs expiry, including each long-poll wake.
+  const expireFrames=db.prepare(`DELETE FROM mahjong_frames AS f WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)
+      AND NOT EXISTS (SELECT 1 FROM mahjong_frames end WHERE end.person=f.person AND end.room=f.room
+        AND end.round=f.round AND end.finished IS NOT NULL)`)
+  const expireMembers=db.prepare('DELETE FROM mahjong_members WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)')
+  const expireRooms=db.prepare('DELETE FROM mahjong_rooms WHERE number IS NOT NULL AND updated<=?')
   function expire(before,now) {
     weekend.expire(now)
     peak.expire(now)
     offers.expire(before-86400000)
-    run(`DELETE FROM mahjong_frames AS f WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)
-      AND NOT EXISTS (SELECT 1 FROM mahjong_frames end WHERE end.person=f.person AND end.room=f.room
-        AND end.round=f.round AND end.finished IS NOT NULL)`,before)
-    run('DELETE FROM mahjong_members WHERE room IN (SELECT id FROM mahjong_rooms WHERE updated<=?)',before)
-    run('DELETE FROM mahjong_rooms WHERE number IS NOT NULL AND updated<=?',before)
+    expireFrames.run(before)
+    expireMembers.run(before)
+    expireRooms.run(before)
   }
   function seatSpeaker(p, i) {
     return p?.speaker || (i%2 ? 'dylan' : 'serena')

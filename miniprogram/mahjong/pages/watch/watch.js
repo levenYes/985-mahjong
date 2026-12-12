@@ -5,6 +5,7 @@ Page({
   onLoad(query) {
     this.id=query.id
     this.number=query.number
+    this.tableKey=query.tableKey
     this.preferred=query.target || ''
   },
   onShow() { this.active=true; this.refresh() },
@@ -25,7 +26,7 @@ Page({
     if (this.loading || this.data.busy) return
     this.loading=true
     try {
-      const r=await api.call('mjwatchfind',this.id ? {id:this.id} : {number:this.number})
+      const r=await api.call('mjwatchfind',this.id ? {id:this.id} : {number:this.number,tableKey:this.tableKey})
       if (!this.active) return
       this.setData({lookupFailed:false})
       if (r.status==='closed') { this.setData({status:'closed',message:'本场已结束',targets:[]}); return }

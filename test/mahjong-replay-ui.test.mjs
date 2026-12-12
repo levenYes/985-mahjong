@@ -133,7 +133,10 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
     screens.push(lobby)
     lobby.page.active=true
     lobby.page.setData({loaded:true})
-    if(number) await lobby.use('selectRoom',{match:{'data-number':number}})
+    if(number) {
+      await lobby.page.refresh()
+      await lobby.use('selectRoom',{match:{'data-number':number}})
+    }
     await lobby.use(number?'join':'create')
     if (!number) {
       assert.equal(route,'/mahjong/pages/setup/setup')
@@ -930,17 +933,20 @@ test('横屏观战申请、本人同意、观看、收回和邀请卡使用真�
   const h=await localTable(t),owner=h.device(),viewer=h.device()
   await Promise.all([owner.boot(),viewer.boot()])
   const hostApi={call:(a,b)=>owner.page.call(a,b)},watchApi={call:(a,b)=>viewer.page.call(a,b)}
-  const {room}=await hostApi.call('mjsolo',{})
+  const {room}=await hostApi.call('mjcreate',{})
+  const {room:ready}=await hostApi.call('mjready',{id:room.id})
+  await hostApi.call('mjstart',{id:room.id,version:ready.version})
   let route,back=0
   const wx={getStorageSync:()=>false,navigateTo:o=>{route=o.url},redirectTo:o=>{route=o.url},navigateBack:()=>back++,showToast(){}}
   const lobby=mounted('lobby',watchApi,wx)
-  lobby.page.setData({loaded:true})
-  await lobby.use('toggleNumberMode')
-  await lobby.use('input',{event:'bindinput',value:room.number})
+  lobby.page.active=true
+  t.after(()=>lobby.page.onHide())
+  await lobby.page.refresh()
+  await lobby.use('selectRoom',{match:{'data-number':room.number}})
   await lobby.use('watch')
   assert.ok(route.includes('watch?number='+room.number))
   const application=mounted('watch',watchApi,wx)
-  application.page.onLoad({number:room.number})
+  application.page.onLoad(Object.fromEntries(new URLSearchParams(route.split('?')[1])))
   application.page.active=true
   await application.page.refresh()
   await application.use('choose')

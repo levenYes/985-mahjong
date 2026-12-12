@@ -3,7 +3,7 @@ import {peakContest} from './mahjong-peak.mjs'
 export {takePeakDeal} from './mahjong-peak.mjs'
 import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
@@ -470,6 +470,17 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   function multiplayerMatch(room) {
     return room.people.filter(Boolean).length >= 2 && !matchFinished(room)
   }
+  // An opaque generation per room prevents stale selections joining a recycled number.
+  const tableKey=id=>createHash('sha256').update(id).digest('hex').slice(0,16)
+  function lobbyTables() {
+    const rows=all(`SELECT id,number,CASE
+      WHEN json_extract(data,'$.game.phase')='ended'
+        AND json_extract(data,'$.game.round')>=json_extract(data,'$.roundLimit') THEN 'ended'
+      WHEN json_type(data,'$.game')='object' THEN 'playing'
+      WHEN (SELECT COUNT(*) FROM mahjong_members WHERE room=mahjong_rooms.id)>=4 THEN 'full'
+      ELSE 'open' END AS state FROM mahjong_rooms WHERE number GLOB '[1-9]'`)
+    return Object.fromEntries(rows.map(({id,number,state})=>[number,{state,key:tableKey(id)}]))
+  }
   function handle(action, me, body, now, preparedDeal) {
     responses.expire(now)
     if (action==='mjpeak' || action==='mjpeakstart') {
@@ -497,6 +508,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
       })
       return handle('mjstate',me,{id},now)
+    }
+    if (body.tableKey!==undefined && (action==='mjjoin' || action==='mjwatchfind' && !body.id)) {
+      const table=one('SELECT id FROM mahjong_rooms WHERE number=?',String(body.number || ''))
+      if (!table || tableKey(table.id)!==body.tableKey) fail('房间已变更，请重新选择',409)
     }
     if (action.startsWith('mjwatch')) return watch.handle(action,me,body,now)
     if (action==='mjmatches') {
@@ -566,7 +581,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const solo = action==='mjsolo'
     const creating = action==='mjcreate' || solo
     if (action==='mjcurrent' || creating) id = mine
-    if (action==='mjcurrent' && !id) return {room:null}
+    if (action==='mjcurrent' && !id) return body.includeTables===true ? {room:null,tables:lobbyTables()} : {room:null}
     if (creating && !id) {
       id = randomUUID()
       const {roundLimit = solo ? 1 : match.defaultRoundLimit} = body

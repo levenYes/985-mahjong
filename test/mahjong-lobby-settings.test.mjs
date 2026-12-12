@@ -82,12 +82,13 @@ test('启动发现未结束的麻将局时保留大厅，只有点回桌才进�
 
 test('大厅九个房号先单选可改选，确认后才入桌，观战复用所选房号',{skip},async t=>{
   const calls=[],urls=[]
-  const lobby=mounted('lobby',{call:async(a,b)=>{calls.push([a,b.number]);return {room:{id:'friend'}}}},
+  const lobby=mounted('lobby',{call:async(a,b)=>{calls.push([a,b.number,b.tableKey]);return {room:{id:'friend'}}}},
     {navigateTo:o=>urls.push(o.url)})
   const {page,use,find,draw}=lobby
   t.after(()=>page.onHide())
   page.active=true
-  page.setData({loaded:true})
+  const tables=Object.fromEntries(Array.from('123456789',n=>[n,{key:'k'+n,state:'open'}]))
+  page.setData({loaded:true,tables})
   assert.ok(find(draw(),'bindtap','join').attr.disabled)
   assert.ok(!find(draw(),'bindinput','input'))
   await use('join')
@@ -100,23 +101,46 @@ test('大厅九个房号先单选可改选，确认后才入桌，观战复用�
   assert.deepEqual(calls,[])
   assert.deepEqual(urls,[])
   await use('watch')
-  assert.deepEqual(urls,['/mahjong/pages/watch/watch?number=9'])
+  assert.deepEqual(urls,['/mahjong/pages/watch/watch?number=9&tableKey=k9'])
   await use('selectRoom',{match:{'data-number':'2'}})
   assert.ok(!find(draw(),'bindtap','join').attr.disabled)
   await use('join')
-  assert.deepEqual(calls,[['mjjoin','2']])
+  assert.deepEqual(calls,[['mjjoin','2','k2']])
   assert.equal(urls.at(-1),'/mahjong/pages/table/table?id=friend')
 })
 
-test('两位房号观战仍可用，切回好友桌清空旧号',{skip},async()=>{
-  let url
-  const l=mounted('lobby',{},{navigateTo:o=>{url=o.url}})
-  l.page.setData({loaded:true})
-  await l.use('toggleNumberMode')
-  await l.use('input',{event:'bindinput',value:'68'})
-  await l.use('watch')
-  assert.equal(url,'/mahjong/pages/watch/watch?number=68')
-  await l.use('toggleNumberMode')
+test('大厅只放九宫格，空房不可选，满员和开局只观战，房号复用后必须重选',{skip},async t=>{
+  let tables={'7':{key:'old',state:'open'}}
+  const l=mounted('lobby',{call:async(a,b)=>{
+    assert.equal(a,'mjcurrent')
+    assert.equal(b.includeTables,true)
+    return {room:null,tables}
+  }},{})
+  l.page.active=true
+  t.after(()=>l.page.onHide())
+  const button=handler=>l.find(l.draw(),'bindtap',handler)
+  const pick=n=>l.use('selectRoom',{match:{'data-number':n}})
+  await l.page.refresh()
+  assert.ok(!button('toggleNumberMode'))
+  assert.ok(!l.find(l.draw(),'bindinput','input'))
+  assert.ok(l.find(l.draw(),'bindtap','selectRoom',{'data-number':'1'}).attr.disabled)
+  await pick('1')
   assert.equal(l.page.data.number,'')
-  assert.ok(l.find(l.draw(),'bindtap','join').attr.disabled)
+  await pick('7')
+  assert.ok(!button('join').attr.disabled)
+  for(const state of ['full','playing','ended']){
+    tables={'7':{key:'old',state}}
+    await l.page.refresh()
+    assert.ok(button('join').attr.disabled)
+    assert.equal(!!button('watch').attr.disabled,state==='ended')
+    await l.use('join')
+  }
+  tables={'7':{key:'new',state:'open'}}
+  await l.page.refresh()
+  assert.equal(l.page.data.number,'')
+  await pick('7')
+  tables={}
+  await l.page.refresh()
+  assert.equal(l.page.data.number,'')
+  assert.ok(button('join').attr.disabled)
 })

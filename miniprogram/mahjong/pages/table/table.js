@@ -1089,7 +1089,7 @@ Page({
   exchangeFeedback(age) {
     clearTimeout(this.exchangeTimer)
     const startedAt=Date.now()-Math.max(0,age || 0)
-    const show=()=>{
+    const show=(renderBoard=true)=>{
       const elapsed=Math.max(0,Date.now()-startedAt)
       const boundaries=[clock.diceEnd,clock.flightEnd,clock.flipEnd,clock.revealEnd,clock.landed,clock.glowEnd]
       const index=boundaries.findIndex(end=>elapsed<end)
@@ -1104,11 +1104,14 @@ Page({
       if (stage==='dice' && this.active && this.data.sound) this.playDice(elapsed)
       else this.stopDice()
       if (!stage) this.motion=null
-      this.render()
-      if (!stage) this.updateCoach()
+      if (renderBoard) {
+        this.render()
+        if (!stage) this.updateCoach()
+      }
       if (index>=0) this.exchangeTimer=setTimeout(show,Math.max(0,startedAt+boundaries[index]-Date.now()))
     }
-    show()
+    // accept renders the initial stage and updates tips after clearing picks.
+    show(false)
   },
   playDice(elapsed) {
     if (this.diceAudio) return

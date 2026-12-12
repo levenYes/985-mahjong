@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import clock from '../../miniprogram/mahjong/exchange-clock.js'
 import {fixture,localRun} from './local.mjs'
-import {tableHarness} from './render.mjs'
+import {pageSource,tableHarness} from './render.mjs'
 
-// Only this VM instance changes. accept() will render and update tips after
-// clearing picks. Later timer callbacks see the restored methods.
-function mergeFirstShow(page) {
-  const feedback=page.exchangeFeedback
-  page.exchangeFeedback=function(age) {
-    const {render,updateCoach}=this
-    this.render=this.updateCoach=()=>{}
-    try { return feedback.call(this,age) }
-    finally { Object.assign(this,{render,updateCoach}) }
-  }
-}
+// A carries the verbatim pre-change method, including its original timers.
+// B uses the checkout's complete page with no render or coach suppression.
+const prior=readFileSync(new URL('./exchange-feedback.b1a70e0.txt',import.meta.url),'utf8')
+const sha256=text=>createHash('sha256').update(text).digest('hex')
+assert.equal(sha256(prior),'b802d2a98b0e52e893dae4b151b6b12fa9327990cb6f313836dd4ebdf2818c8d')
+const method=/^  exchangeFeedback\([^\n]*?\) \{\n[\s\S]*?^  \},\n/gm
+assert.equal(pageSource.match(method)?.length,1,'expected exactly one exchangeFeedback method')
+const baseline=pageSource.replace(method,()=>prior)
 
 function pair(options) {
-  const a=tableHarness(options), b=tableHarness(options)
-  mergeFirstShow(b.page)
+  const a=tableHarness(options,baseline), b=tableHarness(options)
   for(const {page} of [a,b]) {
     const submit=page.setData
     page.pickedHistory=[]
@@ -145,7 +143,8 @@ export async function compareRenders() {
     const discards=[0,16].flatMap(callback=>[60,270].map(reply=>discard({before,after,changed},reply,callback)))
     const hand=await fixture(env,'exchange')
     const resumes=[0,...ends.flatMap(end=>[end-1,end]),clock.glowEnd+1000]
-    return {original,afterGlow,discards,exchange:[exchange(hand,0,true),...resumes.map(age=>exchange(hand,age))]}
+    return {baselineSha256:sha256(baseline),pageSha256:sha256(pageSource),
+      original,afterGlow,discards,exchange:[exchange(hand,0,true),...resumes.map(age=>exchange(hand,age))]}
   })
 }
 

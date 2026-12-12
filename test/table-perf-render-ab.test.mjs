@@ -1,9 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {compareRenders} from '../tools/table-perf/render-ab.mjs'
 
-test('沙盒合并中局首次渲染，快慢回包、同版本个人设置和入桌提示均保留',async()=>{
+test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回包、同版本个人设置和入桌提示均保留',async()=>{
   const report=await compareRenders()
+  const current=readFileSync(new URL('../miniprogram/mahjong/pages/table/table.js',import.meta.url))
+  assert.equal(report.pageSha256,createHash('sha256').update(current).digest('hex'))
+  assert.notEqual(report.baselineSha256,report.pageSha256)
   assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[26715,13798])
   assert.equal(report.afterGlow.savedBytes,12917)
   for (const run of report.discards) {
@@ -26,6 +31,9 @@ test('沙盒合并中局首次渲染，快慢回包、同版本个人设置和�
   assert.equal(report.exchange.length,15)
   assert.ok(report.exchange.some(row=>row.stages[0]==='hold'))
   assert.ok(report.exchange.some(row=>row.stages[0]==='done'))
-  assert.ok(report.exchange.every(row=>row.join.savedBytes>0))
+  for(const row of report.exchange) {
+    assert.deepEqual([row.join.a.renders,row.join.b.renders],[2,1])
+    assert.ok(row.join.savedBytes>0)
+  }
   assert.doesNotMatch(JSON.stringify(report),/token|ticket|secret|[0-9a-f]{8}-[0-9a-f]{4}-/i)
 })

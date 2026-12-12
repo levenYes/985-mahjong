@@ -1,0 +1,24 @@
+  exchangeFeedback(age) {
+    clearTimeout(this.exchangeTimer)
+    const startedAt=Date.now()-Math.max(0,age || 0)
+    const show=()=>{
+      const elapsed=Math.max(0,Date.now()-startedAt)
+      const boundaries=[clock.diceEnd,clock.flightEnd,clock.flipEnd,clock.revealEnd,clock.landed,clock.glowEnd]
+      const index=boundaries.findIndex(end=>elapsed<end)
+      const stage=['dice','flight','flip','hold','land'][index] || ''
+      const prior=index>0 ? boundaries[index-1] : 0
+      this.setData({
+        motionStage:stage, motionDelay:stage ? Math.min(0,prior-elapsed) : 0,
+        openingRoll:stage==='dice' ? this.g.dice.map((value,i)=>({value,color:i===0?'red':'white'})) : null,
+        exchangeFaces:stage==='hold' ? tiles(this.g.received) : null,
+        exchangeGlow:index===5,
+      })
+      if (stage==='dice' && this.active && this.data.sound) this.playDice(elapsed)
+      else this.stopDice()
+      if (!stage) this.motion=null
+      this.render()
+      if (!stage) this.updateCoach()
+      if (index>=0) this.exchangeTimer=setTimeout(show,Math.max(0,startedAt+boundaries[index]-Date.now()))
+    }
+    show()
+  },

@@ -65,7 +65,9 @@ done
 
 ## 离线对照首次整板渲染
 
-运行 `node tools/table-perf/render-ab.mjs`。每组在两个独立的页面 VM 中复演同一组合成快照。A 直接执行页面方法。B 仅在 exchangeFeedback 同步调用期间暂缓内部 render 和 updateCoach，随后立即恢复方法，由 accept 清空选牌后完成首次渲染和提示更新。定时回调仍调用原方法。此改动只存在于试验实例中。
+运行 `node tools/table-perf/render-ab.mjs`。两组在独立的页面 VM 中复演相同合成快照。A 组把 exchangeFeedback 换回旧提交 `b1a70e0450742f567589e9ac443d455d644e9d91` 的原方法，存于 `exchange-feedback.b1a70e0.txt`。B 组直接加载当前工作树页面，不拦截或跳过任何渲染和教学更新。两组的页面 SHA-256 随结果输出。
+
+基准文件只冻结该方法，便于无 Git 历史时复跑。其余页面代码及依赖由两组共用。本次仅该方法发生变化，已核对 A 组完整页面与旧提交一致。未来修改其他位置时，A 组会一并使用这些变化。可用 `node tools/table-perf/render.mjs` 独立检查当前页面的整板提交次数。
 
 - original 沿用上一轮的单位置模拟，afterGlow 另测换牌高亮已结束的中局快照。savedBytes 等于 A、B 的 setData 补丁 JSON 字节之差。
 - discards 模拟回桌提示和上一张弃牌飞行，交叉使用 60 / 270 ms 回包、0 / 16 ms 回调延迟。跟进相同快照、同版本个人流局设置变化和旧版本快照。

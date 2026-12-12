@@ -5,12 +5,12 @@ import vm from 'node:vm'
 import {fixture,localRun} from './local.mjs'
 
 const file=new URL('../../miniprogram/mahjong/pages/table/table.js',import.meta.url)
-const source=readFileSync(file,'utf8')
+export const pageSource=readFileSync(file,'utf8')
 const load=createRequire(file)
 
 // Execute the real page methods without WeChat, audio, storage or a network API.
 // Timers are virtual. The original probe uses immediate callbacks and one river slot.
-export function tableHarness({callbackMs=0,geometry=false}={}) {
+export function tableHarness({callbackMs=0,geometry=false}={},source=pageSource) {
   const timers=new Map(),timeline={}
   let page,time=0,seq=0,stage
   function advance(until) {

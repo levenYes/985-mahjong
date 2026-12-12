@@ -739,6 +739,7 @@ Page({
       return
     }
     if (room.version<this.version) return
+    if (this.handSwipe && this.handSwipe.version!==room.version) this.cancelSwipe()
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
     this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,canDissolve:!!room.canDissolve,practiceRoom:!!room.practice,rematch:room.rematch || null})
@@ -1433,6 +1434,7 @@ Page({
       riverMatchLabel: selectedRiverTile ? (sevenPairsMode?'':tileLabel(selectedRiverTile)+' · ')+'牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
       handDora: seatDora[0],
+      choosingRiichi:!!this.choosingRiichi,
       readyHint: readyHint || null,
       selectedWait:own && phase==='turn' && this.highlight>=0 && !!readyHint?.discard,
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
@@ -1524,7 +1526,7 @@ Page({
         key: o.kind + (o.tile || ''),
         kind: o.kind,
         tile: o.tile || '',
-        label: labels[o.kind],
+        label:o.kind==='riichi' && this.choosingRiichi ? '取消立直' : labels[o.kind],
         tileName: o.tile ? tileLabel(o.tile) : '',
       })),
       extraIndicators: riichiIndicatorCards(g),
@@ -1842,7 +1844,7 @@ Page({
   },
   clearSwipe() {
     this.handSwipe=null
-    if (this.data.swipeArmed) this.setData({swipeArmed:false})
+    if (this.data.swipeArmed) this.setData({swipeArmed:false,swipeWait:null})
   },
   startSwipe(e) {
     if (e.touches?.length!==1) return this.cancelSwipe()
@@ -1871,6 +1873,7 @@ Page({
     if (!!this.data.swipeArmed!==armed) {
       const hand=this.g.players[0].hand
       this.setData({swipeArmed:armed,swipeIndex:s.index,
+        swipeWait:armed ? this.discardWaits?.[s.index] || null : null,
         swipePairHint:armed && this.data.sevenPairsMode ? sevenPairsDiscardHint(hand,hand[s.index]) : null})
     }
   },
@@ -1973,6 +1976,7 @@ Page({
     if (option.kind==='pass') return this.confirmPassWin(() => this.send('mjrespond',{kind:'pass'}))
     this.highlight=-1
     if (option.kind==='riichi') {
+      this.cancelSwipe()
       this.manualDraw = this.g.eventNumber
       this.choosingRiichi=!this.choosingRiichi
       return this.render()

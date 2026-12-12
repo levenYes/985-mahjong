@@ -654,6 +654,7 @@ button.move {
 button.move::after { border: 0; }
 button.move-pass { --rim: #a2cecb; --mid: #448185; --deep: #234b54; --glow: #a1d4cf; }
 button.move-riichi { --rim: #f2d8a4; --mid: #ac4f40; --deep: #672723; --glow: #efae84; }
+.move-cancel-riichi .move-label { width:2em; white-space:normal; font-size:calc(var(--move-size) * .30); line-height:1.08; }
 button.move-win {
   --seal-size: calc(var(--move-size) * 1.28);
   --rim: #ffdf86; --deep: #691b15; --glow: #ffc451;

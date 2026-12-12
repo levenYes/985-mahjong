@@ -11,6 +11,37 @@
 <import src="../proofs/detail.wxml"/>
 <import src="../choice/cards.wxml"/>
 <import src="../tiles/face.wxml"/>
+<template name="wait-preview">
+  <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
+    <button class="wait-toggle {{selectedWait && !sheet && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌明细'}}">
+      <block wx:if="{{selectedWait && !sheet && !pendingDiscard}}">
+        <text class="wait-discard">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
+        <text class="wait-inline">未见<block wx:for="{{readyHint.cards}}" wx:key="tile"><text wx:if="{{index<3}}"> {{item.label}}×{{item.remaining}}</text></block><text wx:if="{{readyHint.cards.length>3}}"> 等{{readyHint.cards.length}}种</text></text>
+      </block>
+      <block wx:else><text>听</text><text class="wait-count">{{readyHint.total}}张</text></block>
+    </button>
+    <block wx:if="{{sheet==='waits'}}">
+      <view class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
+      <view class="wait-panel" catchtap="noop">
+        <view class="wait-total">
+          <text class="wait-total-label">合计未见</text>
+          <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
+        </view>
+        <view class="wait-details">
+          <text wx:if="{{readyHint.discard}}" class="wait-heading">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后</text>
+          <scroll-view scroll-y class="wait-scroll">
+            <view class="wait-grid">
+              <view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card {{item.remaining===0?'wait-empty':''}}" aria-label="{{item.label}}，{{item.fan}}，未见{{item.remaining}}张">
+                <view class="wait-face"><template is="tile-face" data="{{tile:item.tile, label:item.label}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
+                <view class="wait-values"><text class="wait-fan">{{item.fan}}</text><text class="wait-remaining">{{item.remaining}} 张</text></view>
+              </view>
+            </view>
+          </scroll-view>
+        </view>
+      </view>
+    </block>
+  </block>
+</template>
 <template name="rack-feedback">
   <view wx:if="{{error || hint || river}}" class="rack-feedback {{above?'above-controls':''}} {{actions?'with-actions':''}}" aria-live="polite">
     <text wx:if="{{error}}">{{error}}</text>
@@ -516,35 +547,7 @@
           <view class="auto-track"><view class="auto-thumb"/></view><text>本局不碰</text>
         </button>
       </view>
-      <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
-        <button class="wait-toggle {{selectedWait && !sheet && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌明细'}}">
-          <block wx:if="{{selectedWait && !sheet && !pendingDiscard}}">
-            <text class="wait-discard">打{{readyHint.discard}}听</text>
-            <text class="wait-inline">未见<block wx:for="{{readyHint.cards}}" wx:key="tile"><text wx:if="{{index<3}}"> {{item.label}}×{{item.remaining}}</text></block><text wx:if="{{readyHint.cards.length>3}}"> 等{{readyHint.cards.length}}种</text></text>
-          </block>
-          <block wx:else><text>听</text><text class="wait-count">{{readyHint.total}}张</text></block>
-        </button>
-        <block wx:if="{{sheet==='waits'}}">
-          <view class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
-          <view class="wait-panel" catchtap="noop">
-            <view class="wait-total">
-              <text class="wait-total-label">合计未见</text>
-              <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
-            </view>
-            <view class="wait-details">
-              <text wx:if="{{readyHint.discard}}" class="wait-heading">打{{readyHint.discard}}后</text>
-              <scroll-view scroll-y class="wait-scroll">
-                <view class="wait-grid">
-                  <view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card {{item.remaining===0?'wait-empty':''}}" aria-label="{{item.label}}，{{item.fan}}，未见{{item.remaining}}张">
-                    <view class="wait-face"><template is="tile-face" data="{{tile:item.tile, label:item.label}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
-                    <view class="wait-values"><text class="wait-fan">{{item.fan}}</text><text class="wait-remaining">{{item.remaining}} 张</text></view>
-                  </view>
-                </view>
-              </scroll-view>
-            </view>
-          </view>
-        </block>
-      </block>
+      <template is="wait-preview" data="{{readyHint:swipeArmed ? swipeWait : readyHint, selectedWait:swipeArmed || selectedWait, choosingRiichi, sheet, pendingDiscard, publicDora}}"/>
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsMode ? item.slot : 0}}"
@@ -599,7 +602,7 @@
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
       </view>
       <view class="actions tactical {{canToggleNoPon || autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing}}">
-        <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}}" bindtap="action" data-index="{{index}}"
+        <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}} {{item.kind==='riichi' && choosingRiichi?'move-cancel-riichi':''}}" bindtap="action" data-index="{{index}}"
           hover-class="move-pressed" hover-stay-time="90" aria-label="{{item.label}} {{item.tileName}}">
           <view class="move-wave"></view>
           <view class="move-aura"></view>

@@ -1829,11 +1829,12 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   background:radial-gradient(ellipse at 50% 42%,#25413b 0%,#0a1a20 43%,#050d14f5 78%);
   color:#f8eed6; animation:rank-enter .23s ease-out both;
 }
+.rank-from-黄金 { --metal:#efd083; --light:#fff3bc; --shadow:#775225; }
 .rank-metal-0 { --metal:#ce946c; --light:#ffe4c8; --shadow:#723a2e; }
-.rank-metal-1 { --metal:#a8c5d5; --light:#e6fbff; --shadow:#3b526b; }
-.rank-metal-3 { --metal:#74cbb9; --light:#defff0; --shadow:#215955; }
-.rank-metal-4 { --metal:#94b5ff; --light:#eff9ff; --shadow:#394587; }
-.rank-metal-5 { --metal:#f0b66e; --light:#fff0c5; --shadow:#8b3d33; }
+.rank-metal-1,.rank-from-白银 { --metal:#a8c5d5; --light:#e6fbff; --shadow:#3b526b; }
+.rank-metal-3,.rank-from-铂金 { --metal:#74cbb9; --light:#defff0; --shadow:#215955; }
+.rank-metal-4,.rank-from-钻石 { --metal:#94b5ff; --light:#eff9ff; --shadow:#394587; }
+.rank-metal-5,.rank-from-王者 { --metal:#f0b66e; --light:#fff0c5; --shadow:#8b3d33; }
 .rank-horizon,.rank-wave { position:absolute; left:50%; top:39%; pointer-events:none; }
 .rank-horizon { width:86vw; height:1px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,var(--metal),transparent); opacity:.6; }
 .rank-wave { width:30vh; height:30vh; margin:-15vh; border:2px solid var(--metal); border-radius:50%; animation:rank-wave 1.4s ease-out .18s both; }
@@ -1854,20 +1855,50 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .rank-path,.rank-skip { font:400 clamp(11px,3vh,16px)/1.4 "PingFang SC",sans-serif; color:#d7ddd5; }
 .rank-skip { position:absolute; right:max(5vw,env(safe-area-inset-right)); bottom:7vh; opacity:.7; }
 .rank-down { background:radial-gradient(ellipse at 50% 40%,#35424c,#17202e 43%,#080e17f7 78%); }
-.rank-down .rank-seal { animation:rank-fall .85s ease-out both; }
-.rank-down .rank-wings { animation:rank-fold 1s ease-out both; }
+.rank-arrival,.rank-fracture,.rank-piece { position:absolute; inset:0; }
+.rank-up .rank-seal { animation:rank-launch 1.45s both; }
+.rank-up .rank-wings { animation-delay:.35s; }
+.rank-up .rank-wave { animation-delay:.75s; }
+.rank-up .rank-copy { animation-delay:.9s; }
+.rank-trail { position:absolute; top:63%; left:38%; width:24%; height:65vh; transform-origin:top;
+  clip-path:polygon(0 0,33% 6%,50% 100%,67% 6%,100% 0);
+  background:linear-gradient(var(--light),var(--metal) 24%,transparent 92%); animation:rank-trail 1.45s both; }
+.rank-down .rank-seal { animation:none; }
+.rank-down .rank-arrival { animation:rank-reveal .48s 1.52s both; }
+.rank-down .rank-copy { animation-delay:1.48s; }
+.rank-down .rank-glint { display:none; }
+.rank-fracture { animation:rank-impact .62s both; }
+.rank-piece { animation:rank-shatter 1.16s .54s cubic-bezier(.45,.05,.82,.42) both; }
+.rank-fracture .rank-wings { animation:none; }
+.wing-left { --dx:-21vh; --dy:49vh; --spin:-59deg; transform-origin:left center; }
+.wing-right { --dx:18vh; --dy:54vh; --spin:67deg; transform-origin:right center; }
+.gem-left { --dx:-9vh; --dy:56vh; --spin:-38deg; clip-path:polygon(-10% -10%,55% -10%,43% 40%,55% 49%,43% 65%,49% 110%,-10% 110%); }
+.gem-right { --dx:8vh; --dy:62vh; --spin:42deg; clip-path:polygon(55% -10%,110% -10%,110% 110%,49% 110%,43% 65%,55% 49%,43% 40%); }
+.rank-crack { position:absolute; inset:0; background:#fff6dc; clip-path:polygon(51% 2%,45% 39%,57% 49%,45% 65%,48% 95%,41% 65%,52% 50%,41% 40%); animation:rank-crack .7s both; }
+@keyframes rank-launch {
+  0% { opacity:0; transform:translateY(31vh) scale(.76); }
+  18% { opacity:1; transform:translateY(26vh) scale(.82); }
+  34% { transform:translateY(30vh) scale(.91,.78); animation-timing-function:cubic-bezier(.12,.7,.22,1); }
+  69% { transform:translateY(-12vh) scale(1.06,1.15); }
+  88% { transform:translateY(1vh) scale(1.03,.97); }
+  100% { transform:none; }
+}
+@keyframes rank-trail { 0%,32% {opacity:0;transform:scaleY(.04)} 50% {opacity:.9;transform:scaleY(.82)} 69% {opacity:.6;transform:scaleY(1)} 90%,100% {opacity:0;transform:scaleY(.14)} }
+@keyframes rank-impact { 0%,45%,100% {transform:none} 60% {transform:translateX(-1vh) rotate(-3deg)} 82% {transform:translateX(.9vh) rotate(2deg)} }
+@keyframes rank-crack { 0%,45% {opacity:0} 64%,84% {opacity:1} 100% {opacity:0} }
+@keyframes rank-shatter { 0% {transform:none;opacity:1} 72% {opacity:.95} 100% {transform:translate(var(--dx),var(--dy)) rotate(var(--spin));opacity:0} }
+@keyframes rank-reveal { from {opacity:0;transform:scale(.83)} to {opacity:1;transform:none} }
+.rank-down .rank-arrival .rank-wings { animation:none; transform:rotate(-9deg) scaleX(.77); }
 .rank-down .rank-wave { animation:rank-contract 1s ease-in both; }
 @keyframes rank-enter { from {opacity:0} to {opacity:1} }
 @keyframes rank-rise { from {opacity:0;transform:translateY(8vh) scale(.58)} 70% {transform:translateY(-1vh) scale(1.05)} to {opacity:1;transform:none} }
-@keyframes rank-fall { from {opacity:0;transform:translateY(-9vh) scale(1.23)} 72% {transform:translateY(1.4vh) scale(.94)} to {opacity:1;transform:none} }
 @keyframes rank-unfold { from {transform:rotate(-22deg) scaleX(.25);opacity:0} to {transform:none;opacity:1} }
-@keyframes rank-fold { from {transform:rotate(12deg) scaleX(1.24)} to {transform:rotate(-9deg) scaleX(.77)} }
 @keyframes rank-wave { from {transform:scale(.3);opacity:.9} to {transform:scale(3.3);opacity:0} }
 @keyframes rank-contract { from {transform:scale(3);opacity:0} 60% {opacity:.7} to {transform:scale(.65);opacity:0} }
 @keyframes rank-orbit { to {transform:rotate(360deg)} }
 @keyframes rank-glint { from {opacity:0;transform:scaleY(.2)} 40% {opacity:1;transform:scaleY(1.7)} to {opacity:0} }
 @keyframes rank-caption { from {opacity:0;transform:translateY(2vh)} to {opacity:1;transform:none} }
 @media (prefers-reduced-motion:reduce) {
-  .rank-stage,.rank-stage .rank-seal,.rank-stage .rank-wings,.rank-orbit,.rank-copy {animation:none}
-  .rank-stage .rank-wave,.rank-glint {display:none}
+  .rank-stage,.rank-stage .rank-seal,.rank-stage .rank-wings,.rank-orbit,.rank-stage .rank-copy,.rank-down .rank-arrival {animation:none}
+  .rank-stage .rank-wave,.rank-glint,.rank-trail,.rank-fracture {display:none}
 }

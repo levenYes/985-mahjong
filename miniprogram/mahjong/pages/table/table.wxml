@@ -1,3 +1,5 @@
+<template name="rank-wing"><view class="rank-wings"><view></view><view></view><view></view></view></template>
+<template name="rank-jewel"><view class="rank-gem"><view class="rank-inlay"><text>雀</text></view></view></template>
 <template name="champion-stars">
   <view wx:if="{{count}}" class="champion-stars stars-{{count>3?'many':count}}" aria-label="周末赛冠军 {{count}} 次">
     <image src="/assets/champion-star.png"/>
@@ -824,11 +826,21 @@
   <view wx:if="{{rankCeremony}}" class="rank-stage rank-{{rankCeremony.kind}} rank-metal-{{rankCeremony.level}}" catchtap="dismissRankCeremony" catchtouchmove="noop" aria-role="button" aria-label="{{rankCeremony.title}}，{{rankCeremony.tier}}。轻触继续">
     <view class="rank-horizon"></view><view class="rank-wave"></view>
     <view class="rank-seal">
-      <view class="rank-orbit"></view>
-      <view class="rank-wings"><view></view><view></view><view></view></view>
-      <view class="rank-reflection"><view class="rank-wings"><view></view><view></view><view></view></view></view>
-      <view class="rank-gem"><view class="rank-inlay"><text>雀</text></view></view>
-      <view class="rank-glint"></view>
+      <view wx:if="{{rankCeremony.kind==='up'}}" class="rank-trail"></view>
+      <view class="rank-arrival">
+        <view class="rank-orbit"></view>
+        <template is="rank-wing"/>
+        <view class="rank-reflection"><template is="rank-wing"/></view>
+        <template is="rank-jewel"/>
+        <view class="rank-glint"></view>
+      </view>
+      <view wx:if="{{rankCeremony.kind==='down'}}" class="rank-fracture rank-from-{{rankCeremony.from}}" aria-hidden="true">
+        <view class="rank-piece wing-left"><template is="rank-wing"/></view>
+        <view class="rank-piece wing-right"><view class="rank-reflection"><template is="rank-wing"/></view></view>
+        <view class="rank-piece gem-left"><template is="rank-jewel"/></view>
+        <view class="rank-piece gem-right"><template is="rank-jewel"/></view>
+        <view class="rank-crack"></view>
+      </view>
     </view>
     <view class="rank-copy">
       <text class="rank-verdict">{{rankCeremony.title}}</text>

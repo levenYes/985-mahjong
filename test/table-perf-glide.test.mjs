@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {compiler,mounted} from './wechat-page.mjs'
+import {fixture,localRun} from '../tools/table-perf/local.mjs'
+import {tableHarness} from '../tools/table-perf/render.mjs'
+
+async function deal(run) {
+  await localRun(async env=>{
+    const mid=await fixture(env,'mid')
+    const read=()=>Promise.all([0,1,2,3].map(async i=>(await mid.state(i,0)).data.room))
+    const before=await read()
+    await mid.turn(13)
+    await run(before,await read())
+  })
+}
+
+test('四个视角提前定位，确认与起飞在同一次提交，重复快照不会重播',async()=>{
+  await deal((before,after)=>{
+    for(let i=0;i<4;i++) {
+      const {page,measure,advance,timeline}=tableHarness({callbackMs:88,geometry:true,premeasure:true})
+      const accept=room=>measure(()=>page.accept(structuredClone(room)))
+      accept(before[i])
+      advance(88)
+      const seat=before[i].game.actor
+      const cell=page.data.players[seat].landing
+      assert.ok(cell)
+      if(!seat) page.startPendingDiscard(13)
+      advance(125)
+      const flight=accept(after[i])
+      assert.equal(flight.animations,1)
+      const last=page.data.players[seat].river.at(-1)
+      assert.deepEqual([cell.row,cell.column],[last.row,last.column])
+      if(!seat){
+        assert.equal(timeline.target,125)
+        assert.equal(timeline.confirmed,125)
+        assert.match(page.data.pendingDiscard.target,/--from-x:700px;/)
+      } else {
+        assert.equal(page.data.discardFlight.length,1)
+        assert.equal(page.data.discardFlight[0].tile,last.tile)
+      }
+      assert.equal(accept(after[i]).animations,0)
+      const later=measure(()=>advance(215))
+      assert.equal(later.animations,0)
+      advance(560)
+      assert.equal(page.data.pendingDiscard,null)
+      assert.equal(page.data.discardFlight.length,0)
+    }
+  })
+})
+
+test('横放立直、窗口变化和跨事件时都放弃旧落点，改测真实牌河',async()=>{
+  await deal((before,after)=>{
+    for(const kind of ['riichi','resize','skipped','deep','wall']) {
+      const {page,measure,advance,timeline}=tableHarness({callbackMs:88,geometry:true,premeasure:true})
+      const start=structuredClone(before[3]),next=structuredClone(after[3])
+      if(kind==='deep' || kind==='wall') {
+        start.game.players[0].river.push('east','west')
+        next.game.players[0].river.unshift('east','west')
+        if(kind==='wall'){
+          start.game.players[0].river.unshift('east')
+          next.game.players[0].river.unshift('east')
+        }
+      }
+      measure(()=>page.accept(start))
+      advance(88)
+      if(kind==='resize') page.onResize()
+      if(kind==='skipped') next.game.eventNumber++
+      else page.startPendingDiscard(13)
+      if(kind==='riichi') next.game.players[0].riichiRiverIndex=next.game.players[0].river.length-1
+      const confirmation=measure(()=>page.accept(next))
+      assert.equal(confirmation.animations,0,kind)
+      advance(176)
+      if(kind==='skipped') assert.ok(page.data.discardFlight.length)
+      else assert.equal(timeline.target,176)
+    }
+  })
+})
+
+test('微信模板只在飞行期间遮住落点，不重复画一张中央牌',{skip:!existsSync(compiler)},()=>{
+  const ui=mounted('table',{},{}), p=ui.page
+  const board={players:[{seat:0,river:[{key:0,tile:'1m',row:1,column:1,latest:true}],landing:{row:1,column:2}}],phase:'turn',hand:[],indicators:[]}
+  p.setData(board)
+  function plane(node) {
+    if (node?.attr?.class?.startsWith('table-plane'))return node
+    for(const child of node?.children||[]){const found=plane(child);if(found)return found}
+  }
+  const tree=()=>plane(ui.draw())
+  const slot=ui.find(tree(),'class','river-landing')
+  assert.match(slot.attr.style,/grid-row:1;grid-column:2/)
+  p.setData({pendingDiscard:{tile:'1m',confirmed:true,target:'left:10px;top:20px'}})
+  assert.match(tree().attr.class,/landing-self/)
+  p.setData({pendingDiscard:null,flashTile:'1m',discardFlight:[{key:'k',tile:'1m'}]})
+  assert.match(tree().attr.class,/landing-peer/)
+  p.setData({flashTile:null,discardFlight:[]})
+  assert.doesNotMatch(tree().attr.class,/landing-/)
+})
+
+test('平移、旋转和缩放只改变合成属性，落牌交接与减少动态效果同步',()=>{
+  const css=readFileSync(new URL('../miniprogram/mahjong/pages/table/table.wxss',import.meta.url),'utf8')
+  for(const name of ['land-discard','to-river','turn-face']){
+    const block=css.match(new RegExp('@keyframes '+name+' \\{[\\s\\S]*?\\n\\}'))?.[0]
+    assert.ok(block,name)
+    assert.match(block,/transform:/)
+    assert.doesNotMatch(block,/(left|top|width|height|box-shadow):/)
+  }
+  assert.match(css,/landing-self .*last-discard/)
+  assert.match(css,/landing-peer .*last-discard/)
+  assert.match(css,/prefers-reduced-motion:reduce[^}]+last-discard[^}]+animation:none/)
+})
+
+test('翻行、第三行和宽牌河保留真实坐标，换布局时不沿用旧位置',async()=>{
+  await deal((before,after)=>{
+    for(const count of [6,7,13,14,15,20,21,22,27,28,29]) {
+      const {page,measure,advance,timeline}=tableHarness({callbackMs:35,geometry:true,premeasure:true})
+      const start=structuredClone(before[3]),next=structuredClone(after[3])
+      // In the original deal this draw empties the near wall (covered above).
+      // Here isolate only the river layout change.
+      next.game.wallCount=start.game.wallCount
+      const river=Array(count).fill('east')
+      start.game.players[0].river=river
+      next.game.players[0].river=river.concat(next.game.event.tile)
+      measure(()=>page.accept(start))
+      advance(35)
+      const cell=page.data.players[0].landing
+      const stable=![14,21,28].includes(count)
+      assert.equal(!!cell,stable,'count '+count)
+      page.startPendingDiscard(13)
+      advance(410)
+      page.accept(next)
+      const last=page.data.players[0].river.at(-1)
+      if(cell)assert.deepEqual([last.row,last.column],[cell.row,cell.column])
+      assert.equal(timeline.target,stable?410:undefined,'count '+count)
+      advance(445)
+      assert.equal(timeline.target,stable?410:445)
+    }
+  })
+})

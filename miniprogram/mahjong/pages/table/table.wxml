@@ -344,7 +344,7 @@
           </block>
         </view>
       </view>
-      <view class="table-plane">
+      <view class="table-plane {{pendingDiscard && pendingDiscard.target?'landing-self':discardFlight.length?'landing-peer':(pendingDiscard && pendingDiscard.confirmed || flashTile)?'landing-wait':''}}">
         <view class="wall-row wall-row-{{wallRow.seat}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
           <view wx:for="{{wallRow.stacks}}" wx:key="key" class="wall-stack"><image wx:if="{{item.layers}}" src="/mahjong/assets/table/{{wallRow.seat===1 || wallRow.seat===3?'side':'stack'}}-{{item.layers}}.png" mode="scaleToFill"/></view>
         </view>
@@ -369,6 +369,7 @@
             <template is="seat-melds" data="{{player}}"/>
           </view>
           <view class="river river-{{player.seat}}{{player.river.length>2*riverLineSize?' river-deep':''}}" style="--river-groups:{{player.riverGroups}};">
+            <view wx:if="{{player.landing}}" class="river-landing" style="grid-row:{{player.landing.row}};grid-column:{{player.landing.column}};"/>
             <view class="face small {{item.declaration?'declaration':''}} {{item.afterDeclaration?'after-declaration':''}} {{selectedRiverTile===item.tile?'river-match':''}} {{item.latest?'last-discard':''}} {{item.losing?'losing-piece':''}}" style="grid-row: {{item.row}}; grid-column: {{item.column}}; z-index: {{item.row}};" wx:for="{{player.river}}" wx:key="key"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view>
           </view>
         </block>
@@ -506,7 +507,6 @@
         <text wx:if="{{publicDora[pendingDiscard.tile]}}" class="dora-badge">宝</text>
       </view>
       <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
-      <view wx:if="{{!pendingDiscard && flashTile && !discardFlight.length && !motionStage}}" class="discard-flash flash-{{discardSeat}}"><view class="face flash-face"><template is="discard-face" data="{{tile:flashTile}}"/><text wx:if="{{publicDora[flashTile]}}" class="dora-badge">宝</text></view><text>{{players[discardSeat].name}}打出</text></view>
       <view wx:if="{{sheet==='winReveal' && winStage}}">
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight {{item.selfDraw?'win-self-draw':''}}" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>

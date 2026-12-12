@@ -275,7 +275,7 @@
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
         </view>
       </view>
-      <view class="round-label" wx:elif="{{peak}}">巅峰单排 · 本场 {{round}}/{{roundLimit}} 局</view>
+      <view class="round-label" wx:elif="{{peak}}">单排 {{round}}/{{roundLimit}}</view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>

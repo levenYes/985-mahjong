@@ -1,4 +1,4 @@
-// The dragon, tiles, controls and score live in WXML. The canvas is only light.
+// The opening flight and light effects share a canvas. WXML owns the still, tiles and controls.
 const tau = 2 * Math.PI
 const clamp = x => Math.min(1, Math.max(0, x))
 const seed = n => (Math.sin(23.445 * n + 4.6) * 43758.5453 % 1 + 1) % 1
@@ -124,10 +124,11 @@ function stopSound(page) {
 function stop(page) {
   const run=page.kokushiRun
   page.kokushiRun=null
+  if (run) clearTimeout(run.timer)
   if (run?.frame!=null) run.canvas.cancelAnimationFrame(run.frame)
   stopSound(page)
 }
-function play(page,rolled) {
+function play(page,src) {
   if (!page.data.sound || !page.data.effectsVolume || !wx.createInnerAudioContext) return
   try {
     const audio=page.kokushiAudio=wx.createInnerAudioContext({useWebAudioImplement:true})
@@ -135,9 +136,93 @@ function play(page,rolled) {
     audio.onEnded(end)
     audio.onError(end)
     audio.volume=page.data.effectsVolume/100
-    audio.src='/mahjong/assets/table/kokushi-'+(rolled?'count':'summon')+'.mp3'
+    audio.src=src
     audio.play()
   } catch (_) { stopSound(page) }
+}
+// Load independently of the game. A late package never restarts a hand.
+async function prepare(page) {
+  if (page.kokushiReady || page.kokushiLoading || typeof require.async!=='function') return
+  page.kokushiLoading=true
+  try {
+    await require.async('../../../dragon-flight/ready.js')
+    page.kokushiReady=true
+  } catch (_) {
+    // Keep the built-in still and shorter sound when offline.
+  } finally { page.kokushiLoading=false }
+}
+function keyFor(page,g) {
+  return [page.id,g.round,g.kokushiRoll.seat,g.kokushiRoll.dice].join('/')
+}
+function flying(page,g) {
+  if (!g.kokushiRoll || g.kokushiRoll.dice || !page.active || page.replayRound || !page.kokushiReady) return false
+  return page.kokushiSeen!==keyFor(page,g) || !!page.kokushiRun?.flying
+}
+const landingMs=3440
+function flight(page,run,c) {
+  const canvas=run.canvas, sheets=new Map()
+  let started=false, last=-1
+  function current() { return page.kokushiRun===run && run.flying }
+  function land() {
+    if (!current()) return
+    clearTimeout(run.timer)
+    if (run.frame!=null) canvas.cancelAnimationFrame(run.frame)
+    run.frame=null
+    run.flying=false
+    sheets.clear()
+    if (!started) play(page,'/mahjong/assets/table/kokushi-summon.mp3')
+    run.start=Date.now()
+    page.setData({kokushiFlying:false},()=>lights(page,run,c,null))
+  }
+  // Keep just the current and next ten-frame sheet in the decode queue.
+  function load(n) {
+    if (n>=9 || sheets.has(n)) return
+    const image=canvas.createImage()
+    sheets.set(n,null)
+    image.onerror=land
+    image.onload=()=>{
+      if (!current() || !sheets.has(n)) return
+      sheets.set(n,image)
+      if (n!==0) return
+      clearTimeout(run.timer)
+      run.timer=setTimeout(land,landingMs)
+      started=true
+      run.start=Date.now()
+      play(page,'/dragon-flight/summon.mp3')
+      frame()
+    }
+    image.src='/dragon-flight/j'+n+'.jpg'
+  }
+  function frame() {
+    if (!current()) return
+    const elapsed=Date.now()-run.start
+    if (elapsed>=landingMs) return land()
+    const i=Math.floor(elapsed/40), n=Math.floor(i/10)
+    try {
+      for (const k of sheets.keys()) if (k<n) sheets.delete(k)
+      load(n)
+      load(n+1)
+      const image=sheets.get(n)
+      if (image && last!==i) {
+        c.drawImage(image,i%2*800,Math.floor(i%10/2)*304,800,304,0,0,1600,600)
+        last=i
+      }
+      run.frame=canvas.requestAnimationFrame(frame)
+    } catch (_) { land() }
+  }
+  try { load(0) } catch (_) { land() }
+}
+function lights(page,run,c,result) {
+  function frame(){
+    if (page.kokushiRun!==run) return
+    const t=(Date.now()-run.start)/1000
+    try {
+      paint(c,t,result)
+      if(t<(result?3.5:2.92)) run.frame=run.canvas.requestAnimationFrame(frame)
+      else run.frame=null
+    } catch (_) { run.frame=null }
+  }
+  frame()
 }
 function sync(page) {
   const g=page.g, roll=g?.kokushiRoll
@@ -146,38 +231,37 @@ function sync(page) {
     if (page.kokushiRun) stop(page)
     return
   }
-  const key=[page.id,g.round,roll.seat,roll.dice].join('/')
+  const key=keyFor(page,g)
   if (page.kokushiSeen===key) return
   page.kokushiSeen=key
   stop(page)
-  const run=page.kokushiRun={key,start:Date.now()}
-  play(page,!!roll.dice)
-  if (!wx.createSelectorQuery) return
+  const run=page.kokushiRun={key,start:Date.now(),flying:!!page.data.kokushiFlying && !roll.dice}
+  function fallback(){
+    if (page.kokushiRun!==run || !run.flying) return
+    run.flying=false
+    clearTimeout(run.timer)
+    page.setData({kokushiFlying:false})
+    play(page,'/mahjong/assets/table/kokushi-summon.mp3')
+  }
+  // A missing canvas or a stalled first decode must not hide the roll button.
+  if (run.flying) run.timer=setTimeout(fallback,450)
+  else play(page,'/mahjong/assets/table/kokushi-'+(roll.dice?'count':'summon')+'.mp3')
+  if (!wx.createSelectorQuery) return fallback()
   const q=wx.createSelectorQuery().in(page)
   q.select('#kokushi-light').fields({node:true,size:true})
   q.exec(items=>{
     if (page.kokushiRun!==run) return
     const view=items?.[0]
-    if (!view?.node || !view.width || !view.height) return
+    if (!view?.node || !view.width || !view.height) return fallback()
     const canvas=run.canvas=view.node
     const scale=Math.min(2,1440/view.width,720/view.height)
     canvas.width=Math.round(view.width*scale)
     canvas.height=Math.round(view.height*scale)
     const c=canvas.getContext('2d')
-    if (!c) return
+    if (!c) return fallback()
     c.setTransform(canvas.width/1600,0,0,canvas.height/600,0,0)
-    const result=roll.dice
-    function frame(){
-      if (page.kokushiRun!==run) return
-      const t=(Date.now()-run.start)/1000
-      try {
-        paint(c,t,result)
-        // Leave a still frame while the winner considers rolling.
-        if(t<(result?3.5:2.92)) run.frame=canvas.requestAnimationFrame(frame)
-        else run.frame=null
-      } catch (_) { run.frame=null }
-    }
-    frame()
+    if (run.flying) flight(page,run,c)
+    else lights(page,run,c,roll.dice)
   })
 }
-module.exports={sync,stop,stopSound}
+module.exports={prepare,flying,sync,stop,stopSound}

@@ -37,6 +37,11 @@
       "pages": ["package"]
     },
     {
+      "root": "dragon-flight",
+      "name": "dragonFlight",
+      "pages": ["package"]
+    },
+    {
       "root": "table-music",
       "name": "tableMusic",
       "pages": ["package"]

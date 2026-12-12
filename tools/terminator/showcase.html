@@ -203,7 +203,7 @@ function reveal(i){
   el('reason').textContent=notes[index]
   el('explain').textContent=defend?'第二版参考公开牌和庄码来降低当下的放铳风险。估计只用于比较弃牌，不能保证安全。':
     '第二版估算，'+review.unseen+' 张未见牌中有 '+review.improving+' 张能让七对改听后多出未见张且不降番。'+
-    (v2?'这手改听空间较小，选择立直。':'综合改听机会和放铳代价，先不立直。')
+    (v2?'这手改听空间较小，选择立直。':'这手尚未达到四分之一。考虑庄码后，放铳风险超过实验阈值，先不立直。')
   scores(0)
   el('result').hidden=false
   el('result').scrollIntoView({block:'nearest'})

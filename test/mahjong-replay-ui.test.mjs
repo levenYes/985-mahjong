@@ -42,6 +42,8 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   const matches=mounted('history',api,wx)
   await matches.page.onLoad({})
   const signed=n=>(n>0?'+':'')+n+' 分'
+  assert.ok(!matches.find(matches.draw(),'bindtap','shareImage'))
+  assert.ok(!matches.find(matches.draw(),'id','history-image'))
   assert.equal(matches.page.data.items[0].amount,signed(room.game.players[0].score))
   assert.ok(!matches.find(matches.draw(),'bindtap','replay'))
   await matches.use('selectMatch')
@@ -50,6 +52,8 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   const rounds=mounted('history',api,wx)
   await rounds.page.onLoad(Object.fromEntries(matchURL.searchParams))
   assert.equal(rounds.page.data.items[0].round,1)
+  assert.ok(!rounds.find(rounds.draw(),'bindtap','shareImage'))
+  assert.ok(!rounds.find(rounds.draw(),'id','history-image'))
   assert.equal(rounds.page.data.items[0].amount,signed(room.game.players[0].score-room.game.openingScores[0]))
   await rounds.use('replay')
   const dest=new URL(route,'https://test.invalid')

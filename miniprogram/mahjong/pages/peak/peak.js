@@ -13,8 +13,12 @@ Page({
     if(!this.visible || this.reading || this.data.busy)return
     this.reading=true
     try{
-      const board=await api.call('mjpeak')
-      if(this.visible)this.setData({board,period:day(board.season)+' – '+day(board.endsAt-1),error:''})
+      const {rows,...board}=await api.call('mjpeak')
+      if(!this.visible)return
+      // Keep server ranks, including ties that extend beyond the three podium seats.
+      const podium=[0,1,2].map(i=>rows[i] || {rank:i+1,vacant:true})
+      this.setData({board,podium,others:rows.slice(3),total:rows.length,
+        period:day(board.season)+' – '+day(board.endsAt-1),error:''})
     }catch(error){if(this.visible)this.setData({error:error.message})}
     finally{
       this.reading=false

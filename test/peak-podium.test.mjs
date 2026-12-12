@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mounted} from './wechat-page.mjs'
+
+function nodes(root,cls){
+  if(!root?.children)return []
+  return [
+    ...(root.attr?.class?.split(/\s+/).includes(cls)?[root]:[]),
+    ...root.children.flatMap(child=>nodes(child,cls))
+  ]
+}
+function label(node){
+  return node?.children ? node.children.map(label).join('') : String(node)
+}
+async function standings(t,ranks,mine=-1){
+  const rows=ranks.map((rank,i)=>({rank,name:'牌友'+i,rating:1100-rank,tier:'黄金',level:2,mine:i===mine}))
+  const board={season:1,endsAt:99,qualify:10,rows,
+    mine:rows[mine]?{...rows[mine],played:12,best:1111,gap:mine?1:0}:{played:4,tier:'定位中',level:-1,rating:1000,best:1000}}
+  const ui=mounted('peak',{call:async()=>board},{})
+  ui.page.visible=true
+  t.after(()=>ui.page.onHide())
+  await ui.page.refresh()
+  return ui
+}
+
+test('前三名使用服务端排名，三席之外的并列者保留奖牌，自己的名次和分差常驻',async t=>{
+  const ui=await standings(t,[1,1,3,3,5],4)
+  const view=ui.draw()
+  assert.deepEqual(nodes(view,'medal').map(n=>n.attr.src.split('/').pop()),['medal-1.svg','medal-1.svg','medal-3.svg','medal-3.svg'])
+  assert.equal(nodes(view,'peak-row').length,2)
+  for(let i=0;i<5;i++)assert.equal(label(view).split('牌友'+i).length,2)
+  assert.match(label(nodes(view,'peak-standing')[0]),/第\s*5\s*名.*距上一名\s*1\s*分/)
+  assert.match(label(nodes(view,'mine')[0]),/牌友4/)
+  assert.equal(nodes(view,'peak-badge')[0].attr.src,'/assets/peak/2.png')
+  await ui.use('toggleRules')
+  assert.equal(nodes(ui.draw(),'medal').length,0)
+  await ui.use('toggleRules')
+  assert.equal(nodes(ui.draw(),'medal').length,4)
+})
+
+test('榜首本人和定位中的空榜均不显示虚构名次',async t=>{
+  const leader=(await standings(t,[1],0)).draw()
+  assert.equal(nodes(leader,'mine').length,1)
+  assert.match(label(nodes(leader,'mine')[0]),/牌友0/)
+  assert.doesNotMatch(label(leader),/距上一名/)
+  const empty=(await standings(t,[])).draw()
+  assert.equal(nodes(empty,'peak-badge').length,0)
+  assert.equal(nodes(empty,'mine').length,0)
+  assert.match(label(empty),/再打\s*6\s*局/)
+  assert.doesNotMatch(label(empty),/第\s*\d+\s*名/)
+})

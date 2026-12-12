@@ -53,14 +53,16 @@ function discard({before,after,changed},replyMs,callbackMs) {
   advance(callbackMs+replyMs)
   accept('confirmation',after)
   assert.ok(b.page.data.pendingDiscard?.confirmed && !b.page.data.returnNotice)
-  const targetAt=callbackMs+Math.max(180,replyMs+callbackMs)
-  advance(targetAt-1)
-  assert.ok(!b.page.data.pendingDiscard.target)
+  const targetAt=callbackMs+replyMs+callbackMs
+  if(callbackMs) {
+    advance(targetAt-1)
+    assert.ok(!b.page.data.pendingDiscard.target)
+  }
   advance(targetAt)
   assert.ok(b.page.data.pendingDiscard.target)
-  advance(targetAt+339)
+  advance(targetAt+279)
   assert.ok(b.page.data.pendingDiscard.target)
-  advance(targetAt+340)
+  advance(targetAt+280)
   assert.equal(b.page.data.pendingDiscard,null)
   const repeat=accept('identical snapshot',after)
   assert.equal(repeat.b.animations,0)

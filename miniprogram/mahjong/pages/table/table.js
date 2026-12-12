@@ -479,7 +479,10 @@ Page({
     return {}
   },
   async refresh(waitForChange=false) {
-    if (!this.active || this.leftRoom || this.reading || (this.sending && !this.needsSnapshot)) return
+    // Keep receiving later moves once a live update has advanced past our discard.
+    // The action itself stays locked until its own reply arrives.
+    const advanced=waitForChange && this.discardVersion!=null && this.version>this.discardVersion
+    if (!this.active || this.leftRoom || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
     this.reading = true
     const epoch=this.visibilityEpoch
     let delay=700, request
@@ -726,6 +729,7 @@ Page({
     try {
       if (action==='mjturn' && ['discard','riichi'].includes(body.kind))
         preview=this.startPendingDiscard(body.index)
+      if (preview) this.discardVersion=this.version
       const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
       if (this.active) {
         if (result.room) this.accept(result.room)
@@ -739,12 +743,16 @@ Page({
       if (this.active) wx.showToast({title:error.message,icon:'none'})
     } finally {
       this.sending=false
+      this.discardVersion=null
       if (preview && this.data.pendingDiscard?.key===preview && !this.data.pendingDiscard.confirmed) {
         this.clearPendingDiscard()
         this.needsSnapshot=true
       }
       if (this.data.roomBusy) this.setData({roomBusy:false})
-      this.refresh()
+      // The wait may have delivered our discard before the action reply.
+      // Resume it directly instead of polling once and falling back to 700 ms.
+      if (preview && !this.needsSnapshot && !this.data.syncError) this.schedule(0)
+      else this.refresh()
     }
   },
   accept(room) {
@@ -1624,7 +1632,7 @@ Page({
       output.discardFlight = []
       output.flashTile = discarded ? g.event.tile : null
       if (output.flashTile) {
-        this.flashTimer = setTimeout(() => this.setData({ flashTile: null, discardFlight:[] }), 1050)
+        this.flashTimer = setTimeout(() => this.setData({ flashTile: null, discardFlight:[] }), 420)
       }
     }
     const pending=this.data.pendingDiscard
@@ -1668,12 +1676,11 @@ Page({
     const touch=this.discardTouch
     const tapped=touch && touch.round===g.round && touch.number===g.eventNumber && touch.tile===tile
     const slot=this.data.sevenPairsMode ? this.data.hand[index].slot : index
-    const origin=tapped ? 'left:'+touch.x+'px;top:'+touch.y+'px' :
-      'left:'+(6+88*(slot+.5)/g.players[0].hand.length)+'vw;top:88vh'
+    const origin=tapped ? '--from-x:'+touch.x+'px;--from-y:'+touch.y+'px;' :
+      '--from-x:'+(6+88*(slot+.5)/g.players[0].hand.length)+'vw;--from-y:84vh;'
     const key=g.round+'-'+g.eventNumber
     clearTimeout(this.pendingTimer)
-    const started=Date.now()
-    this.setData({pendingDiscard:{key,index,tile,round:g.round,number:g.eventNumber,origin,started,confirmed:false},flashTile:null,discardFlight:[]})
+    this.setData({pendingDiscard:{key,index,tile,round:g.round,number:g.eventNumber,origin,confirmed:false},flashTile:null,discardFlight:[]})
     return key
   },
   confirmPendingDiscard(g) {
@@ -1685,23 +1692,22 @@ Page({
       return false
     }
     // Only a confirmed snapshot contains the real river slot, including sideways riichi tiles.
-    this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),600)
-    if (typeof wx.createSelectorQuery==='function') {
-      const query=wx.createSelectorQuery().in(this)
-      query.select('.river-0 .last-discard').boundingClientRect()
-      query.exec(([slot])=>{
-        if (!slot || this.data.pendingDiscard?.key!==pending.key) return
-        const target='left:'+(slot.left+slot.width/2)+'px;top:'+(slot.top+slot.height/2)+
-          'px;width:'+slot.width+'px;height:'+slot.height+'px'
-        clearTimeout(this.pendingTimer)
-        const remaining=Math.max(0,180-(Date.now()-pending.started))
-        this.pendingTimer=setTimeout(()=>{
-          if (this.data.pendingDiscard?.key!==pending.key) return
-          this.setData({pendingDiscard:{...pending,target}})
-          this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),340)
-        },remaining)
-      })
+    if (typeof wx.createSelectorQuery!=='function') {
+      this.clearPendingDiscard()
+      return true
     }
+    this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),300)
+    const query=wx.createSelectorQuery().in(this)
+    query.select('.river-0 .last-discard').boundingClientRect()
+    query.exec(([slot])=>{
+      if (this.data.pendingDiscard?.key!==pending.key || this.data.pendingDiscard.target) return
+      if (!slot || this.g?.round!==g.round || this.g.eventNumber!==g.eventNumber) return this.clearPendingDiscard()
+      const target=pending.origin+'left:'+(slot.left+slot.width/2)+'px;top:'+(slot.top+slot.height/2)+
+        'px;width:'+slot.width+'px;height:'+slot.height+'px'
+      clearTimeout(this.pendingTimer)
+      this.setData({pendingDiscard:{...pending,target}})
+      this.pendingTimer=setTimeout(()=>this.clearPendingDiscard(),280)
+    })
     return true
   },
   animateDiscard(g) {

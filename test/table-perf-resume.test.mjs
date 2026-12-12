@@ -99,9 +99,9 @@ test('重复确认只提交一份牌桌，保留异步落牌、同版设置和�
       updated.game.names[1]='更新'
       assert.equal(accept(updated).boardBytes.length,1)
       assert.equal(page.data.players[1].name,'更新')
-      advance(callbackMs+180)
-      assert.equal(timeline.target,callbackMs+180)
-      advance(callbackMs+520)
+      advance(callbackMs+10+callbackMs)
+      assert.equal(timeline.target,callbackMs+10+callbackMs)
+      advance(callbackMs+10+callbackMs+280)
       assert.equal(page.data.pendingDiscard,null)
     }
   })

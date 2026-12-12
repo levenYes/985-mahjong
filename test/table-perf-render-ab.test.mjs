@@ -18,8 +18,8 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
     assert.equal(run.join.a.boardBytes.at(-1),run.join.savedBytes)
     assert.ok(run.preferenceChanged && run.returnNotice)
     assert.equal(run.timeline.confirmed,run.replyMs)
-    assert.equal(run.timeline.target,Math.max(180,run.replyMs+run.callbackMs))
-    assert.equal(run.timeline.cleared,run.timeline.target+340)
+    assert.equal(run.timeline.target,run.replyMs+run.callbackMs)
+    assert.equal(run.timeline.cleared,run.timeline.target+280)
     assert.equal(run.flights,1)
   }
   assert.equal(report.discards.length,4)

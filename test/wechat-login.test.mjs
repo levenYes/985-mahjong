@@ -1,14 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {localTable} from './local-room.mjs'
 
 const profileKey='score985-cloud-profile-v1'
 async function legacy(table) {
-  const {data:profile}=await table.post('profile',{name:'原牌友'})
+  const d=table.device()
+  await d.boot()
+  const profile={...d.page.profile,name:'原牌友'}
   const {data:room}=await table.post('create',{key:randomUUID()},profile.token)
   await table.post('transfer',{code:room.code,key:randomUUID(),to:'tea',amount:'222'},profile.token)
   await table.post('end',{code:room.code},profile.token)
+  // Reconstruct an unbound pre-WeChat ledger in the isolated database.
+  const db=new DatabaseSync(table.file)
+  try {
+    db.prepare('DELETE FROM wechat_sessions WHERE person=?').run(profile.id)
+    db.prepare('DELETE FROM wechat_accounts WHERE person=?').run(profile.id)
+    db.prepare('UPDATE people SET name=?,token=? WHERE id=?').run(profile.name,profile.token,profile.id)
+  } finally {db.close()}
   return {profile,room}
 }
 test('旧体验版玩家首次绑定后保留昵称、座位与战绩；同一微信换机并发登录、重启和清缓存恢复',async t=>{
@@ -63,7 +73,10 @@ test('两个有记录的身份相遇时须明确选择，取消不动原账，�
   await old.boot()
   assert.equal(old.page.profile.id,bound.page.profile.id)
   assert.equal(old.page.data.history.length,0)
-  assert.equal((await table.post('history',{},profile.token)).data.list[0].points,0)
+  assert.equal((await table.post('history',{},profile.token)).status,401)
+  const recovered=table.device(new Map([[profileKey,profile]]),'乙')
+  await recovered.boot()
+  assert.equal(recovered.page.data.history[0].points,0)
 })
 test('登录必须用微信临时凭证；异常不会降级建客号；会话过期后同一微信可恢复',async t=>{
   const table=await localTable(t)

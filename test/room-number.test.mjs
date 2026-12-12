@@ -4,8 +4,13 @@ import {localTable} from './local-room.mjs'
 
 test('两位号满额、回收、旧邀请和旧流水隔离，重试开房幂等',async t=>{
   const table=await localTable(t)
-  const {data:host}=await table.post('profile')
-  const {data:guest}=await table.post('profile')
+  const player=async()=>{
+    const d=table.device()
+    await d.boot()
+    return d.page.profile
+  }
+  const host=await player()
+  const guest=await player()
   const call=(action,body,token=host.token)=>table.post(action,body,token)
   const open=i=>call('create',{key:'test-room-number-'+i})
   const first=(await open(0)).data
@@ -24,7 +29,7 @@ test('两位号满额、回收、旧邀请和旧流水隔离，重试开房幂�
   assert.equal((await call('state',{code:first.code})).data.entries.length,1)
   assert.equal((await call('transfer',payment)).data.closed,true)
   assert.equal((await call('state',{code:next.code})).data.entries.length,0)
-  const {data:newcomer}=await table.post('profile')
+  const newcomer=await player()
   assert.equal((await call('join',{code:first.code},newcomer.token)).status,409)
   assert.equal((await call('join',{code:next.number},newcomer.token)).data.code,next.code)
   table.advance(60*60*1000+1)

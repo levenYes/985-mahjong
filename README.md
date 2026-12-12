@@ -17,6 +17,8 @@
 
 联机对局由 Node.js 服务保存完整牌局、执行摸打和结算，并用 SQLite 保存房间及回放。服务器运维者具有系统访问权限。新开的牌局使用 v1 验牌凭证。手机在换三张前保存封条、校验起手牌和新摸牌的位置，结算后依据公开的随机数与操作记录重新运行规则，并与本机留存的牌面摘要比较。换三张后的首张庄家牌不算新的摸牌。
 
+线下记分请使用微信小程序「985记分」，支持微信分享、扫码和房间号加入。新昵称最多 7 个汉字或 14 个半角字符，混排时按等宽折算。已有长昵称可以保留，单改头像或性别不受影响。
+
 微信体验版的打包、Codex 自主验收和上传步骤见[发布流程](AGENTS.md)。
 
 ## 如何核对牌序
@@ -351,7 +353,7 @@
 
 本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `d62c178bb341f0fe13e8045f9d9ae1a1333d0e416e2a939554e36a1567b62613`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
 
-使用 web 锁定的 esbuild 0.25.12 按 Node ESM 打包 server/mahjong.mjs，并逐字嵌入客户端换牌时钟。核对此次线上版本的行为，请以线上打包文件为准。
+使用 esbuild 0.25.12 按 Node ESM 打包 server/mahjong.mjs，并逐字嵌入客户端换牌时钟。核对此次线上版本的行为，请以线上打包文件为准。
 
 ## 音乐署名
 
@@ -398,13 +400,12 @@ node tools/check_mahjong_selfplay.mjs 98500 128
 
 ```sh
 npm ci --prefix server
-npm ci --prefix web
 node --test test/*.test.mjs
 ```
 
 运行房间服务可执行 `node server/start.mjs`，默认监听 `127.0.0.1:18463`。微信开发者工具可直接导入仓库根目录。联调自己的服务时，在 `miniprogram/config.js` 设置 API 地址，在项目配置和 `server/wechat.mjs` 配置自己的 AppID，并通过服务端环境变量 `WECHAT_APP_SECRET` 提供对应密钥。
 
-`miniprogram/mahjong/` 是麻将小程序，`web/` 是配套记分页。构建网页需要微信开发者工具的 WXML 编译器，可通过 `WECHAT_WCC` 指定其路径，然后执行 `npm run build --prefix web`。
+记分网页版已退役。部署时保留小程序的 `/985-score/api/` 代理，用 [停用配置](server/score985-web-retired.conf) 替换旧网页路由并移出静态文件。网页和旧网页邀请返回 HTTP 410。服务端不再创建游客或接受游客凭证直接读写，保留旧设备通过微信登录绑定身份及战绩的能力。
 
 ### 微信体验版验收工具
 

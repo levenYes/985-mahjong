@@ -22,11 +22,13 @@ function legacy(t){
   })
 }
 
-test('输入新名字按宽度混算，建档、改名、保存资料使用同一上限',async t=>{
+test('输入新名字按宽度混算，微信改名和保存资料使用同一上限',async t=>{
   const table=await localTable(t)
-  const {data:me}=await table.post('profile')
+  const device=table.device()
+  await device.boot()
+  const me=device.page.profile
   assert.match(me.name,/^牌友\d{4}$/)
-  for(const action of ['profile','rename','saveprofile']){
+  for(const action of ['rename','saveprofile']){
     for(const name of valid){
       const r=await table.post(action,{...profile,name:'  '+name+'  '},me.token)
       assert.equal(r.status,200,name)
@@ -50,16 +52,14 @@ test('旧名超过新上限时首次绑定微信和换机登录都不会改名',
     await device.boot()
     assert.equal(device.page.profile.id,saved.id)
     assert.equal(device.page.data.name,oldName)
-    device.page.openSheet(event({sheet:'rename'}))
-    assert.equal(device.page.data.nameInput,oldName)
-    assert.equal(device.page.data.nameTooLong,false)
-    assert.match(device.page.data.nameHint,/原名可保留/)
   }
 })
 
 test('长旧名可保存头像和性别、重启和进房，改名后不能把旧名当特例写回',async t=>{
   const table=await legacy(t)
-  const call=(action,body)=>table.post(action,body,'legacy')
+  const device=table.device(new Map([['score985-cloud-profile-v1',{id:'existing',token:'legacy',name:oldName}]]))
+  await device.boot()
+  const call=(action,body)=>table.post(action,body,device.page.profile.token)
   assert.equal((await call('myprofile')).data.name,oldName)
   assert.equal((await call('rename',{name:oldName})).status,200)
   const {data:{room}}=await call('mjcreate')
@@ -80,26 +80,6 @@ test('长旧名可保存头像和性别、重启和进房，改名后不能把�
   assert.equal((await current()).seats[0].name,'新名字')
   assert.equal((await call('saveprofile',saved)).status,400)
   assert.equal((await call('myprofile')).data.name,'新名字')
-})
-
-test('记分改名超限时保留原文且不发请求，改到边界后可保存',async t=>{
-  const table=await localTable(t),device=table.device()
-  await device.boot()
-  const {page}=device
-  page.openSheet(event({sheet:'rename'}))
-  const type=name=>page.input({...event({field:'nameInput'}),detail:{value:name}})
-  for(const name of invalid) {
-    type(name)
-    assert.equal(page.data.nameInput,name)
-    assert.equal(page.data.nameTooLong,true)
-    await page.rename()
-  }
-  assert.ok(!device.requests.includes('rename'))
-  type(valid[2])
-  assert.equal(page.data.nameTooLong,false)
-  await page.rename()
-  assert.equal(page.data.name,valid[2])
-  assert.equal(page.data.sheet,'')
 })
 
 test('个人资料页编译后能完整保留长旧名，超长新名立即提示，恢复原名仍可单改头像',{skip:!existsSync(compiler)},async()=>{
@@ -136,10 +116,12 @@ test('个人资料页编译后能完整保留长旧名，超长新名立即提�
   assert.ok(!saveButton().disabled)
   const type=value=>page.nameInput({detail:{value}})
   assert.ok(ui().includes(oldName))
+  assert.match(page.data.nameHint,/原名可保留/)
   assert.match(ui(),hint)
   assert.equal(page.data.nameTooLong,false)
   for(const name of invalid){
     type(name)
+    assert.equal(page.data.name,name)
     assert.equal(page.data.nameTooLong,true)
     assert.ok(saveButton().disabled)
     await page.save()
@@ -155,4 +137,6 @@ test('个人资料页编译后能完整保留长旧名，超长新名立即提�
     type(name)
     assert.equal(page.data.nameTooLong,false)
   }
+  await page.save()
+  assert.equal(sent[1].name,valid.at(-1))
 })

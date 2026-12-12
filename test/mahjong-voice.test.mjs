@@ -264,7 +264,10 @@ test('升级后保留旧房间中主动选过的报牌声，默认座位音色�
     db.prepare('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)').run('old','12',Date.UTC(2026,0,1,10),1,JSON.stringify({host:0,people,game:null}))
     db.close()
   })
-  for (const [token,expected] of [['key-a','dylan'],['key-b','dylan']]) {
+  for (const [id,expected] of [['a','dylan'],['b','dylan']]) {
+    const d=table.device(new Map([['score985-cloud-profile-v1',{id,token:'key-'+id}]]))
+    await d.boot()
+    const {token}=d.page.profile
     assert.equal((await table.post('mjleave',{id:'old'},token)).status,200)
     const {data:{room}} = await table.post('mjcreate',{},token)
     assert.equal(room.seats[0].speaker,expected)

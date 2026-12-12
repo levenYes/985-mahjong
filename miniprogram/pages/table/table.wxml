@@ -1,17 +1,16 @@
-<view wx:if="{{screen==='home'}}" class="home {{webClient?'':'home-wechat'}}">
+<view wx:if="{{screen==='home'}}" class="home home-wechat">
   <view class="profile">
-    <button wx:if="{{!webClient}}" class="hallBack" bindtap="backToHall">‹ 麻将馆</button>
-    <button class="identity" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet"><image wx:if="{{avatarUrl && !webClient}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
+    <button class="hallBack" bindtap="backToHall">‹ 麻将馆</button>
+    <button class="identity" data-sheet="profile" bindtap="openSheet"><image wx:if="{{avatarUrl}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
     <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">战绩</text><text>近 {{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
-    <button class="primary open" bindtap="create" disabled="{{busy}}">{{webClient?'开房间':'开记分房'}}</button>
+    <button class="primary open" bindtap="create" disabled="{{busy}}">开记分房</button>
     <button wx:if="{{resume}}" class="textBtn" bindtap="resume">回到房间 {{resume}}</button>
   </view>
-  <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">{{webClient?'加入房间':'加入记分房'}}</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
+  <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">加入记分房</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
 </view>
-<view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}">
-  <view wx:if="{{webClient || room.spectator}}" class="roomTop">
-    <view wx:if="{{webClient}}" class="roomIdentity"><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></view>
-    <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
+<view wx:elif="{{room}}" class="room roomNative">
+  <view wx:if="{{room.spectator}}" class="roomTop">
+    <text class="muted">观战中 · 只读</text>
   </view>
   <view class="tableTools">
     <button class="tea" data-id="tea" data-name="茶水" bindtap="score" disabled="{{room.closed || room.spectator}}">
@@ -26,7 +25,7 @@
       <label wx:if="{{!room.spectator}}" class="filterControl"><text>隐藏我自己</text><switch checked="{{opponentsOnly}}" bindchange="toggleOpponents" color="#bd4c3c" aria-label="隐藏我自己"/></label>
     </view>
   </view>
-  <scroll-view class="roomContent" scroll-y="{{!webClient}}" enhanced="{{!webClient}}" bounces="{{false}}">
+  <scroll-view class="roomContent" scroll-y enhanced bounces="{{false}}">
     <view class="seats panel">
       <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
         <view class="seat">
@@ -36,7 +35,7 @@
             <view class="seatScores"><text class="score {{item.scoreTone}}">{{item.score}}</text><text wx:if="{{showSettlement}}" class="settledScore {{item.settlementTone}}">（{{item.settlementScore}}）</text></view>
           </button>
         <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
-        <button wx:if="{{item.isMe && !room.closed}}" class="edit" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet" aria-label="{{webClient?'修改昵称':'个人信息'}}">✎</button>
+        <button wx:if="{{item.isMe && !room.closed}}" class="edit" data-sheet="profile" bindtap="openSheet" aria-label="个人信息">✎</button>
         </view>
       </view>
     </view>
@@ -76,10 +75,9 @@
 <view wx:if="{{sheet}}" class="mask {{sheet==='invite' ? 'center' : ''}}">
   <view class="modal">
     <block wx:if="{{sheet==='invite'}}"><view class="invite">
-      <text class="heading">邀请好友加入房间</text><text class="muted">好友在本程序「加入房间」中扫码</text>
+      <text class="heading">邀请好友加入房间</text><text class="muted">好友在小程序「加入记分房」中扫码</text>
       <image wx:if="{{qr}}" class="qr" mode="aspectFit" src="{{qr}}"/><text class="inviteCode">房间号 {{room.number}}</text>
       <button class="primary" open-type="share">分享给微信好友</button>
-      <button wx:if="{{!webClient}}" class="textBtn" bindtap="copyWebInvite">复制网页版邀请链接</button>
       <button wx:if="{{!room.closed && !room.spectator}}" class="textBtn" data-sheet="settings" bindtap="openSheet">{{room.locked ? '已锁房 · 设置' : '房间设置'}}</button>
     </view><button class="dismiss" bindtap="closeSheet">关闭</button></block>
     <block wx:elif="{{sheet==='score'}}">
@@ -95,13 +93,6 @@
     <block wx:elif="{{sheet==='join'}}"><view class="pad"><text class="heading">加入房间</text><view class="inputRow"><text>房间号</text><input type="number" value="{{codeInput}}" maxlength="6" placeholder="两位房间号" data-field="codeInput" bindinput="input"/></view><button class="textBtn" bindtap="scan">扫码加入</button></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="join">加入</button></view></block>
     <block wx:elif="{{sheet==='spectate'}}"><view class="pad"><text class="heading">将{{spectateName}}转为观战者？</text><text class="help">转为观战后可继续查看本房间，已有积分和流水保留，不能继续记分。</text></view><view class="actions"><button disabled="{{busy}}" bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="confirmSpectator">转为观战者</button></view></block>
     <block wx:elif="{{sheet==='settings'}}"><view class="pad"><view class="switchLine">锁房<switch checked="{{locked}}" color="#e96955" bindchange="lockChange"/></view><view class="inputRow"><text>房间人数</text><input type="number" value="{{limit}}" data-field="limit" maxlength="3" bindinput="input"/></view></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="settings">确认</button></view><button class="endInSettings" disabled="{{busy}}" bindtap="end">结束本场</button></block>
-    <block wx:elif="{{sheet==='rename'}}">
-      <view class="pad"><text class="avatar">{{initial}}</text>
-        <view class="inputRow"><text>昵称</text><input value="{{nameInput}}" maxlength="-1" data-field="nameInput" bindinput="input"/></view>
-        <text class="{{nameTooLong?'error':'help'}}">{{nameHint}}</text>
-      </view>
-      <view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy || nameTooLong}}" bindtap="rename">确认</button></view>
-    </block>
     <block wx:elif="{{sheet==='history'}}"><view class="pad">
       <view class="historyHeader"><text class="heading">我的战绩</text>
         <button wx:if="{{history.length}}" class="manageHistory" disabled="{{busy}}" bindtap="toggleHistoryManagement">{{managingHistory ? '完成' : '管理'}}</button>

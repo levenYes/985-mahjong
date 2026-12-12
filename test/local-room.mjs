@@ -45,7 +45,6 @@ export async function localTable(t,seed) {
     const driver = {storage, confirm:true, scanResult:'', faults:[], requests:[]}
     const wx = {
       setNavigationBarTitle({title}) {driver.navigationTitle=title},
-      setClipboardData({data}) {driver.clipboard=data},
       login(options) {
         const code = randomUUID()
         codes.set(code,identity)
@@ -101,5 +100,5 @@ export async function localTable(t,seed) {
     const res=await fetch(base+action,{method:'POST',headers:{'content-type':'application/json','x-demo-session':token},body:JSON.stringify(body)})
     return {status:res.status,data:await res.json()}
   }
-  return {device, four, post, api:()=>base, advance: ms=>{now+=ms}, restart: async()=>{await stop();await start()}}
+  return {device, four, post, file:join(dir,'rooms.sqlite'), api:()=>base, advance: ms=>{now+=ms}, restart: async()=>{await stop();await start()}}
 }

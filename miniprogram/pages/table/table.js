@@ -1,4 +1,4 @@
-const {local,nameLimit}=require('../../account')
+const {local}=require('../../account')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
@@ -80,7 +80,7 @@ function buildHands(entries, accounts, expandedSources, myId, teaDue) {
 Page({
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
-    amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',nameInput:'',
+    amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
     selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
   },
   onLoad(query) {
@@ -123,7 +123,7 @@ Page({
     return result
   },
   updateRoomTitle(number) {
-    if (!this.data.webClient && number !== this.data.room?.number) {
+    if (number !== this.data.room?.number) {
       wx.setNavigationBarTitle({title:number ? '房号 '+number : '线下记分'})
     }
   },
@@ -199,7 +199,7 @@ Page({
   },
   showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly, opponentsOnly = this.data.opponentsOnly) {
     const members = raw.seats.map((seat, index) => ({
-       ...seat, photo:!this.data.webClient && seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
+       ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
     }))
@@ -272,12 +272,9 @@ Page({
     const {code,number}=this.data.room
     return '?room='+code+(number!==code ? '&number='+number : '')
   },
-  copyWebInvite() {
-    wx.setClipboardData({data:'https://www.liwenye.cn/985-score/'+this.inviteQuery()})
-  },
   scan() {
     wx.scanCode({success: result=>{
-      const match=/^(?:table-score:room:|https:\/\/www\.liwenye\.cn\/985-score\/\?room=)(\d{6}|[1-9]\d)(?:&number=[1-9]\d)?$/.exec(result.result || '')
+      const match=/^table-score:room:(\d{6}|[1-9]\d)$/.exec(result.result || '')
       if(!match) return this.setData({error:'请扫描本程序房间内的邀请二维码'})
       this.joinTarget=null
       this.setData({codeInput:match[1]});this.join()
@@ -313,13 +310,12 @@ Page({
   openSheet(e) {
     if(this.data.busy || this.data.pending) return
     const sheet=e.currentTarget.dataset.sheet
-    if(this.data.room?.spectator && ['settings','invite','profile','rename'].includes(sheet)) return
+    if(this.data.room?.spectator && ['settings','invite','profile'].includes(sheet)) return
     if(sheet==='profile') return wx.navigateTo({url:'/pages/profile/profile'})
     if(sheet==='invite') return this.act(()=>this.invitation())
     const patch={sheet,error:''}
     if(sheet==='history') patch.managingHistory=false
     if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
-    if(sheet==='rename') Object.assign(patch,{nameInput:this.data.name},nameLimit(this.data.name,this.data.name))
     if(sheet==='settings') Object.assign(patch,{limit:this.data.room.capacity,locked:this.data.room.locked})
     this.setData(patch)
     if(sheet==='history') return this.act(()=>this.loadHistory())
@@ -329,17 +325,7 @@ Page({
     const {field}=e.currentTarget.dataset
     const {value}=e.detail
     if(field==='codeInput') this.joinTarget=null
-    if(field==='nameInput') return this.setData({nameInput:value,error:'',...nameLimit(value,this.data.name)})
     this.setData({[field]:value})
-  },
-  rename() {
-    if(this.data.nameTooLong) return
-    return this.act(async()=>{
-      const {name}=await this.call('rename',{name:this.data.nameInput})
-      this.profile.name=name
-      wx.setStorageSync(local.profile,this.profile)
-      this.showName(name);this.setData({sheet:''})
-    })
   },
   offerSpectator(e) {
     const {room,sheet,busy,pending}=this.data

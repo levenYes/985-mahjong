@@ -246,14 +246,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
   }
   function handle(action, token, body, preparedDeal) {
     const stamp = now()
-    if(action === 'profile') {
-      const id=randomUUID(), secret=randomUUID()
-      const name=nickname(body.name || '牌友' + randomInt(1000,10000))
-      run('INSERT INTO people VALUES(?,?,?)',id,secret,name)
-      return {id,token:secret,name}
-    }
-    const me=one('SELECT id,name FROM people WHERE token=?',token || '') ||
-      one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
+    if(action==='profile') fail('网页版已停用，请使用微信小程序「985记分」',410)
+    // Legacy device tokens can only be exchanged during a verified WeChat login.
+    const me=one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
     if(!me) fail('本机身份已失效，请重新打开小程序',401)
     expireRooms(stamp)
     if(action==='myprofile') return {name:me.name,...personalProfile(me.id)}

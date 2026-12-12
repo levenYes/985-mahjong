@@ -81,3 +81,15 @@ test('T04 响应只看允许动作，不能读取对方摸牌或其他人响应'
     }
   }
 })
+
+test('T05 老存档缺少牌墙密钥和过牌记录，默认策略仍与原机器人一致', () => {
+  const g = JSON.parse(JSON.stringify(sample()))
+  delete g.wallKey
+  delete g.receivedBySeat
+  for (const p of g.players) delete p.passedDiscards
+  const args = [g, 3, game.turnOptions(g), false]
+  assert.deepEqual(chooseAction(...args), bot.chooseAction(...args))
+  assert.deepEqual(chooseAction(...args, 'classic'), bot.chooseAction(...args))
+  assert.deepEqual(chooseAction(...args, 'terminator'), {kind:'riichi', tile:'3m'})
+  assert.throws(() => chooseAction(...args, 'unknown'), /策略/)
+})

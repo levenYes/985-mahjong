@@ -49,3 +49,17 @@ test('E03 置信区间以牌副为单位，四个座次不能当四份独立样�
   assert.throws(() => summarize([]))
   assert.throws(() => summarize([rows.slice(1)]))
 })
+
+test('E04 提早立直会锁掉改听机会，开发集保留这副负例', () => {
+  const initial = deal(71, 'dev')
+  const classic = play(initial, 'classic', 1)
+  const alt = play(initial, 'terminator', 1)
+  assert.deepEqual(alt.change.selected, {kind:'riichi', tile:'8m'})
+  assert.deepEqual(alt.change.hint.cards.map(c => [c.tile, c.remaining]), [['4s', 2]])
+  assert.ok(classic.final.results.some(w => w.seat === 1 && w.tile === '7s'))
+  assert.equal(alt.final.results.length, 0)
+  assert.equal(alt.outcomes[1].net - classic.outcomes[1].net, -176)
+  const row = paired(71, 'dev', 'terminator')[1]
+  assert.deepEqual(row.classic, classic.outcomes[1])
+  assert.deepEqual(row.selected, alt.outcomes[1])
+})

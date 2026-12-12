@@ -24,8 +24,7 @@ const gold = '#ffca6e',
   num = '"Baskerville",serif',
   sans = '"PingFang SC",sans-serif'
 const xs = [425, 675, 925, 1175]
-const borders = [900, 980, 1050, 1120, 1200, 1300]
-const names = ['青铜', '白银', '黄金', '铂金', '钻石', '王者']
+const { borders, names, protection } = require('../../peak-rank')
 const colours = ['#ffa675', ice, gold, '#68ffca', '#b9afff', '#ffba42']
 const signed = (n) => (n > 0 ? '+' + n : String(n))
 function drawFrame(c, width, height, show, images, seconds) {
@@ -434,7 +433,7 @@ function drawFrame(c, width, height, show, images, seconds) {
     } else paint()
   }
   function result(final) {
-    const threshold = down ? borders[before] : borders[level]
+    const threshold = down ? borders[before] - protection : borders[level]
     const from = normal || place ? previous : threshold
     const q = normal ? out(age, 0, 0.58) : down || place ? out(age, 0.11, 0.64) : S(age, 0.9, 1.53)
     const points = Math.round(final ? lerp(from, rating, q) : lerp(previous, threshold, S(t, 2.87, 3.615)))
@@ -461,7 +460,7 @@ function drawFrame(c, width, height, show, images, seconds) {
           gem(x, 696, 5, x <= xx + 0.1 ? col : '#8d8179')
         }
         glint(xx, 696, 0.87, col)
-        text(names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
+        text(index > 0 && points < lo ? '保段线 ' + (lo - protection) : names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
         text(names[index + 1] + ' ' + hi, 1118, 740, 22, paper, sans, 500, 0, 'right')
       } else if (index < 0) text('定位进度  ' + show.number + ' / 10', 800, 691, 23, ice, sans)
       if (final && q > 0.95) text(previous + '  →  ' + rating, 800, 740, 25, paper, num, 600)

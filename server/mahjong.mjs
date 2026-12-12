@@ -394,6 +394,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const speaker=seatSpeaker(person,seat)
     return speaker==='ye' ? {speaker:'dylan',voicePack:'ye'} : {speaker}
   }
+  const savePeakFrame=db.prepare('INSERT INTO mahjong_peak_frames VALUES(?,?,?,?,?,?)')
   function record(room, id, version, now) {
     const ended = room.game.phase === 'ended'
     for (const seat of seats) {
@@ -402,6 +403,11 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       const frame = board(room, seat, true)
       frame.seatSpeakers = room.people.map((p,i)=>publicSpeaker(p,i).speaker)
       if (room.people.some(p=>p?.speaker==='ye')) frame.seatVoicePacks=room.people.map(seatSpeaker)
+      if (room.peak) {
+        frame.peak=room.peak
+        savePeakFrame.run(id,frame.round,person,version,JSON.stringify(frame),ended ? now : null)
+        continue
+      }
       const outcome = (room.variant==='sichuan'?'血战 · ':'')+(ended && frame.results.length
         ? frame.results.map(r => frame.names[r.seat] + (r.source === null ? '自摸' : '胡牌')).join('、')
         : '流局')
@@ -456,7 +462,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       responses.record(row,r,now,before,respondingSeat,action)
       watch.record(row,r,now,self,action==='mjrespond' || action==='mjturn' ? body.kind : action==='mjexchange' ? 'exchange' : null)
     }
-    if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
+    if (r.peak && !['mjvoice','mjemote'].includes(action)) record(r,row.id,row.version,now)
+    else if (r.recordReplay && r.game && action!=='mjvoice' && !(['mjleave','mjnext'].includes(action) && r.game.phase==='ended'))
       record(r,row.id,row.version,now)
     run('UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?',JSON.stringify(r),now,row.version,row.id)
   }
@@ -475,6 +482,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
           people:[{...memberWithSpeaker(me),ready:true},null,null,null],game:null}
         startRound(room,offers,id,null,now,deal)
         run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
+        record(room,id,1,now)
       })
       return id ? handle('mjstate',me,{id},now) : {preparePeak:true}
     }

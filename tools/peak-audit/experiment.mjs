@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import fair from '../../miniprogram/mahjong/fair/protocol.js'
-import {peakDelta} from '../../server/mahjong-peak.mjs'
+import {peakDelta,peakRank} from '../../server/mahjong-peak.mjs'
 import {change,gap,pair,reshuffle} from './model.mjs'
 
 const mean = xs => xs.reduce((s,x)=>s+x,0)/xs.length
@@ -64,7 +64,7 @@ function seasonSamples(rows,n,trials) {
     slow:spread(slow),slowMeanAbsOrderGap:round(mean(slow.map((r,i)=>Math.abs(r-slowReverse[i])))),
     slowOrderTierChanges:slow.filter((r,i)=>tier(r)!==tier(slowReverse[i])).length}
 }
-const tier = r => [980,1050,1120,1200,1300].filter(t=>r>=t).length
+const tier = r => peakRank(r,10).level
 const flips = (a,b) => a*b<0
 
 function compare(rows) {

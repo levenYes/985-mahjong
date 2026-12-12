@@ -6,7 +6,7 @@ function day(stamp) {
 }
 
 Page({
-  data:{board:null,busy:false,error:''},
+  data:{board:null,rules:false,busy:false,error:''},
   onShow() {
     this.visible=true
     this.refresh()
@@ -36,6 +36,7 @@ Page({
       if (this.visible && !this.data.busy) this.timer=setTimeout(()=>this.refresh(),2000)
     }
   },
+  toggleRules() { this.setData({rules:!this.data.rules}) },
   async enter(e) {
     const {board,busy}=this.data
     if (busy || !board?.open) return

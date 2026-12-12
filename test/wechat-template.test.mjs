@@ -45,7 +45,14 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   await host.use('bindtap','create')
   assert.ok(host.all().some(n=>n.tag==='wx-image' && n.attr.src.startsWith('data:image/png;')))
   await host.use('bindtap','closeSheet')
-  const code=devices[0].page.data.room.code
+  const room=devices[0].page.data.room
+  assert.equal(devices[0].navigationTitle,'房号 '+room.number)
+  assert.ok(!host.all().some(n=>n.attr?.class==='roomTop' || n.attr?.bindtap==='backToHall'))
+  assert.ok(host.all().some(n=>n.attr?.class==='tableTools'))
+  const watching=flatten(render({...devices[0].page.data,room:{...room,spectator:true}}))
+  assert.ok(watching.some(n=>n.children?.includes('观战中 · 只读')))
+  assert.ok(!watching.some(n=>n.attr?.bindtap==='backToHall'))
+  const code=room.code
   for(const guest of guests){
     await guest.use('bindtap','openSheet',{'data-sheet':'join'})
     await guest.use('bindinput','input',{'data-field':'codeInput'},code)

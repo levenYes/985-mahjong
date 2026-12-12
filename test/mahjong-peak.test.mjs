@@ -186,7 +186,8 @@ test('第 10 至 13 局同场跨定段，重进后以赛季累计局数决定计
     room=await playHand(h,call,room)
     const r=room.peak.result, k=i===1 ? 24 : 10
     const d=Math.round(k*(Math.tanh((r.score-r.reference)/80)-Math.tanh((rating-1000)/400)))
-    const delta=Math.max(-k,Math.min(k,d)) || 0
+    const floor=r.score>0 ? 1 : r.score===0 ? 0 : -k
+    const delta=Math.max(floor,Math.min(k,d)) || 0
     assert.equal(r.number,i+9)
     assert.equal(r.delta,delta)
     rating+=delta

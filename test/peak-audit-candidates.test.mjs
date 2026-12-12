@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {peakDelta} from '../server/mahjong-peak.mjs'
+import {peakBaseDelta} from '../server/mahjong-peak.mjs'
 import {sequence,slowerDelta,experiment} from '../tools/peak-audit/experiment.mjs'
 import {change,gap,outcome,pair,reshuffle} from '../tools/peak-audit/model.mjs'
 import {threeWay} from '../tools/985-audit/fixtures.mjs'
@@ -17,7 +17,7 @@ test('候选 A 只平滑实际码分和平均码分的差，对称、零差、�
   assert.equal(gap({player:reference,reference:player},.5),-40)
   assert.equal(change(row),18)
   assert.equal(change(row,1000,.5),11)
-  assert.equal(change({player,reference:player},1000,.5),0)
+  assert.equal(change({player,reference:player},1000,.5),1)
   assert.equal(change({player:{...player,score:10000},reference},1000,.5),24)
   assert.equal(change({player:{...player,score:-10000},reference},1000,.5),-24)
   for (const w of [-1,1.1,NaN,Infinity]) assert.throws(()=>gap(row,w))
@@ -58,7 +58,7 @@ test('同墙重排只动两条路径都未用于行牌的区间，同策略同�
 
 test('定位期相同，定段后现行因子 10 比历史候选 B 的 12 更平稳',()=>{
   for (const rating of [900,1000,1300]) for (const d of [-10000,-80,0,80,10000]) {
-    assert.equal(slowerDelta(d,rating,9),peakDelta(d,0,rating))
+    assert.equal(slowerDelta(d,rating,9),peakBaseDelta(d,rating))
     assert.ok(Math.abs(slowerDelta(d,rating,10))<=12)
   }
   assert.equal(slowerDelta(80,1000,10),9)

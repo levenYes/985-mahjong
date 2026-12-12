@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {peakDelta} from '../server/mahjong-peak.mjs'
+import {peakBaseDelta} from '../server/mahjong-peak.mjs'
 import {catchUp,season,trajectories} from '../tools/peak-audit/trajectories.mjs'
 import {progress,progressSeason,recovery} from '../tools/peak-audit/progress.mjs'
 
@@ -28,7 +28,7 @@ test('无噪声核对逐局分差，走运只持续 8 局，缓慢变强到第 4
       let gap=Math.min(60,-20+t*2)
       if (name==='luck') gap=t<=8 ? 60 : -20
       if (name==='sustained' && t>40) gap+=Math.floor((t-40)/2)
-      rating+=peakDelta(gap,0,rating,80+t-1)
+      rating+=peakBaseDelta(gap,rating,80+t-1)
       assert.equal(p[name][t-1][1],rating)
     }
   }

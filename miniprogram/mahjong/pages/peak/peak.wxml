@@ -27,8 +27,9 @@
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
           <view>每场 4 局，一人对三个机器人，独立定庄，庄买 20 码。离桌后从原局继续。</view>
+          <view>每局按牌桌净分结算。净赢至少加 1 分，持平不扣分。系统会比较你和机器人打同一副牌的得分。表现超过预期，即使净输也能加分。</view>
           <view>满 10 局首次定段。每局计分，每场打完 4 局才升降段。段间相差 120 分，晋升线下 {{board.protection}} 分内保段。例如 1060 分升黄金，低于 1030 分才降回白银。</view>
-          <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。超过当前巅峰分对应的预期就涨分。满 10 局按当前巅峰分排名，同分并列。</view>
+          <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。满 10 局按当前巅峰分排名，同分并列。</view>
           <view>青铜起步，晋升门槛为<text wx:for="{{board.thresholds}}" wx:key="tier">{{item.tier}} {{item.rating}} 分{{index===board.thresholds.length-1?'。':'、'}}</text></view>
           <view>每季 28 天。赛季结束后重新定段计分，未完牌局随赛季结束。</view>
         </scroll-view>

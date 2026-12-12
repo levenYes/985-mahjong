@@ -3392,11 +3392,17 @@ function matchSummary(start, round, result) {
     starsEarned: starChange(before, result)
   };
 }
-function peakDelta(score, reference, rating, played = 0) {
+function peakBaseDelta(gap, rating, played = 0) {
   const factor = played < qualify ? 24 : 10;
-  const performance = Math.tanh((score - reference) / 80);
+  const performance = Math.tanh(gap / 80);
   const expectation = Math.tanh((rating - 1e3) / 400);
   return Math.max(-factor, Math.min(factor, Math.round(factor * (performance - expectation))));
+}
+function protectPeakDelta(score, delta) {
+  return score > 0 ? Math.max(1, delta) : score === 0 ? Math.max(0, delta) : delta;
+}
+function peakDelta(score, reference, rating, played = 0) {
+  return protectPeakDelta(score, peakBaseDelta(score - reference, rating, played));
 }
 function prepareDeal() {
   const ticket = randomUUID(), secret = randomBytes(32).toString("hex");

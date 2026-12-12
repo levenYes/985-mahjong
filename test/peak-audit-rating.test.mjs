@@ -6,11 +6,11 @@ import {compiler,mounted} from './wechat-page.mjs'
 import {peakContest,peakDelta,peakRank} from '../server/mahjong-peak.mjs'
 import {sequence} from '../tools/peak-audit/experiment.mjs'
 
-test('定位期评分以单局差额为准，1000 分时从差额 ±183 起饱和，高段打平仍掉分',()=>{
+test('定位期按实际净分保护，1000 分时从差额 ±183 起饱和，高段持平不扣分',()=>{
   for (const [rating,expected] of [
     [900,[-18,-18,-12,6,21,24,24,24]],
     [1000,[-24,-23,-18,0,15,18,23,24]],
-    [1300,[-24,-24,-24,-15,0,3,8,8]],
+    [1300,[-24,-24,-24,0,1,3,8,8]],
   ]) {
     assert.deepEqual([-183,-182,-80,0,60,80,182,183].map(x=>peakDelta(x,0,rating)),expected)
   }
@@ -19,13 +19,11 @@ test('定位期评分以单局差额为准，1000 分时从差额 ±183 起饱�
     for (let x=-2000;x<=2000;x++) {
       const delta=peakDelta(x,0,r)
       assert.ok(Number.isInteger(delta) && delta>=previous && delta<=24)
-      assert.equal(peakDelta(x+12345,12345,r),delta)
+      assert.equal(peakDelta(x+12345,12345,r),Math.max(1,delta))
       previous=delta
     }
   }
-  // Table position is not an input. Winning 100 vs +180 and losing 100
-  // vs -180 at the same rating give opposite signs.
-  assert.equal(peakDelta(100,180,1000),-18)
+  assert.equal(peakDelta(100,180,1000),1)
   assert.equal(peakDelta(-100,-180,1000),18)
 })
 
@@ -91,7 +89,8 @@ function crossPlacement(t,rating) {
   const room={game:{players:[{score:0}],openingScores:[0]},roundLimit:4,
     peakStart:{rating},peak:{},peakReference:0}
   const results=[]
-  for (const [i,score] of [0,80,80,80].entries()) {
+  for (const [i,score] of [-10,80,80,80].entries()) {
+    room.peakReference=i===0 ? -10 : 0
     room.game.round=i+1
     room.game.openingScores[0]=room.game.players[0].score
     room.game.players[0].score+=score
@@ -173,7 +172,8 @@ test('场中越线不换段，场末 1060 晋升，1030 保住黄金，1029 才�
     const {rating,level}=board().mine
     room.game.round=room.peak.number++%4+1
     if (room.game.round===1) room.peakStart={rating,level}
-    const score=Array.from({length:401},(_,i)=>i-200).find(s=>peakDelta(s,0,rating,room.peak.number-1)===delta)
+    room.peakReference=-80
+    const score=Array.from({length:401},(_,i)=>i-200).find(s=>peakDelta(s,room.peakReference,rating,room.peak.number-1)===delta)
     assert.ok(Number.isFinite(score))
     room.game.players[0].score=score
     api.settle('me',room)
@@ -239,3 +239,35 @@ test('巅峰榜、单局和四局结算标明下段差距，保段与待晋升�
     for(const text of render(1061,1).slice(0,2)) assert.match(text,/已达黄金晋升线，场末判定/)
     for (const text of [...render(1420,5),...render(1000,-1,9)]) assert.doesNotMatch(text,/还差|晋升线/)
   })
+
+test('净赢保底加一、持平不扣、净输仍可超过同牌预期，定位前后均生效',()=>{
+  for (const played of [0,9,10,62]) {
+    assert.equal(peakDelta(70,84,1050,played),1)
+    assert.equal(peakDelta(1,999,1420,played),1)
+    assert.equal(peakDelta(1,1,1000,played),1)
+    assert.equal(peakDelta(0,80,1300,played),0)
+    assert.ok(peakDelta(0,-80,1000,played)>0)
+    assert.ok(peakDelta(-40,-120,1000,played)>0)
+    assert.ok(peakDelta(-40,40,1000,played)<0)
+  }
+})
+
+test('保底按本局净分判断，计入榜单和全场总分，重试不重复加分',t=>{
+  const {api,add,board}=fixture(t)
+  add('me',1050,12)
+  const room={game:{players:[{score:-200}],openingScores:[0]},roundLimit:4,
+    peakStart:{rating:1050,level:1},peak:{}}
+  for (const [i,[score,ref,delta]] of [[70,84,1],[0,84,0],[-40,-120,6],[-40,40,-9]].entries()){
+    room.game.round=i+1
+    room.game.openingScores[0]=room.game.players[0].score
+    room.game.players[0].score+=score
+    room.peak.number=i+13
+    room.peakReference=ref
+    api.settle('me',room)
+    assert.equal(room.peak.result.delta,delta)
+    assert.equal(board().last.delta,delta)
+    assert.throws(()=>api.settle('me',room),e=>e.status===409)
+  }
+  assert.equal(room.peak.summary.delta,-2)
+  assert.equal(board().mine.rating,1048)
+})

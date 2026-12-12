@@ -106,9 +106,10 @@ export function gap({player:p,reference:r}, weight=0) {
   assert.ok(Number.isFinite(weight) && weight>=0 && weight<=1)
   return p.score-r.score + weight*((p.meanMa-p.ma)-(r.meanMa-r.ma))
 }
-export function change(row,rating=1000,weight=0) {
-  return weight===0 ? peakDelta(row.player.score,row.reference.score,rating)
-    : peakDelta(gap(row,weight),0,rating)
+export function change(row,rating=1000,weight=0,played=0) {
+  const score=row.player.score
+  const reference=weight===0 ? row.reference.score : score-gap(row,weight)
+  return peakDelta(score,reference,rating,played)
 }
 
 // Permute only wall positions that neither trajectory used in play. If

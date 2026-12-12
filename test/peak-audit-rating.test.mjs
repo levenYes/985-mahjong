@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {DatabaseSync} from 'node:sqlite'
+import {peakContest,peakDelta,peakRank} from '../server/mahjong-peak.mjs'
+import {sequence} from '../tools/peak-audit/experiment.mjs'
+
+test('现行评分以单局差额为准，1000 分时从差额 ±183 起饱和，高段打平仍掉分',()=>{
+  for (const [rating,expected] of [
+    [900,[-18,-18,-12,6,21,24,24,24]],
+    [1000,[-24,-23,-18,0,15,18,23,24]],
+    [1300,[-24,-24,-24,-15,0,3,8,8]],
+  ]) {
+    assert.deepEqual([-183,-182,-80,0,60,80,182,183].map(x=>peakDelta(x,0,rating)),expected)
+  }
+  for (const r of [500,900,980,1000,1050,1120,1200,1300,1600]) {
+    let previous=-24
+    for (let x=-2000;x<=2000;x++) {
+      const delta=peakDelta(x,0,r)
+      assert.ok(Number.isInteger(delta) && delta>=previous && delta<=24)
+      assert.equal(peakDelta(x+12345,12345,r),delta)
+      previous=delta
+    }
+  }
+  // Table position is not an input. Winning 100 vs +180 and losing 100
+  // vs -180 at the same rating give opposite signs.
+  assert.equal(peakDelta(100,180,1000),-18)
+  assert.equal(peakDelta(-100,-180,1000),18)
+})
+
+test('同样十局总差为零，次序可影响积分；重复同一个差额不会产生独立信息',()=>{
+  const a=[80,-80,80,-80,80,-80,80,-80,80,-80]
+  assert.equal(sequence(a),996)
+  assert.equal(sequence(a.reverse()),1004)
+  assert.equal(sequence(Array(10).fill(0)),1000)
+  assert.equal(peakRank(1240,9).tier,'定位中')
+  assert.equal(peakRank(sequence(Array(10).fill(1000)),10).tier,'铂金')
+})
+
+function fixture(t) {
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  db.exec('CREATE TABLE mahjong_rooms (id TEXT PRIMARY KEY, data TEXT)')
+  const run=(sql,...args)=>db.prepare(sql).run(...args)
+  const one=(sql,...args)=>db.prepare(sql).get(...args)
+  const all=(sql,...args)=>db.prepare(sql).all(...args)
+  const fail=(message,status)=>{throw Object.assign(Error(message),{status})}
+  const api=peakContest({db,run,one,all,fail})
+  const now=Date.UTC(2026,11,12), me={id:'me',name:'甲'}
+  const board=()=>api.board(me,now)
+  const {season}=board()
+  function add(person,rating,played) {
+    run('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,best,room) VALUES(?,?,?,?,?,?,?)',
+      season,person,person,played,rating,Math.max(rating,1000),person)
+  }
+  return {api,add,board,now,me,season}
+}
+
+test('榜单排除九局高分，满十局同分并列后跳位，分差只看最近高分',t=>{
+  const {add,board}=fixture(t)
+  for (const args of [['short',1200,9],['leader',1150,40],['equal',1150,10],
+    ['me',1100,12],['other',1100,60],['last',970,22]]) add(...args)
+  const b=board()
+  assert.deepEqual(b.rows.map(r=>r.rank),[1,1,3,3,5])
+  assert.equal(b.mine.rank,3)
+  assert.equal(b.mine.gap,50)
+  assert.equal(b.mine.tier,'黄金')
+})
+
+test('结算仅取本局净分，重复结算和旧进度请求均拒绝，换季后清空排名',t=>{
+  const {api,add,board,now,me,season}=fixture(t)
+  add('me',1000,9)
+  const room={game:{players:[{score:1900}],openingScores:[2000],round:2},roundLimit:4,
+    peak:{number:10},peakReference:-180}
+  api.settle('me',room)
+  const first=board()
+  assert.deepEqual([first.last.score,first.last.delta,first.mine.played,first.mine.rating,
+    first.mine.best,first.mine.rank],[-100,18,10,1018,1018,1])
+  assert.throws(()=>api.settle('me',room),e=>e.status===409)
+  assert.throws(()=>api.enter(me,{season,played:9},now),e=>e.status===409)
+  assert.deepEqual(board(),first)
+  assert.equal(api.board(me,first.endsAt-1).mine.played,10)
+  const next=api.board(me,first.endsAt)
+  assert.deepEqual([next.mine.played,next.mine.rating,next.mine.rank,next.last],[0,1000,null,null])
+})
+
+test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与整场星数字段',t=>{
+  const {api,add,board}=fixture(t)
+  add('me',1049,8)
+  const room={game:{players:[{score:0}],openingScores:[0]},roundLimit:4,
+    peakStart:{rating:1049},peak:{},peakReference:0}
+  const results=[]
+  for (const [i,score] of [0,80,80,80].entries()) {
+    room.game.round=i+1
+    room.game.openingScores[0]=room.game.players[0].score
+    room.game.players[0].score+=score
+    room.peak.number=i+9
+    api.settle('me',room)
+    results.push(room.peak.result)
+  }
+  const {mine}=board()
+  assert.deepEqual(results.map(r=>r.rating),[1046,1062,1077,1091])
+  assert.deepEqual(results.map(r=>r.starsEarned),[0,0,1,1])
+  assert.deepEqual([mine.rating,mine.stars,mine.tier,mine.rank],[1091,2,'黄金',1])
+  assert.deepEqual([room.peak.summary.delta,room.peak.result.stars],[42,2])
+  // Observe this legacy summary field without freezing a discrepancy as a rule.
+  const earned=results.reduce((sum,r)=>sum+r.starsEarned,0)
+  t.diagnostic('跨定段，逐局 starsEarned 合计 '+earned+'，summary.starsEarned '+room.peak.summary.starsEarned)
+})

@@ -19,9 +19,9 @@ function replay(index, id, times) {
     const responding = g.phase !== 'turn'
     const options = responding ? game.responseOptions(g, seat).map(kind => ({kind})) : game.turnOptions(g)
     const start = performance.now()
-    const {classic, hint} = compareActions(g, seat, options, responding, id)
+    const {classic, selected} = compareActions(g, seat, options, responding, id)
     times.push(performance.now() - start)
-    if (hint) changes++
+    if (selected.kind !== classic.kind || selected.tile !== classic.tile) changes++
     // Follow the same classic line regardless of the timed choice.
     actions.push([seat, classic])
     if (responding) game.respond(g, classic.kind, seat)
@@ -37,16 +37,18 @@ function stats(times) {
     p50Ms:percentile(0.5), p95Ms:percentile(0.95), p99Ms:percentile(0.99)}
 }
 
+const id=process.argv[2]??'terminator'
+assert.ok(['terminator','terminator-v2'].includes(id), '请选择研究策略版本')
 const deals = 96
-const times = {classic:[], terminator:[]}
+const times = {classic:[], [id]:[]}
 let changes = 0
 for (let index = 0; index < deals + 4; index++) {
   const warmup = index < 4
-  const ids = index % 2 ? ['classic', 'terminator'] : ['terminator', 'classic']
+  const ids = index % 2 ? ['classic', id] : [id, 'classic']
   const [a, b] = ids.map(id => replay(warmup ? 38 : index - 4, id, warmup ? [] : times[id]))
   assert.deepEqual(a.actions, b.actions)
   if (!warmup) changes += a.changes + b.changes
 }
 assert.ok(changes > 0)
 console.log(JSON.stringify({node:process.version, deals, changes,
-  classic:stats(times.classic), terminator:stats(times.terminator)}, null, 2))
+  classic:stats(times.classic), [id]:stats(times[id])}, null, 2))

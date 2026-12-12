@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-<title>985 麻将 · 同牌试打</title>
+<title>麻将终结者 · 六手同牌试打</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#172f2a;background:#f4f2eb;font:16px/1.55 "PingFang SC","Microsoft Yahei",sans-serif}
@@ -14,8 +14,8 @@ header{font-size:14px;font-weight:600;letter-spacing:1px;border-bottom:1px solid
 header b{font:bold 24px Georgia;margin-right:7px;letter-spacing:0}
 button{cursor:pointer;color:inherit;font:inherit;background:none;border:0;touch-action:manipulation}
 button:focus-visible{outline:3px solid #cd761f;outline-offset:2px}
-#tabs{gap:4px;background:#e7e7dd;padding:4px;border-radius:30px}
-#tabs button{min-height:34px;padding:3px 17px;border-radius:24px;font-size:14px}
+#tabs{gap:5px;margin-top:17px}
+#tabs button{background:#e6e6dc;flex:1;min-height:40px;padding:3px 6px;border-radius:9px;font-size:14px}
 #tabs [aria-pressed=true]{background:#18483e;color:white}
 h1{font-size:clamp(26px,4vw,38px);line-height:1.25;letter-spacing:1px;margin:26px 0 8px}
 p{margin:0}
@@ -42,6 +42,7 @@ p{margin:0}
 #result article{border-block-start:1px solid #e1e4db;padding-top:11px;margin-top:13px}
 #result strong{font:700 24px Georgia;color:#126045}
 #result strong.zero{color:#171717}
+#result strong.loss{color:#a1422c}
 #result small{display:block;margin-top:4px}
 #result .more{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
 .more button{font-size:14px;padding:10px 15px;border-radius:24px;background:#ebece5}
@@ -51,8 +52,8 @@ footer{font-size:13px;line-height:1.7;margin-top:23px;padding-top:15px;border-to
   main{padding:16px 14px}
   header{font-size:13px;letter-spacing:0;padding-bottom:12px}
   header b{font-size:20px;margin-right:4px}
-  #tabs button{padding:2px 12px;min-height:33px;font-size:13px}
-  h1{margin-top:21px;font-size:25px}
+  #tabs button{padding:2px;min-height:38px;font-size:13px}
+  h1{margin-top:18px;font-size:clamp(20px,5.9vw,25px)}
   #intro,#result p{font-size:14px}
   .felt{padding:16px 10px;margin:17px 0}
   .bar,#clue span{font-size:12px}
@@ -69,77 +70,149 @@ footer{font-size:13px;line-height:1.7;margin-top:23px;padding-top:15px;border-to
   #result h2{font-size:18px}
   #result strong{font-size:21px}
 }
+
+.pack{font-size:13px;color:#5f6f66;letter-spacing:0}
+#hand.short{justify-content:center}
+#hand.short img{width:11%}
+summary{cursor:pointer;font-size:14px;color:#f2dfb7;padding:11px 0 0}
+#evidence{font-size:13px;line-height:1.8;color:#edece0}
+#evidence>div{padding-top:8px}
+#evidence img{vertical-align:middle;background:#fffcf0;border-radius:3px;box-shadow:0 1px #bcbaae;margin:2px 2px 2px 0;width:24px;padding:2px;height:32px;object-fit:contain}
+#evidence b{display:inline-block;min-width:44px}
+#explain{color:#536960;font-size:14px;margin-top:10px}
+#mode{display:flex;gap:6px;margin-top:16px}
+#mode button{flex:1;font-size:14px;background:#eaece4;padding:7px 4px;border-radius:8px}
+#mode button[aria-pressed=true]{background:#1a5447;color:white}
+#result .more{margin-top:19px}
+@media(max-width:540px){
+  #evidence img{height:25px;width:19px}
+  #evidence,#explain{font-size:13px}
+  #tabs{gap:4px;margin-top:12px}
+  .pack{font-size:12px}
+  .choices button{padding:11px 9px}
+}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <div><b>985</b>麻将 · 同牌试打</div>
-  <div id="tabs" role="group" aria-label="切换牌例">
-    <button>第一手</button><button>第二手</button>
-  </div>
+  <div><b>985</b>麻将终结者</div>
+  <div class="pack">同牌试打 · 第二版</div>
 </header>
+<nav id="tabs" aria-label="切换牌例">
+  <button>先手</button><button>改听</button><button>避险</button>
+  <button>庄码</button><button>进攻</button><button>反例</button>
+</nav>
 <h1 id="title"></h1>
-<p id="intro">都打同一张做七对。选一种打法，看两边的结局。</p>
+<p id="intro"></p>
 <section class="felt" aria-label="本人手牌">
   <div class="bar"><b id="stage"></b><span id="draw"></span></div>
   <div id="hand"></div>
   <p id="clue"></p>
+  <details id="public">
+    <summary>看牌河、指示牌和副露</summary>
+    <div id="evidence"></div>
+  </details>
 </section>
 <div class="choices" role="group" aria-label="选择打法">
-  <button><span class="line"><small>经典</small></span><b>先默听</b><small>留着改听的机会</small></button>
-  <button><span class="line"><small>麻将终结者</small></span><b>现在立直</b><small>锁定听口，争取加番</small></button>
+  <button></button><button></button>
 </div>
 <div aria-live="polite">
 <section id="result" hidden>
   <h2 id="verdict"></h2>
   <p id="reason"></p>
+  <p id="explain"></p>
+  <div id="mode" role="group" aria-label="计分口径">
+    <button>含庄码</button><button>去庄码</button>
+  </div>
   <div id="scores"></div>
   <div class="more"><button id="again">重新选</button><button id="next">换一手 →</button></div>
 </section>
 </div>
-<footer>两手都来自固定种子的开发局，特意选了提前立直多得分和少得分的例子。每局只替换本座，另三家沿用经典。结算含庄家买的 20 码。仅凭这两手无法判断哪档整体更强。<br><span id="source"></span></footer>
+<footer>六手取自开发局，特意选了得失不同的例子。每局只换本座，另三家用经典档。第一版和第二版均指麻将终结者。选项展示各条路线打到终局的结果。去庄码仅扣除结算中的庄码分，不改变打法或牌序。<br><span id="source"></span></footer>
 </main>
 <script>
 const {rows,faces}=/* data */
 const el=id=>document.getElementById(id)
 const tabs=Array.from(el('tabs').children),choices=Array.from(document.querySelectorAll('.choices button'))
+const modes=Array.from(el('mode').children)
 const name=id=>faces[id].label
 const signed=n=>n>0?'+'+n:String(n)
 const press=(buttons,selected)=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
-let current=0
+const notes={
+  38:'下一次摸牌，两边都摸到 3万。立直加 2 番，初摸再加 2 番，从 8 番变成 12 番。',
+  71:'后来摸到 7索。经典和第二版打 4索改听 7索并立直，最后吃胡。第一版已立直，只能打掉 7索，最终流局。',
+  319:'第二版改打 1索，保住一向听，后来流局。另两档打 3索放铳，给了上家 8 番。',
+  259:'经典打 1万放铳，第二版改打 5索，后来下家自摸 1万。两边去庄码都亏 18 分，庄码让损失拉开了差距。',
+  463:'经典留住了之后胡 5索的机会。第二版选择风险估计较低的 3筒，后续走向改变，最终流局。',
+  387:'第 42 步改打 6索时无人胡牌。第 61 步加杠 7索被下家抢杠胡，11 番包三份。经典这局流局。'
+}
+const tilePic=id=>'<img src="'+faces[id].src+'" alt="'+name(id)+'" title="'+name(id)+'">'
+const callName={pon:'碰',openKan:'明杠',addedKan:'加杠',concealedKan:'暗杠'}
+let current=0,choice=0
 function show(index){
   current=index
   press(tabs,index)
   press(choices,-1)
   el('result').hidden=true
+  el('public').open=false
   el('scores').replaceChildren()
-  const {hand,wait,discard,unseen,riverSeat,wallCount,step,index:seed}=rows[index]
-  el('title').textContent='听'+name(wait)+'，这手要立直吗？'
+  const {hand,wait,discard,unseen,riverSeat,wallCount,step,index:seed,defend,lines,rivers,indicators,review,melds,dealer}=rows[index]
+  const threat=rivers.filter(p=>p.riichi).map(p=>p.who)
+  const alert=threat.length?threat.join('、')+'立直':'无人立直'
+  el('title').textContent=defend?alert+'，这手打哪张？':'听'+name(wait)+'，这手要立直吗？'
+  el('intro').textContent=defend?'选一张打出，看经典和两版研究策略如何收场。':'都打同一张做七对。选一种打法，看两边的结局。'
   el('source').textContent='开发局 '+seed+' · 第 '+step+' 步 · 离线演示'
-  el('stage').textContent='牌墙余 '+wallCount+' 张 · 无人立直'
+  el('stage').textContent='牌墙余 '+wallCount+' 张 · '+alert
   el('draw').textContent='刚摸到 '+name(hand.at(-1))
-  el('hand').innerHTML=hand.map(id=>'<img class="'+(id===discard?'up':'')+'" src="'+faces[id].src+'" alt="'+name(id)+'">').join('')
-  el('clue').innerHTML='打 <b>'+name(discard)+'</b>，听 <b>'+name(wait)+'</b> · 还有 <b>'+unseen+' 张</b> 未见'+
+  const mark=new Set(lines.map(r=>hand.lastIndexOf(r.tile)))
+  el('hand').classList.toggle('short',hand.length<8)
+  el('hand').innerHTML=hand.map((id,i)=>'<img class="'+(mark.has(i)?'up':'')+'" src="'+faces[id].src+'" alt="'+name(id)+'">').join('')
+  const calls=melds.length?'已碰 '+melds.map(name).join('、')+'。':''
+  el('clue').innerHTML=defend?'<b>'+name(discard)+'</b> 或 <b>'+name(lines[1].tile)+'</b> · '+dealer+'坐庄，买 20 码'+
+    '<span>'+calls+'两种打法打完都是'+['听牌','一向听','两向听','三向听'][review.original.generic]+'。</span>':
+    '打 <b>'+name(discard)+'</b>，听 <b>'+name(wait)+'</b> · 还有 <b>'+unseen+' 张</b> 未见'+
     '<span>手里和'+riverSeat+'牌河各有一张。未见的牌也可能在别人手里。</span>'
+  el('evidence').innerHTML='<div>指示牌 '+indicators.map(tilePic).join('')+'　'+dealer+'坐庄 · 20 码</div>'+
+    rivers.map(p=>'<div><b>'+p.who+'</b>'+p.river.map(tilePic).join('')+
+      p.calls.map(m=>' '+callName[m.kind]+tilePic(m.tile)).join('')+'</div>').join('')
+  choices.forEach((button,i)=>{
+    button.innerHTML='<span class="line"><small>方案 '+(i?'乙':'甲')+'</small></span><b>'+
+      (defend?lines[i].action:i?'现在立直':'先默听')+'</b>'+
+      (defend?'':'<small>'+(i?'锁定听口，争取加番':'留着改听的机会')+'</small>')
+  })
 }
-function reveal(choice){
-  const {lines}=rows[current]
-  press(choices,choice)
-  const delta=lines[choice].net-lines[1-choice].net
-  el('verdict').textContent='你选了'+lines[choice].action+'，这局'+(delta>0?'多得 ':'少得 ')+Math.abs(delta)+' 分'
-  el('reason').textContent=current===0?'下一次摸牌，两边都摸到 3万。立直加 2 番，初摸再加 2 番，从 8 番变成 12 番。':
-    '后来摸到 7索。经典打 4索改听 7索并立直，最后吃胡。麻将终结者已经立直，只能打掉 7索，最终流局。'
-  el('scores').innerHTML=lines.map(r=>'<article><div class="line"><b>'+r.name+' · '+r.win+'</b><strong class="'+(r.net?'':'zero')+'">'+signed(r.net)+'</strong></div>'+
-    (r.fan?'<small>'+r.scoring+' ＝ '+r.fan+' 番</small>':'')+
-    '<small>去庄码 '+signed(r.withoutMa)+'　庄码 '+signed(r.net-r.withoutMa)+'</small></article>').join('')
+function scores(mode){
+  press(modes,mode)
+  const {lines,defend,v2}=rows[current]
+  const amount=r=>mode?r.withoutMa:r.net
+  const delta=amount(lines[choice])-amount(lines[1-choice])
+  el('verdict').textContent='你'+(defend?'':'选了')+lines[choice].action+'，'+
+    (delta===0?'两边同分':(amount(lines[choice])<0&&amount(lines[1-choice])<=0?
+      (delta>0?'少亏 ':'多亏 '):(delta>0?'多得 ':'少得 '))+Math.abs(delta)+' 分')
+  const labels=defend?['经典、第一版','第二版']:v2?['经典','第一版、第二版']:['经典、第二版','第一版']
+  el('scores').innerHTML=lines.map((r,i)=>'<article><div class="line"><b>'+r.action+' · '+r.win+'</b><strong class="'+
+    (amount(r)<0?'loss':amount(r)===0?'zero':'')+'">'+signed(amount(r))+'</strong></div>'+
+    '<small>'+labels[i]+'　去庄码 '+signed(r.withoutMa)+'　庄码 '+signed(r.net-r.withoutMa)+'</small>'+
+    (r.fan?'<small>'+r.scoring+' ＝ '+r.fan+' 番</small>':'')+'</article>').join('')
+}
+function reveal(i){
+  choice=i
+  const {defend,review,v2,index}=rows[current]
+  press(choices,i)
+  el('reason').textContent=notes[index]
+  el('explain').textContent=defend?'第二版参考公开牌和庄码来降低当下的放铳风险。估计只用于比较弃牌，不能保证安全。':
+    '第二版估算，'+review.unseen+' 张未见牌中有 '+review.improving+' 张能让七对改听后多出未见张且不降番。'+
+    (v2?'这手改听空间较小，选择立直。':'这手尚未达到四分之一。考虑庄码后，放铳风险超过实验阈值，先不立直。')
+  scores(0)
   el('result').hidden=false
   el('result').scrollIntoView({block:'nearest'})
 }
 choices.forEach((b,i)=>b.onclick=()=>reveal(i))
 tabs.forEach((b,i)=>b.onclick=()=>show(i))
-el('again').onclick=()=>{show(current);choices[0].focus()}
-el('next').onclick=()=>{show(1-current);tabs[current].focus();window.scrollTo(0,0)}
+modes.forEach((b,i)=>b.onclick=()=>scores(i))
+el('again').onclick=()=>{show(current);choices[0].focus();window.scrollTo(0,0)}
+el('next').onclick=()=>{show((current+1)%rows.length);tabs[current].focus();window.scrollTo(0,0)}
 show(0)
 </script>
 </body>

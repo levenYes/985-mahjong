@@ -28,7 +28,7 @@ try {
   console.log(JSON.stringify({mode, id, strategy, split, ...report}, null, 2))
 } catch (error) {
   console.error(error.message)
-  console.error('node tools/terminator/run.mjs play [classic|terminator] [dev|eval] [种子编号] [座位 0–3]')
-  console.error('node tools/terminator/run.mjs compare [classic|terminator] [dev|eval] [从 0 开始的牌副数]')
+  console.error('node tools/terminator/run.mjs play [classic|terminator|terminator-v2] [dev|eval|confirm] [种子编号] [座位 0–3]')
+  console.error('node tools/terminator/run.mjs compare [classic|terminator|terminator-v2] [dev|eval|confirm] [从 0 开始的牌副数]')
   process.exitCode = 1
 }

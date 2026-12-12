@@ -1,10 +1,11 @@
+import {reconsider} from './reconsider.mjs'
 import bot from '../../miniprogram/mahjong/engine/bot.js'
 import hints from '../../miniprogram/mahjong/engine/wait-hint.js'
 
 export function strategyName(id = 'classic') {
   if (id === 'classic') return '经典'
-  if (id === 'terminator') return '麻将终结者'
-  throw Error('未知策略，请选择 classic 或 terminator')
+  if (id === 'terminator' || id === 'terminator-v2') return '麻将终结者'
+  throw Error('未知策略，请选择 classic、terminator 或 terminator-v2')
 }
 
 // Whitelist the current seat's observations. passedDiscards records public
@@ -45,7 +46,12 @@ export function compareActions(g, seat, options, responding, id = 'classic') {
   strategyName(id)
   const view = observe(g, seat, options, responding)
   const classic = bot.chooseAction(view, seat, view.options, responding)
-  const hint = id === 'terminator' && !responding && earlyRiichi(view, seat, classic)
+  const hint = id !== 'classic' && !responding && earlyRiichi(view, seat, classic)
+  if (id === 'terminator-v2' && !responding) {
+    view.dealer = g.dealer
+    view.dealerMaCount = g.dealerMaCount
+    return reconsider(view, seat, classic, hint)
+  }
   if (!hint) return {classic, selected:classic}
   return {classic, selected:{kind:'riichi', tile:classic.tile}, hint}
 }

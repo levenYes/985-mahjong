@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mounted} from './wechat-page.mjs'
+
+function findAll(node,cls) {
+  if (!node?.children) return []
+  return [
+    ...(node.attr?.class?.split(/\s+/).includes(cls)?[node]:[]),
+    ...node.children.flatMap(child=>findAll(child,cls)),
+  ]
+}
+const label=node=>typeof node==='string'?node:node.children.map(label).join('')
+async function contest(t,patch) {
+  const board={startsAt:Date.UTC(2026,11,11,10),endsAt:Date.UTC(2026,11,13,16),total:48,
+    rows:[],open:true,played:0,target:0,...patch}
+  const calls=[]
+  const ui=mounted('weekend',{call:async(action,body)=>{
+    if (action==='mjweekend') return board
+    calls.push([action,{...body}])
+    return {room:{id:'fixture'}}
+  }},{navigateTo:async()=>{}})
+  ui.page.visible=true
+  t.after(()=>ui.page.onHide())
+  await ui.page.refresh()
+  return {...ui,calls,board,all:cls=>findAll(ui.draw(),cls)}
+}
+
+test('实时榜显示前三名、本人进度和有符号的技术分，暂列第一不颁冠军星',async t=>{
+  const rows=[1,2,3,4].map((rank,i)=>({position:i,rank,name:'牌友'+rank,mine:i===0,played:16,technical:-3,score:222-i*100}))
+  const ui=await contest(t,{rows,total:64,played:16,timed:true,preselected:true})
+  assert.deepEqual(ui.all('medal').map(n=>n.attr.src.split('/').pop()),['medal-1.svg','medal-2.svg','medal-3.svg'])
+  assert.equal(ui.all('champion').length,0)
+  assert.match(label(ui.all('mine')[0]),/牌友1.*16\/64.*-3.*\+222/)
+  assert.match(label(ui.all('personal')[0]),/第\s*1\s*名/)
+  assert.match(label(ui.all('personal')[0]),/\+222/)
+  assert.equal(ui.all('progress-fill')[0].attr.style,'width:25%')
+  await ui.use('toggleRules')
+  const rules=label(ui.draw())
+  for (const phrase of ['64 副预选牌','10 秒','20、16、12','同分先完赛者胜','冠军星']) assert.ok(rules.includes(phrase),phrase)
+  await ui.use('toggleRules')
+  assert.equal(ui.all('medal').length,3)
+  await ui.use('enter',{match:{'data-size':16}})
+  assert.equal(ui.calls[0][1].roundLimit,16)
+})
+
+test('结榜尊重服务端授冠和完赛名次，高分未完赛不颁牌，没人完赛不设冠军',async t=>{
+  const first={name:'完赛者',rank:1,position:0,played:48,score:-25,champion:true}
+  const partial={name:'未完赛者',rank:null,position:1,played:40,score:800,mine:true}
+  const ui=await contest(t,{open:false,rows:[first,partial],played:40})
+  assert.equal(ui.all('medal').length,1)
+  assert.match(label(ui.all('champion')[0]),/冠军/)
+  assert.match(label(ui.all('personal')[0]),/未完赛/)
+  assert.doesNotMatch(label(ui.draw()),/技术分|打 8 局|打 16 局/)
+  ui.board.rows=[partial]
+  await ui.page.refresh()
+  assert.equal(ui.all('champion').length,0)
+  assert.equal(ui.all('medal').length,0)
+  assert.match(label(ui.draw()),/上期成绩/)
+})
+
+test('空榜、续打、仅剩八局和已完赛均保留正确入口',async t=>{
+  const ui=await contest(t,{})
+  assert.equal(ui.all('medal').length,0)
+  assert.match(label(ui.draw()),/还没人参赛/)
+  assert.equal(ui.all('pg-primary').length,2)
+  ui.board.target=8
+  await ui.page.refresh()
+  assert.equal(ui.all('resume').length,1)
+  assert.equal(ui.all('pg-primary').length,1)
+  ui.board.played=40
+  await ui.page.refresh()
+  assert.equal(ui.all('pg-primary').length,1)
+  await ui.use('enter')
+  assert.deepEqual(ui.calls[0],['mjweekendstart',{startsAt:ui.board.startsAt,played:40,roundLimit:8}])
+  ui.board.played=48
+  ui.board.rows=[{position:0,rank:1,name:'完赛者',played:48,score:42,mine:true}]
+  await ui.page.refresh()
+  assert.equal(ui.all('pg-primary').length,0)
+  assert.match(label(ui.draw()),/已完赛/)
+})

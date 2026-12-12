@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240">
+  <defs>
+    <linearGradient id="metal">
+      <stop stop-color="#99501a"/><stop offset=".07" stop-color="#ffd571"/><stop offset=".23" stop-color="#fff9c0"/>
+      <stop offset=".41" stop-color="#ffc54c"/><stop offset=".6" stop-color="#d47817"/><stop offset=".8" stop-color="#9e4513"/>
+      <stop offset=".93" stop-color="#ffc439"/><stop offset="1" stop-color="#fff9bb"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ffffd4"/><stop offset=".24" stop-color="#ffdc72"/><stop offset=".55" stop-color="#d48824"/>
+      <stop offset=".8" stop-color="#8a370e"/><stop offset="1" stop-color="#ffc660"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x2=".24" y2="1">
+      <stop stop-color="#bb97ff"/><stop offset=".35" stop-color="#6222ba"/><stop offset=".6" stop-color="#ed6eff"/>
+      <stop offset=".8" stop-color="#8b42ee"/><stop offset="1" stop-color="#431985"/>
+    </linearGradient>
+    <linearGradient id="base"><stop stop-color="#32174b"/><stop offset=".22" stop-color="#795292"/><stop offset=".26" stop-color="#3a204f"/><stop offset=".75" stop-color="#28153f"/><stop offset=".81" stop-color="#694788"/><stop offset="1" stop-color="#2f173c"/></linearGradient>
+    <radialGradient id="gem" cx=".31" cy=".15" r=".9"><stop stop-color="#c678f9"/><stop offset=".55" stop-color="#6227ae"/><stop offset="1" stop-color="#290d59"/></radialGradient>
+    <g id="handle">
+      <path fill="url(#ribbon)" stroke="#f4baf7" stroke-width="1.5" d="M80 45C46 32 67 110 23 115L39 121L34 143C81 123 57 51 90 61Z"/>
+      <path fill="url(#ribbon)" d="M73 51C43 100 112 127 45 178L78 166L87 184C123 147 70 82 86 66Z"/>
+      <path fill="none" stroke="#f4c1ff" stroke-width="2" d="M73 51C43 100 112 127 45 178M87 184C123 147 70 82 86 66"/>
+      <path d="M121 60C114 18 46 41 103 109Q117 125 155 137" stroke="#6b2d0a" stroke-width="19" fill="none"/>
+      <path d="M121 59C114 17 46 40 103 108Q117 124 155 136" stroke="url(#edge)" stroke-width="16" fill="none"/>
+      <path d="M120 51C99 17 49 48 112 110" stroke="#fff4b6" stroke-width="3.6" fill="none"/>
+      <path d="M91 40L112 50L94 59L75 52Z" fill="url(#metal)" stroke="#fff0b5"/>
+      <path d="M63 53Q51 66 83 86L76 63Z" fill="url(#edge)"/>
+    </g>
+    <path id="glint" fill="#fffce4" d="M0 -19L3 -3L17 0L3 3L0 19L-3 3L-17 0L-3 -3Z"/>
+  </defs>
+  <use href="#handle"/><use href="#handle" transform="translate(360 0) scale(-1 1)"/>
+  <ellipse cx="180" cy="225" rx="100" ry="9" fill="#ffe389" opacity=".17"/>
+  <path fill="url(#base)" stroke="#eb9e43" stroke-width="2" d="M131 190H229L246 219Q180 230 114 219Z"/>
+  <path fill="url(#metal)" stroke="#ffeb97" d="M112 217Q180 225 248 217V225Q180 234 112 225Z"/>
+  <path fill="url(#metal)" stroke="#73320a" d="M147 128Q201 163 128 188V194Q180 202 232 194V188Q159 163 213 128Z"/>
+  <path fill="url(#edge)" d="M128 188Q180 194 232 188V194Q180 203 128 194Z"/>
+  <rect x="159" y="151" width="42" height="10" rx="5" fill="url(#edge)"/>
+  <path d="M108 26Q112 145 180 151Q248 145 252 26Z" fill="url(#metal)" stroke="#fff3a0" stroke-width="2"/>
+  <path fill="#ffef9b" opacity=".44" d="M121 25Q123 124 177 147Q135 123 144 25Z"/>
+  <path fill="#722809" opacity=".4" d="M239 28Q242 123 184 147Q214 124 210 28Z"/>
+  <path fill="url(#edge)" d="M106 22Q180 12 254 22V35Q180 46 106 35Z" stroke="#f6bb59" stroke-width="2"/>
+  <ellipse cx="180" cy="22" rx="75" ry="8.5" fill="#9a4218" stroke="#fff5a3" stroke-width="4"/>
+  <path fill="#ffd362" d="M109 22Q175 10 251 22Q180 16 109 22"/>
+  <circle cx="180" cy="86" r="44" fill="url(#edge)" stroke="#ffe5a1" stroke-width="2"/>
+  <circle cx="180" cy="86" r="38" fill="url(#gem)" stroke="#ffb43d" stroke-width="2"/>
+  <path d="M180 52L190 74L214 77L196 94L201 118L180 105L159 118L164 94L146 77L170 74Z" fill="url(#edge)" stroke="#fff0ac" stroke-width="2"/>
+  <path d="M180 52V86L170 74M146 77L180 86L164 94M159 118L180 86V105M201 118L180 86L196 94M214 77L180 86L190 74" fill="#ffdf78"/>
+  <path d="M180 52L190 74L180 86M146 77L170 74L180 86" fill="#fffbd0"/>
+  <path d="M180 196L193 207L180 219L167 207Z" fill="url(#metal)" stroke="#fff8bf"/>
+  <use href="#glint" x="117" y="27"/><use href="#glint" transform="translate(242 82) scale(.65)"/>
+  <use href="#glint" transform="translate(138 191) scale(.6)"/>
+</svg>

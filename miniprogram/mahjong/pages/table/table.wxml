@@ -43,8 +43,13 @@
   </block>
 </template>
 <template name="rack-feedback">
-  <view wx:if="{{error || hint || river}}" class="rack-feedback {{above?'above-controls':''}} {{actions?'with-actions':''}}" aria-live="polite">
+  <view wx:if="{{error || risk || hint || river}}" class="rack-feedback {{risk?'honor-risk':''}} {{above?'above-controls':''}} {{actions?'with-actions':''}}" aria-live="polite">
     <text wx:if="{{error}}">{{error}}</text>
+    <block wx:elif="{{risk}}">
+      <text class="honor-risk-text">{{risk}}</text>
+      <text wx:if="{{hint}}" class="pair-river">{{hint.text}}</text>
+      <text wx:elif="{{river}}" class="pair-river">{{river}}</text>
+    </block>
     <block wx:elif="{{hint}}">
       <text class="pair-impact {{hint.splits?'pair-split':''}}">打{{hint.tile}} · {{hint.text}}</text>
       <text wx:if="{{river}}" class="pair-river">{{river}}</text>
@@ -534,8 +539,8 @@
         <text>{{winReveal.headline}} · {{winReveal.tileName}}</text>
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
-      <template wx:elif="{{!replayMode && !watchMode && !motionStage && (!sheet || sheet==='waits' && sevenPairsMode)}}" is="rack-feedback"
-        data="{{error:syncError, hint:sevenPairsMode && !pendingDiscard && (swipeArmed?swipePairHint:pairHint), river:!sheet && !swipeArmed && riverMatchLabel, above:!sheet && (canToggleNoPon || autoDiscardAvailable), actions:!sheet && hasChoices}}"/>
+      <template wx:elif="{{!replayMode && !watchMode && !motionStage && (!sheet || sheet==='waits' && (sevenPairsMode || selectedRisk || swipeArmed))}}" is="rack-feedback"
+        data="{{error:syncError, risk:!pendingDiscard && (swipeArmed?hand[swipeIndex].risk:selectedRisk), hint:sevenPairsMode && !pendingDiscard && (swipeArmed?swipePairHint:pairHint), river:!sheet && !swipeArmed && riverMatchLabel, above:!sheet && (canToggleNoPon || autoDiscardAvailable), actions:!sheet && hasChoices}}"/>
       <view wx:if="{{!sheet && !motionStage && !exchangeFaces && (canToggleNoPon || autoDiscardAvailable)}}" class="auto-controls">
         <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>
@@ -551,7 +556,7 @@
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsMode ? item.slot : 0}}"
-          class="stone {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
+          class="stone {{item.risk && !pendingDiscard && (swipeArmed?swipeIndex===index*1:item.picked)?'risk-stone':''}} {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
             <template is="standing-face" data="{{tile:item.tile}}"/>

@@ -1,7 +1,6 @@
-const {minWallForKan, minWallForRiichiOrPon} = require('../../engine/call-rules')
+const {windTiles, dragonTiles, minWallForKan, minWallForRiichiOrPon} = require('../../engine/call-rules')
 const {tileLabel} = require('../../engine/tiles')
-const windTiles = ['east', 'south', 'west', 'north']
-const dragonTiles = ['red', 'green', 'white']
+const {unseenCopies} = require('../../engine/wait-hint')
 
 function calledHonors(melds, family) {
   return family.filter(tile => melds.some(meld => meld.kind !== 'concealedKan' && meld.tile === tile))
@@ -50,7 +49,7 @@ function activeMeldWarning(game, seat) {
     const wind = family === windTiles
     const name = tile => tileLabel(tile) + (wind ? '风' : '')
     const tiles = remaining.map(name).join('或')
-    details.push({label:wind ? '四喜' : '三元',
+    details.push({label:wind ? '四喜' : '三元', riskTiles:remaining,
       text:'已亮' + called.map(name).join('、') + '。' + supplier + '打' + tiles + '让' + caller + claim +
         '，' + caller + '之后自摸' + (wind ? '大四喜或小四喜' : '大三元') + '，由' + payer + '包三份。'})
   }
@@ -59,6 +58,27 @@ function activeMeldWarning(game, seat) {
       '成第四副时逐张判定六番听口。' + caller + '之后自摸当时达标的牌且满六番，由' + payer + '包三份。'})
   }
   return details.length ? {label:details.map(row => row.label).join(' · '), details} : null
+}
+
+function honorDiscardRisks(game, players, positions) {
+  const risks = {}
+  // At the end of the wall only an open kong can claim a discard.
+  const needed = game.wallCount < minWallForRiichiOrPon ? 3 : 2
+  let unseen
+  for (const {seat, warning} of players) {
+    if (!seat || !warning) continue
+    for (const detail of warning.details) {
+      if (!detail.riskTiles) continue
+      if (!unseen) unseen = unseenCopies(game)
+      for (const tile of detail.riskTiles) {
+        if (unseen[tile] >= needed) {
+          const name = dragonTiles.includes(tile) ? '大三元' : '四喜'
+          risks[tile] = positions[seat] + ' · 当心包' + name
+        }
+      }
+    }
+  }
+  return risks
 }
 
 function assignedHonorPayer(game, seat) {
@@ -92,4 +112,4 @@ function assignedFourthPayer(game, seat) {
   return {label, detail}
 }
 
-module.exports = {newMeldWarnings, activeMeldWarning, assignedHonorPayer, assignedFourthPayer}
+module.exports = {newMeldWarnings, activeMeldWarning, honorDiscardRisks, assignedHonorPayer, assignedFourthPayer}

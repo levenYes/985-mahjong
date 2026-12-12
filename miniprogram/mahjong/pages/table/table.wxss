@@ -616,6 +616,11 @@ button.display-setting { padding:6px 3px; }
   filter: drop-shadow(0 -1px 1px #ffc453) drop-shadow(0 1px 1px #ffcf62);
 }
 .stone.swipe-ready .tile-body { transform:translateY(-16px); filter:drop-shadow(0 0 3px #ffcc72); }
+.stone.risk-stone .tile-body { filter:drop-shadow(0 0 4px #ed3428); }
+.stone.risk-stone .tile-body::after {
+  content:""; position:absolute; inset:1% 6% 1% 1%; border-radius:9%;
+  border:3px solid #d8201d; box-shadow:inset 0 0 5px #ff5842; pointer-events:none;
+}
 .stone.picked .foot-shadow { transform: translateY(-8px); }
 .stone.dim .tile-body { opacity: .55; }
 .actions { position: absolute; display: flex; align-items: center; height: 27px; bottom: max(4px,calc((var(--controls-foot) - 27px) / 2)); }
@@ -1042,6 +1047,12 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 .actions.tactical.above-auto { bottom:calc(var(--hand-zone) + 43px); }
 .rack-feedback.above-controls { bottom:calc(var(--hand-zone) + 40px); right:max(7vw,env(safe-area-inset-right)); }
 .rack-feedback.above-controls.with-actions { right:50%; transform:translateX(50%); }
+.rack-feedback.honor-risk {
+  z-index:8; right:max(7vw,env(safe-area-inset-right)); bottom:calc(var(--hand-zone) + 21px);
+  background:#721f1b; border-color:#ff9d7b; color:#fff4dc; padding:4px 9px;
+}
+.rack-feedback.honor-risk.above-controls { bottom:calc(var(--hand-zone) + 40px); }
+.rack-feedback.honor-risk.with-actions { right:50%; transform:translateX(50%); bottom:calc(var(--hand-zone) + 46px); }
 button.auto-discard {
   display:flex; align-items:center; justify-content:center; gap:5px;
   width:auto; height:30px; margin:0; padding:0 10px; border:1px solid #dac18c; border-radius:18px;

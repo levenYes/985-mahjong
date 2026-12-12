@@ -1668,3 +1668,46 @@ test('国士出场展示十三种幺九字牌，只有胡家可摇，掷出后�
   assert.ok(find('class','kokushi-equation'))
   assert.equal(p.data.kokushiRoll.fan,19)
 })
+
+test('点选与上滑只标出可能供第三种明刻的字牌，滑回恢复原选择', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const ui=mounted('table',{},{}), p=ui.page
+  p.onLoad({id:room.id})
+  const g={...room.game,phase:'turn',actor:0,turn:0,wallCount:16,indicators:[],options:[]}
+  g.players[0].hand=['white','west','5p','north']
+  g.players[1].melds=[{kind:'pon',tile:'east'},{kind:'addedKan',tile:'south'}]
+  g.players[2].melds=[{kind:'pon',tile:'red'},{kind:'openKan',tile:'green'}]
+  p.accept({...room,game:g})
+  p.active=true
+  const tap=index=>p.pick({currentTarget:{dataset:{index}}})
+  const warning=()=>ui.find(ui.draw(),'class','honor-risk-text')?.children.join('')
+  const swipe=y=>({currentTarget:{dataset:{index:1}},touches:[{identifier:1,clientX:50,clientY:y}]})
+  tap(0)
+  assert.equal(warning(),'对家 · 当心包大三元')
+  p.startSwipe(swipe(100))
+  p.moveSwipe(swipe(50))
+  assert.equal(warning(),'下家 · 当心包四喜')
+  p.moveSwipe(swipe(98))
+  assert.equal(warning(),'对家 · 当心包大三元')
+  p.cancelSwipe()
+  tap(2)
+  assert.equal(warning(),undefined)
+  tap(3)
+  assert.equal(warning(),'下家 · 当心包四喜')
+  g.players[3].river=['north']
+  g.wallCount=4
+  p.render()
+  assert.equal(warning(),undefined)
+  tap(0)
+  assert.equal(warning(),'对家 · 当心包大三元')
+  g.players[3].river=['white','white']
+  g.wallCount=5
+  p.render()
+  assert.equal(warning(),undefined)
+  g.players[3].river=[]
+  g.players[2].melds[1].kind='concealedKan'
+  p.render()
+  assert.equal(warning(),undefined)
+})

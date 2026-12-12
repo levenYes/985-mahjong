@@ -12,7 +12,7 @@ const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
-const {newMeldWarnings, activeMeldWarning, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
+const {newMeldWarnings, activeMeldWarning, honorDiscardRisks, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
 const {expressions, interactions, quickPhrases} = require('../../emotes')
 const {
   tileLabel,
@@ -1402,6 +1402,8 @@ Page({
       this.discardWaits = discardHints(g, this.choosingRiichi)
       this.defaultWait = this.discardWaits.length ? this.discardWaits[p.hand.lastIndexOf(g.drawn)] : waitHint(g, -1, this.choosingRiichi)
     }
+    const risks = showWaits && own && phase === 'turn' && !blood && !p.riichi
+      ? honorDiscardRisks(g, players, seatPositions) : {}
     const waits = showWaits ? this.discardWaits : []
     const readyHint = showWaits && this.highlight >= 0 && waits.length ? waits[this.highlight] : showWaits && this.defaultWait
     const wallRows = visibleWall(g)
@@ -1435,6 +1437,7 @@ Page({
       publicDora,
       handDora: seatDora[0],
       choosingRiichi:!!this.choosingRiichi,
+      selectedRisk:risks[selectedRiverTile] || '',
       readyHint: readyHint || null,
       selectedWait:own && phase==='turn' && this.highlight>=0 && !!readyHint?.discard,
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
@@ -1496,6 +1499,7 @@ Page({
       hand: (phase === 'ended' ? players[0].reveal : tiles(shownHand)).map((t, i) =>
         Object.assign(t, {
           slot: slots ? slots[i] : i,
+          risk:risks[t.tile],
           waitBadge: waits[i] ? (waits[i].total ? 'live' : 'empty') : '',
           received: g.marks.includes(i),
           picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || selectedIndex===i,

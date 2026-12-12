@@ -31,9 +31,7 @@ test('四人从建房、邀请和扫码进入，到记分、结算、结束和�
   const [a,b,c,d]=ds
   for(const [i,client] of ds.entries()){
     await client.boot()
-    client.page.openSheet(event({sheet:'rename'}))
-    client.page.input({...event({field:'nameInput'}),detail:{value:['甲','乙','丙','丁'][i]}})
-    await client.page.rename()
+    await client.page.call('saveprofile',{name:['甲','乙','丙','丁'][i],gender:'private',avatar:''})
     checked(client)
   }
   await a.page.create()

@@ -13,9 +13,14 @@ const quickTeaPoints = netCents => Math.floor(Math.max(0,netCents) / 1000)
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }) }
-function nickname(value) {
-  if (typeof value !== 'string' || !value.trim() || Array.from(value.trim()).length > 16) fail('称呼请填 1 到 16 个字')
-  return value.trim()
+function nickname(value,current) {
+  if (typeof value !== 'string' || !value.trim()) fail('请填写名字')
+  const name=value.trim()
+  // Only the account's current name is grandfathered, including avatar-only saves.
+  if (name===current) return current
+  const units=Array.from(name).reduce((n,c)=>n+(/[\x00-\x7f\uff61-\uffdc\uffe8-\uffee]/.test(c)?1:2),0)
+  if (units>14) fail('名字过长，最多 7 个汉字或 14 个半角字符')
+  return name
 }
 
 export function roomServer(filename, now = Date.now, exchange = exchangeLoginCode) {
@@ -97,7 +102,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return one('SELECT gender,avatar FROM player_profiles WHERE person=?',person) || {gender:'private',avatar:''}
   }
   function saveProfile(me,body) {
-    const name=nickname(body.name), gender=body.gender
+    const name=nickname(body.name,me.name), gender=body.gender
     if (!['private','female','male'].includes(gender)) fail('请选择有效的性别')
     let avatar=body.avatar
     if (body.photo !== undefined) {
@@ -241,21 +246,16 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
   }
   function handle(action, token, body, preparedDeal) {
     const stamp = now()
-    if(action === 'profile') {
-      const id=randomUUID(), secret=randomUUID()
-      const name=nickname(body.name || '牌友' + randomInt(1000,10000))
-      run('INSERT INTO people VALUES(?,?,?)',id,secret,name)
-      return {id,token:secret,name}
-    }
-    const me=one('SELECT id,name FROM people WHERE token=?',token || '') ||
-      one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
+    if(action==='profile') fail('网页版已停用，请使用微信小程序「985记分」',410)
+    // Legacy device tokens can only be exchanged during a verified WeChat login.
+    const me=one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
     if(!me) fail('本机身份已失效，请重新打开小程序',401)
     expireRooms(stamp)
     if(action==='myprofile') return {name:me.name,...personalProfile(me.id)}
     if(action==='saveprofile') return saveProfile(me,body)
     if(action.startsWith('mj')) return mahjong.handle(action, me, body, stamp, preparedDeal)
     if(action==='rename') {
-      const name=nickname(body.name)
+      const name=nickname(body.name,me.name)
       run('UPDATE people SET name=? WHERE id=?',name,me.id)
       updateRoomIdentity(me.id,name,personalProfile(me.id).avatar)
       return {name}

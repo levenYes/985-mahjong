@@ -33,7 +33,7 @@ async function isolate(m,device,local) {
   await m.evaluate(person=>{
     const app=getApp(),account=app.account
     if(app.trialFixture)throw Error('已有验收在运行')
-    const keys=['room','create','transfer','showSettlement','opponentsOnly'].map(k=>account.local[k])
+    const keys=['profile','room','create','transfer','showSettlement','opponentsOnly'].map(k=>account.local[k])
     const state=app.trialFixture={keys,storage:keys.map(k=>wx.getStorageSync(k)),
       profile:account.profile,call:account.call,ensure:account.ensureProfile,pending:{}}
     for(const key of keys)wx.removeStorageSync(key)
@@ -72,7 +72,7 @@ export async function exercise({automator,port,shots,test}){
     local.advance(Date.now()-Date.UTC(2026,0,1,10))
     const device=local.device()
     await device.boot()
-    await device.page.call('rename',{name:'测试牌友'})
+    await device.page.call('saveprofile',{name:'测试牌友',gender:'private',avatar:''})
     await m.reLaunch('/mahjong/pages/lobby/lobby')
     assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'mahjong/pages/lobby/lobby')
     await isolate(m,device,local)

@@ -564,18 +564,23 @@
       </view>
       <button wx:if="{{!replayMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
       <view wx:if="{{kokushiRoll && !kokushiRoll.dice}}" class="kokushi-intro" catchtap="noop" aria-live="polite">
-        <view class="kokushi-orbit" aria-hidden="true"></view>
+        <image class="kokushi-dragon" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="aspectFill" aria-hidden="true"/>
         <view class="kokushi-streak" aria-hidden="true"></view>
+        <view class="kokushi-embers" aria-hidden="true">
+          <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" style="left:{{44+index*5}}%;top:{{37+index%4*9}}%;animation-delay:{{390+index*47}}ms"></view>
+        </view>
         <view class="kokushi-signature"><text>{{kokushiRoll.name}}</text></view>
         <view class="kokushi-calligraphy" aria-label="国士无双">
-          <text wx:for="{{['国','士','无','双']}}" wx:key="*this" style="animation-delay:{{index*95}}ms">{{item}}</text>
+          <text wx:for="{{['国','士','无','双']}}" wx:key="*this" style="animation-delay:{{270+index*90}}ms">{{item}}</text>
         </view>
         <view class="kokushi-fan" aria-label="十三种幺九字牌">
           <view wx:for="{{kokushiRoll.fan}}" wx:key="tile" class="kokushi-leaf" style="{{item.style}}"><template is="tile-face" data="{{tile:item.tile}}"/></view>
         </view>
-        <text class="kokushi-rule">13 番起 · 红白双骰取大值</text>
-        <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
-        <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
+        <view class="kokushi-footer">
+          <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
+          <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
+          <text class="kokushi-rule">13 番起 · 双骰取高</text>
+        </view>
       </view>
       <view wx:elif="{{kokushiRoll.dice}}" class="kokushi-panel" catchtap="noop" aria-live="polite">
         <text class="kokushi-title">国士无双</text>

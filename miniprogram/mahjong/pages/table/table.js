@@ -150,10 +150,11 @@ function replayLandmarks(frames) {
   return marks
 }
 
-// Fan out the thirteen public tile types of the pattern, without using any player's concealed tiles.
+// Only the thirteen public tile types appear in the reveal.
 const kokushiFan = TERMINAL_HONOR_INDICES.map((index,position)=>{
   const offset=position-6
-  return {tile:tileFromIndex(index),style:`--from:${-offset*94}%;--tilt:${offset*2.5}deg;--drop:${offset*offset*.7}%;--delay:${Math.abs(offset)*43}ms`}
+  const direction=position%2===0 ? -1 : 1
+  return {tile:tileFromIndex(index),style:`--flight:${direction*(40+Math.abs(offset)*3)}vw;--spin:${direction*72}deg;--tilt:${offset*1.8}deg;--drop:${offset*offset*.47}%;--delay:${410+position*33}ms`}
 })
 
 function kokushiRollView(g) {

@@ -55,7 +55,11 @@ class WinPresentation {
         // Offset the carry perpendicular to the river-to-rack path. The
         // self-draw traces a short hook beside the winner’s rack.
         const distance = Math.hypot(dx,dy)
-        const bend = Math.min(.18,40/(distance || 1))
+        // On the side racks, curve away from the nearest horizontal edge.
+        // Otherwise the lifted tile can leave the screen before the wrist turns.
+        const nearBottom = end.y > (page.tableSize?.windowHeight || 375)/2
+        const reverse = side && (nearBottom ? dx>0 : dx<0)
+        const bend = Math.min(.18,40/(distance || 1)) * (reverse ? -1 : 1)
         const arcX = Math.round(selfDraw ? -dir[1]*rise*.42 : -dy*bend)
         const arcY = Math.round(selfDraw ? dir[0]*rise*.42 : dx*bend)
         const gripHeight = Math.round(Math.min(175, Math.max(52,height*3)))

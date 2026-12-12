@@ -11,7 +11,7 @@ const engine='../../miniprogram/mahjong/engine/'
 // resolution in the page. Replay content is read after opening, never inlined.
 export function build(){
   const modules=['tiles','types','decompose','scoring','shanten','wait-hint'].map(name=>engine+name+'.js')
-  modules.push('examples.cjs','analyze.cjs')
+  modules.push('examples.cjs','draws.cjs','analyze.cjs')
   const definitions=modules.map(path=>{
     const name=path.split('/').pop().split('.')[0]
     return JSON.stringify(name)+':function(module,exports,require){\n'+read(path)+'\n}'
@@ -23,7 +23,7 @@ export function build(){
     const sources={${definitions.join(',\n')}}
     const cache=new Map()
     function require(path){
-      const key=path.split('/').pop().replace(/\\.js$/,'')
+      const key=path.split('/').pop().replace(/\\.c?js$/,'')
       if(!cache.has(key)){
         const mod={exports:{}}
         sources[key](mod,mod.exports,require)

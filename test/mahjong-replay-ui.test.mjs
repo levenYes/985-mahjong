@@ -1596,6 +1596,16 @@ test('选牌即展开全部听张，可收起、换选、立直和二次确认�
   const sent = []
   page.send = (action,payload) => sent.push([action,payload])
   assert.deepEqual(Array.from(page.data.hand.slice(-2), x => x.waitBadge), ['empty','live'])
+  const rack=()=>ui.find(ui.draw(),'data-rack-seat',0)
+  for (const [index,state,description] of [[12,'empty','东，打出后听牌，听张已耗尽'],[13,'live','西，打出后听牌']]) {
+    const stone=ui.find(rack(),'data-index',index)
+    assert.equal(stone.attr.ariaLabel,description)
+    const marker=ui.find(stone,'class','discard-wait '+state)
+    assert.ok(marker)
+    assert.equal(marker.children.join(''),'听')
+    assert.ok(!ui.find(ui.find(stone,'class','tile-body'),'class','discard-wait '+state))
+  }
+  assert.ok(page.data.hasWaitMarkers)
   const panel=()=>ui.find(ui.draw(),'class','wait-panel')
   const caption=()=>ui.find(panel(),'class','wait-heading')?.children.join('')
   assert.ok(!panel(),'未选牌时不自动展开')
@@ -1661,6 +1671,12 @@ test('选牌即展开全部听张，可收起、换选、立直和二次确认�
   pick(0)
   assert.equal(caption(),'打1筒后听')
   for (const tile of ['3p','6p','9p']) assert.ok(ui.find(panel(),'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+  page.g={...page.g,phase:'turn',actor:1,turn:1,drawn:null}
+  page.g.players[0].hand.shift()
+  page.highlight=-1
+  page.render()
+  assert.equal(page.data.hasWaitMarkers,false)
+  assert.ok(!ui.find(rack(),'class','discard-wait live'))
   assert.equal(sent.length,1)
 })
 

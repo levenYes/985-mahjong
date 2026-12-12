@@ -120,7 +120,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{medalTarget}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
         style="--offset:-{{medalTarget.age}}ms;--landing-x:{{medalTarget.x}}px;--landing-y:{{medalTarget.y}}px;">
@@ -573,14 +573,14 @@
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsMode ? item.slot : 0}}"
-          class="stone {{item.risk && !pendingDiscard && (swipeArmed?swipeIndex===index*1:item.picked)?'risk-stone':''}} {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
+          class="stone {{item.risk && !pendingDiscard && (swipeArmed?swipeIndex===index*1:item.picked)?'risk-stone':''}} {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{item.waitBadge && !item.dim?(item.waitBadge==='live'?'，打出后听牌':'，打出后听牌，听张已耗尽'):''}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
             <template is="standing-face" data="{{tile:item.tile}}"/>
             <text wx:if="{{remainingByTile && !motionStage && !exchangeFaces}}" class="unseen-count unseen-count-{{remainingByTile[item.tile]}}">余{{remainingByTile[item.tile]}}</text>
             <text wx:if="{{handDora[item.tile]}}" class="dora-badge">宝</text>
-            <text wx:if="{{item.waitBadge}}" class="discard-wait {{item.waitBadge}}">听</text>
           </view>
+          <view wx:if="{{item.waitBadge && !item.dim && !pendingDiscard}}" class="discard-wait {{item.waitBadge}}" aria-hidden="true">听</view>
         </view>
         <template is="seat-melds" data="{{player:players[0]}}"/>
       </view>

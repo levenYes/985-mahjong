@@ -9,7 +9,7 @@ button::after {border:0}
 .tag,.badge {font-weight:500;border-radius:7rpx}.tag {background:#f9e5d2;color:#864813;padding:4rpx 10rpx}
 .primary {background:#dc5745;color:white;border-radius:80rpx;font-weight:600}.open {width:100%;line-height:90rpx;font-size:30rpx}
 /* Native offline scorekeeper */
-.home-wechat {box-sizing:border-box;min-height:100vh;justify-content:flex-start;flex-direction:column;padding:clamp(28px,8vh,80px) 7vw max(28px,env(safe-area-inset-bottom));background:linear-gradient(155deg,#faf6eb,#efefdf);color:#264639}
+.home-wechat {box-sizing:border-box;height:100vh;min-height:0;overflow-y:auto;justify-content:flex-start;flex-direction:column;padding:clamp(28px,8vh,80px) 7vw max(28px,env(safe-area-inset-bottom));background:linear-gradient(155deg,#faf6eb,#efefdf);color:#264639}
 .home-wechat .profile {width:100%;max-width:500px;text-align:left}
 .home-wechat .identity {flex-direction:row;justify-content:flex-start;gap:14px}
 .home-wechat .avatar {width:50px;height:50px;border-radius:16px;background:#e1e5d4;color:#315540;font:600 27px/1 "Songti SC",serif}
@@ -21,14 +21,16 @@ button::after {border:0}
 .home.home-wechat .homeFoot button {color:#47644e;font-size:14px}
 .homeFoot,.bar {position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;background:white;padding:16rpx 18rpx calc(16rpx + env(safe-area-inset-bottom))}
 .homeFoot button {padding:16rpx 34rpx;font-size:25rpx}.textBtn {color:#a64535;padding:16rpx}
-.hallBack { position:absolute; left:max(12px,env(safe-area-inset-left)); bottom:0; height:var(--nav-height,44px); color:#345646; font-size:15px; }
+.hallBack {margin-bottom:16px;padding:6px 0;color:#345646;font-size:15px;text-align:left}
 .roomHallBack { margin-right:8px; padding:5px 6px 5px 0; font-size:13px; color:#345646; }
-.homeNav {position:relative;padding-top:var(--status-top,env(safe-area-inset-top));line-height:var(--nav-height,44px);text-align:center;background:white;font-size:17px;font-weight:600}
 .room {--tools-inset:16rpx;box-sizing:border-box;min-height:100vh;background:#f7f6f3;padding:0 24rpx calc(146rpx + env(safe-area-inset-bottom))}
 .roomTop,.tea,.switchLine,.inputRow,.actions,.seat,.bar,.past {display:flex;align-items:center}
 .roomTop,.sectionHead,.tableTools {display:flex;align-items:center;justify-content:space-between}
 .roomTop {margin:0 4rpx 0 0;padding-left:var(--tools-inset);border-left:1rpx solid transparent;min-height:80rpx;gap:12rpx}
-.roomNative .roomTop {position:sticky;top:0;z-index:1;box-sizing:content-box;margin-right:-24rpx;padding-top:var(--status-top,env(safe-area-inset-top));padding-right:var(--menu-inset,100px);min-height:var(--nav-height,44px);gap:6rpx;background:#f7f6f3}
+.roomNative {position:fixed;inset:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.roomNative .roomTop,.roomNative .tableTools,.roomNative .bar {flex:none}
+.roomNative .roomContent {flex:1;height:0;min-height:0}
+.roomNative .bar {position:static;margin:0 -24rpx}
 .roomIdentity {display:flex;align-items:baseline;gap:6rpx;flex-shrink:0}
 .ownScores {flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2rpx;font-size:22rpx;color:#69645f;font-variant-numeric:tabular-nums}
 .ownScores view {max-width:100%;overflow-wrap:anywhere}
@@ -66,7 +68,7 @@ button::after {border:0}
 .endRoom {background:white;color:#a63c32;border:1rpx solid #e5bfb9}
 .flow {padding:20rpx}.flowTitle {font-weight:650;font-size:30rpx}
 .mask {position:fixed;inset:0;z-index:4;background:rgba(0,0,0,.47);display:flex;align-items:flex-start;justify-content:center;padding:12vh 22rpx 0;box-sizing:border-box}.mask.center {align-items:center;padding-top:0}
-.modal {width:78%;max-width:650rpx;background:white;border-radius:18rpx;overflow:hidden}.pad,.invite {padding:36rpx}
+.modal {width:78%;max-width:650rpx;max-height:82vh;background:white;border-radius:18rpx;overflow-y:auto}.pad,.invite {padding:36rpx}
 .heading {display:block;font-weight:650;font-size:32rpx;margin-bottom:20rpx}.muted {display:block;font-size:24rpx}.invite {text-align:center}.qr {display:block;width:250rpx;height:250rpx;margin:24rpx auto 12rpx}.inviteCode {display:block;letter-spacing:2rpx;font-weight:600;margin:16rpx auto 22rpx}.invite .primary {width:100%;line-height:76rpx}
 .inputRow {justify-content:space-between;background:#f5f5f5;border-radius:9rpx;padding:18rpx;gap:12rpx}.inputRow input {flex:1;min-width:0;text-align:right;height:54rpx}.heading + .inputRow,.avatar + .inputRow,.switchLine + .inputRow {margin-top:22rpx}.switchLine {justify-content:space-between}
 .actions,.dismiss {border-top:1rpx solid #e6e6e6;width:100%}.actions button,.dismiss {flex:1;line-height:82rpx}.actions button + button {border-left:1rpx solid #eee}.accent {color:#c34736;font-weight:650}

@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "线下记分",
-  "navigationStyle": "custom"
+  "navigationStyle": "default",
+  "pageOrientation": "portrait",
+  "disableScroll": true
 }

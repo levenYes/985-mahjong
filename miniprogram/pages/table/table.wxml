@@ -1,6 +1,6 @@
-<view wx:if="{{screen==='home' && !webClient}}" class="homeNav" style="{{navStyle}}"><button class="hallBack" bindtap="backToHall">‹ 麻将馆</button>线下记分</view>
 <view wx:if="{{screen==='home'}}" class="home {{webClient?'':'home-wechat'}}">
   <view class="profile">
+    <button wx:if="{{!webClient}}" class="hallBack" bindtap="backToHall">‹ 麻将馆</button>
     <button class="identity" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet"><image wx:if="{{avatarUrl && !webClient}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
     <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">战绩</text><text>近 {{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
     <button class="primary open" bindtap="create" disabled="{{busy}}">{{webClient?'开房间':'开记分房'}}</button>
@@ -8,7 +8,7 @@
   </view>
   <view class="homeFoot"><button data-sheet="join" bindtap="openSheet">{{webClient?'加入房间':'加入记分房'}}</button><button data-sheet="help" bindtap="openSheet">使用说明</button></view>
 </view>
-<view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}" style="{{navStyle}}">
+<view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}">
   <view class="roomTop">
     <view class="roomIdentity"><button wx:if="{{!webClient}}" class="roomHallBack" bindtap="backToHall" aria-label="返回麻将馆">‹ 麻将馆</button><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
@@ -26,44 +26,46 @@
       <label wx:if="{{!room.spectator}}" class="filterControl"><text>隐藏我自己</text><switch checked="{{opponentsOnly}}" bindchange="toggleOpponents" color="#bd4c3c" aria-label="隐藏我自己"/></label>
     </view>
   </view>
-  <view class="seats panel">
-    <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
-      <view class="seat">
-        <button class="seatMain" bindlongpress="{{room.host && !item.isMe && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
-          <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
-          <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
-          <view class="seatScores"><text class="score {{item.scoreTone}}">{{item.score}}</text><text wx:if="{{showSettlement}}" class="settledScore {{item.settlementTone}}">（{{item.settlementScore}}）</text></view>
-        </button>
-      <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
-      <button wx:if="{{item.isMe && !room.closed}}" class="edit" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet" aria-label="{{webClient?'修改昵称':'个人信息'}}">✎</button>
-      </view>
-    </view>
-  </view>
-  <view wx:if="{{room.handCount}}" class="sectionHead">
-    <text>每把流水</text>
-    <label class="filterControl"><text>只看异常茶水</text><switch checked="{{abnormalTeaOnly}}" bindchange="filterTea" color="#bd4c3c" aria-label="只看异常茶水"/></label>
-  </view>
-  <view wx:if="{{abnormalTeaOnly && room.handCount && !room.hands.length}}" class="emptyHands">没有异常茶水</view>
-  <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="offerTea">
-    <view class="handTitle">
-      <text class="flowTitle">第 {{hand.number}} 把</text>
-      <text class="handTime muted">{{hand.start}}</text>
-      <text class="teaStatus {{hand.shortfall ? 'teaShort' : hand.teaPaid ? 'muted' : 'teaUnpaid'}}">{{hand.shortfall ? '少交 ' + hand.shortfall + ' 分' : hand.teaPaid ? '已交茶水' : '未交茶水'}}</text>
-    </view>
-    <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
-      <view class="sources">
-        <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">
-          <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text>{{item.topup ? ' · 补足' : item.supplement ? ' · 补交' : ''}}</text><text class="flowAmount">{{item.score}} 分</text>
+  <scroll-view class="roomContent" scroll-y="{{!webClient}}" enhanced="{{!webClient}}" bounces="{{false}}">
+    <view class="seats panel">
+      <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
+        <view class="seat">
+          <button class="seatMain" bindlongpress="{{room.host && !item.isMe && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
+            <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
+            <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
+            <view class="seatScores"><text class="score {{item.scoreTone}}">{{item.score}}</text><text wx:if="{{showSettlement}}" class="settledScore {{item.settlementTone}}">（{{item.settlementScore}}）</text></view>
+          </button>
+        <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
+        <button wx:if="{{item.isMe && !room.closed}}" class="edit" data-sheet="{{webClient?'rename':'profile'}}" bindtap="openSheet" aria-label="{{webClient?'修改昵称':'个人信息'}}">✎</button>
         </view>
-        <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
-      </view>
-      <view wx:if="{{summary.name}}" class="subtotal"><text class="flowFocus">{{summary.name}}<text wx:if="{{summary.isMe}}" class="flowMe">（我）</text></text><text class="subtotalScore {{summary.isMe ? 'ownNet' : ''}}">{{summary.total}}</text>
-        <text wx:if="{{summary.feeLabel}}" class="feeDetail">{{summary.feeLabel}}</text><text wx:if="{{summary.shortfall}}" class="feeDetail">少交 {{summary.shortfall}} 分</text><text wx:if="{{summary.actual}}" class="actualScore">实得 {{summary.actual}} 分</text>
-        <button wx:if="{{!room.closed && !room.spectator && summary.isMe && summary.shortfall}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.shortfall}}" data-mode="topup" bindtap="quickTea">补足 {{summary.shortfall}} 分</button>
-        <button wx:if="{{!room.closed && !room.spectator && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
       </view>
     </view>
-  </view>
+    <view wx:if="{{room.handCount}}" class="sectionHead">
+      <text>每把流水</text>
+      <label class="filterControl"><text>只看异常茶水</text><switch checked="{{abnormalTeaOnly}}" bindchange="filterTea" color="#bd4c3c" aria-label="只看异常茶水"/></label>
+    </view>
+    <view wx:if="{{abnormalTeaOnly && room.handCount && !room.hands.length}}" class="emptyHands">没有异常茶水</view>
+    <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="offerTea">
+      <view class="handTitle">
+        <text class="flowTitle">第 {{hand.number}} 把</text>
+        <text class="handTime muted">{{hand.start}}</text>
+        <text class="teaStatus {{hand.shortfall ? 'teaShort' : hand.teaPaid ? 'muted' : 'teaUnpaid'}}">{{hand.shortfall ? '少交 ' + hand.shortfall + ' 分' : hand.teaPaid ? '已交茶水' : '未交茶水'}}</text>
+      </view>
+      <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
+        <view class="sources">
+          <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">
+            <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text>{{item.topup ? ' · 补足' : item.supplement ? ' · 补交' : ''}}</text><text class="flowAmount">{{item.score}} 分</text>
+          </view>
+          <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
+        </view>
+        <view wx:if="{{summary.name}}" class="subtotal"><text class="flowFocus">{{summary.name}}<text wx:if="{{summary.isMe}}" class="flowMe">（我）</text></text><text class="subtotalScore {{summary.isMe ? 'ownNet' : ''}}">{{summary.total}}</text>
+          <text wx:if="{{summary.feeLabel}}" class="feeDetail">{{summary.feeLabel}}</text><text wx:if="{{summary.shortfall}}" class="feeDetail">少交 {{summary.shortfall}} 分</text><text wx:if="{{summary.actual}}" class="actualScore">实得 {{summary.actual}} 分</text>
+          <button wx:if="{{!room.closed && !room.spectator && summary.isMe && summary.shortfall}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.shortfall}}" data-mode="topup" bindtap="quickTea">补足 {{summary.shortfall}} 分</button>
+          <button wx:if="{{!room.closed && !room.spectator && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
   <view class="bar" wx:if="{{!room.closed}}">
     <button wx:if="{{!room.spectator}}" class="{{room.multiPlayer ? 'outline' : 'primary'}}" data-sheet="invite" bindtap="openSheet">邀请好友</button>
     <button class="leaveRoom" bindtap="home">退出房间</button>

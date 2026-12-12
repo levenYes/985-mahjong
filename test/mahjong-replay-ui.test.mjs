@@ -240,6 +240,10 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
 test('默认直达横屏麻将馆，线下记分入口在有无牌局时都能使用',()=>{
   const app=JSON.parse(readFileSync(new URL('app.json',mini),'utf8'))
   assert.equal(app.entryPagePath,'mahjong/pages/lobby/lobby')
+  const scoreConfig=JSON.parse(readFileSync(new URL('pages/table/table.json',mini),'utf8'))
+  assert.equal(scoreConfig.pageOrientation,'portrait')
+  assert.equal(scoreConfig.navigationStyle,'default')
+  assert.equal(scoreConfig.disableScroll,true)
   const lobby=mounted('lobby',{}, {})
   for (const room of [null,{number:'18'}]) {
     lobby.page.setData({room,loaded:true})

@@ -51,3 +51,29 @@ git grep -n -E 'peak\.summary|peak\.result\.stars|board\.(mine\.stars|last\.delt
 - [结算与旧房间转换](../../server/mahjong-peak.mjs) 的 `starChange` 在起点未定段时返回 0。`matchSummary` 取整场起点，`rankedResult` 取单局起点。从第 9 局开始的四局可能出现整场为 0、逐局净增非零。新版房间直接返回已保存字段，旧房间按当时起止分重算。[房间接口](../../server/mahjong.mjs) 通过 `peak.view` 传出。榜单按积分和局数计算段内星，`last` 从末局记录重算。
 - [结算页](../../miniprogram/mahjong/pages/table/table.wxml) 读整场分差和起始段位，星数取 `peak.result.stars`。[榜单](../../miniprogram/mahjong/pages/peak/peak.wxml) 读 `board.mine.stars` 和 `board.last.delta`。[升降段动画](../../miniprogram/mahjong/pages/table/peak-ceremony.js) 读单局 `result.change`。测试把获星字段替换为哨兵值，再单独改变段内星作正对照。
 - 当前仓库未见正式客户端直接消费 `summary.starsEarned`。旧的四局汇总断言只覆盖首场，四局均处于定位中。建议明确跨定段的语义后再对外使用该字段。若要表达定段后净增，应保留首次定段基准或逐局累计，末局段内星不能直接代替净增。仓库外、历史客户端未核验。
+
+## 缓慢变强、短期走运与持续进步
+
+```sh
+node --test --test-concurrency=1 test/peak-audit-{progress,trajectories,candidates}.test.mjs
+node tools/peak-audit/progress.mjs 42 1 0
+node tools/peak-audit/progress.mjs 0 1024 10
+node tools/peak-audit/progress.mjs 10000 1024 20
+node tools/peak-audit/progress.mjs 40000 4096 10
+node tools/peak-audit/progress.mjs 50000 4096 20
+```
+
+前三个参数仍是起始种子、赛季数与噪声倍率。前两批有噪声的种子与上节重合，后两批独立复核。每季共用上节的定位、前 80 局积分、五人的逐局扰动和两种算法。下面的 t 从第 81 局重新记为 1，仅第二人变化。最强对手的期望分差保持 +40。
+
+| 场景 | 第二人的无噪声分差 | 首次真实独占第一 |
+| --- | --- | --- |
+| 水平不变 fixed | 始终 −20 | 无 |
+| 突然变强 jump | 始终 +60 | t = 1 |
+| 短期走运 luck | 水平始终 −20，仅 t = 1～8 的观测额外加 80 | 无 |
+| 缓慢变强 gradual | 每局从 −20 增加 2，t = 40 达 +60 后保持 | t = 31 |
+| 持续进步 sustained | 前 40 局同上，从 t = 42 起每两局再加 1，到 t = 110 为 +95 | t = 31 |
+
+- `falseLead` 以连续三局积分独占第一代表评分已确认领先。真实水平还未独占第一时视作误报。这是离线诊断口径，线上没有此提醒。每季每个时间窗至多记一次。走运和突然变强前 8 局的观测完全相同，单凭积分无法在这段时间内区分。
+- `luckBy20` 为 20 局内误报的赛季比例，含前 8 局内确认的 `luckBy8` 和首次在第 9～20 局确认的 `firstAfterBurstBy20`。`excessBy20` 按季减去无好运组 `fixedBy20` 的指示值再求均值。另报 80 局口径。两个渐进组前 30 局共用 `rampBy30`，包含第 30 局真实水平并列，参照 `fixedBy30`。
+- 真实水平开始独占第一时，保留全部既有积分，重新累计连续领先局数。突然变强取 t = 1～80，两个渐进组取 t = 31～110。`by20`、`missed80`、`handsCapped81` 沿用上节定义。换算为从开始进步算的局数，两个渐进组需另加 30。各场景的扰动逐人逐局对应，追赶窗口的日历起点不同。
+- 输出中的 `current`、`slow` 分别为现行和 B，区间沿用上节的赛季配对算法。不同路径和两种评分共用同一个赛季，不能叠加样本量。固定的好运强度、进步速度、三局门槛和同局数五人榜均为合成假设。结果未用真人数据校准。

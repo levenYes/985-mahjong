@@ -1641,3 +1641,24 @@ test('周末赛牌桌预告下一次超时扣分，结算和旧赛期不预告',
   ui.page.setData({phase:'ended'})
   assert.equal(label(),'')
 })
+
+test('国士出场展示十三种幺九字牌，只有胡家可摇，掷出后切换点数', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const ui=mounted('table',{},{}), p=ui.page
+  p.onLoad({id:room.id})
+  const g={...room.game,phase:'kokushiRoll',actor:0,kokushiRoll:{seat:0,dice:null}}
+  p.accept({...room,game:g})
+  const find=(attr,value)=>ui.find(ui.draw(),attr,value)
+  assert.equal(new Set(p.data.kokushiRoll.fan.map(card=>card.tile)).size,13)
+  assert.ok(find('class','kokushi-calligraphy'))
+  assert.ok(find('bindtap','rollKokushi'))
+  p.accept({...room,game:{...g,actor:1,kokushiRoll:{seat:1,dice:null}}})
+  assert.ok(find('class','kokushi-wait'))
+  assert.ok(!find('bindtap','rollKokushi'))
+  p.accept({...room,game:{...g,actor:null,kokushiRoll:{seat:0,dice:[3,6]}}})
+  assert.ok(!find('class','kokushi-calligraphy'))
+  assert.ok(find('class','kokushi-equation'))
+  assert.equal(p.data.kokushiRoll.fan,19)
+})

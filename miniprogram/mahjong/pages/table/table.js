@@ -19,6 +19,7 @@ const {
   isTileId,
   tileIndex,
   tileFromIndex,
+  TERMINAL_HONOR_INDICES,
   countsFromTiles,
   nextDora,
 } = require('../../engine/tiles')
@@ -149,11 +150,17 @@ function replayLandmarks(frames) {
   return marks
 }
 
+// Fan out the thirteen public tile types of the pattern, without using any player's concealed tiles.
+const kokushiFan = TERMINAL_HONOR_INDICES.map((index,position)=>{
+  const offset=position-6
+  return {tile:tileFromIndex(index),style:`--from:${-offset*94}%;--tilt:${offset*2.5}deg;--drop:${offset*offset*.7}%;--delay:${Math.abs(offset)*43}ms`}
+})
+
 function kokushiRollView(g) {
   const roll = g.kokushiRoll
   if (!roll) return null
   const name = g.names[roll.seat]
-  if (!roll.dice) return {name, seat:roll.seat}
+  if (!roll.dice) return {name, seat:roll.seat, fan:kokushiFan}
   const [red, white] = roll.dice
   const high = Math.max(red, white)
   return {

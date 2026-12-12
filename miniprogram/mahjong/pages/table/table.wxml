@@ -563,23 +563,30 @@
         <template is="seat-melds" data="{{player:players[0]}}"/>
       </view>
       <button wx:if="{{!replayMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
-      <view wx:if="{{kokushiRoll}}" class="kokushi-panel" catchtap="noop" aria-live="polite">
+      <view wx:if="{{kokushiRoll && !kokushiRoll.dice}}" class="kokushi-intro" catchtap="noop" aria-live="polite">
+        <view class="kokushi-orbit" aria-hidden="true"></view>
+        <view class="kokushi-streak" aria-hidden="true"></view>
+        <view class="kokushi-signature"><text>{{kokushiRoll.name}}</text></view>
+        <view class="kokushi-calligraphy" aria-label="国士无双">
+          <text wx:for="{{['国','士','无','双']}}" wx:key="*this" style="animation-delay:{{index*95}}ms">{{item}}</text>
+        </view>
+        <view class="kokushi-fan" aria-label="十三种幺九字牌">
+          <view wx:for="{{kokushiRoll.fan}}" wx:key="tile" class="kokushi-leaf" style="{{item.style}}"><template is="tile-face" data="{{tile:item.tile}}"/></view>
+        </view>
+        <text class="kokushi-rule">13 番起 · 红白双骰取大值</text>
+        <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
+        <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
+      </view>
+      <view wx:elif="{{kokushiRoll.dice}}" class="kokushi-panel" catchtap="noop" aria-live="polite">
         <text class="kokushi-title">国士无双</text>
         <text class="kokushi-owner">{{kokushiRoll.name}} · 胡牌摇骰</text>
-        <block wx:if="{{kokushiRoll.dice}}">
-          <view class="kokushi-pair">
-            <view wx:for="{{kokushiRoll.dice}}" wx:key="color" class="kokushi-slot">
-              <view class="die-cast die-{{item.color}}"><view class="die-contact"></view><view class="die-bounce"><view class="die-window"><image class="die-strip" src="/mahjong/assets/dice/{{item.color}}-{{item.value}}.png" mode="scaleToFill"/></view></view></view>
-              <text class="kokushi-label {{item.keep?'kokushi-kept':''}}">{{item.label}} {{item.value}} 点</text>
-            </view>
+        <view class="kokushi-pair">
+          <view wx:for="{{kokushiRoll.dice}}" wx:key="color" class="kokushi-slot">
+            <view class="die-cast die-{{item.color}}"><view class="die-contact"></view><view class="die-bounce"><view class="die-window"><image class="die-strip" src="/mahjong/assets/dice/{{item.color}}-{{item.value}}.png" mode="scaleToFill"/></view></view></view>
+            <text class="kokushi-label {{item.keep?'kokushi-kept':''}}">{{item.label}} {{item.value}} 点</text>
           </view>
-          <view class="kokushi-equation"><text>{{kokushiRoll.choice}}</text><text>13 + {{kokushiRoll.high}} = {{kokushiRoll.fan}} 番</text></view>
-        </block>
-        <block wx:else>
-          <text class="kokushi-instruction">摇两颗骰子，取较大点数加到 13 番</text>
-          <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
-          <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
-        </block>
+        </view>
+        <view class="kokushi-equation"><text>{{kokushiRoll.choice}}</text><text>13 + {{kokushiRoll.high}} = {{kokushiRoll.fan}} 番</text></view>
       </view>
       <view class="replay-controls" wx:if="{{replayMode}}">
         <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>

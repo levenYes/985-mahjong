@@ -564,12 +564,7 @@
       </view>
       <button wx:if="{{!replayMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
       <view wx:if="{{kokushiRoll && !kokushiRoll.dice}}" class="kokushi-intro" catchtap="noop" aria-live="polite">
-        <view class="kokushi-dragon" aria-hidden="true">
-          <image class="kokushi-poster" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="scaleToFill"/>
-          <view class="kokushi-film">
-            <view class="kokushi-film-row"><image class="kokushi-poses" src="/mahjong/assets/table/kokushi-roar.jpg" mode="scaleToFill"/></view>
-          </view>
-        </view>
+        <image class="kokushi-dragon" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="scaleToFill" aria-hidden="true"/>
         <view class="kokushi-streak" aria-hidden="true"></view>
         <view class="kokushi-embers" aria-hidden="true">
           <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" style="left:{{44+index*5}}%;top:{{37+index%4*9}}%;animation-delay:{{390+index*47}}ms"></view>

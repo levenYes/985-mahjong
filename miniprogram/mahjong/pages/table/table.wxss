@@ -1843,7 +1843,7 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .rank-inlay { width:100%; height:100%; display:flex; align-items:center; justify-content:center; border:1px solid var(--metal); box-sizing:border-box; background:linear-gradient(135deg,var(--shadow),#0f252b 70%,var(--shadow)); }
 .rank-inlay text { transform:rotate(-45deg); color:var(--light); font:bold 9vh/1 "Songti SC",serif; text-shadow:0 2px 2px #000; }
 .rank-wings { position:absolute; width:92%; height:80%; right:66%; top:8%; transform-origin:100% 60%; animation:rank-unfold .9s ease-out both; }
-.rank-right { right:auto; left:66%; scale:-1 1; }
+.rank-reflection { position:absolute; inset:0; transform:scaleX(-1); }
 .rank-wings view { position:absolute; right:0; width:100%; height:29%; top:10%; clip-path:polygon(0 0,100% 59%,98% 100%,22% 59%); background:linear-gradient(165deg,var(--light),var(--metal) 40%,var(--shadow) 60%,var(--metal)); }
 .rank-wings view:nth-child(2) { width:82%; top:34%; }
 .rank-wings view:nth-child(3) { width:63%; top:55%; }

@@ -826,7 +826,7 @@
     <view class="rank-seal">
       <view class="rank-orbit"></view>
       <view class="rank-wings"><view></view><view></view><view></view></view>
-      <view class="rank-wings rank-right"><view></view><view></view><view></view></view>
+      <view class="rank-reflection"><view class="rank-wings"><view></view><view></view><view></view></view></view>
       <view class="rank-gem"><view class="rank-inlay"><text>雀</text></view></view>
       <view class="rank-glint"></view>
     </view>

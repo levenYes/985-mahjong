@@ -3905,7 +3905,7 @@ var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
 var import_table4 = __toESM(require_table(), 1);
 var import_bot = __toESM(require_bot(), 1);
-import { randomUUID as randomUUID5 } from "node:crypto";
+import { createHash as createHash2, randomUUID as randomUUID5 } from "node:crypto";
 
 // server/wall-proof.mjs
 var import_protocol2 = __toESM(require_protocol(), 1);
@@ -4563,6 +4563,16 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   function multiplayerMatch(room) {
     return room.people.filter(Boolean).length >= 2 && !matchFinished(room);
   }
+  const tableKey = (id) => createHash2("sha256").update(id).digest("hex").slice(0, 16);
+  function lobbyTables() {
+    const rows = all(`SELECT id,number,CASE
+      WHEN json_extract(data,'$.game.phase')='ended'
+        AND json_extract(data,'$.game.round')>=json_extract(data,'$.roundLimit') THEN 'ended'
+      WHEN json_type(data,'$.game')='object' THEN 'playing'
+      WHEN (SELECT COUNT(*) FROM mahjong_members WHERE room=mahjong_rooms.id)>=4 THEN 'full'
+      ELSE 'open' END AS state FROM mahjong_rooms WHERE number GLOB '[1-9]'`);
+    return Object.fromEntries(rows.map(({ id, number, state }) => [number, { state, key: tableKey(id) }]));
+  }
   function handle(action, me, body, now, preparedDeal) {
     responses.expire(now);
     if (action === "mjpeak" || action === "mjpeakstart") {
@@ -4602,6 +4612,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         run("INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)", id3, now, 1, JSON.stringify(room));
       });
       return handle("mjstate", me, { id: id2 }, now);
+    }
+    if (body.tableKey !== void 0 && (action === "mjjoin" || action === "mjwatchfind" && !body.id)) {
+      const table = one("SELECT id FROM mahjong_rooms WHERE number=?", String(body.number || ""));
+      if (!table || tableKey(table.id) !== body.tableKey) fail("\u623F\u95F4\u5DF2\u53D8\u66F4\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9", 409);
     }
     if (action.startsWith("mjwatch")) return watch.handle(action, me, body, now);
     if (action === "mjmatches") {
@@ -4678,7 +4692,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     const solo = action === "mjsolo";
     const creating = action === "mjcreate" || solo;
     if (action === "mjcurrent" || creating) id = mine;
-    if (action === "mjcurrent" && !id) return { room: null };
+    if (action === "mjcurrent" && !id) return body.includeTables === true ? { room: null, tables: lobbyTables() } : { room: null };
     if (creating && !id) {
       id = randomUUID5();
       const { roundLimit = solo ? 1 : import_match2.default.defaultRoundLimit } = body;

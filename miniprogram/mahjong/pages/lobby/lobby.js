@@ -3,7 +3,7 @@ const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
 Page({
   ...require('../choice/cards'),
-  data:{room:null, numbers:Array.from('123456789'), number:'', twoDigits:false, legacyInput:'', loaded:false, busy:false, error:''},
+  data:{room:null, numbers:Array.from('123456789'), number:'', tables:{}, loaded:false, busy:false, error:''},
   onShow() {
     this.showProfile()
     this.active = true; this.refresh() },
@@ -15,28 +15,29 @@ Page({
   onUnload() { this.onHide() },
   selectRoom(e) {
     const number=String(e.currentTarget.dataset.number)
-    if (!this.data.busy && !this.data.twoDigits && this.data.numbers.includes(number))
-      this.setData({number,error:''})
+    if (!this.data.busy && this.data.numbers.includes(number) && this.data.tables[number]) this.setData({number,error:''})
   },
-  toggleNumberMode() {
-    if (!this.data.busy) this.setData({twoDigits:!this.data.twoDigits,number:'',legacyInput:'',error:''})
+  updateTables(tables) {
+    const {number,tables:previous}=this.data
+    const keep=number && tables[number] && tables[number].key===previous[number]?.key
+    this.setData({tables,number:keep ? number : '',loaded:true,room:null,error:''})
   },
-  input(e) {
-    if (this.data.twoDigits && !this.data.busy) this.setData({legacyInput:e.detail.value,number:/^[1-9]\d$/.test(e.detail.value) ? e.detail.value : '',error:''})
-  },
-
   async refresh() {
     clearTimeout(this.timer)
     if (!this.active || this.reading || this.data.busy) return
     this.reading = true
     const previous = this.data.room
     try {
-      const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version}) : await api.call('mjcurrent')
+      const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version}) : await api.call('mjcurrent',{includeTables:true})
       if (!this.active || this.data.busy || previous!==this.data.room) return
-      this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
+      if (!previous && !result.room) this.updateTables(result.tables || {})
+      else this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
       this.showProfile()
     } catch (e) {
-      if (this.active && !this.data.busy && previous===this.data.room) this.setData({loaded:true,error:e.message,...([403,404].includes(e.status)?{room:null}:{})})
+      if (this.active && !this.data.busy && previous===this.data.room) {
+        const gone=previous && [403,404].includes(e.status)
+        this.setData({loaded:true,error:e.message,tables:{},number:'',...(gone ? {room:null} : {})})
+      }
     } finally {
       this.reading = false
       if (this.active) this.timer = setTimeout(()=>this.refresh(),this.data.room ? 1300 : 4500)
@@ -49,13 +50,13 @@ Page({
     try {
       const result = await api.call(action,body)
       if (this.active) {
-        this.setData({room:result.room,number:'',twoDigits:false,legacyInput:''})
+        this.setData({room:result.room,number:'',tables:{}})
         if (result.room && (action==='mjjoin' || action==='mjsolo')) this.enter()
       }
     } catch (e) { if (this.active) this.setData({error:e.message}) }
     finally {
       this.setData({busy:false})
-      if (this.active) this.timer = setTimeout(()=>this.refresh(),1500)
+      if (this.active) this.timer = setTimeout(()=>this.refresh(),action==='mjleave' ? 0 : 1500)
     }
   },
   openPractice() {
@@ -85,8 +86,17 @@ Page({
       complete:()=>{this.entering=false},
     })
   },
-  watch() { if (this.data.number && !this.data.room && !this.data.busy) wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+encodeURIComponent(this.data.number)}) },
-  join() { if (this.data.number && !this.data.room && !this.data.busy) return this.send('mjjoin',{number:this.data.number}) },
+  watch() {
+    const {number,tables,busy,room}=this.data
+    const table=tables[number]
+    if (table && table.state!=='ended' && !room && !busy)
+      wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+number+'&tableKey='+table.key})
+  },
+  join() {
+    const {number,tables,busy,room}=this.data
+    const table=tables[number]
+    if (table?.state==='open' && !room && !busy) return this.send('mjjoin',{number,tableKey:table.key})
+  },
   enter() {
     if (!this.entering && this.data.room) {
       this.entering = true

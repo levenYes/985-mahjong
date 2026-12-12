@@ -209,7 +209,7 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
     await first.use('pick',{match:{'data-index':blocked}})
     assert.equal(first.page.data.picked,1)
   }
-  await chooseUsable()
+  await first.use('removeExchangeTile',{match:{'data-index':usable}})
   assert.ok(first.page.data.exchangeSlots.every(s=>!s.tile))
   function chooseThree(screen) {
     const notice=screen.find(screen.draw(),'class','swap-notice')
@@ -1560,7 +1560,7 @@ test('换牌前协商流局的回放、关键步和读屏提示均显示流局',
   assert.deepEqual(calls,[['3m',1]])
 })
 
-test('选牌自动展开原听牌面板，换选、收起和确认弃牌互不干扰', {skip:!existsSync(compiler)}, async t => {
+test('选牌就地预览未见张数，可换选、手动看明细并确认弃牌', {skip:!existsSync(compiler)}, async t => {
   const h = await localTable(t), me = h.device()
   await me.boot()
   const {room:{id}} = await me.page.call('mjcreate')
@@ -1577,12 +1577,15 @@ test('选牌自动展开原听牌面板，换选、收起和确认弃牌互不�
   page.send = (action,payload) => sent.push([action,payload])
   assert.deepEqual(Array.from(page.data.hand.slice(-2), x => x.waitBadge), ['empty','live'])
   pick(12)
-  assert.equal(page.data.sheet,'waits')
-  assert.ok(ui.find(ui.draw(),'class','wait-panel'))
+  assert.equal(page.data.sheet,'')
+  assert.ok(ui.find(ui.draw(),'class','wait-inline'))
+  assert.ok(!ui.find(ui.draw(),'class','wait-panel'))
   assert.equal(page.data.readyHint.total,0)
   pick(13)
   assert.equal(page.data.readyHint.total,3)
-  assert.equal(page.data.sheet,'waits')
+  assert.equal(page.data.sheet,'')
+  page.toggleWaits()
+  assert.ok(ui.find(ui.draw(),'class','wait-panel'))
   page.toggleWaits()
   assert.equal(page.data.sheet,'')
   page.render()
@@ -1591,6 +1594,7 @@ test('选牌自动展开原听牌面板，换选、收起和确认弃牌互不�
   pick(0)
   assert.equal(page.data.sheet,'')
   assert.equal(page.data.readyHint,null)
+  assert.ok(!ui.find(ui.draw(),'class','wait-inline'))
   pick(13)
   assert.equal(sent.length,0)
   pick(13)

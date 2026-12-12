@@ -357,12 +357,12 @@
           <view wx:if="{{submitted}}" class="swap-check">✓</view>
           <view wx:else class="swap-slots">
             <view wx:for="{{exchangeSlots}}" wx:key="slot" class="swap-slot {{item.tile?'swap-filled':''}}">
-              <view wx:if="{{item.tile}}" class="swap-tile"><template is="tile-face" data="{{tile:item.tile}}"/></view>
+              <view wx:if="{{item.tile}}" class="swap-tile" bindtap="removeExchangeTile" data-index="{{item.index}}" aria-role="button" aria-label="撤回{{item.label}}"><template is="tile-face" data="{{tile:item.tile}}"/></view>
             </view>
           </view>
           <view class="swap-copy">
             <text class="swap-title">{{submitted?'已确认换牌':'换三张'}}</text>
-            <text class="swap-detail">{{submitted?'等待其他牌友确认':picked===0?(blood?'选同一门的三张牌':'选同门三张，或三张幺九字牌'):picked===3?(canExchange?'三张已选，待确认':(blood?'请改选同门三张':'请改选同门三张或三张幺九字牌')):'再选 '+(3-picked)+' 张'}}</text>
+            <text class="swap-detail">{{submitted?'等待其他牌友确认':picked===0?(blood?'选同一门的三张牌':'选同门三张，或三张幺九字牌'):picked===3?(canExchange?'三张已选，点牌可撤回':(blood?'请改选同门三张':'请改选同门三张或三张幺九字牌')):'再选 '+(3-picked)+' 张'}}</text>
           </view>
           <button wx:if="{{!submitted}}" class="primary swap-confirm" disabled="{{!canExchange}}" bindtap="confirmExchange">确认换牌</button>
         </view>
@@ -517,7 +517,13 @@
         </button>
       </view>
       <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
-        <button class="wait-toggle" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌提示'}}"><text>听</text><text class="wait-count">{{readyHint.total}}张</text></button>
+        <button class="wait-toggle {{selectedWait && !sheet && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{sheet==='waits'?'收起听牌提示':'查看听牌明细'}}">
+          <block wx:if="{{selectedWait && !sheet && !pendingDiscard}}">
+            <text class="wait-discard">打{{readyHint.discard}}听</text>
+            <text class="wait-inline">未见<block wx:for="{{readyHint.cards}}" wx:key="tile"><text wx:if="{{index<3}}"> {{item.label}}×{{item.remaining}}</text></block><text wx:if="{{readyHint.cards.length>3}}"> 等{{readyHint.cards.length}}种</text></text>
+          </block>
+          <block wx:else><text>听</text><text class="wait-count">{{readyHint.total}}张</text></block>
+        </button>
         <block wx:if="{{sheet==='waits'}}">
           <view class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
           <view class="wait-panel" catchtap="noop">

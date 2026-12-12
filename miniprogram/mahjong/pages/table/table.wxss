@@ -1065,6 +1065,9 @@ button.wait-toggle {
 }
 .wait-count { padding-left:6px; border-left:1px solid #d8c59870; font:600 13px/1.2 sans-serif; }
 .wait-toggle::after { border:0; }
+button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11px,2.9vh,15px)/1.2 sans-serif; white-space:nowrap; }
+.wait-discard { flex-shrink:0; color:#ffe4a2; }
+.wait-inline { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .hand-wait-preview { z-index:7; pointer-events:none; }
 .hand-wait-preview .stone { pointer-events:auto; }
 .discard-wait { position:absolute; top:4%; right:3%; z-index:2; padding:1px 2px; border-radius:3px; background:#edbb63; color:#492b0e; font:bold clamp(10px,2.9vh,16px)/1.1 sans-serif; pointer-events:none; }

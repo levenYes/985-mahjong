@@ -1274,7 +1274,7 @@ Page({
     }
     return {autoDiscardAvailable:available,autoDiscardOn:enabled}
   },
-  render(previewSelection = false) {
+  render() {
     const g = this.g,
       p = g.players[0],
       actor = g.actor,
@@ -1434,7 +1434,7 @@ Page({
       publicDora,
       handDora: seatDora[0],
       readyHint: readyHint || null,
-      ...(previewSelection && readyHint ? {sheet:'waits'} : {}),
+      selectedWait:own && phase==='turn' && this.highlight>=0 && !!readyHint?.discard,
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
       ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer && !players[this.data.riskSeat]?.fourthPayer ? {sheet:''} : {}),
       round: g.round,
@@ -1512,7 +1512,10 @@ Page({
               !options.some((o) => o.kind === 'riichi' && o.tile === t.tile)),
         }),
       ),
-      exchangeSlots: isExchange && !g.submitted ? [0,1,2].map(slot => ({ slot, tile: p.hand[this.picks[slot]] || '' })) : [],
+      exchangeSlots: isExchange && !g.submitted ? [0,1,2].map(slot => {
+        const index=this.picks[slot], tile=p.hand[index]
+        return {slot,index,tile:tile || '',label:tile ? tileLabel(tile) : ''}
+      }) : [],
       picked: this.picks.length,
       canExchange: rules.validExchange(this.picks.map((i) => p.hand[i])),
       winOffered: options.some(o=>o.kind==='win'),
@@ -1909,7 +1912,7 @@ Page({
       this.cancelAutoDiscard()
       if (!swiped && this.highlight !== i) {
         this.highlight = i
-        return this.render(true)
+        return this.render()
       }
       return this.confirmPassWin(() => {
         this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null
@@ -1931,6 +1934,12 @@ Page({
     clearTimeout(this.bloodTimer)
     this.setData({bloodWin:wins.map(w=>seatPositions[w.seat]+(w.source===null?'自摸':'胡')+' · +'+w.result.totalIncome).join('　')})
     this.bloodTimer=setTimeout(()=>this.setData({bloodWin:''}),1600)
+  },
+  removeExchangeTile(e) {
+    const index=e.currentTarget.dataset.index
+    if (this.g?.phase!=='exchange' || this.g.submitted || this.sending || this.replayRound || this.watchMode || !this.picks.includes(index)) return
+    this.picks=this.picks.filter(i=>i!==index)
+    this.render()
   },
   confirmExchange() {
     if (this.data.medal) return

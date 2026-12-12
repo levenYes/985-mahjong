@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {DatabaseSync} from 'node:sqlite'
+import {existsSync} from 'node:fs'
+import {compiler,mounted} from './wechat-page.mjs'
 import {peakContest,peakDelta,peakRank} from '../server/mahjong-peak.mjs'
 import {sequence} from '../tools/peak-audit/experiment.mjs'
 
@@ -52,7 +54,7 @@ function fixture(t) {
     run('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,best,room) VALUES(?,?,?,?,?,?,?)',
       season,person,person,played,rating,Math.max(rating,1000),person)
   }
-  return {api,add,board,now,me,season}
+  return {api,add,board,now,me,season,run}
 }
 
 test('榜单排除九局高分，满十局同分并列后跳位，分差只看最近高分',t=>{
@@ -83,11 +85,11 @@ test('结算仅取本局净分，重复结算和旧进度请求均拒绝，换�
   assert.deepEqual([next.mine.played,next.mine.rating,next.mine.rank,next.last],[0,1000,null,null])
 })
 
-test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与整场星数字段',t=>{
-  const {api,add,board}=fixture(t)
-  add('me',1049,8)
+function crossPlacement(t,rating) {
+  const {api,add,board,run}=fixture(t)
+  add('me',rating,8)
   const room={game:{players:[{score:0}],openingScores:[0]},roundLimit:4,
-    peakStart:{rating:1049},peak:{},peakReference:0}
+    peakStart:{rating},peak:{},peakReference:0}
   const results=[]
   for (const [i,score] of [0,80,80,80].entries()) {
     room.game.round=i+1
@@ -97,6 +99,14 @@ test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与
     api.settle('me',room)
     results.push(room.peak.result)
   }
+  room.game.phase='ended'
+  run('INSERT INTO mahjong_rooms VALUES(?,?)','me',JSON.stringify(room))
+  const save=()=>run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(room),'me')
+  return {results,room,board,save,view:()=>api.view('me',room)}
+}
+
+test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与整场星数字段',t=>{
+  const {results,room,board}=crossPlacement(t,1049)
   const {mine}=board()
   assert.deepEqual(results.map(r=>r.rating),[1046,1062,1077,1091])
   assert.deepEqual(results.map(r=>r.starsEarned),[0,0,1,1])
@@ -106,3 +116,50 @@ test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与
   const earned=results.reduce((sum,r)=>sum+r.starsEarned,0)
   t.diagnostic('跨定段，逐局 starsEarned 合计 '+earned+'，summary.starsEarned '+room.peak.summary.starsEarned)
 })
+
+test('跨定段汇总随新版房间返回，旧版会重算，榜单独立读取末局与当前积分',t=>{
+  const {room,results,board,save,view}=crossPlacement(t,1070)
+  const original=structuredClone(view()), snapshot=board()
+  assert.deepEqual(results.map(r=>r.stars),[0,2,3,4])
+  assert.deepEqual(results.map(r=>r.starsEarned),[0,0,1,1])
+  assert.deepEqual([snapshot.mine.rating,snapshot.mine.stars,snapshot.last.starsEarned],[1107,4,1])
+  t.diagnostic('定段起始 2 星，末局 4 星，逐局净增 2，场汇总 '+original.summary.starsEarned)
+  room.peak.summary.starsEarned=987
+  save()
+  assert.equal(view().summary.starsEarned,987)
+  assert.deepEqual(board(),snapshot)
+  delete room.peak.rankVersion
+  room.peak.result.starsEarned=-987
+  const legacy=view()
+  assert.deepEqual(legacy.summary,original.summary)
+  assert.deepEqual(legacy.result,original.result)
+})
+
+function rendered(ui,patch) {
+  ui.page.setData(patch)
+  const text=node=>typeof node==='string' ? node : (node.children || []).map(text).join('')
+  return text(ui.draw())
+}
+
+test('离线渲染跨定段结算与榜单，单改获星字段不影响文字，改段内星会改变显示',
+  {skip:!existsSync(compiler) && '缺少本机 WXML 编译器'},t=>{
+    const {board,view}=crossPlacement(t,1070)
+    const peak=view(), data=board()
+    const table=mounted('table',{},{}), ranking=mounted('peak',{},{})
+    const end=()=>rendered(table,{phase:'ended',matchFinished:true,round:4,sheet:'result',peak})
+    const list=()=>rendered(ranking,{board:data})
+    const bill=end(), summary=list()
+    assert.match(bill,/本场巅峰分 \+37（1070 → 1107）定位中 → 黄金 · 段内 4 星/)
+    assert.match(summary,/1107 巅峰分黄金段内 4 星/)
+    assert.match(summary,/上局巅峰分 \+13/)
+    peak.summary.starsEarned=987
+    assert.equal(end(),bill)
+    peak.result.starsEarned=-987
+    data.last.starsEarned=-987
+    assert.equal(end(),bill)
+    assert.equal(list(),summary)
+    peak.result.stars=3
+    data.mine.stars=3
+    assert.match(end(),/段内 3 星/)
+    assert.match(list(),/段内 3 星/)
+  })

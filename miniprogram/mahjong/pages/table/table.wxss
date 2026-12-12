@@ -1820,3 +1820,54 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 
 .seat-id .peak-badge {color:#ffe1a1;font-size:11px;}
 .peak-result text {display:block;font-size:12px;}
+
+/* Ranked hand settlement. The seal is drawn in layers so its wings can move separately. */
+.rank-stage {
+  --metal:#efd083; --light:#fff3bc; --shadow:#775225;
+  position:fixed; inset:0; z-index:150; overflow:hidden;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:radial-gradient(ellipse at 50% 42%,#25413b 0%,#0a1a20 43%,#050d14f5 78%);
+  color:#f8eed6; animation:rank-enter .23s ease-out both;
+}
+.rank-metal-0 { --metal:#ce946c; --light:#ffe4c8; --shadow:#723a2e; }
+.rank-metal-1 { --metal:#a8c5d5; --light:#e6fbff; --shadow:#3b526b; }
+.rank-metal-3 { --metal:#74cbb9; --light:#defff0; --shadow:#215955; }
+.rank-metal-4 { --metal:#94b5ff; --light:#eff9ff; --shadow:#394587; }
+.rank-metal-5 { --metal:#f0b66e; --light:#fff0c5; --shadow:#8b3d33; }
+.rank-horizon,.rank-wave { position:absolute; left:50%; top:39%; pointer-events:none; }
+.rank-horizon { width:86vw; height:1px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,var(--metal),transparent); opacity:.6; }
+.rank-wave { width:30vh; height:30vh; margin:-15vh; border:2px solid var(--metal); border-radius:50%; animation:rank-wave 1.4s ease-out .18s both; }
+.rank-seal { position:relative; width:30vh; height:30vh; margin-top:-4vh; animation:rank-rise .85s cubic-bezier(.2,.9,.25,1.15) both; }
+.rank-orbit { position:absolute; inset:-3%; border:1px solid var(--metal); border-radius:50%; opacity:.42; outline:1px dashed var(--metal); outline-offset:4px; animation:rank-orbit 8s linear infinite; }
+.rank-gem { position:absolute; inset:16%; transform:rotate(45deg); padding:4%; box-sizing:border-box; border:1px solid var(--light); background:linear-gradient(125deg,var(--light),var(--metal) 35%,var(--shadow) 51%,var(--metal)); box-shadow:0 0 3vh var(--shadow); }
+.rank-inlay { width:100%; height:100%; display:flex; align-items:center; justify-content:center; border:1px solid var(--metal); box-sizing:border-box; background:linear-gradient(135deg,var(--shadow),#0f252b 70%,var(--shadow)); }
+.rank-inlay text { transform:rotate(-45deg); color:var(--light); font:bold 9vh/1 "Songti SC",serif; text-shadow:0 2px 2px #000; }
+.rank-wings { position:absolute; width:92%; height:80%; right:66%; top:8%; transform-origin:100% 60%; animation:rank-unfold .9s ease-out both; }
+.rank-right { right:auto; left:66%; scale:-1 1; }
+.rank-wings view { position:absolute; right:0; width:100%; height:29%; top:10%; clip-path:polygon(0 0,100% 59%,98% 100%,22% 59%); background:linear-gradient(165deg,var(--light),var(--metal) 40%,var(--shadow) 60%,var(--metal)); }
+.rank-wings view:nth-child(2) { width:82%; top:34%; }
+.rank-wings view:nth-child(3) { width:63%; top:55%; }
+.rank-glint { position:absolute; left:50%; top:0; width:2px; height:25%; background:var(--light); box-shadow:0 0 9px var(--light); animation:rank-glint 1.3s ease-out both; }
+.rank-copy { margin-top:4vh; z-index:1; text-align:center; display:flex; flex-direction:column; align-items:center; animation:rank-caption .65s .16s both; }
+.rank-verdict { font:600 clamp(12px,3.3vh,19px)/1.3 "PingFang SC",sans-serif; letter-spacing:.38em; padding-left:.38em; color:var(--metal); }
+.rank-name { margin:1vh 0; color:var(--light); font:bold clamp(28px,10vh,60px)/1.14 "Songti SC",serif; letter-spacing:.16em; padding-left:.16em; }
+.rank-path,.rank-skip { font:400 clamp(11px,3vh,16px)/1.4 "PingFang SC",sans-serif; color:#d7ddd5; }
+.rank-skip { position:absolute; right:max(5vw,env(safe-area-inset-right)); bottom:7vh; opacity:.7; }
+.rank-down { background:radial-gradient(ellipse at 50% 40%,#35424c,#17202e 43%,#080e17f7 78%); }
+.rank-down .rank-seal { animation:rank-fall .85s ease-out both; }
+.rank-down .rank-wings { animation:rank-fold 1s ease-out both; }
+.rank-down .rank-wave { animation:rank-contract 1s ease-in both; }
+@keyframes rank-enter { from {opacity:0} to {opacity:1} }
+@keyframes rank-rise { from {opacity:0;transform:translateY(8vh) scale(.58)} 70% {transform:translateY(-1vh) scale(1.05)} to {opacity:1;transform:none} }
+@keyframes rank-fall { from {opacity:0;transform:translateY(-9vh) scale(1.23)} 72% {transform:translateY(1.4vh) scale(.94)} to {opacity:1;transform:none} }
+@keyframes rank-unfold { from {transform:rotate(-22deg) scaleX(.25);opacity:0} to {transform:none;opacity:1} }
+@keyframes rank-fold { from {transform:rotate(12deg) scaleX(1.24)} to {transform:rotate(-9deg) scaleX(.77)} }
+@keyframes rank-wave { from {transform:scale(.3);opacity:.9} to {transform:scale(3.3);opacity:0} }
+@keyframes rank-contract { from {transform:scale(3);opacity:0} 60% {opacity:.7} to {transform:scale(.65);opacity:0} }
+@keyframes rank-orbit { to {transform:rotate(360deg)} }
+@keyframes rank-glint { from {opacity:0;transform:scaleY(.2)} 40% {opacity:1;transform:scaleY(1.7)} to {opacity:0} }
+@keyframes rank-caption { from {opacity:0;transform:translateY(2vh)} to {opacity:1;transform:none} }
+@media (prefers-reduced-motion:reduce) {
+  .rank-stage,.rank-stage .rank-seal,.rank-stage .rank-wings,.rank-orbit,.rank-copy {animation:none}
+  .rank-stage .rank-wave,.rank-glint {display:none}
+}

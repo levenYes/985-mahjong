@@ -1,3 +1,4 @@
+const rankCeremony=require('./peak-ceremony')
 const champion=require('./champion')
 const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const receipts=require('../../fair/receipts')
@@ -413,6 +414,7 @@ Page({
   onReady() { this.measureTable() },
   onResize() { this.measureTable() },
   onHide() {
+    rankCeremony.dismiss(this)
     champion.stop(this)
     this.clearSwipe()
     this.resumePending=!!this.g && !this.watchMode && !this.replayRound
@@ -1604,6 +1606,7 @@ Page({
     const perform = output.sheet==='winReveal' && this.active && g.event.voice==='win'
     if (perform) output.winStage='claim'
     this.setData(output, () => {
+      if (phase==='ended') rankCeremony.present(this)
       if (newEvent && !this.confirmPendingDiscard(g)) this.animateDiscard(g)
       if (perform && this.active && this.data.sheet==='winReveal' && this.g.round===g.round) this.playWin(summary)
     })
@@ -2103,7 +2106,7 @@ Page({
   showSheet(e) {
     this.cancelWinShow()
     if (this.replayRound) this.pauseReplay()
-    this.setData({ sheet: e.currentTarget.dataset.sheet })
+    this.setData({ sheet: e.currentTarget.dataset.sheet },()=>rankCeremony.present(this))
   },
   scheduleMaReveal() {
     clearTimeout(this.maRevealTimer)
@@ -2131,7 +2134,7 @@ Page({
     } else if (this.g.dealerMa?.cards.length) {
       this.viewWinResult()
     } else {
-      this.setData({sheet:this.data.peak?.summary ? 'result' : ''})
+      this.setData({sheet:this.data.peak?.summary ? 'result' : ''},()=>rankCeremony.present(this))
     }
   },
   viewWinResult() {
@@ -2141,7 +2144,7 @@ Page({
   },
   openMaResult() {
     clearTimeout(this.maRevealTimer)
-    if (this.data.sheet === 'maReveal') this.setData({sheet:this.data.peak?.summary ? 'result' : ''})
+    if (this.data.sheet === 'maReveal') this.setData({sheet:this.data.peak?.summary ? 'result' : ''},()=>rankCeremony.present(this))
   },
   inspectWinner(e) {
     const seat = Number(e.currentTarget.dataset.seat)
@@ -2153,11 +2156,12 @@ Page({
   },
   closeSheet() {
     this.cancelWinShow()
-    this.setData({ sheet: '', winnerAnchor: '' })
+    this.setData({ sheet: '', winnerAnchor: '' },()=>rankCeremony.present(this))
     if (this.data.autoDiscardOn) this.render()
     this.schedule()
   },
 
+  dismissRankCeremony() { rankCeremony.dismiss(this) },
   async nextPeak() {
     const peak=this.data.peak
     if (!this.active || !peak?.result || !this.g?.matchFinished || this.data.openingPeak) return

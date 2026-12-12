@@ -46,7 +46,8 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
   assert.equal(r.score,room.game.players[0].score)
   assert.equal(r.rating,1000+r.delta)
   assert.ok(Math.abs(r.delta)<=24)
-  assert.equal(r.starsEarned,r.score>r.reference?2:1)
+  assert.equal(r.starsEarned,0)
+  assert.equal(r.tier,'定位中')
   assert.deepEqual((await call('mjstate',{id})).room.peak.result,r)
   await assert.rejects(enter(),/进度/)
   const after=await call('mjpeak')
@@ -61,7 +62,8 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
   const ranked=await call('mjpeak')
   assert.equal(ranked.mine.rank,1)
   assert.deepEqual(Array.from(ranked.rows,row=>row.rank),[1,1])
-  assert.ok(ranked.rows.some(row=>row.tier==='黄金'))
+  assert.equal(ranked.rows[0].tier,ranked.rows[1].tier)
+  assert.equal(ranked.rows[0].stars,ranked.rows[1].stars)
   const again=await call('mjpeakstart',{season:b.season,played:10})
   assert.notEqual(again.room.id,id)
   h.advance(28*86400000)
@@ -112,4 +114,26 @@ test('四局同场逐局独立比牌，结算可续打，全场汇总与赛季�
   const fresh=(await enter(4)).room
   assert.notEqual(fresh.id,id)
   assert.deepEqual([fresh.game.round,fresh.peak.number,fresh.peak.summary],[1,5,undefined])
+})
+
+test('既有玩家按当前分数定段，段内进度与历史完赛星无关',async t=>{
+  let file
+  const h=await localTable(t,path=>{file=path}), player=h.device()
+  await player.boot()
+  const board=()=>player.page.call('mjpeak',{})
+  const {season}=await board()
+  const db=new DatabaseSync(file)
+  t.after(()=>db.close())
+  const insert=db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,stars) VALUES(?,?,?,?,?,999)')
+  const expected=new Map()
+  for(const [floor,below,above] of [[980,'青铜','白银'],[1050,'白银','黄金'],[1120,'黄金','铂金'],[1200,'铂金','钻石'],[1300,'钻石','王者']]){
+    for(const [rating,tier,stars] of [[floor-1,below,4],[floor,above,0]]){
+      insert.run(season,String(rating),String(rating),10,rating)
+      expected.set(rating,[tier,stars])
+    }
+  }
+  const result=await board()
+  assert.equal(result.mine.tier,'定位中')
+  assert.equal(result.rows.length,expected.size)
+  for(const row of result.rows)assert.deepEqual([row.tier,row.stars],expected.get(row.rating))
 })

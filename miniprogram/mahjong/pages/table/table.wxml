@@ -583,8 +583,8 @@
         <button wx:if="{{phase==='ended'}}" class="replay-key" bindtap="showSheet" data-sheet="result">结算</button>
       </view>
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
-      <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal')}}">
-        <text wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}} +{{peak.result.starsEarned}} 星 · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}</text>
+      <view class="actions end-actions" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal' && !peak.result.change)}}">
+        <text wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}} · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}</text>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
         <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak}}"/>
@@ -696,11 +696,11 @@
       </view>
     </view>
     <view wx:if="{{peak.summary}}" class="round-bill peak-result">
-      <view>本场 +{{peak.summary.starsEarned}} 星　巅峰分 {{peak.summary.delta>0?'+':''}}{{peak.summary.delta}}（{{peak.summary.previous}} → {{peak.result.rating}}）</view>
-      <text>{{peak.summary.previousTier!==peak.result.tier?peak.summary.previousTier+' → ':''}}{{peak.result.tier}} · 累计 {{peak.result.stars}} 星</text>
+      <view>本场巅峰分 {{peak.summary.delta>0?'+':''}}{{peak.summary.delta}}（{{peak.summary.previous}} → {{peak.result.rating}}）</view>
+      <text>{{peak.summary.previousTier!==peak.result.tier?peak.summary.previousTier+' → ':''}}{{peak.result.tier}}{{peak.result.nextTier?' · 段内 '+peak.result.stars+' 星':''}}</text>
     </view>
     <view wx:elif="{{peak.result}}" class="round-bill peak-result">
-      <view>{{peak.result.tier}} · {{peak.result.stars}} 星（本局 +{{peak.result.starsEarned}} 星）　巅峰分 {{peak.result.previous}} → {{peak.result.rating}}（{{peak.result.delta>0?'+':''}}{{peak.result.delta}}）</view>
+      <view>{{peak.result.tier}}{{peak.result.nextTier?' · 段内 '+peak.result.stars+' 星':''}}　巅峰分 {{peak.result.previous}} → {{peak.result.rating}}（{{peak.result.delta>0?'+':''}}{{peak.result.delta}}）</view>
       <text>本局 {{peak.result.score}} 分 · 同牌机器人 {{peak.result.reference}} 分</text>
     </view>
     <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次，扣 {{weekend.penalty}} 分<text wx:if="{{weekend.finishOrder}}">　第 {{weekend.finishOrder}} 位完赛，奖励 {{weekend.bonus}} 分</text>　本局净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>
@@ -820,5 +820,21 @@
       <view class="pf-sheet-head"><text>本局验牌</text><button bindtap="closeProof">返回牌桌</button></view>
       <scroll-view class="pf-sheet-scroll" scroll-y><template is="proof-purpose"/><template is="proof-detail" data="{{item:proofItem,guide:proofGuide}}"/></scroll-view>
     </view>
+  </view>
+  <view wx:if="{{rankCeremony}}" class="rank-stage rank-{{rankCeremony.kind}} rank-metal-{{rankCeremony.level}}" catchtap="dismissRankCeremony" catchtouchmove="noop" aria-role="button" aria-label="{{rankCeremony.title}}，{{rankCeremony.tier}}。轻触继续">
+    <view class="rank-horizon"></view><view class="rank-wave"></view>
+    <view class="rank-seal">
+      <view class="rank-orbit"></view>
+      <view class="rank-wings"><view></view><view></view><view></view></view>
+      <view class="rank-wings rank-right"><view></view><view></view><view></view></view>
+      <view class="rank-gem"><view class="rank-inlay"><text>雀</text></view></view>
+      <view class="rank-glint"></view>
+    </view>
+    <view class="rank-copy">
+      <text class="rank-verdict">{{rankCeremony.title}}</text>
+      <text class="rank-name">{{rankCeremony.tier}}</text>
+      <text class="rank-path">{{rankCeremony.from}} → {{rankCeremony.tier}}　·　{{rankCeremony.previous}} → {{rankCeremony.rating}} 分</text>
+    </view>
+    <text class="rank-skip">轻触继续</text>
   </view>
 </view>

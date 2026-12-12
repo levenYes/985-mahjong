@@ -835,7 +835,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,peak:r.peak,practice:!!r.practice,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,peak:peak.view(id,r),practice:!!r.practice,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(!r.weekend && !r.peak && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,

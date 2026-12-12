@@ -37,6 +37,8 @@
 
 ## 线上版本记录
 
+版本 `2026.12.12.39` 在「我的报牌声」新增「业的专属语音」。所有牌友均可选择，下次进房沿用。牌名、牌桌动作、倒计时、胡牌牌型和十二句快捷语音随出声玩家切换。
+
 版本 `2026.12.12.38` 将国士无双摇骰前的金龙固定为静态立绘，保留金字和十三幺飞牌演出。
 
 版本 `2026.12.12.37` 在微信记分房的顶部导航栏显示当前房号，退出房间后恢复「线下记分」。
@@ -327,7 +329,7 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `adafebdb2d7ce8166067fea6c75c69b35fae3c3d3888afe952207ee8a0e71fd3`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `9d09cead0c84c80b4794a746a92c46d94afbfdcedeb7693bf66de1d60e4fc97a`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
 
 使用 web 锁定的 esbuild 0.25.12 按 Node ESM 打包 server/mahjong.mjs，并逐字嵌入客户端换牌时钟。核对此次线上版本的行为，请以线上打包文件为准。
 

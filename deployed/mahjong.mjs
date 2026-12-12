@@ -3679,7 +3679,7 @@ function weekendContest({ db, one, all, run, fail }) {
 
 // server/mahjong-watch.mjs
 import { randomUUID as randomUUID3 } from "node:crypto";
-function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: matchFinished2 }) {
+function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: matchFinished2, publicSpeaker }) {
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_watch (
     room TEXT NOT NULL REFERENCES mahjong_rooms(id) ON DELETE CASCADE,
     viewer TEXT NOT NULL, target TEXT NOT NULL, request TEXT NOT NULL, status TEXT NOT NULL,
@@ -3714,7 +3714,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
       number: row.number,
       roundLimit: r.roundLimit,
       minDealerMa: r.minDealerMa,
-      seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", self: i === seat, name: p?.name || "", speaker: p?.speaker, ready: !!p?.ready, host: i === r.host })),
+      seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", self: i === seat, name: p?.name || "", ...publicSpeaker(p, i), ready: !!p?.ready, host: i === r.host })),
       game: game3,
       exchangeAge: r.exchangedAt == null ? null : now - r.exchangedAt
     };
@@ -4325,6 +4325,27 @@ function readReplay(db, room, round, person) {
   });
   return { frames };
 }
+function initializeSpeakerPreferences(db) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const schema = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='mahjong_speaker_preferences'").get();
+    const migrate = schema && !schema.sql.includes("'ye'");
+    if (migrate) db.exec("ALTER TABLE mahjong_speaker_preferences RENAME TO mahjong_speaker_preferences_legacy");
+    db.exec(`CREATE TABLE IF NOT EXISTS mahjong_speaker_preferences(
+      person TEXT PRIMARY KEY, speaker TEXT NOT NULL CHECK(speaker IN ('serena','dylan','ye')), chosen_at INTEGER NOT NULL)`);
+    if (migrate) db.exec(`INSERT INTO mahjong_speaker_preferences(person,speaker,chosen_at)
+      SELECT person,speaker,chosen_at FROM mahjong_speaker_preferences_legacy;
+      DROP TABLE mahjong_speaker_preferences_legacy`);
+    db.exec(`INSERT OR IGNORE INTO mahjong_speaker_preferences(person,speaker,chosen_at)
+      SELECT m.person,json_extract(p.value,'$.speaker'),0 FROM mahjong_members m
+      JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
+      WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan','ye')`);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
 function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   initializeArchives(db);
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
@@ -4339,17 +4360,12 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       finished INTEGER, outcome TEXT, PRIMARY KEY(room,round,person,version));
     CREATE INDEX IF NOT EXISTS mahjong_settled_seats ON mahjong_frames(room,round,version) WHERE finished IS NOT NULL;
     CREATE INDEX IF NOT EXISTS mahjong_finished ON mahjong_frames(person,finished DESC) WHERE finished IS NOT NULL;`);
-  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_speaker_preferences(
-      person TEXT PRIMARY KEY, speaker TEXT NOT NULL CHECK(speaker IN ('serena','dylan')), chosen_at INTEGER NOT NULL);
-    INSERT OR IGNORE INTO mahjong_speaker_preferences(person,speaker,chosen_at)
-      SELECT m.person, json_extract(p.value,'$.speaker'), 0 FROM mahjong_members m
-      JOIN mahjong_rooms r ON r.id=m.room JOIN json_each(r.data,'$.people') p
-      WHERE json_extract(p.value,'$.id')=m.person AND json_extract(p.value,'$.speaker') IN ('serena','dylan');`);
+  initializeSpeakerPreferences(db);
   const offers = wallOffers({ db, one, run, fail });
   const responses = responseHistory(db, sichuan);
   const peak = peakContest({ db, one, all, run, fail });
   const weekend = weekendContest({ db, one, all, run, fail });
-  const watch = mahjongWatch({ db, one, all, run, fail, board, matchFinished });
+  const watch = mahjongWatch({ db, one, all, run, fail, board, matchFinished, publicSpeaker });
   function startRound(room, offers2, id, scope, now, deal) {
     delete room.privateDraw;
     delete room.drawVote;
@@ -4389,13 +4405,18 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   function seatSpeaker(p, i) {
     return p?.speaker || (i % 2 ? "dylan" : "serena");
   }
+  function publicSpeaker(person, seat) {
+    const speaker = seatSpeaker(person, seat);
+    return speaker === "ye" ? { speaker: "dylan", voicePack: "ye" } : { speaker };
+  }
   function record(room, id, version, now) {
     const ended = room.game.phase === "ended";
     for (const seat of seats) {
       const person = room.people[seat]?.id;
       if (!person) continue;
       const frame = board(room, seat, true);
-      frame.seatSpeakers = room.people.map(seatSpeaker);
+      frame.seatSpeakers = room.people.map((p, i) => publicSpeaker(p, i).speaker);
+      if (room.people.some((p) => p?.speaker === "ye")) frame.seatVoicePacks = room.people.map(seatSpeaker);
       const outcome = (room.variant === "sichuan" ? "\u8840\u6218 \xB7 " : "") + (ended && frame.results.length ? frame.results.map((r) => frame.names[r.seat] + (r.source === null ? "\u81EA\u6478" : "\u80E1\u724C")).join("\u3001") : "\u6D41\u5C40");
       run(
         "INSERT INTO mahjong_frames VALUES(?,?,?,?,?,?,?)",
@@ -4752,7 +4773,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (self === r.host) r.host = r.people.findIndex(Boolean);
       changed = true;
     } else if (action === "mjvoice") {
-      if (!["serena", "dylan"].includes(body.speaker)) fail("\u8BF7\u9009\u62E9\u7537\u58F0\u6216\u5973\u58F0");
+      if (!["serena", "dylan", "ye"].includes(body.speaker)) fail("\u8BF7\u9009\u62E9\u5217\u8868\u4E2D\u7684\u62A5\u724C\u58F0");
       run(
         `INSERT INTO mahjong_speaker_preferences(person,speaker,chosen_at) VALUES(?,?,?)
         ON CONFLICT(person) DO UPDATE SET speaker=excluded.speaker,chosen_at=excluded.chosen_at`,
@@ -4927,7 +4948,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       } : {},
       selfReady: r.people[self].ready === true,
       allReady: allReady(r.people),
-      seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", speaker: seatSpeaker(p, i), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
+      seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", ...publicSpeaker(p, i), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
       turnRemainingMs: r.game?.phase === "turn" && Number.isFinite(r.due) ? Math.max(0, turnDeadline(r) - now) : null,
       ceremony: ceremonyView(r, self, now),
       game: r.game ? board(r, self) : null,

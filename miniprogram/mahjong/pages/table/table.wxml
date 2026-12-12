@@ -198,7 +198,7 @@
               </button>
               <button class="drawer-row" bindtap="chooseSpeaker">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/speaker.png"/>
-                <text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text>
+                <text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='ye'?'业的专属语音':mySpeaker==='dylan'?'男声':'女声'}} ›</text>
               </button>
             </scroll-view>
             <scroll-view wx:else class="drawer-settings" scroll-y>

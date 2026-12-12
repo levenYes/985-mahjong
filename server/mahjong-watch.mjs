@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 
-export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
+export function mahjongWatch({db,one,all,run,fail,board,matchFinished,publicSpeaker}) {
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_watch (
     room TEXT NOT NULL REFERENCES mahjong_rooms(id) ON DELETE CASCADE,
     viewer TEXT NOT NULL, target TEXT NOT NULL, request TEXT NOT NULL, status TEXT NOT NULL,
@@ -27,7 +27,7 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished}) {
       for (const player of game.players.slice(1)) player.melds=player.melds.map(m=>m.kind==='concealedKan' ? {kind:m.kind} : m)
     }
     return {...(r.variant?{variant:r.variant,cap:r.cap}:{}),version:row.version,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,
-      seats:r.people.map((p,i)=>({avatar:p?.avatar || '',self:i===seat,name:p?.name || '',speaker:p?.speaker,ready:!!p?.ready,host:i===r.host})),
+      seats:r.people.map((p,i)=>({avatar:p?.avatar || '',self:i===seat,name:p?.name || '',...publicSpeaker(p,i),ready:!!p?.ready,host:i===r.host})),
       game,exchangeAge:r.exchangedAt==null ? null : now-r.exchangedAt}
   }
   function save(row,r,seat,now,operation) {

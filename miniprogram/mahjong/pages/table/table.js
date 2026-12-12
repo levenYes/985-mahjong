@@ -765,7 +765,7 @@ Page({
     }
     this.setData({watchOwner:room.seats[self]?.name || ''})
     this.updateWatchInfo(room.watchInfo)
-    this.seatSpeakers=room.seats.map((s,i)=>s.speaker || (i%2 ? 'dylan' : 'serena'))
+    this.seatSpeakers=room.seats.map((s,i)=>s.voicePack || s.speaker || (i%2 ? 'dylan' : 'serena'))
     this.setData({mySpeaker:this.seatSpeakers[self]})
     if (this.g && (room.game?.round!==this.g.round || (room.game.phase==='ended' && this.g.phase!=='ended'))) {
       this.clearQuickPhrases()
@@ -1046,7 +1046,7 @@ Page({
   chooseSpeaker() {
     if (this.replayRound || this.sending) return
     this.openChoice({title:'我的报牌声', content:'下次进房沿用这个声音。',
-      options:[{value:'serena',label:'女声'},{value:'dylan',label:'男声'}]}, speaker => {
+      options:[{value:'serena',label:'女声'},{value:'dylan',label:'男声'},{value:'ye',label:'业的专属语音'}]}, speaker => {
       if (this.active) return this.send('mjvoice',{speaker})
     })
   },
@@ -1688,7 +1688,7 @@ Page({
     // Each viewer sees themselves at seat zero. Resolve the room seat before queueing a call.
     const viewer = this.g ? this.g.viewSeat || 0 : 0
     const roomSeat = (viewer + seat) % 4
-    const speakers = this.replayRound ? this.g?.seatSpeakers : this.seatSpeakers
+    const speakers = this.replayRound ? (this.g?.seatVoicePacks || this.g?.seatSpeakers) : this.seatSpeakers
     return speakers?.[roomSeat] || (roomSeat % 2 ? 'dylan' : 'serena')
   },
   playWin(summary) {

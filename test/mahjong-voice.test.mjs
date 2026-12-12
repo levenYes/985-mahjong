@@ -24,6 +24,13 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
     }
   }
 })
+test('业的专属语音覆盖全部牌名、动作、胡牌和快捷语音',()=>{
+  for (const folder of ['mahjong/assets/voice','table-audio/tile-voice','table-audio/win-voice','table-audio/quick-voice']) {
+    const root=new URL('../miniprogram/'+folder+'/',import.meta.url)
+    assert.deepEqual(readdirSync(new URL('ye/',root)).sort(),readdirSync(new URL('serena/',root)).sort(),folder)
+  }
+})
+
 test('语音分包冷启动只报最新牌名，静音、离桌、过期或新动作取消待播，下载失败可重试',async t=>{
   const tableFile=require.resolve('../miniprogram/mahjong/pages/table/table.js')
   const loader=createRequire(tableFile), played=[]
@@ -189,14 +196,14 @@ test('真人只能设置自己的房间报牌声，重进保留，离桌后机�
   const choose = (client, speaker) => client.page.call('mjvoice', {id, speaker})
   await assert.rejects(choose(outsider, 'serena'), e => e.status === 403)
   await assert.rejects(choose(guest, 'other'), e => e.status === 400)
-  const choice = (await choose(guest, 'serena')).room
-  assert.equal(choice.seats[1].speaker, 'serena')
-  assert.equal((await choose(guest, 'serena')).room.version, choice.version)
+  const choice = (await choose(guest, 'ye')).room
+  assert.equal(choice.seats[1].voicePack, 'ye')
+  assert.equal((await choose(guest, 'ye')).room.version, choice.version)
   await choose(host, 'dylan')
   await table.restart()
   for (const client of [host, guest]) {
     const {room} = await client.page.call('mjcurrent')
-    assert.deepEqual(room.seats.map(s => s.speaker), ['dylan','serena','serena','dylan'])
+    assert.deepEqual(room.seats.map(s => s.speaker), ['dylan','dylan','serena','dylan'])
     await client.page.call('mjready', {id})
   }
   const {room} = await host.page.call('mjstate', {id})
@@ -208,12 +215,12 @@ test('真人只能设置自己的房间报牌声，重进保留，离桌后机�
   ctx.play('3m', 3)
   assert.equal(ctx.clip, '/table-audio/tile-voice/serena/3m.mp3')
   ctx.play('pon', 0)
-  assert.equal(ctx.clip, '/mahjong/assets/voice/serena/pon.mp3')
+  assert.equal(ctx.clip, '/mahjong/assets/voice/ye/pon.mp3')
   ctx.play('3m', 2)
   assert.equal(ctx.clip, '/table-audio/tile-voice/dylan/3m.mp3')
   await assert.rejects(guest.page.call('mjleave', {id}),e=>e.status===409)
   const next = (await host.page.call('mjstate', {id})).room
-  assert.equal(next.seats[1].speaker, 'serena')
+  assert.equal(next.seats[1].voicePack, 'ye')
 })
 
 test('同一微信换设备、换房和换座位都沿用最后一次主动选择，包括选中当前默认值', async t => {
@@ -245,7 +252,9 @@ test('升级后保留旧房间中主动选过的报牌声，默认座位音色�
   const {localTable} = await import('./local-room.mjs')
   const table = await localTable(t, filename => {
     const db = new DatabaseSync(filename)
-    db.exec(`CREATE TABLE people(id TEXT PRIMARY KEY,token TEXT UNIQUE,name TEXT NOT NULL);
+    db.exec(`CREATE TABLE mahjong_speaker_preferences(person TEXT PRIMARY KEY,speaker TEXT NOT NULL CHECK(speaker IN ('serena','dylan')),chosen_at INTEGER NOT NULL);
+      INSERT INTO mahjong_speaker_preferences VALUES('b','dylan',123);
+      CREATE TABLE people(id TEXT PRIMARY KEY,token TEXT UNIQUE,name TEXT NOT NULL);
       CREATE TABLE mahjong_rooms(id TEXT PRIMARY KEY,number TEXT UNIQUE,updated INTEGER,version INTEGER,data TEXT);
       CREATE TABLE mahjong_members(person TEXT PRIMARY KEY,room TEXT NOT NULL);
       INSERT INTO people VALUES('a','key-a','甲'),('b','key-b','乙');
@@ -254,10 +263,12 @@ test('升级后保留旧房间中主动选过的报牌声，默认座位音色�
     db.prepare('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)').run('old','12',Date.UTC(2026,0,1,10),1,JSON.stringify({host:0,people,game:null}))
     db.close()
   })
-  for (const [token,expected] of [['key-a','dylan'],['key-b','serena']]) {
+  for (const [token,expected] of [['key-a','dylan'],['key-b','dylan']]) {
     assert.equal((await table.post('mjleave',{id:'old'},token)).status,200)
     const {data:{room}} = await table.post('mjcreate',{},token)
     assert.equal(room.seats[0].speaker,expected)
+    const selected=await table.post('mjvoice',{id:room.id,speaker:'ye'},token)
+    assert.equal(selected.data.room.seats[0].voicePack,'ye')
   }
 })
 
@@ -389,10 +400,10 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.ok(tracks.every(a=>a.destroyed))
 })
 
-test('二十个音效和十二句双声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
+test('二十个音效和十二句三声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
-  for (const speaker of ['serena','dylan'])
+  for (const speaker of ['serena','dylan','ye'])
     for (const p of quickPhrases.filter(p=>!p.recording)) clips.push('/table-audio/quick-voice/'+speaker+'/'+p.kind+'.mp3')
   for (const p of quickPhrases.filter(p=>p.recording)) clips.push(p.recording)
   assert.deepEqual(quickPhrases.map(p=>p.label),[
@@ -413,11 +424,11 @@ test('二十个音效和十二句双声线及三句电影原声素材齐全，�
     '我弃胡了，我弃胡了还不行吗',
   ])
   const filenames=quickPhrases.filter(p=>!p.recording).map(p=>p.kind+'.mp3').sort()
-  for (const speaker of ['serena','dylan']) {
+  for (const speaker of ['serena','dylan','ye']) {
     const dir=new URL('../miniprogram/table-audio/quick-voice/'+speaker+'/',import.meta.url)
     assert.deepEqual(readdirSync(dir).sort(),filenames)
   }
-  assert.equal(clips.length,47)
+  assert.equal(clips.length,59)
   for (const clip of clips) assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)),clip)
   const tracks=[]
   globalThis.wx={createInnerAudioContext(){
@@ -446,13 +457,13 @@ test('回放按当时的座位音色报牌，旧帧沿用原有默认音色',asy
   await me.boot()
   const call=(action,body)=>me.page.call(action,body)
   const {room:{id}}=await call('mjsolo',{})
-  await call('mjvoice',{id,speaker:'dylan'})
+  await call('mjvoice',{id,speaker:'ye'})
   await call('mjdrawrequest',{id,round:1,revision:0})
   const {frames}=await call('mjreplay',{id,round:1})
   const speaker=(g,seat)=>page.speakerAt.call({g,replayRound:1},seat)
   assert.equal(speaker(frames[0],0),'serena')
-  assert.equal(speaker(frames.at(-1),0),'dylan')
-  assert.equal(speaker({...frames.at(-1),viewSeat:1},3),'dylan')
+  assert.equal(speaker(frames.at(-1),0),'ye')
+  assert.equal(speaker({...frames.at(-1),viewSeat:1},3),'ye')
   assert.equal(speaker({viewSeat:1},3),'serena')
 })
 

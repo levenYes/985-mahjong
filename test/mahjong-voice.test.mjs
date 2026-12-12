@@ -572,12 +572,12 @@ test('吃胡不按音色拉长动作，转向走短弧，落牌后仍等报胡�
   for(const sound of [true,false]){
     const tracks=[]
     const wx={createSelectorQuery:()=>({in(){return this},select(){return this},boundingClientRect(){return this},
-      exec(done){done([{left:130,top:90,width:18,height:26},null,{left:540,top:100,width:30,height:20}])}}),
+      exec(done){done([{left:130,top:90,width:18,height:26},null,{left:540,top:20,width:30,height:20}])}}),
       createInnerAudioContext(){
         const a={onPlay(){},onEnded(fn){this.end=fn},onError(){},play(){this.hit=true},destroy(){}}
         tracks.push(a);return a
       }}
-    const p={g:{event:{},names:['我','下家','对家','上家'],results:[{seat:1,source:2,tile:'red',result:{qualifications:[]}}]},
+    const p={tableSize:{windowWidth:667,windowHeight:320},g:{event:{},names:['我','下家','对家','上家'],results:[{seat:1,source:2,tile:'red',result:{qualifications:[]}}]},
       data:{sound,effectsVolume:70,winStage:'claim'},speakerAt:()=>'serena',setData(v,done){Object.assign(this.data,v);done?.()},
       cancelWinShow(){this.show.stop()},scheduleMaReveal(){this.revealed=true}}
     p.show=new WinPresentation(p,wx)
@@ -585,6 +585,7 @@ test('吃胡不按音色拉长动作，转向走短弧，落牌后仍等报胡�
     const f=p.data.winFlights[0]
     assert.match(f.style,/--travel:880ms/)
     assert.match(f.style,/--turn:-90deg/)
+    assert.match(f.style,/--arc-y:[1-9]\d*px/,'靠上边的胡牌应向桌内划弧')
     assert.match(f.style,/--span:0\.68;/)
     assert.equal(f.selfDraw,false)
     t.mock.timers.tick(685)

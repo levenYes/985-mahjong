@@ -154,7 +154,7 @@ import {localTable} from './local-room.mjs'
 test('教学只在单人桌可启用，偏好保存在本机，观战与回放不展示', {skip:!existsSync(compiler)},async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
-  const {room}=await me.page.call('mjsolo')
+  const {room}=await me.page.call('mjsolo',{roundLimit:16})
   const storage=new Map()
   function load(snapshot,query={}) {
     const ui=mounted('table',{},{
@@ -181,7 +181,7 @@ test('教学只在单人桌可启用，偏好保存在本机，观战与回放�
   assert.ok(!copy.data.coachTip)
   copy.resetTips()
   assert.equal(copy.data.coachTip.id,'exchange')
-  for (const [snapshot,query] of [[{...room,roundLimit:4},{}],[room,{watch:'1'}],[room,{replay:'1'}]]){
+  for (const [snapshot,query] of [[{...room,practice:false},{}],[room,{watch:'1'}],[room,{replay:'1'}]]){
     const other=load(snapshot,query).page
     assert.equal(other.data.practice,false)
     assert.equal(other.data.coachEnabled,false)

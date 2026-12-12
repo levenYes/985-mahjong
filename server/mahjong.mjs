@@ -532,9 +532,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (action==='mjcurrent' && !id) return {room:null}
     if (creating && !id) {
       id = randomUUID()
-      const {roundLimit: requestedLimit = match.defaultRoundLimit} = body
-      const roundLimit = solo ? 1 : requestedLimit
-      if (!solo && !match.roundLimits.includes(roundLimit)) fail('请选择有效局数')
+      const {roundLimit = solo ? 1 : match.defaultRoundLimit} = body
+      const limits = solo ? match.practiceRoundLimits : match.roundLimits
+      if (body.roundLimit!==undefined && !limits.includes(roundLimit)) fail('请选择有效局数')
       const {variant='985',cap=match.bloodCaps[0]}=body
       if (!['985','sichuan'].includes(variant)) fail('请选择有效的麻将玩法')
       if (variant==='sichuan' && !match.bloodCaps.includes(cap)) fail('请使用新版选择 5、6 或 7 番封顶')
@@ -571,6 +571,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     }
     // Pre-limit rooms already beyond the default can finish their current hand.
     r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
+    if (r.previousMatch && r.roundLimit===1 && !r.weekend && !r.peak) r.practice=true
     r.minDealerMa ??= match.legacyMinDealerMa
     let self = r.people.findIndex(p => p?.id===me.id)
     if (action==='mjjoin' && self===-1) {
@@ -715,12 +716,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     } else if (action==='mjrematch') {
       if (!matchFinished(r) || r.formerPlayers?.length) fail('原班续桌需要原场结束且所有牌友仍在桌上',409)
       const bots=r.people.filter(p=>!p).length
-      if (self===r.host && r.roundLimit!==1 && bots && body.confirmedBots!==bots) fail('请确认补位机器人的人数',409)
+      if (self===r.host && !r.practice && bots && body.confirmedBots!==bots) fail('请确认补位机器人的人数',409)
       offers.contribute(rematchScope,me.id,body.wallShare,now)
       r.people[self].rematchReady=true
       if (r.people.every(p=>!p || p.rematchReady)) {
         const nextId=randomUUID()
         const next={...variantOf(r),host:r.host,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,previousMatch:id,
+          ...(r.practice ? {practice:true} : {}),
           people:r.people.map(p=>p && memberWithSpeaker({id:p.id,name:p.name,ready:true}))}
         startRound(next,offers,nextId,rematchScope,now)
         for (const p of r.people) if (p) watch.leaving(id,p.id)
@@ -825,7 +827,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
     if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
-    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,peak:r.peak,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
+    return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,peak:r.peak,practice:!!r.practice,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
       leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(!r.weekend && !r.peak && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,

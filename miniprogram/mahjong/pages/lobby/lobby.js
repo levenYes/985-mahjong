@@ -1,6 +1,6 @@
 const api = require('../../room')
 const {avatarUrl}=require('../../../profile-avatar')
-const {bloodCaps}=require('../../match')
+const {bloodCaps,practiceRoundLimits}=require('../../match')
 Page({
   ...require('../choice/cards'),
   data:{room:null, number:'', loaded:false, busy:false, error:''},
@@ -56,7 +56,12 @@ Page({
     ]}, value=>{
       if (this.data.room || this.data.busy) return
       if (value==='learn') return wx.navigateTo({url:'/mahjong/pages/learn/learn'})
-      return this.send('mjsolo',value==='sichuan' ? {variant:'sichuan',cap:bloodCaps[0]} : {})
+      const options=practiceRoundLimits.map(n=>({value:n,label:n+' 局'}))
+      this.openChoice({title:'选择练习局数',grid:true,options},roundLimit=>{
+        if (this.data.room || this.data.busy) return
+        const settings=value==='sichuan' ? {variant:'sichuan',cap:bloodCaps[0]} : {}
+        return this.send('mjsolo',{...settings,roundLimit})
+      })
     })
   },
   create() {

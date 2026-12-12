@@ -42,6 +42,8 @@
 .tutorial-link { display:block; text-align:center; line-height:34px; color:#90432f; font-size:15px; font-weight:650; }
 .lobby .choice-options { flex-direction:column; gap:6px; }
 .lobby .choice-card button.choice-option { flex:none; min-height:36px; }
+.lobby .choice-options.choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.lobby .choice-grid button.choice-option { width:100%; justify-content:center; }
 .lobby .brand-name {font-size:clamp(22px,7vh,44px);letter-spacing:.03em}
 
 .contest-links { display:flex; gap:8px; margin:3vh 0 0; max-width:320px; }

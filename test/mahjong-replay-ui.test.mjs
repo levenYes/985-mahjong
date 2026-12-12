@@ -717,7 +717,7 @@ test('出牌从所点手牌或出牌者牌架飞到对应牌河的最新一格�
   }
 })
 
-test('单人入口一键发牌，重复请求回到同一局，已有朋友房不被开局', {skip:!existsSync(compiler)}, async t=>{
+test('单人入口选局数发牌，重复请求回到同一局，已有朋友房不被开局', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), me=h.device(), guest=h.device()
   await Promise.all([me.boot(),guest.boot()])
   const call=(a,b)=>me.page.call(a,b)
@@ -726,10 +726,11 @@ test('单人入口一键发牌，重复请求回到同一局，已有朋友房�
   lobby.page.active=true;lobby.page.setData({loaded:true})
   t.after(()=>lobby.page.onHide())
   await lobby.use('openPractice')
-  const choice={currentTarget:{dataset:{id:lobby.page.data.choiceCard.id,value:'985'}}}
-  await Promise.all([lobby.use('submitChoice',{match:{'data-value':'985'}}),lobby.page.submitChoice(choice)])
+  await lobby.use('submitChoice',{match:{'data-value':'985'}})
+  const choice={currentTarget:{dataset:{id:lobby.page.data.choiceCard.id,value:4}}}
+  await Promise.all([lobby.use('submitChoice',{match:{'data-value':4}}),lobby.page.submitChoice(choice)])
   const {room}=await call('mjcurrent')
-  assert.equal(room.game.phase,'exchange');assert.equal(room.roundLimit,1)
+  assert.equal(room.game.phase,'exchange');assert.equal(room.roundLimit,4)
   assert.ok(url.endsWith(room.id));assert.equal((await call('mjsolo')).room.id,room.id)
   await assert.rejects(guest.page.call('mjjoin',{number:room.number}),/开局/)
   await call('mjleave',{id:room.id})

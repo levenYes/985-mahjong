@@ -739,7 +739,7 @@ Page({
     if (room.version<this.version) return
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,canDissolve:!!room.canDissolve,rematch:room.rematch || null})
+    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,canDissolve:!!room.canDissolve,practiceRoom:!!room.practice,rematch:room.rematch || null})
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     if (!this.watchMode && !this.replayRound && room.game) {
@@ -808,9 +808,7 @@ Page({
       return
     }
     const previous = this.g, g = room.game
-    // Only mjsolo creates a one-round room. Friend rooms start at four rounds.
-    this.practice=g.variant!=='sichuan' && !this.replayRound && !this.watchMode && room.roundLimit===1 &&
-      room.seats.every(seat=>seat.self || !seat.playerId)
+    this.practice=g.variant!=='sichuan' && !this.replayRound && !this.watchMode && !!room.practice
     if (!previous || g.round!==previous.round) {
       this.cancelWinShow()
       this.stopVoice()
@@ -2166,7 +2164,7 @@ Page({
   },
   rematch() {
     if (!this.g?.matchFinished || !this.data.rematch || this.data.rematch.mine) return
-    const bots=this.data.host && this.g.roundLimit!==1 ? 4-this.data.rematch.total : 0
+    const bots=this.data.host && !this.data.practiceRoom ? 4-this.data.rematch.total : 0
     return this.confirmBots('mjrematch',bots)
   },
   next() {

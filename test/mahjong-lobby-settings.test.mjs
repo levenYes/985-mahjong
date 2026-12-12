@@ -8,7 +8,7 @@ test('大厅教学与练习面板可取消，三个选项各自打开正确入�
   const calls=[],urls=[]
   const api={call:async(a,b)=>{calls.push([a,b]);return {room:{id:'test'}}}}
   const wx={navigateTo:o=>{urls.push(o.url);o.complete?.()}}
-  for(const value of ['cancel','learn','985','sichuan']){
+  for(const value of ['cancel','learn','cancelCount','985','sichuan']){
     const lobby=mounted('lobby',api,wx)
     t.after(()=>lobby.page.onHide())
     lobby.page.active=true
@@ -16,11 +16,18 @@ test('大厅教学与练习面板可取消，三个选项各自打开正确入�
     assert.ok(!lobby.find(lobby.draw(),'bindtap','submitChoice'))
     await lobby.use('openPractice')
     if(value==='cancel')await lobby.use('closeChoice')
-    else await lobby.use('submitChoice',{match:{'data-value':value}})
+    else {
+      await lobby.use('submitChoice',{match:{'data-value':value==='cancelCount'?'985':value}})
+      if (value!=='learn') {
+        assert.deepEqual(Array.from(lobby.page.data.choiceCard.options,x=>x.value),[4,8,16,32])
+        if (value==='cancelCount') await lobby.use('closeChoice')
+        else await lobby.use('submitChoice',{match:{'data-value':value==='985'?8:32}})
+      }
+    }
     assert.ok(!lobby.page.data.choiceCard)
   }
   assert.deepEqual(urls,['/mahjong/pages/learn/learn','/mahjong/pages/table/table?id=test','/mahjong/pages/table/table?id=test'])
-  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['mjsolo',{}],['mjsolo',{variant:'sichuan',cap:5}]])
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['mjsolo',{roundLimit:8}],['mjsolo',{variant:'sichuan',cap:5,roundLimit:32}]])
 })
 
 test('好友桌按玩法复用上次成功建房的选项，保留零码，取消和失败不覆盖',{skip},async()=>{

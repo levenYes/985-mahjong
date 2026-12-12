@@ -29,7 +29,7 @@
         <block wx:if="{{room}}">
           <text class="pg-label">{{room.variant==='sichuan'?'血战到底':'985麻将'}} · 我的房间</text><text class="room-number">{{room.number}}</text>
           <button class="pg-primary" bindtap="enter">回到牌桌</button>
-          <navigator wx:if="{{room.roundLimit===1 && !room.variant}}" class="tutorial-link" url="/mahjong/pages/learn/learn">985 新手入门</navigator>
+          <navigator wx:if="{{room.practice && !room.variant}}" class="tutorial-link" url="/mahjong/pages/learn/learn">985 新手入门</navigator>
           <button wx:if="{{!room.leaveLocked}}" class="leave" bindtap="leave">退出房间</button>
           <text wx:elif="{{room.canDissolve}}" class="pg-label">可在牌桌菜单解散房间</text>
         </block>

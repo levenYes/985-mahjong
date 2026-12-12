@@ -10,6 +10,7 @@ function validMinDealerMa(count) {
 
 module.exports = {
   bloodCaps, legacyBloodCaps,
+  practiceRoundLimits: [4, 8, 16, 32],
   roundLimits: [4, 8, 12, 16, 32], defaultRoundLimit: 8,
   defaultMinDealerMa, legacyMinDealerMa, maxInitialDealerMa, validMinDealerMa,
 }

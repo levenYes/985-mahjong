@@ -44,6 +44,7 @@ var require_match = __commonJS({
     module.exports = {
       bloodCaps,
       legacyBloodCaps,
+      practiceRoundLimits: [4, 8, 16, 32],
       roundLimits: [4, 8, 12, 16, 32],
       defaultRoundLimit: 8,
       defaultMinDealerMa,
@@ -4547,9 +4548,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     if (action === "mjcurrent" && !id) return { room: null };
     if (creating && !id) {
       id = randomUUID5();
-      const { roundLimit: requestedLimit = import_match2.default.defaultRoundLimit } = body;
-      const roundLimit = solo ? 1 : requestedLimit;
-      if (!solo && !import_match2.default.roundLimits.includes(roundLimit)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u5C40\u6570");
+      const { roundLimit = solo ? 1 : import_match2.default.defaultRoundLimit } = body;
+      const limits = solo ? import_match2.default.practiceRoundLimits : import_match2.default.roundLimits;
+      if (body.roundLimit !== void 0 && !limits.includes(roundLimit)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u5C40\u6570");
       const { variant = "985", cap = import_match2.default.bloodCaps[0] } = body;
       if (!["985", "sichuan"].includes(variant)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u9EBB\u5C06\u73A9\u6CD5");
       if (variant === "sichuan" && !import_match2.default.bloodCaps.includes(cap)) fail("\u8BF7\u4F7F\u7528\u65B0\u7248\u9009\u62E9 5\u30016 \u6216 7 \u756A\u5C01\u9876");
@@ -4585,6 +4586,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         fail((r.peak ? "\u5DC5\u5CF0\u5355\u6392" : "\u5468\u672B\u8D5B") + "\u4E0D\u652F\u6301\u6B64\u64CD\u4F5C", 403);
     }
     r.roundLimit ??= Math.max(import_match2.default.defaultRoundLimit, r.game?.round || 0);
+    if (r.previousMatch && r.roundLimit === 1 && !r.weekend && !r.peak) r.practice = true;
     r.minDealerMa ??= import_match2.default.legacyMinDealerMa;
     let self = r.people.findIndex((p) => p?.id === me.id);
     if (action === "mjjoin" && self === -1) {
@@ -4743,7 +4745,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     } else if (action === "mjrematch") {
       if (!matchFinished(r) || r.formerPlayers?.length) fail("\u539F\u73ED\u7EED\u684C\u9700\u8981\u539F\u573A\u7ED3\u675F\u4E14\u6240\u6709\u724C\u53CB\u4ECD\u5728\u684C\u4E0A", 409);
       const bots = r.people.filter((p) => !p).length;
-      if (self === r.host && r.roundLimit !== 1 && bots && body.confirmedBots !== bots) fail("\u8BF7\u786E\u8BA4\u8865\u4F4D\u673A\u5668\u4EBA\u7684\u4EBA\u6570", 409);
+      if (self === r.host && !r.practice && bots && body.confirmedBots !== bots) fail("\u8BF7\u786E\u8BA4\u8865\u4F4D\u673A\u5668\u4EBA\u7684\u4EBA\u6570", 409);
       offers.contribute(rematchScope, me.id, body.wallShare, now);
       r.people[self].rematchReady = true;
       if (r.people.every((p) => !p || p.rematchReady)) {
@@ -4754,6 +4756,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
           roundLimit: r.roundLimit,
           minDealerMa: r.minDealerMa,
           previousMatch: id,
+          ...r.practice ? { practice: true } : {},
           people: r.people.map((p) => p && memberWithSpeaker({ id: p.id, name: p.name, ready: true }))
         };
         startRound(next, offers, nextId, rematchScope, now);
@@ -4855,6 +4858,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       ...variantOf(r),
       weekend: r.weekend,
       peak: r.peak,
+      practice: !!r.practice,
       missedVoices: missedVoices(r, body, self, now),
       watchInfo,
       drawConsent: drawConsent(r, self),

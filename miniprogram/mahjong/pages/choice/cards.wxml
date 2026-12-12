@@ -3,7 +3,7 @@
     <view class="choice-card" catchtap="noop" aria-role="dialog" aria-label="{{card.title}}">
       <text class="choice-title">{{card.title}}</text>
       <text wx:if="{{card.content}}" class="choice-context">{{card.content}}</text>
-      <view wx:if="{{card.options}}" class="choice-options">
+      <view wx:if="{{card.options}}" class="choice-options {{card.grid?'choice-grid':''}}">
         <button wx:for="{{card.options}}" wx:key="value" class="choice-option {{item.value===selected?'choice-selected':''}}" data-id="{{card.id}}" data-value="{{item.value}}" bindtap="submitChoice" hover-class="choice-pressed" aria-label="{{item.label}}{{item.value===selected?'，当前声音':''}}">
           <text>{{item.label}}</text><text class="choice-mark">{{item.value===selected?'✓':''}}</text>
         </button>

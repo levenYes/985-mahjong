@@ -1,0 +1,29 @@
+.defense .actions,.defense #tables,.defense #modes,.defense #stats,.defense .strip,.defense #notice{display:none}
+.defense main{padding-top:16px}
+.defense .caption{align-items:center;gap:16px}
+.defense .pick{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 18px;border-radius:14px}
+.defense .pick img{width:36px;padding:4px 3px}
+.defense .pick b,.defense .pick small{display:block}
+.defense .pick small{font-size:13px;opacity:.88}
+.defense .result{margin-left:auto;text-align:right}
+.defense .result b{font-size:19px}
+.defense .trade,.defense .river{background:#f7edda;border-radius:12px;padding:12px 16px;color:#724315}
+.defense .river{padding:5px 16px;margin-top:4px;font-size:14px}
+.defense .try{display:flex;gap:12px;align-items:baseline;margin-top:16px}
+.defense .try span{font-size:13px;color:var(--muted)}
+.defense .follow{display:block}
+.defense .follow b{margin-right:8px}
+.defense .follow div span{display:inline-block;margin-right:9px}
+.defense .lost,.defense .follow .lost{color:#96441b}
+.defense .analysis{padding:12px 16px}
+@media(max-width:660px){
+ .defense .pick{flex-wrap:wrap;gap:6px;padding:10px}
+ .defense .pick img{width:29px}
+ .defense .pick small,.defense .try span,.defense .river{font-size:12px}
+ .defense .result{margin:3px 0 0;text-align:left;width:100%}
+ .defense .result b{font-size:16px}
+ .defense .caption{gap:9px}
+ .defense .trade,.defense .analysis{padding:10px}
+ .defense .try{flex-wrap:wrap;gap:5px}
+ .defense .choices button{padding:7px 10px}
+}

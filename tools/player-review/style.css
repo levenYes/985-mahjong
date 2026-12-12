@@ -108,6 +108,3 @@ th:first-child{text-align:left}
  nav small{font-size:11px}
  #modes button{padding:7px 2px}
 }
-
-.defense .actions,.defense #tables,.defense #modes,.defense #stats,.defense .strip span{display:none}
-.defense #notice{color:var(--muted);margin-bottom:14px;font-size:14px}

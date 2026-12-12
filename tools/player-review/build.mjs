@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {defenseExamples} from '../terminator/draw-review.mjs'
+import {defenseCases} from './defense.mjs'
 import tiles from '../../miniprogram/mahjong/engine/tiles.js'
 
 const read=(name,encoding='utf8')=>readFileSync(new URL(name,import.meta.url),encoding)
@@ -32,13 +32,14 @@ export function build({defense=false}={}){
       }
       return cache.get(key)
     }
-    const defense=${defense?JSON.stringify(defenseExamples()).replaceAll('<','\\u003c'):'null'}
+    const defense=${defense?JSON.stringify(defenseCases()).replaceAll('<','\\u003c'):'null'}
     const images=${JSON.stringify(images)}
+    ${defense?read('defense-page.js'):''}
     ${read('page.js')}
   })()`
   let layout=read('layout.html')
   if(defense) layout=layout.replace('<body>','<body class="defense">').replaceAll('听口复盘','防守复盘')
-  return layout.replace('/* style */',()=>read('style.css'))
+  return layout.replace('/* style */',()=>read('style.css')+(defense?read('defense.css'):''))
     .replace('/* code */',()=>script.replaceAll('</script','<\\/script'))
 }
 

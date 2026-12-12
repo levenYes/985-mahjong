@@ -1,0 +1,76 @@
+{
+  "split": "repeat",
+  "n": 10000,
+  "classic": {
+    "score": -4566,
+    "base": -806,
+    "win": 1991,
+    "self": 741,
+    "loss": 1271,
+    "draw": 1830,
+    "ready": 2363
+  },
+  "candidate": {
+    "score": 23335,
+    "base": 3002,
+    "win": 2139,
+    "self": 767,
+    "loss": 1256,
+    "draw": 1841,
+    "ready": 2754
+  },
+  "minimum": -4109,
+  "pass": true,
+  "changeRelativeToAbsoluteBaseline": 6.11060008760403,
+  "net": {
+    "sum": 27901,
+    "mean": 2.7901,
+    "ci95": [
+      -0.06688297025454704,
+      5.647082970254546
+    ],
+    "better": 3578,
+    "tied": 3044,
+    "worse": 3378
+  },
+  "withoutMa": {
+    "sum": 3808,
+    "mean": 0.3808,
+    "ci95": [
+      -0.024461244330696408,
+      0.7860612443306965
+    ],
+    "better": 3336,
+    "tied": 3496,
+    "worse": 3168
+  },
+  "bySeat": [
+    {
+      "seat": 0,
+      "n": 2500,
+      "classic": 456,
+      "candidate": 10387
+    },
+    {
+      "seat": 1,
+      "n": 2500,
+      "classic": -143,
+      "candidate": 7409
+    },
+    {
+      "seat": 2,
+      "n": 2500,
+      "classic": -3244,
+      "candidate": -4665
+    },
+    {
+      "seat": 3,
+      "n": 2500,
+      "classic": -1635,
+      "candidate": 10204
+    }
+  ],
+  "deals": "cdafd7c0804c64972407414347665cf04f2da8c19cf452fcd38639347ae9a9b0",
+  "classicHash": "55ff6b64772055fde4bc730baa8a269f0ecb5b47b8d313efca19f9501dad6ce7",
+  "candidateHash": "fe3afffbf88de1b86679e685898ce0bf89232a462fbb74421c74300e95918289"
+}

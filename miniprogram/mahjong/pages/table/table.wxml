@@ -566,35 +566,43 @@
         <template is="seat-melds" data="{{player:players[0]}}"/>
       </view>
       <button wx:if="{{!replayMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
-      <view wx:if="{{kokushiRoll && !kokushiRoll.dice}}" class="kokushi-intro" catchtap="noop" aria-live="polite">
+      <view wx:if="{{kokushiRoll}}" class="kokushi-backdrop" aria-hidden="true"></view>
+      <view wx:if="{{kokushiRoll}}" class="kokushi-stage" catchtap="noop" aria-live="polite">
         <image class="kokushi-dragon" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="scaleToFill" aria-hidden="true"/>
-        <view class="kokushi-streak" aria-hidden="true"></view>
-        <view class="kokushi-embers" aria-hidden="true">
-          <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" style="left:{{44+index*5}}%;top:{{37+index%4*9}}%;animation-delay:{{390+index*47}}ms"></view>
-        </view>
-        <view class="kokushi-signature"><text>{{kokushiRoll.name}}</text></view>
-        <view class="kokushi-calligraphy" aria-label="国士无双">
-          <text wx:for="{{['国','士','无','双']}}" wx:key="*this" style="animation-delay:{{270+index*90}}ms">{{item}}</text>
-        </view>
-        <view class="kokushi-fan" aria-label="十三种幺九字牌">
-          <view wx:for="{{kokushiRoll.fan}}" wx:key="tile" class="kokushi-leaf" style="{{item.style}}"><template is="tile-face" data="{{tile:item.tile}}"/></view>
-        </view>
-        <view class="kokushi-footer">
-          <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
-          <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
-          <text class="kokushi-rule">13 番起 · 双骰取高</text>
-        </view>
-      </view>
-      <view wx:elif="{{kokushiRoll.dice}}" class="kokushi-panel" catchtap="noop" aria-live="polite">
-        <text class="kokushi-title">国士无双</text>
-        <text class="kokushi-owner">{{kokushiRoll.name}} · 胡牌摇骰</text>
-        <view class="kokushi-pair">
-          <view wx:for="{{kokushiRoll.dice}}" wx:key="color" class="kokushi-slot">
-            <view class="die-cast die-{{item.color}}"><view class="die-contact"></view><view class="die-bounce"><view class="die-window"><image class="die-strip" src="/mahjong/assets/dice/{{item.color}}-{{item.value}}.png" mode="scaleToFill"/></view></view></view>
-            <text class="kokushi-label {{item.keep?'kokushi-kept':''}}">{{item.label}} {{item.value}} 点</text>
+        <view class="kokushi-shade"></view>
+        <canvas wx:if="{{!replayMode}}" type="2d" id="kokushi-light" aria-hidden="true"></canvas>
+        <view wx:if="{{!kokushiRoll.dice}}" class="kokushi-intro">
+          <view class="kokushi-signature"><text>{{kokushiRoll.name}}</text></view>
+          <view class="kokushi-calligraphy" aria-label="国士无双">
+            <view wx:for="{{['国','士','无','双']}}" wx:key="*this" class="kokushi-glyph" style="animation-delay:{{245+index*134}}ms">
+              <image src="/mahjong/assets/table/kokushi-gold.png" mode="scaleToFill" style="left:{{-100*index}}%"/>
+            </view>
+            <view class="kokushi-seal">十三幺</view>
+          </view>
+          <view class="kokushi-fan" aria-label="十三种幺九字牌">
+            <view wx:for="{{kokushiRoll.fan}}" wx:key="tile" class="kokushi-leaf" style="{{item.style}}"><template is="tile-face" data="{{tile:item.tile}}"/></view>
+          </view>
+          <view class="kokushi-footer">
+            <button wx:if="{{own && !watchMode && !replayMode}}" class="kokushi-button" bindtap="rollKokushi">摇骰子</button>
+            <text wx:else class="kokushi-wait">等待{{kokushiRoll.name}}摇骰子</text>
+            <text class="kokushi-rule">13 番起 · 双骰取高</text>
           </view>
         </view>
-        <view class="kokushi-equation"><text>{{kokushiRoll.choice}}</text><text>13 + {{kokushiRoll.high}} = {{kokushiRoll.fan}} 番</text></view>
+        <view wx:else class="kokushi-panel">
+          <view class="kokushi-owner"><image src="/mahjong/assets/table/kokushi-gold.png" mode="scaleToFill" aria-label="国士无双"/><text>{{kokushiRoll.name}}</text></view>
+          <view class="kokushi-pair">
+            <view wx:for="{{kokushiRoll.dice}}" wx:key="color" class="kokushi-slot">
+              <view class="kokushi-plinth {{item.keep?'kokushi-kept':''}}"></view>
+              <view class="die-cast die-{{item.color}}"><view class="die-contact"></view><view class="die-bounce"><view class="die-window"><image class="die-strip" src="/mahjong/assets/dice/{{item.color}}-{{item.value}}.png" mode="scaleToFill"/></view></view></view>
+              <text class="kokushi-label {{item.keep?'kokushi-chosen':''}}">{{item.label}} {{item.value}} 点</text>
+            </view>
+          </view>
+          <view class="kokushi-equation"><text>{{kokushiRoll.choice}}</text><text>13 + {{kokushiRoll.high}} = {{kokushiRoll.fan}} 番</text></view>
+          <view class="kokushi-award" aria-hidden="true">
+            <view class="kokushi-halo"></view>
+            <view class="kokushi-total">{{kokushiRoll.fan}}</view><text>番</text>
+          </view>
+        </view>
       </view>
       <view class="replay-controls" wx:if="{{replayMode}}">
         <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>

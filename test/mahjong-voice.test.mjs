@@ -115,6 +115,7 @@ test('先落胡牌，再随每段音频的实际播放显示对应牌型，结�
   assert.ok(selectors.includes('.river-2 .losing-piece'))
   assert.ok(selectors.includes('.hand .winning-piece'))
   assert.match(p.data.winFlights[0].style,/--dx:-120px/)
+  assert.match(p.data.winFlights[0].style,/--span:1;--roll-span:0\.68;/)
   assert.match(tracks[0].src,/dylan\/discard-win.mp3$/)
   tracks[0].begin();tracks[0].end()
   assert.equal(tracks.length,2)
@@ -566,4 +567,36 @@ test('本人倒计时结束只提醒一次，回桌提示随操作消失',t=>{
   p.syncTurnClock(1000)
   t.mock.timers.tick(1000)
   assert.deepEqual(cues.filter(n=>n===0),[0])
+})
+
+test('吃胡不按音色拉长动作，转向走短弧，落牌后仍等报胡语音结束',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {WinPresentation}=require('../miniprogram/mahjong/pages/table/win-presentation')
+  for(const sound of [true,false]){
+    const tracks=[]
+    const wx={createSelectorQuery:()=>({in(){return this},select(){return this},boundingClientRect(){return this},
+      exec(done){done([{left:130,top:90,width:18,height:26},null,{left:540,top:100,width:30,height:20}])}}),
+      createInnerAudioContext(){
+        const a={onPlay(){},onEnded(fn){this.end=fn},onError(){},play(){this.hit=true},destroy(){}}
+        tracks.push(a);return a
+      }}
+    const p={g:{event:{},names:['我','下家','对家','上家'],results:[{seat:1,source:2,tile:'red',result:{qualifications:[]}}]},
+      data:{sound,effectsVolume:70,winStage:'claim'},speakerAt:()=>'serena',setData(v,done){Object.assign(this.data,v);done?.()},
+      cancelWinShow(){this.show.stop()},scheduleMaReveal(){this.revealed=true}}
+    p.show=new WinPresentation(p,wx)
+    p.show.start('discard-win')
+    const f=p.data.winFlights[0]
+    assert.match(f.style,/--travel:880ms/)
+    assert.match(f.style,/--turn:-90deg/)
+    assert.match(f.style,/--span:0\.68;/)
+    assert.equal(f.selfDraw,false)
+    t.mock.timers.tick(685)
+    assert.ok(!tracks[1]?.hit)
+    t.mock.timers.tick(1)
+    assert.equal(!!tracks[1]?.hit,sound)
+    p.show.landed(1)
+    if(sound){assert.ok(!p.revealed);tracks[0].end()}
+    t.mock.timers.tick(1)
+    assert.ok(p.revealed)
+  }
 })

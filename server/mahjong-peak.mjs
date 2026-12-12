@@ -61,11 +61,12 @@ function matchSummary(start,round,result) {
   return {previous:start.rating,delta:result.rating-start.rating,previousTier:before.tier,
     starsEarned:starChange(before,result)}
 }
-export function peakDelta(score,reference,rating) {
+export function peakDelta(score,reference,rating,played=0) {
+  const factor=played<qualify ? 24 : 10
   // Bounded observed performance and a rating-dependent expectation, both in [-1,1].
   const performance=Math.tanh((score-reference)/80)
   const expectation=Math.tanh((rating-1000)/400)
-  return Math.max(-24,Math.min(24,Math.round(24*(performance-expectation))))
+  return Math.max(-factor,Math.min(factor,Math.round(factor*(performance-expectation))))
 }
 function prepareDeal() {
   const ticket=randomUUID(),secret=randomBytes(32).toString('hex')
@@ -150,7 +151,7 @@ export function peakContest({db,one,all,run,fail}) {
     const row=one('SELECT * FROM mahjong_peak_entries WHERE room=?',id)
     if(!row || row.played!==r.peak.number-1) fail('单排结算进度已更新',409)
     const score=r.game.players[0].score-r.game.openingScores[0],reference=r.peakReference
-    const delta=peakDelta(score,reference,row.rating),rating=row.rating+delta
+    const delta=peakDelta(score,reference,row.rating,row.played),rating=row.rating+delta
     const before=entryRank(row)
     const level=before.level<0 || r.game.round===r.roundLimit ? settledLevel(rating,before.level) : before.level
     const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating},before,level)

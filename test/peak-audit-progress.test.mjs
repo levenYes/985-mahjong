@@ -22,26 +22,26 @@ test('新增场景不挪动第三轮随机数，两算法各自从同一积分�
 test('无噪声核对逐局分差，走运只持续 8 局，缓慢变强到第 40 局，持续进步再逐步增加',()=>{
   const p=progressSeason(0,0).current
   for (const [name,rows] of [['luck',80],['gradual',110],['sustained',110]]) {
-    let rating=908
+    let rating=921
     assert.equal(p[name].length,rows)
     for (let t=1;t<=rows;t++) {
       let gap=Math.min(60,-20+t*2)
       if (name==='luck') gap=t<=8 ? 60 : -20
       if (name==='sustained' && t>40) gap+=Math.floor((t-40)/2)
-      rating+=peakDelta(gap,0,rating)
+      rating+=peakDelta(gap,0,rating,80+t-1)
       assert.equal(p[name][t-1][1],rating)
     }
   }
   const r=progress(0,1,0)
   assert.equal(r.firstTrueLead,31)
   assert.deepEqual([r.jump,r.gradual,r.sustained].map(x=>[x.handsCapped81.current,x.handsCapped81.slow]),
-    [[29,51],[21,41],[20,37]])
+    [[59,51],[50,41],[44,37]])
 })
 
 test('水平并列的第 30 局仍算提前误报，第 31 局开始重新累计连续领先',()=>{
-  const {current}=progressSeason(38,20)
+  const {current}=progressSeason(1927,20)
   assert.equal(catchUp(current.gradual,1),30)
-  const r=progress(38,1,20)
+  const r=progress(1927,1,20)
   assert.equal(r.falseLead.rampBy30.current,1)
   assert.equal(r.gradual.handsCapped81.current,3)
   assert.deepEqual(recovery([[0,2],[0,2],[0,2],[0,2],...Array(78).fill([2,2])],2),
@@ -49,12 +49,12 @@ test('水平并列的第 30 局仍算提前误报，第 31 局开始重新累计
 })
 
 test('好运结束仍可首次误报，同种子原来就领先的部分不算新增误报',()=>{
-  const {current}=progressSeason(17,20)
+  const {current}=progressSeason(253,20)
   assert.equal(catchUp(current.luck,1),10)
-  const late=progress(17,1,20).falseLead
+  const late=progress(253,1,20).falseLead
   assert.deepEqual([late.fixedBy20.current,late.luckBy8.current,late.firstAfterBurstBy20.current,
     late.excessBy20.current],[0,0,1,1])
-  const both=progress(5,1,20).falseLead
+  const both=progress(168,1,20).falseLead
   assert.deepEqual([both.fixedBy20.current,both.luckBy20.current,both.excessBy20.current],[1,1,0])
 })
 

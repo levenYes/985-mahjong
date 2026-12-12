@@ -521,9 +521,11 @@
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight {{item.selfDraw?'win-self-draw':''}}" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="win-arc">
             <view class="win-carry">
-              <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>
-              <view class="win-wrist" aria-hidden="true">
-                <view class="win-grip"><image class="win-fingers" src="/assets/win-grip.png" mode="scaleToFill"/></view>
+              <view class="win-turn">
+                <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>
+                <view class="win-wrist" aria-hidden="true">
+                  <view class="win-grip"><image class="win-fingers" src="/assets/win-grip.png" mode="scaleToFill"/></view>
+                </view>
               </view>
             </view>
           </view>

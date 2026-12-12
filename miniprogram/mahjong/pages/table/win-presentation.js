@@ -64,16 +64,16 @@ class WinPresentation {
         const bend = Math.min(.18,40/(distance || 1)) * (reverse ? -1 : 1)
         const arcX = Math.round(selfDraw ? -dir[1]*rise*.42 : -dy*bend)
         const arcY = Math.round(selfDraw ? dir[0]*rise*.42 : dx*bend)
-        const gripHeight = Math.round(Math.min(220, Math.max(52,height*3)))
+        // In each 480-unit pose the pads meet the long edges 104 units apart.
+        const width = side ? box.height : box.width
+        const gripHeight = Math.round(width*480/104)
         const fromAngle = selfDraw ? angle[w.seat] : grip[source]
         const wrist = wristAngle(w.seat,end,gripHeight,page.tableSize)
         const tilt = wrist-grip[w.seat]
         const delta = (fromAngle-angle[w.seat]+540)%360-180
-        const turn = delta===-180 && tilt>0 ? 180 : delta
-        // A sideways discard presents its short edge to the thumb first.
-        const shortSpan = Math.max(.68, (side ? box.height : box.width)/height)
-        const span = Math.abs(turn)===90 ? shortSpan : 1
-        const rollingSpan = Math.abs(turn)===180 ? shortSpan : 1
+        // Grip the two long edges. Present opposite discards upright to the
+        // winner so the wrist never has to twist a half-turn around the tile.
+        const turn = delta===-180 ? 0 : delta
         const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
         const apexScale = Math.max(1.46,Math.min(2.18,66/height))
         // Leave room for the raised fingers when a side rack ends near a corner.
@@ -82,12 +82,12 @@ class WinPresentation {
           ? Math.max(0,margin-end.y) - Math.max(0,end.y+margin-page.tableSize.windowHeight) : 0
         const position = 'left:'+end.x+'px;top:'+end.y+'px;'
         const style = position+'width:'+box.width+'px;height:'+box.height+'px;'+
-          '--art-width:'+(side ? box.height : box.width)+'px;--art-height:'+(side ? box.width : box.height)+'px;'+
+          '--art-width:'+width+'px;--art-height:'+height+'px;'+
           '--dx:'+dx+'px;--dy:'+dy+'px;--arc-x:'+arcX+'px;--arc-y:'+arcY+'px;'+
           '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise+edgeLift)+'px;'+
           '--grip-height:'+gripHeight+'px;--apex:'+apexScale+';--turn:'+turn+'deg;'+
-          '--wrist-angle:'+wrist+'deg;--rest-angle:'+grip[w.seat]+'deg;--tilt:'+tilt+'deg;'+
-          '--span:'+span+';--roll-span:'+rollingSpan+';--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
+          '--rest-angle:'+grip[w.seat]+'deg;--tilt:'+tilt+'deg;'+
+          '--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,selfDraw,style})
         // The shockwave stays on the felt as the wrist retracts and the flight unmounts.
         bursts.push({seat:w.seat,style:position+'--hit:'+contactMs+'ms;'})

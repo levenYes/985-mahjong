@@ -503,7 +503,7 @@
         <text class="riichi-callers">{{riichiPosition ? riichiPosition+' · ' : ''}}{{riichiNotice}}</text>
       </view>
       <view wx:if="{{burst && !riichiNotice}}" class="burst">{{burst}}</view>
-      <view wx:if="{{pendingDiscard}}" class="face pending-flight {{pendingDiscard.target?'pending-land':''}}" style="{{pendingDiscard.target || pendingDiscard.origin}}">
+      <view wx:if="{{pendingDiscard && pendingDiscard.target}}" class="face pending-flight" style="{{pendingDiscard.target}}">
         <template is="discard-face" data="{{tile:pendingDiscard.tile}}"/>
         <text wx:if="{{publicDora[pendingDiscard.tile]}}" class="dora-badge">宝</text>
       </view>

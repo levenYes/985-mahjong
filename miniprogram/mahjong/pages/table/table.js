@@ -1484,7 +1484,7 @@ Page({
       selectedRisk:risks[selectedRiverTile] || '',
       readyHint: readyHint || null,
       selectedWait:own && phase==='turn' && this.highlight>=0 && !!readyHint?.discard,
-      waitCollapsed:!!(this.data.waitCollapsed && this.data.hand[this.highlight]?.picked && readyHint?.discard),
+      ...(this.data.waitCollapsed && (!this.data.hand[this.highlight]?.picked || !readyHint?.discard) ? {waitCollapsed:false} : {}),
       ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
       ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer && !players[this.data.riskSeat]?.fourthPayer ? {sheet:''} : {}),
       round: g.round,

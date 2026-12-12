@@ -389,10 +389,10 @@ Page({
         this.audioPackLoading = true
         require.async('../../../table-audio/ready.js').then(()=>{
           this.audioPackReady=true
-          if (this.active) this.syncMusic()
         }).catch(()=>{}).finally(()=>{this.audioPackLoading=false})
       }
-    } else this.syncMusic()
+    }
+    this.syncMusic()
     this.scheduleMaReveal()
     if (this.replayRound) {
       if (!this.frames) this.loadReplay()
@@ -1750,12 +1750,28 @@ Page({
     this.musicAudio=null
     if (audio) audio.destroy()
   },
-  syncMusic() {
+  loadMusicPackage() {
+    return require.async('../../../table-music/ready.js')
+  },
+  async syncMusic() {
     if (!this.active || this.replayRound || this.watchMode || !this.data.sound || !this.data.musicVolume) {
       this.stopMusic()
       return
     }
-    if (this.audioPackLoading && !this.audioPackReady) return
+    if (!this.musicPackReady) {
+      if (this.musicPackLoading) return
+      this.musicPackLoading=true
+      try {
+        await this.loadMusicPackage()
+        this.musicPackReady=true
+      } catch (_) {
+        return
+      } finally {
+        this.musicPackLoading=false
+      }
+      // Visibility, mute and volume can change while the package downloads.
+      return this.syncMusic()
+    }
     const volume=this.data.musicVolume/100
     if (this.musicAudio) {
       this.musicAudio.volume=volume
@@ -1766,7 +1782,7 @@ Page({
     audio.volume=volume
     audio.loop=true
     audio.onError(()=>{if (this.musicAudio===audio) this.stopMusic()})
-    audio.src='/table-audio/shenyang.m4a'
+    audio.src='/table-music/shenyang.m4a'
     audio.play()
   },
   adjustVolume(e) {

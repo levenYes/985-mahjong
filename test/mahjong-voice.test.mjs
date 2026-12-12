@@ -291,7 +291,7 @@ test('桌心只在出牌阶段走十秒，多次同步不重报，背景回来�
   }
 })
 
-test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后台释放播放', t=>{
+test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后台释放播放', async t=>{
   const tracks=[], storage=new Map()
   const oldWx=globalThis.wx
   globalThis.wx={
@@ -304,12 +304,25 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
     },
   }
   t.after(()=>{globalThis.wx=oldWx})
-  const setup=()=>({...page,data:{...page.data},setData(v){Object.assign(this.data,v)},refresh(){},scheduleMaReveal(){}})
+  let loads=0, finish
+  const setup=()=>({...page,data:{...page.data},setData(v){Object.assign(this.data,v)},refresh(){},scheduleMaReveal(){},
+    loadMusicPackage(){loads++; return new Promise(resolve=>{finish=resolve})},
+  })
   const p=setup()
   const change=(channel,value,type='change')=>p.adjustVolume({type,detail:{value},currentTarget:{dataset:{channel}}})
   p.onLoad({id:'test'})
   p.onShow()
+  assert.equal(loads,1)
+  p.syncMusic()
+  assert.equal(loads,1)
+  change('musicVolume',0)
+  finish()
+  await Promise.resolve()
+  assert.equal(tracks.length,0)
+  change('musicVolume',30)
   const music=tracks[0]
+  assert.equal(music.src,'/table-music/shenyang.m4a')
+  assert.ok(existsSync(new URL('../miniprogram'+music.src,import.meta.url)))
   assert.ok(music?.played && music.loop)
   assert.equal(music.volume,.3)
   p.play('1m',0)
@@ -333,7 +346,14 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.equal(q.data.sound,false)
   assert.deepEqual([q.data.musicVolume,q.data.effectsVolume],[50,25])
   assert.ok(!q.musicAudio)
+  assert.equal(loads,1)
   q.toggleSound()
+  assert.equal(loads,2)
+  q.onHide()
+  finish()
+  await Promise.resolve()
+  assert.ok(!q.musicAudio)
+  q.onShow()
   assert.equal(q.musicAudio.volume,.5)
   q.onHide()
   assert.ok(tracks.every(a=>a.destroyed))

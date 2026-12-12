@@ -35,6 +35,11 @@
       "root": "table-audio",
       "name": "tableAudio",
       "pages": ["package"]
+    },
+    {
+      "root": "table-music",
+      "name": "tableMusic",
+      "pages": ["package"]
     }
   ],
   "preloadRule": {

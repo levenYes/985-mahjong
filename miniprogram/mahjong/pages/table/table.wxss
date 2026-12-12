@@ -1829,12 +1829,12 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   background:radial-gradient(ellipse at 50% 42%,#25413b 0%,#0a1a20 43%,#050d14f5 78%);
   color:#f8eed6; animation:rank-enter .23s ease-out both;
 }
-.rank-from-黄金 { --metal:#efd083; --light:#fff3bc; --shadow:#775225; }
+.rank-metal-2 { --metal:#efd083; --light:#fff3bc; --shadow:#775225; }
 .rank-metal-0 { --metal:#ce946c; --light:#ffe4c8; --shadow:#723a2e; }
-.rank-metal-1,.rank-from-白银 { --metal:#a8c5d5; --light:#e6fbff; --shadow:#3b526b; }
-.rank-metal-3,.rank-from-铂金 { --metal:#74cbb9; --light:#defff0; --shadow:#215955; }
-.rank-metal-4,.rank-from-钻石 { --metal:#94b5ff; --light:#eff9ff; --shadow:#394587; }
-.rank-metal-5,.rank-from-王者 { --metal:#f0b66e; --light:#fff0c5; --shadow:#8b3d33; }
+.rank-metal-1 { --metal:#a8c5d5; --light:#e6fbff; --shadow:#3b526b; }
+.rank-metal-3 { --metal:#74cbb9; --light:#defff0; --shadow:#215955; }
+.rank-metal-4 { --metal:#94b5ff; --light:#eff9ff; --shadow:#394587; }
+.rank-metal-5 { --metal:#f0b66e; --light:#fff0c5; --shadow:#8b3d33; }
 .rank-horizon,.rank-wave { position:absolute; left:50%; top:39%; pointer-events:none; }
 .rank-horizon { width:86vw; height:1px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,var(--metal),transparent); opacity:.6; }
 .rank-wave { width:30vh; height:30vh; margin:-15vh; border:2px solid var(--metal); border-radius:50%; animation:rank-wave 1.4s ease-out .18s both; }

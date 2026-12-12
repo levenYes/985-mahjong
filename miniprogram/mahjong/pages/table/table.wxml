@@ -834,7 +834,7 @@
         <template is="rank-jewel"/>
         <view class="rank-glint"></view>
       </view>
-      <view wx:if="{{rankCeremony.kind==='down'}}" class="rank-fracture rank-from-{{rankCeremony.from}}" aria-hidden="true">
+      <view wx:if="{{rankCeremony.kind==='down'}}" class="rank-fracture rank-metal-{{rankCeremony.previousLevel}}" aria-hidden="true">
         <view class="rank-piece wing-left"><template is="rank-wing"/></view>
         <view class="rank-piece wing-right"><view class="rank-reflection"><template is="rank-wing"/></view></view>
         <view class="rank-piece gem-left"><template is="rank-jewel"/></view>

@@ -46,7 +46,8 @@
   </button>
 </template>
 <template name="match-end-control">
-  <button class="secondary" bindtap="finishMatch">{{weekend || peak?'查看排名':'离桌'}}</button>
+  <button wx:if="{{peak.result}}" class="primary peak-next" disabled="{{openingPeak}}" bindtap="nextPeak">{{openingPeak?'进桌中…':'下一局'}}</button>
+  <button class="secondary" disabled="{{openingPeak}}" bindtap="finishMatch">{{weekend || peak?'查看排名':'离桌'}}</button>
   <button wx:if="{{rematch}}" class="secondary" bindtap="rematch" disabled="{{rematch.mine}}">
     <text>{{rematch.mine?'已确认续桌':'原班再来一场'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
   </button>
@@ -586,7 +587,7 @@
         <text wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}} +{{peak.result.starsEarned}} 星 · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}</text>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
-        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak}}"/>
+        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
       </view>
       <view class="actions tactical {{canToggleNoPon || autoDiscardAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing}}">
@@ -744,7 +745,7 @@
     </scroll-view>
     <view wx:if="{{!replayMode && !watchMode}}" class="result-footer">
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
-      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak}}"/>
+      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak}}"/>
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
     </view>
   </view>

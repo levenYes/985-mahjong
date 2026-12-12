@@ -2158,6 +2158,22 @@ Page({
     this.schedule()
   },
 
+  async nextPeak() {
+    const peak=this.data.peak
+    if (!this.active || !peak?.result || !this.g?.matchFinished || this.data.openingPeak) return
+    // Starting the next hand retires the old room, including outstanding state polls.
+    this.leftRoom=true
+    clearTimeout(this.timer)
+    this.setData({openingPeak:true})
+    try {
+      const {room}=await api.call('mjpeakstart',{season:peak.season,played:peak.number})
+      if (this.active) await wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id)})
+    } catch (error) {
+      if (this.active) wx.showToast({title:error.message || '未能进入下一局，请重试',icon:'none'})
+    } finally {
+      this.setData({openingPeak:false})
+    }
+  },
   finishMatch() {
     if (this.data.weekend || this.data.peak) return this.returnToScore()
     if (this.g?.matchFinished) return this.send('mjleave',{})

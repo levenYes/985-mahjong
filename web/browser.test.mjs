@@ -384,3 +384,29 @@ test('房主长按成员可取消或确认转观战，观战端收起编辑框�
   assert.ok((await guest.locator('.flow').allTextContents()).join('').includes('16'))
   assert.deepEqual(errors,[])
 })
+
+test('网页改名支持中英混排，超限不截断，按回车也不能提交',async t=>{
+  const {device,url,errors}=await setup(t)
+  const p=await device(320)
+  const sent=[]
+  p.on('request',req=>{if(req.url().endsWith('/api/rename')) sent.push(req.postDataJSON().name)})
+  await p.goto(url)
+  await p.locator('.identity').click()
+  const input=sheet(p).getByRole('textbox',{name:'昵称'})
+  const confirm=sheet(p).getByRole('button',{name:'确认'})
+  const tooLong='一二三四五六ABCDEFGH123456'
+  await input.fill(tooLong)
+  await sheet(p).getByText(/名字过长.*7 个汉字.*14 个半角字符/).waitFor()
+  assert.equal(await input.inputValue(),tooLong)
+  assert.ok(await confirm.isDisabled())
+  await input.press('Enter')
+  assert.deepEqual(sent,[])
+  const valid='一二三四五六AB'
+  await input.fill(valid)
+  await confirm.click()
+  await sheet(p).waitFor({state:'hidden'})
+  assert.deepEqual(sent,[valid])
+  await p.reload()
+  await p.locator('.nickname').getByText(valid,{exact:true}).waitFor()
+  assert.deepEqual(errors,[])
+})

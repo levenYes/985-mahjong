@@ -1,3 +1,4 @@
+const {nameLimit}=require('../../account')
 const {avatarUrl}=require('../../profile-avatar')
 const genders=[{id:'private',name:'不公开'},{id:'female',name:'女'},{id:'male',name:'男'}]
 function thumbnail(page,path) {
@@ -32,10 +33,14 @@ Page({
     this.setData({error:''})
     try {
       const {name,gender,avatar}=await this.account.call('myprofile')
-      this.setData({name,gender,avatar,preview:avatarUrl(avatar),loaded:true})
+      this.originalName=name
+      this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
   },
-  nameInput(e) {this.setData({name:e.detail.value})},
+  nameInput(e) {
+    const name=e.detail.value
+    this.setData({name,initial:Array.from(name.trim())[0] || '友',error:'',...nameLimit(name,this.originalName)})
+  },
   selectGender(e) {this.setData({gender:e.currentTarget.dataset.id})},
   preset(e) {
     if (this.data.busy) return
@@ -59,7 +64,7 @@ Page({
     finally {this.setData({busy:false})}
   },
   async save() {
-    if (!this.data.loaded || this.data.busy) return
+    if (!this.data.loaded || this.data.busy || this.data.nameTooLong) return
     const {name,gender,avatar}=this.data
     if (!name.trim()) return this.setData({error:'请填写名字'})
     this.setData({busy:true,error:''})

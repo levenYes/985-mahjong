@@ -4,6 +4,15 @@ const local = {
   create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1',
   showSettlement: 'score985-show-settlement', opponentsOnly: 'score985-opponents-only'
 }
+// Count Unicode code points, not UTF-16 units. An unchanged legacy name
+// can still be submitted with an avatar or gender change.
+function nameLimit(value,current) {
+  const name=value.trim()
+  const units=Array.from(name).reduce((n,c)=>n+(/[\x00-\x7f\uff61-\uffdc\uffe8-\uffee]/.test(c)?1:2),0)
+  const nameTooLong=units>14 && name!==current
+  const prefix=nameTooLong?'名字过长，':units>14?'原名可保留，改名时':''
+  return {nameTooLong,nameHint:prefix+'最多 7 个汉字或 14 个半角字符'}
+}
 function request(action, body, token) {
   return new Promise((resolve,reject)=>wx.request({
     url: api + action, method: 'POST', data: body, timeout: 6500,
@@ -31,7 +40,7 @@ function confirmAccountSwitch() {
   }))
 }
 module.exports = {
-  local,
+  local, nameLimit,
   async ensureProfile() {
     if (this.profile) return
     if (!this.signingIn) this.signingIn = this.loginProfile()

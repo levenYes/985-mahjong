@@ -1,4 +1,4 @@
-const {local}=require('../../account')
+const {local,nameLimit}=require('../../account')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
@@ -319,17 +319,21 @@ Page({
     const patch={sheet,error:''}
     if(sheet==='history') patch.managingHistory=false
     if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
-    if(sheet==='rename') patch.nameInput=this.data.name
+    if(sheet==='rename') Object.assign(patch,{nameInput:this.data.name},nameLimit(this.data.name,this.data.name))
     if(sheet==='settings') Object.assign(patch,{limit:this.data.room.capacity,locked:this.data.room.locked})
     this.setData(patch)
     if(sheet==='history') return this.act(()=>this.loadHistory())
   },
   closeSheet() {if(!this.data.busy && !this.data.pending)this.setData({sheet:'',error:''})},
   input(e) {
-    if(e.currentTarget.dataset.field==='codeInput') this.joinTarget=null
-    this.setData({[e.currentTarget.dataset.field]:e.detail.value})
+    const {field}=e.currentTarget.dataset
+    const {value}=e.detail
+    if(field==='codeInput') this.joinTarget=null
+    if(field==='nameInput') return this.setData({nameInput:value,error:'',...nameLimit(value,this.data.name)})
+    this.setData({[field]:value})
   },
   rename() {
+    if(this.data.nameTooLong) return
     return this.act(async()=>{
       const {name}=await this.call('rename',{name:this.data.nameInput})
       this.profile.name=name

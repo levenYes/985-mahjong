@@ -1077,8 +1077,31 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .wait-inline { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .hand-wait-preview { z-index:7; pointer-events:none; }
 .hand-wait-preview .stone { pointer-events:auto; }
-.discard-wait { position:absolute; top:4%; right:3%; z-index:2; padding:1px 2px; border-radius:3px; background:#edbb63; color:#492b0e; font:bold clamp(10px,2.9vh,16px)/1.1 sans-serif; pointer-events:none; }
-.discard-wait.empty { background:#625f58; color:white; }
+/* Reserve a lane above the rack without moving the tiles or the discard targets. */
+.has-wait-markers { --wait-size:clamp(22px,min(3.6vw,7.2vh),38px); }
+.has-wait-markers .seat-0, .has-wait-markers .rack-feedback, .has-wait-markers .auto-controls,
+.has-wait-markers .actions.tactical, .has-wait-markers .wait-toggle, .has-wait-markers .wait-panel {
+  --hand-zone:calc(var(--foot) + var(--standing-height) + var(--wait-size) + 16px);
+}
+.discard-wait {
+  --rim:#ffdf84;
+  position:absolute; z-index:4; left:50%; bottom:calc(100% + 10px);
+  width:var(--wait-size); height:var(--wait-size); box-sizing:border-box;
+  display:flex; align-items:center; justify-content:center; pointer-events:none;
+  transform:translateX(-50%); transition:transform .13s;
+  border:2px solid var(--rim); border-radius:50%; background:linear-gradient(#f0462a,#a30d13);
+  box-shadow:0 0 0 1px #622911,0 2px 4px #002d29ab,inset 0 1px 2px #ffad71;
+  color:#fff9de; font:800 calc(var(--wait-size) * .62)/1 sans-serif; text-shadow:0 1px 1px #64120e;
+}
+.discard-wait::after {
+  content:""; position:absolute; top:100%; left:50%; transform:translateX(-50%);
+  border:5px solid transparent; border-top:6px solid var(--rim); border-bottom:0;
+}
+.discard-wait.empty {
+  --rim:#c2c7c6; background:#384346; color:#e0e4df; text-shadow:none; box-shadow:0 1px 3px #072a29;
+}
+.stone.picked .discard-wait { transform:translate(-50%,-8px); }
+.stone.swipe-ready .discard-wait { transform:translate(-50%,-16px); }
 .wait-dismiss { position:absolute; inset:0; z-index:6; }
 .wait-panel {
   max-width:min(var(--wait-limit),calc(132px + var(--wait-kinds) * 152px));

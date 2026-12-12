@@ -1638,6 +1638,8 @@ Page({
       this.setData({...output, flashTile}, () => { if (flashTile) this.animateDiscard(g) })
       return
     }
+    const hasWaitMarkers = output.hand.some(tile => tile.waitBadge && !tile.dim)
+    if (hasWaitMarkers !== !!this.data.hasWaitMarkers) output.hasWaitMarkers = hasWaitMarkers
     if (g.eventNumber !== this.lastEvent) {
       clearTimeout(this.flashTimer)
       output.discardFlight = []

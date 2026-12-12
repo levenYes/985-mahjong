@@ -790,7 +790,8 @@ test('牌桌确认只提交一次，过期流局申请失效，两处退房取�
   page.send=(...args)=>sent.push(args)
   page.chooseSpeaker()
   assert.match(table.find(table.draw(),'data-value','serena').attr.class,/choice-selected/)
-  await table.use('submitChoice',{match:{'data-value':'ye'}})
+  assert.deepEqual(Array.from(page.data.choiceCard.options,option=>option.value),['serena','dylan'])
+  await table.use('submitChoice',{match:{'data-value':'dylan'}})
   page.requestDraw()
   const stale=page.data.choiceCard.id
   page.setData({drawConsent:{round:3,revision:6}})
@@ -807,7 +808,7 @@ test('牌桌确认只提交一次，过期流局申请失效，两处退房取�
   page.leaveWaitingRoom()
   await table.use('submitChoice')
   assert.deepEqual(sent.map(([action,body])=>[action,{...body}]),[
-    ['mjvoice',{speaker:'ye'}],['mjdrawrequest',{revision:6}],['mjdissolve',{}],['mjleave',{}]])
+    ['mjvoice',{speaker:'dylan'}],['mjdrawrequest',{revision:6}],['mjdissolve',{}],['mjleave',{}]])
   const lobby=mounted('lobby',{},{}), l=lobby.page, left=[]
   l.active=true
   l.send=(action,body)=>left.push([action,body.id])

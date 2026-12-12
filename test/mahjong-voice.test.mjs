@@ -24,10 +24,11 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
     }
   }
 })
-test('业的专属语音覆盖全部牌名、动作、胡牌和快捷语音',()=>{
+test('语音包移除专属录音，保留男女声对应的全部片段',()=>{
   for (const folder of ['mahjong/assets/voice','table-audio/tile-voice','table-audio/win-voice','table-audio/quick-voice']) {
     const root=new URL('../miniprogram/'+folder+'/',import.meta.url)
-    assert.deepEqual(readdirSync(new URL('ye/',root)).sort(),readdirSync(new URL('serena/',root)).sort(),folder)
+    assert.ok(!existsSync(new URL('ye/',root)),folder)
+    assert.deepEqual(readdirSync(new URL('dylan/',root)).sort(),readdirSync(new URL('serena/',root)).sort(),folder)
   }
 })
 
@@ -215,7 +216,7 @@ test('真人只能设置自己的房间报牌声，重进保留，离桌后机�
   ctx.play('3m', 3)
   assert.equal(ctx.clip, '/table-audio/tile-voice/serena/3m.mp3')
   ctx.play('pon', 0)
-  assert.equal(ctx.clip, '/mahjong/assets/voice/ye/pon.mp3')
+  assert.equal(ctx.clip, '/mahjong/assets/voice/dylan/pon.mp3')
   ctx.play('3m', 2)
   assert.equal(ctx.clip, '/table-audio/tile-voice/dylan/3m.mp3')
   await assert.rejects(guest.page.call('mjleave', {id}),e=>e.status===409)
@@ -400,10 +401,10 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.ok(tracks.every(a=>a.destroyed))
 })
 
-test('二十个音效和十二句三声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
+test('二十个音效和十二句双声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
   const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
-  for (const speaker of ['serena','dylan','ye'])
+  for (const speaker of ['serena','dylan'])
     for (const p of quickPhrases.filter(p=>!p.recording)) clips.push('/table-audio/quick-voice/'+speaker+'/'+p.kind+'.mp3')
   for (const p of quickPhrases.filter(p=>p.recording)) clips.push(p.recording)
   assert.deepEqual(quickPhrases.map(p=>p.label),[
@@ -424,11 +425,11 @@ test('二十个音效和十二句三声线及三句电影原声素材齐全，�
     '我弃胡了，我弃胡了还不行吗',
   ])
   const filenames=quickPhrases.filter(p=>!p.recording).map(p=>p.kind+'.mp3').sort()
-  for (const speaker of ['serena','dylan','ye']) {
+  for (const speaker of ['serena','dylan']) {
     const dir=new URL('../miniprogram/table-audio/quick-voice/'+speaker+'/',import.meta.url)
     assert.deepEqual(readdirSync(dir).sort(),filenames)
   }
-  assert.equal(clips.length,59)
+  assert.equal(clips.length,47)
   for (const clip of clips) assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)),clip)
   const tracks=[]
   globalThis.wx={createInnerAudioContext(){
@@ -462,9 +463,10 @@ test('回放按当时的座位音色报牌，旧帧沿用原有默认音色',asy
   const {frames}=await call('mjreplay',{id,round:1})
   const speaker=(g,seat)=>page.speakerAt.call({g,replayRound:1},seat)
   assert.equal(speaker(frames[0],0),'serena')
-  assert.equal(speaker(frames.at(-1),0),'ye')
-  assert.equal(speaker({...frames.at(-1),viewSeat:1},3),'ye')
+  assert.equal(speaker(frames.at(-1),0),'dylan')
+  assert.equal(speaker({...frames.at(-1),viewSeat:1},3),'dylan')
   assert.equal(speaker({viewSeat:1},3),'serena')
+  assert.equal(speaker({seatSpeakers:['ye']},0),'dylan')
 })
 
 test('一次刷新跨过两张牌只报最新牌名，重发、切后台和过期事件不会补播', async t => {

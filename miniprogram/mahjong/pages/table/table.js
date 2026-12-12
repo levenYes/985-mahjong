@@ -485,9 +485,10 @@ Page({
     let delay=700, request
     try {
       if (this.watchMode) return await this.readWatch()
-      const version=this.needsSnapshot ? 0 : this.version
+      const snapshot=this.needsSnapshot
+      const version=snapshot ? 0 : this.version
       const sendCount=this.emoteSendCount
-      const wait=waitForChange && !!version && !this.needsSnapshot && !this.data.syncError
+      const wait=waitForChange && !!version && !snapshot && !this.data.syncError
       const previousWait=this.longPoll
       request=api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (wait && !previousWait) this.longPoll=request
@@ -506,7 +507,7 @@ Page({
           ...(sendCount===this.emoteSendCount && Number.isFinite(result.emoteCooldownMs)
             ? {emoteCooldownSeconds:Math.ceil(result.emoteCooldownMs/1000)} : {})})
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
-        if (version===0 && result.room?.game && this.version && !this.redirecting) delay=0
+        if (snapshot && result.room?.game && this.version && !this.redirecting) delay=0
         // A pre-hide wait may still own the server's one slot for this seat.
         // Use its completion only to wake a fresh read, never apply its data.
         if (wait && previousWait && result.liveWait===false && result.unchanged) {

@@ -106,3 +106,16 @@ test('重复确认只提交一份牌桌，保留异步落牌、同版设置和�
     }
   })
 })
+
+test('手动读取版本零不等于切回前台，不抢先开启长轮询',async()=>{
+  const {page,calls,advance}=requests()
+  page.version=0
+  const done=page.refresh()
+  calls[0].resolve(snapshot)
+  await done
+  advance(699)
+  assert.equal(calls.length,1)
+  page.onHide()
+  advance(700)
+  assert.equal(calls.length,1)
+})

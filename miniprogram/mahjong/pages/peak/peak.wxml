@@ -11,7 +11,7 @@
             <image wx:if="{{board.mine.level>=0}}" class="peak-badge" src="/assets/peak/{{board.mine.level}}.png" mode="aspectFit"/>
             <view wx:else class="peak-tile">雀</view>
           </view>
-          <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分<text wx:if="{{board.last}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局 {{board.last.delta>0?'+':''}}{{board.last.delta}}</text></view>
+          <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>
           <view class="peak-tier"><text>{{board.mine.tier}}</text><text wx:if="{{board.mine.nextTier}}">段内 {{board.mine.stars}} 星</text><text wx:if="{{board.mine.protected}}">保段线 {{board.mine.demotion}} 分</text></view>
           <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} 局定段上榜</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier && board.mine.remaining===0}}">已达{{board.mine.nextTier}}晋升线，场末判定</view>
@@ -37,8 +37,8 @@
         <view class="peak-heading"><text>巅峰榜</text></view>
         <block wx:if="{{board}}">
           <scroll-view scroll-y class="peak-list">
-            <view class="podium {{total<=3?'compact':''}}">
-              <view wx:for="{{podium}}" wx:key="index" class="seat rank-{{item.rank}} {{item.mine?'mine':''}} {{item.vacant?'vacant':''}}">
+            <view class="podium {{board.rows.length<=3?'compact':''}}">
+              <view wx:for="{{[board.rows[0] || {rank:1,vacant:true}, board.rows[1] || {rank:2,vacant:true}, board.rows[2] || {rank:3,vacant:true}]}}" wx:key="index" class="seat rank-{{item.rank}} {{item.mine?'mine':''}} {{item.vacant?'vacant':''}}">
                 <image class="medal" mode="aspectFit" src="./medal-{{item.rank}}.svg" aria-label="第{{item.rank}}名{{item.vacant?'空缺':''}}"/>
                 <view class="plinth">
                   <view class="player"><text class="name">{{item.vacant?'虚位以待':item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text></view>
@@ -46,7 +46,7 @@
                 </view>
               </view>
             </view>
-            <view wx:for="{{others}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
+            <view wx:for="{{board.rows}}" wx:if="{{index>=3}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
               <image wx:if="{{item.rank<=3}}" class="medal" mode="aspectFit" src="./medal-{{item.rank}}.svg" aria-label="第{{item.rank}}名"/>
               <text wx:else class="position">{{item.rank}}</text>
               <view class="player"><text class="name">{{item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text></view>
@@ -55,8 +55,9 @@
           </scroll-view>
           <view class="peak-standing">
             <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
+            <text wx:if="{{board.last}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}</text>
             <text wx:if="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>
-            <text wx:elif="{{total}}">共 {{total}} 人上榜</text>
+            <text wx:elif="{{board.rows.length}}">共 {{board.rows.length}} 人上榜</text>
             <text wx:else>暂无上榜牌友</text>
           </view>
         </block>

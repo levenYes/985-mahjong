@@ -40,7 +40,7 @@
 .peak-rating,.peak-tier,.peak-goal,.peak .pg-lead { font-size:clamp(12px,3.35vh,17px); line-height:1.45; }
 .peak-rating { color:#ffdf94; }
 .peak-rating text:first-child { font:700 clamp(28px,8vh,50px)/1.1 "Helvetica Neue",Arial,sans-serif; }
-.peak-last { margin-left:10px; color:#7ff0ce; }
+.peak-last { color:#83dcbf; }
 .peak-last.loss { color:#ffb99f; }
 .peak-tier { display:flex; gap:6px; align-items:center; justify-content:center; flex-wrap:wrap; margin:1.4vh 0 .6vh; color:#f6efdb; }
 .peak-tier text:first-child { color:#ffdf9d; padding:0 7px; border:1px solid #b89b64; border-radius:5px; }
@@ -136,7 +136,7 @@
 .peak-row.mine { background:linear-gradient(90deg,#246956,#124740); box-shadow:inset 3px 0 #78edc3; }
 .peak-standing {
   height:14%; justify-content:space-between; box-sizing:border-box;
-  border-top:1px solid #b6ad7966; font-size:clamp(12px,3.4vh,17px); color:#c8ddd5;
+  border-top:1px solid #b6ad7966; font-size:clamp(11px,1.65vw,17px); color:#c8ddd5;
 }
 .peak-standing text:first-child { color:#80edcc; font-weight:600; }
 @media (max-height:340px) {

@@ -115,6 +115,7 @@ test('先落胡牌，再随每段音频的实际播放显示对应牌型，结�
   assert.ok(selectors.includes('.river-2 .losing-piece'))
   assert.ok(selectors.includes('.hand .winning-piece'))
   assert.match(p.data.winFlights[0].style,/--dx:-120px/)
+  assert.match(p.data.winFlights[0].style,/--span:1;--roll-span:0\.68;/)
   assert.match(tracks[0].src,/dylan\/discard-win.mp3$/)
   tracks[0].begin();tracks[0].end()
   assert.equal(tracks.length,2)

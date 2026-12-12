@@ -62,7 +62,9 @@ class WinPresentation {
         const fromAngle = selfDraw ? angle[w.seat] : [0,-90,180,90][source]
         const turn = (fromAngle-angle[w.seat]+540)%360-180
         // A sideways discard presents its short edge to the thumb first.
-        const span = Math.abs(turn)===90 ? Math.max(.68, (side ? box.height : box.width)/height) : 1
+        const shortSpan = Math.max(.68, (side ? box.height : box.width)/height)
+        const span = Math.abs(turn)===90 ? shortSpan : 1
+        const rollingSpan = turn===-180 ? shortSpan : 1
         const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
         const apexScale = Math.max(1.22,Math.min(1.85,47/height))
         const style = 'left:'+end.x+'px;top:'+end.y+'px;width:'+box.width+'px;height:'+box.height+'px;'+
@@ -71,7 +73,7 @@ class WinPresentation {
           '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise)+'px;'+
           '--grip-height:'+gripHeight+'px;--apex:'+apexScale+';--turn:'+turn+'deg;'+
           '--wrist-angle:'+wristAngle(w.seat,end,gripHeight,page.tableSize)+'deg;'+
-          '--span:'+span+';--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
+          '--span:'+span+';--roll-span:'+rollingSpan+';--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,selfDraw,style})
         this.pendingSeats.add(w.seat)
       })

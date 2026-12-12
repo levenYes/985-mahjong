@@ -1688,7 +1688,8 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 .win-wrist { transform:rotate(var(--wrist-angle)); animation:win-span var(--travel) both; }
 @keyframes win-span {
   0%,24% { transform:rotate(var(--wrist-angle)) scaleY(var(--span)); }
-  44%,100% { transform:rotate(var(--wrist-angle)) scaleY(1); }
+  35% { transform:rotate(var(--wrist-angle)) scaleY(var(--roll-span)); }
+  47%,100% { transform:rotate(var(--wrist-angle)) scaleY(1); }
 }
 .win-grip { position:absolute; top:50%; left:50%; width:var(--grip-height); height:var(--grip-height);
   overflow:hidden; transform-origin:25% 28.57%; animation:win-reach var(--travel) both; }

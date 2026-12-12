@@ -10,7 +10,7 @@
 </view>
 <view wx:elif="{{room}}" class="room {{webClient ? '' : 'roomNative'}}">
   <view class="roomTop">
-    <view class="roomIdentity"><button wx:if="{{!webClient}}" class="roomHallBack" bindtap="backToHall" aria-label="返回麻将馆">‹ 麻将馆</button><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></view>
+    <view class="roomIdentity"><button wx:if="{{!webClient}}" class="roomHallBack" bindtap="backToHall" aria-label="返回麻将馆">‹ 麻将馆</button><block wx:else><text class="roomLabel">房号</text><text class="roomNo">{{room.number}}</text></block></view>
     <text wx:if="{{room.spectator}}" class="muted">观战中 · 只读</text>
   </view>
   <view class="tableTools">

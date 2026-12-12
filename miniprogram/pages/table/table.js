@@ -120,6 +120,11 @@ Page({
     this.syncProfile()
     return result
   },
+  updateRoomTitle(number) {
+    if (!this.data.webClient && number !== this.data.room?.number) {
+      wx.setNavigationBarTitle({title:number ? '房号 '+number : '线下记分'})
+    }
+  },
   backToHall() {
     const pages=getCurrentPages()
     if (pages[pages.length-2]?.route==='mahjong/pages/lobby/lobby') wx.navigateBack()
@@ -129,6 +134,7 @@ Page({
     if (error.status === 401) {
       this.profile = null
       this.lastSnapshot = null
+      this.updateRoomTitle()
       this.setData({screen:'home',room:null,sheet:'',pending:false,resume:'',history:[],wins:0,total:'0',
         syncError:'',error:'微信登录状态已失效，请重新打开小程序。'})
       return
@@ -230,6 +236,7 @@ Page({
         this.data.sheet==='spectate' && !seats.some(p=>p.id===this.data.spectateId)) patch.sheet=''
     const targetId = patch.selected || this.data.selected
     patch.scorePlayer = seats.find(seat => seat.id === targetId) || null
+    this.updateRoomTitle(room.number)
     this.setData(patch)
     if(!room.closed) {this.resumeNumber=room.number;wx.setStorageSync(local.room,room.code)}
   },
@@ -295,6 +302,7 @@ Page({
     if(this.data.room && this.data.room.closed && wx.getStorageSync(local.room)===this.data.room.code) wx.removeStorageSync(local.room)
     const saved=wx.getStorageSync(local.room)
     const resume=saved && (saved===this.data.room?.code ? this.data.room.number : this.resumeNumber || saved)
+    this.updateRoomTitle()
     this.setData({screen:'home',room:null,sheet:'',error:'',syncError:'',resume})
     await this.act(()=>this.loadHistory())
     this.openInvite()

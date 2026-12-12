@@ -44,6 +44,7 @@ export async function localTable(t,seed) {
     let page
     const driver = {storage, confirm:true, scanResult:'', faults:[], requests:[]}
     const wx = {
+      setNavigationBarTitle({title}) {driver.navigationTitle=title},
       setClipboardData({data}) {driver.clipboard=data},
       login(options) {
         const code = randomUUID()

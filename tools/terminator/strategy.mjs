@@ -1,3 +1,4 @@
+import {fourthChoice} from './fourth.mjs'
 import {protectDraws} from './protect.mjs'
 import {reconsider} from './reconsider.mjs'
 import bot from '../../miniprogram/mahjong/engine/bot.js'
@@ -5,8 +6,8 @@ import hints from '../../miniprogram/mahjong/engine/wait-hint.js'
 
 export function strategyName(id = 'classic') {
   if (id === 'classic') return '经典'
-  if (id === 'terminator' || id === 'terminator-v2' || id === 'terminator-v3') return '麻将终结者'
-  throw Error('未知策略，请选择 classic、terminator、terminator-v2 或 terminator-v3')
+  if (id === 'terminator' || id === 'terminator-v2' || id === 'terminator-v3' || id === 'terminator-v4') return '麻将终结者'
+  throw Error('未知策略，请选择 classic、terminator、terminator-v2、terminator-v3 或 terminator-v4')
 }
 
 // Whitelist the current seat's observations. passedDiscards records public
@@ -48,11 +49,13 @@ export function compareActions(g, seat, options, responding, id = 'classic') {
   const view = observe(g, seat, options, responding)
   const classic = bot.chooseAction(view, seat, view.options, responding)
   const hint = id !== 'classic' && !responding && earlyRiichi(view, seat, classic)
-  if ((id === 'terminator-v2' || id === 'terminator-v3') && !responding) {
+  if ((id === 'terminator-v2' || id === 'terminator-v3' || id === 'terminator-v4') && !responding) {
     view.dealer = g.dealer
     view.dealerMaCount = g.dealerMaCount
     const proposal = reconsider(view, seat, classic, hint)
-    return id === 'terminator-v3' ? protectDraws(view, seat, proposal) : proposal
+    if (id === 'terminator-v2') return proposal
+    const third = protectDraws(view, seat, proposal)
+    return id === 'terminator-v4' ? fourthChoice(view,seat,proposal,third) : third
   }
   if (!hint) return {classic, selected:classic}
   return {classic, selected:{kind:'riichi', tile:classic.tile}, hint}

@@ -70,7 +70,7 @@ function drawPanel(o,side){
   const routes=chosen?.routes.map(r=>`<div class="follow">
     <b>再打${name(r.discard)}</b>${r.cards.map(formatWait).join('')}</div>`).join('')
   return `<article class="analysis">
-    <div class="row"><span>${defense?(side?'经典打':'第二版打'):(side?'改打':'实打')}${name(o.discard)}</span><strong>有效 ${o.effective} 张</strong></div>
+    <div class="row"><span>${side?'改打':'实打'}${name(o.discard)}</span><strong>有效 ${o.effective} 张</strong></div>
     <div class="filter"><span>形听 ${o.structural} 张</span> → <span>合法 ${o.qualified} 张</span></div>
     <div class="choices">${o.draws.map((d,i)=>`<button data-side="${side}" data-draw="${i}"
       aria-pressed="${i===selected[side]}">${name(d.tile)} × ${d.remaining}${d.status==='effective'?'':d.status==='unqualified'?' · 无资格':' · 听口耗尽'}</button>`).join('')}</div>
@@ -95,8 +95,7 @@ function render(){
   const title=studying?'一向听':(a.cards.length===1 && b.cards.length===1 && a.cards[0].sevenPairs && b.cards[0].sevenPairs?'七对单听':'听口对照')
   const hand=[p.hand,a.hand,b.hand][stage]
   const drawIndex=drawn && !stage?hand.lastIndexOf(drawn):-1
-  const locationText=defense?'确认集 '+p.seed+' · 第 '+p.step+' 步':
-    '第 '+p.file+' 份 · 第 '+p.round+' 局 · 帧 '+p.frame+' → '+(p.frame+1)+' · 事件 '+p.event
+  const locationText='第 '+p.file+' 份 · 第 '+p.round+' 局 · 帧 '+p.frame+' → '+(p.frame+1)+' · 事件 '+p.event
   const stages=['出牌前','打'+name(a.discard)+'后','改打'+name(b.discard)+'后']
   $('detail').innerHTML=`<div class="felt">
     <div class="row"><span>${locationText}</span>
@@ -146,7 +145,7 @@ $('files').onchange=async()=>{
   const files=Array.from($('files').files)
   $('files').value=''
   if(!files.length) return
-  $('load').disabled=$('reset').disabled=true
+  $('switchView').disabled=$('load').disabled=$('reset').disabled=true
   const input=[]
   for(const file of files.slice(0,50)){
     if(file.size>8*1024*1024) continue
@@ -155,15 +154,8 @@ $('files').onchange=async()=>{
       if(replay?.frames?.length<=1000) input.push({...analyze(replay),file:files.indexOf(file)+1})
     } catch { /* Never echo raw parse errors. */ }
   }
-  $('load').disabled=$('reset').disabled=false
+  $('switchView').disabled=$('load').disabled=$('reset').disabled=false
   install(input,false,files.length-input.length)
 }
-if(defense){
-  points=defense
-  mode='approaches'
-  index=alternative=stage=0
-  selected=[0,0]
-  $('source').textContent='麻将终结者第二版与经典 · 模拟牌例'
-  $('notice').textContent='两种打法都保住了一向听。第二版选择了估计放铳风险更低的牌，代价是下一摸的有效进张降到了零。'
-  render()
-}else install(demoRows(),true)
+if(defense) mountDefense()
+else install(demoRows(),true)

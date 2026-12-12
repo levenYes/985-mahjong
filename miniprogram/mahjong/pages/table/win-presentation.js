@@ -8,9 +8,9 @@ const inward = [[0,-1],[-1,0],[0,1],[1,0]]
 function wristAngle(seat, point, handHeight, viewport) {
   const preferred = grip[seat]
   if (!viewport?.windowWidth || !viewport.windowHeight) return preferred
-  const reach = handHeight * .82
+  const reach = handHeight * .75
   function overflow(degrees) {
-    const radians = (degrees + 45) * Math.PI / 180
+    const radians = (degrees + 16) * Math.PI / 180
     const x = point.x + reach * Math.cos(radians), y = point.y + reach * Math.sin(radians)
     return Math.max(0,-x,x-viewport.windowWidth) + Math.max(0,-y,y-viewport.windowHeight)
   }
@@ -64,16 +64,19 @@ class WinPresentation {
         const bend = Math.min(.18,40/(distance || 1)) * (reverse ? -1 : 1)
         const arcX = Math.round(selfDraw ? -dir[1]*rise*.42 : -dy*bend)
         const arcY = Math.round(selfDraw ? dir[0]*rise*.42 : dx*bend)
-        // In each 480-unit pose the pads meet the long edges 104 units apart.
+        // Match the rendered 132 x 194 tile. Shift the pinch point toward
+        // the outer corner on racks with a different aspect ratio.
         const width = side ? box.height : box.width
-        const gripHeight = Math.round(width*480/104)
+        const scale = height/194
+        const gripWidth = Math.round(1024*scale), gripHeight = Math.round(704*scale)
+        const gripOffset = Math.round((width-132*scale)/2)
         const fromAngle = selfDraw ? angle[w.seat] : grip[source]
         const wrist = wristAngle(w.seat,end,gripHeight,page.tableSize)
         const tilt = wrist-grip[w.seat]
         const delta = (fromAngle-angle[w.seat]+540)%360-180
-        // Grip the two long edges. Present opposite discards upright to the
-        // winner so the wrist never has to twist a half-turn around the tile.
-        const turn = delta===-180 ? 0 : delta
+        // Use the equivalent grip on the opposite corner if following
+        // the discard orientation would twist the wrist past 90 degrees.
+        const turn = Math.abs(delta-tilt)>90 ? delta-Math.sign(delta)*180 : delta
         const startScale = origin ? Math.min(1.2,Math.max(.28,Math.sqrt(origin.width*origin.height/(box.width*box.height)))) : 1
         const apexScale = Math.max(1.46,Math.min(2.18,66/height))
         // Leave room for the raised fingers when a side rack ends near a corner.
@@ -85,7 +88,8 @@ class WinPresentation {
           '--art-width:'+width+'px;--art-height:'+height+'px;'+
           '--dx:'+dx+'px;--dy:'+dy+'px;--arc-x:'+arcX+'px;--arc-y:'+arcY+'px;'+
           '--raise-x:'+Math.round(dir[0]*rise)+'px;--raise-y:'+Math.round(dir[1]*rise+edgeLift)+'px;'+
-          '--grip-height:'+gripHeight+'px;--apex:'+apexScale+';--turn:'+turn+'deg;'+
+          '--grip-width:'+gripWidth+'px;--grip-height:'+gripHeight+'px;--grip-offset:'+gripOffset+'px;'+
+          '--apex:'+apexScale+';--turn:'+turn+'deg;'+
           '--rest-angle:'+grip[w.seat]+'deg;--tilt:'+tilt+'deg;'+
           '--start-scale:'+startScale+';--to-angle:'+angle[w.seat]+'deg;--travel:'+duration+'ms;'
         flights.push({seat:w.seat,tile:w.tile,selfDraw,style})

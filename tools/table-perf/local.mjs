@@ -10,10 +10,10 @@ import game from '../../miniprogram/mahjong/engine/table.js'
 
 // Use a private agent with a literal IPv4 loopback address. No proxy, redirects,
 // external WeChat exchange, existing sessions or configurable database.
-export async function localRun(run,mode='shared') {
+export async function localRun(run,mode='shared',maxSockets=4) {
   const dir=await mkdtemp(join(tmpdir(),'985-table-perf-'))
   const file=join(dir,'bench.sqlite')
-  const agent=new Agent({keepAlive:true,maxSockets:4})
+  const agent=new Agent({keepAlive:true,maxSockets})
   // Keep the idle heartbeat deterministic, away from the minute boundary.
   const stamp=Math.floor(Date.now()/60000)*60000+59000
   let server, db
@@ -27,7 +27,7 @@ export async function localRun(run,mode='shared') {
     })
     db=new DatabaseSync(file)
     const port=server.port
-    async function post(token,action,body,ready) {
+    async function post(token,action,body,ready,onDecoded) {
       const raw=JSON.stringify(body)
       const key=String(++sequence)
       const trace=Promise.withResolvers()
@@ -51,6 +51,8 @@ export async function localRun(run,mode='shared') {
         const parse=performance.now()
         const data=JSON.parse(payload.toString('utf8'))
         const parseMs=performance.now()-parse
+        // A real page can consume its response without waiting for timing IPC.
+        onDecoded?.(data)
         // The IPC report is joined after the HTTP timer and decoding stop.
         const timeout=setTimeout(()=>trace.reject(Error('missing local timing')),5000)
         const timing=await trace.promise.finally(()=>clearTimeout(timeout))
@@ -107,7 +109,7 @@ export async function fixture({db,post,stamp},scenario) {
     const {version,data,updated}=read.get(id)
     const {eventNumber,game:g}=JSON.parse(data)
     const move={id,version,round:g.round,voiceAfter:eventNumber}
-    return {id,version,seat:game.actor(g),
+    return {id,version,seat:game.actor(g),request:call,
       privateDraw:seat=>call(seat,'mjprivatedraw',{id,round:g.round,revision:0,enabled:true}),
       turn:index=>call(g.turn,'mjturn',{...move,kind:'discard',index}),
       respond:kind=>call(game.actor(g),'mjrespond',{...move,kind}),

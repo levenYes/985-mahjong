@@ -37,6 +37,8 @@
 
 ## 线上版本记录
 
+版本 `2026.12.12.46` 在 985 麻将默听时，若所有听口的未见张数都为零，自动摸打会关闭，留给本人重新选牌。已立直的摸打规则不变。
+
 版本 `2026.12.12.43` 在点选或上滑字牌时，按已亮的风牌、三元牌和可见张数提示包牌风险。危险牌描红，标出可能碰或明杠的座位。
 
 版本 `2026.12.12.42` 在线下记分中将所有牌友应交茶水均为零的牌局标为「免交茶水」，并从「只看异常茶水」中排除。
@@ -385,3 +387,14 @@ node --test test/*.test.mjs
 运行房间服务可执行 `node server/start.mjs`，默认监听 `127.0.0.1:18463`。微信开发者工具可直接导入仓库根目录。联调自己的服务时，在 `miniprogram/config.js` 设置 API 地址，在项目配置和 `server/wechat.mjs` 配置自己的 AppID，并通过服务端环境变量 `WECHAT_APP_SECRET` 提供对应密钥。
 
 `miniprogram/mahjong/` 是麻将小程序，`web/` 是配套记分页。构建网页需要微信开发者工具的 WXML 编译器，可通过 `WECHAT_WCC` 指定其路径，然后执行 `npm run build --prefix web`。
+
+### 微信体验版验收工具
+
+沿用 [AGENTS.md](AGENTS.md) 的回归、人工看图和源码同步要求。以下命令在通过回归的仓库根目录运行。设置 `TRIAL` 为仓库外尚不存在的验收目录，`VERSION` 为本次版本号。使用微信开发者工具和 Node.js 24，`miniprogram-automator` 0.13.0 可安装在仓库外并通过 `NODE_PATH` 加载。可用 `WECHAT_CLI` 和 `WECHAT_AUTO_PORT` 指定 CLI 和自动化端口。
+
+```sh
+node tools/wechat_trial.mjs preview "$TRIAL" "$VERSION"
+node tools/wechat_trial.mjs exercise "$TRIAL" "$VERSION" tools/wechat_exhausted_wait.mjs
+```
+
+`exercise` 在临时本地服务上操作换三张和首弃。最后一个参数是可替换的专项脚本，示例检查听口耗尽。省略时只跑公共步骤，本次变更仍要单独实测。检查当次截图后，将 `template.json` 另存为同目录的 `accepted.json`，如实填写设备、时间、逐项验收结果和专项说明。手动核实 GitHub main 已同步，再用 `node tools/wechat_trial.mjs upload "$TRIAL" "$VERSION" "本次更新说明"` 上传，核对 CLI 成功回执。工具不会代签验收结果或推送 Git 分支。

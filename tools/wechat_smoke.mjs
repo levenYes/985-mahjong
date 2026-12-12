@@ -1,0 +1,146 @@
+// Run the real WeChat controls against a temporary local room server.
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+import {setTimeout as wait} from 'node:timers/promises'
+import game from '../miniprogram/mahjong/engine/table.js'
+import {localTable} from '../test/local-room.mjs'
+
+async function until(fn,msg,ms=20000) {
+  const end=Date.now()+ms
+  while(Date.now()<end){
+    try {const result=await fn();if(result)return result}
+    catch(e){if(!/context|rawPath|page not found/i.test(e.message))throw e}
+    await wait(95)
+  }
+  throw Error(msg)
+}
+
+async function isolate(m,device,local) {
+  let last=Date.now()
+  await m.exposeFunction('trialApi',async(n,action,body)=>{
+    const now=Date.now()
+    local.advance(now-last)
+    last=now
+    let result,error
+    try {result=await device.page.call(action,body)}
+    catch(e){error=e.message}
+    await m.evaluate((n,r,e)=>{
+      const pending=getApp().trialFixture?.pending
+      const cb=pending?.[n]
+      if(cb){delete pending[n];e?cb.reject(new Error(e)):cb.resolve(JSON.parse(r))}
+    },n,JSON.stringify(result??null),error||'')
+  })
+  await m.evaluate(person=>{
+    const app=getApp(),account=app.account
+    if(app.trialFixture)throw Error('已有验收在运行')
+    const keys=['room','create','transfer','showSettlement','opponentsOnly'].map(k=>account.local[k])
+    const state=app.trialFixture={keys,storage:keys.map(k=>wx.getStorageSync(k)),
+      profile:account.profile,call:account.call,ensure:account.ensureProfile,pending:{}}
+    for(const key of keys)wx.removeStorageSync(key)
+    account.profile=person
+    account.ensureProfile=async()=>{}
+    let serial=0
+    account.call=(a,b)=>new Promise((resolve,reject)=>{
+      state.pending[++serial]={resolve,reject}
+      trialApi(serial,a,b||{})
+    })
+  },{id:device.page.profile.id,name:'测试牌友'})
+}
+
+async function restore(m){
+  await m.evaluate(()=>{
+    const app=getApp(),account=app.account,state=app.trialFixture
+    if(!state)return
+    try {getCurrentPages().slice(-1)[0]?.onHide?.()}
+    finally {
+      account.profile=state.profile
+      account.call=state.call
+      account.ensureProfile=state.ensure
+      state.keys.forEach((key,i)=>state.storage[i]!==''?wx.setStorageSync(key,state.storage[i]):wx.removeStorageSync(key))
+      delete app.trialFixture
+    }
+  })
+}
+
+export async function exercise({automator,port,shots,test}){
+  const cleanup=[]
+  const m=await automator.connect({wsEndpoint:'ws://127.0.0.1:'+port})
+  const shot=name=>m.screenshot({path:join(shots,name+'.png')})
+  const current=path=>until(async()=>{const p=await m.currentPage();return p?.path===path && p},path)
+  try {
+    const local=await localTable({after:fn=>cleanup.push(fn)})
+    local.advance(Date.now()-Date.UTC(2026,0,1,10))
+    const device=local.device()
+    await device.boot()
+    await device.page.call('rename',{name:'测试牌友'})
+    await m.reLaunch('/mahjong/pages/lobby/lobby')
+    assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'mahjong/pages/lobby/lobby')
+    await isolate(m,device,local)
+    try {
+      const table=await practice(m,shot,current)
+      if(test) await test({m,table,local,device,until,wait,shot,current})
+    } catch(e) {
+      await shot('error').catch(()=>{})
+      throw e
+    } finally {await restore(m)}
+  } finally {
+    try {await m.disconnect()}
+    finally {for(const done of cleanup)await done()}
+  }
+}
+
+async function practice(m,shot,current){
+  const lobby=await m.reLaunch('/mahjong/pages/lobby/lobby')
+  await until(()=>lobby.$('.friends-cta'),'首屏组桌')
+  const entry=await until(()=>lobby.$('.practice-entry'),'教学与练习')
+  await entry.tap()
+  const choices=await until(async()=>{const buttons=await lobby.$$('.choice-option');return buttons.length===3 && buttons},'练习选项')
+  await choices[1].tap()
+  const countButtons=async page=>until(async()=>{
+    const buttons=await page.$$('.choice-grid button')
+    return buttons.length===4 && buttons
+  },'四档练习局数')
+  const options=await countButtons(lobby)
+  assert.deepEqual(await Promise.all(options.map(b=>b.text())),['4 局','8 局','16 局','32 局'])
+
+  await options[0].tap()
+  const p=await current('mahjong/pages/table/table')
+  await until(async()=> (await p.data()).phase==='exchange','练习桌换牌')
+  assert.equal((await p.data()).roundLimit,4)
+  await wait(360)
+  const hand=(await p.data()).hand.map(c=>c.tile)
+  assert.equal((await p.$$('.stone')).length,hand.length)
+  const clearOverlay=async()=>{
+    const scrim=await p.$('.menu-scrim')
+    if(scrim){await scrim.tap();await wait(300)}
+  }
+  await clearOverlay()
+  await shot('hand')
+  const indices=[]
+  for(const tile of game.suggestExchange(hand))indices.push(hand.findIndex((v,i)=>v===tile && !indices.includes(i)))
+  for(const i of indices){await (await p.$$('.stone'))[i].tap();await wait(110)}
+  await shot('choices')
+  assert.equal((await p.data()).canExchange,true)
+  assert.equal((await p.$$('.stone.picked')).length,3)
+  await clearOverlay()
+  await (await p.$('.swap-confirm')).tap()
+  const faces=await until(async()=>{const x=await p.data();return x.exchangeFaces?.length===3 && x.exchangeFaces},'换入展示')
+  console.log('换入',faces.map(t=>t.tile))
+  await shot('received')
+  await until(async()=>{
+    const z=await m.evaluate(()=>{const p=getCurrentPages().slice(-1)[0];return {actor:p.g?.actor,phase:p.g?.phase,busy:p.data.motionStage||p.data.exchangeFaces,dialog:!!p.data.passWinDialog}})
+    if(z.dialog){const b=await p.$('.choice-confirm');if(b)await b.tap()}
+    else if(!z.busy && z.actor===0 && z.phase==='response'){const b=await p.$('.move-pass');if(b)await b.tap()}
+    return z.actor===0 && z.phase==='turn' && !z.busy
+  },'本人出牌',35000)
+  await clearOverlay()
+  const x=await p.data()
+  const i=x.hand.findLastIndex(c=>!c.dim)
+  const stone=await until(async()=> (await p.$$('.stone'))[i],'首张可打牌')
+  await stone.tap();await wait(160);await stone.tap()
+  await until(async()=>{const st=await p.data();return st.players[0].river?.some(c=>c.tile===x.hand[i].tile)},'第一张弃牌落入牌河')
+  await wait(480)
+  await shot('discard')
+  console.log('首打',x.hand[i].tile,'PASS')
+  return p
+}

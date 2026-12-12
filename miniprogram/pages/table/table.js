@@ -28,6 +28,8 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   }
 
   const teaPaid = payers.size > 0
+  // A refund-only hand has no player transfers. Keep it visible for review.
+  const teaExempt = !teaPaid && net.size > 0 && [...net.keys()].every(id => teaDue[id] === 0)
   let missingCents = 0
   const groups = new Map()
   for (const [id,value] of [...net].sort((a,b)=>b[1]-a[1])) {
@@ -59,7 +61,7 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
     return {...group,groupId,expanded,extraCount:Math.max(0,group.lines.length-sourcePreviewLimit),
       lines:expanded ? group.lines : group.lines.slice(0,sourcePreviewLimit)}
   })
-  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,shortfall:missingCents/100,summaries}
+  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,teaExempt,shortfall:missingCents/100,summaries}
 }
 function buildHands(entries, accounts, expandedSources, myId, teaDue) {
   const hands = []
@@ -214,7 +216,7 @@ Page({
       ownScores:self && {score:self.score,scoreTone:self.scoreTone,settlementScore:self.settlementScore,settlementTone:self.settlementTone},
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
       multiPlayer:seats.length>1,seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
-      hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid || hand.shortfall > 0) : hands}
+      hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}
     if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
     const seconds=raw.handGapMs/1000

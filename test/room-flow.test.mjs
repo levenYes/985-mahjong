@@ -74,7 +74,7 @@ test('四人从建房、邀请和扫码进入，到记分、结算、结束和�
     assert.deepEqual(plain(room.seats.map(p=>p.settlementTone)),['scoreZero','scoreNegative','scoreNegative','scorePositive'])
     assert.equal(room.handCount,2)
     client.page.filterTea(toggle(true))
-    assert.deepEqual(plain(current(client).hands.map(h=>h.number)),[2])
+    assert.deepEqual(plain(current(client).hands.map(h=>h.number)),[])
     client.page.filterTea(toggle(false))
   }
   a.page.toggleSettlement(toggle(true))
@@ -440,7 +440,7 @@ test('补交茶水归原把，超过分把间隔才可补，并发和重试只�
   await a.pay(b.page.profile.id,'2')
   assert.equal(current(a).handCount,3)
   a.page.filterTea(toggle(true))
-  assert.deepEqual(plain(current(a).hands.map(h=>h.number)),[3,2])
+  assert.deepEqual(plain(current(a).hands.map(h=>h.number)),[])
 })
 
 test('本人快捷交茶水按多家给分合计向下取整，退款不计，过期金额和重复请求不多扣',async t=>{
@@ -502,6 +502,30 @@ test('快捷茶水只按本把牌友间净赢计，收100再分20只交8',async 
   const next=await me.page.call('state',{code})
   assert.notEqual(next.entries[0].handId,handId)
   assert.equal(next.quickTea[next.entries[0].handId][myId],0)
+})
+
+test('全桌净赢均不足 10 分才免交茶水，同把追加到 10 分后恢复未交提醒',async t=>{
+  const table=await localTable(t), [me,a,b,c]=await table.four()
+  const [myId,,bId]=ids([me,a,b])
+  await a.pay(myId,'5')
+  await me.page.refresh()
+  const latest=()=>current(me).hands[0]
+  assert.equal(latest().teaExempt,true)
+  assert.equal(latest().teaPaid,false)
+  me.page.filterTea(toggle(true))
+  assert.equal(current(me).hands.length,0)
+  // Two winners, 9.99 and 5. Neither owes tea even though their total exceeds 10.
+  await c.pay(bId,'9.99')
+  await me.page.refresh()
+  assert.equal(current(me).hands.length,0)
+  await c.pay(bId,'0.01')
+  await me.page.refresh()
+  assert.equal(latest().teaExempt,false)
+  assert.equal(latest().teaPaid,false)
+  assert.equal(latest().summaries.find(g=>g.id===bId).total,'+10')
+  await b.pay(myId,'1')
+  await me.page.refresh()
+  assert.equal(current(me).hands.length,0)
 })
 
 test('异常茶水按实际付款人分别核对，处理分次交水、退款与历史把补交',async t=>{

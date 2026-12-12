@@ -22,12 +22,26 @@ function checkView(reply,seat,version) {
   return room.game
 }
 
-export async function benchmark({samples=200,warmup=20}={}) {
+// Preserve covariance. Summarize the stages of the same slowest requests,
+// never subtract independent percentiles.
+function slowest(http) {
+  const order=http.httpMs.map((_,i)=>i).sort((a,b)=>http.httpMs[b]-http.httpMs[a])
+    .slice(0,Math.ceil(http.httpMs.length/100))
+  const result={n:order.length}
+  for(const [key,list] of Object.entries(http)) {
+    if(key.endsWith('Ms')) result[key]=Number((order.reduce((sum,i)=>sum+list[i],0)/order.length).toFixed(4))
+  }
+  return result
+}
+
+export async function benchmark({samples=200,warmup=20,mode='shared'}={}) {
+  if(!['shared','split'].includes(mode)) throw new RangeError('expected shared or split')
   if(!Number.isInteger(samples) || samples<1 || samples>1000 ||
      !Number.isInteger(warmup) || warmup<0 || warmup>200) throw new RangeError('invalid samples or warmup')
   const start=performance.now()
-  const runtime={node:process.version,platform:platform(),arch:arch(),load1Start:loadavg()[0]}
+  const runtime={mode,node:process.version,platform:platform(),arch:arch(),load1Start:loadavg()[0]}
   return localRun(async env=>{
+    runtime.separateProcess=env.separateProcess
     const claim=await fixture(env,'meld'), win=await fixture(env,'win'), mid=await fixture(env,'mid')
     const setupMs=performance.now()-start
     const http={},delivery={},simulation={}
@@ -108,12 +122,13 @@ export async function benchmark({samples=200,warmup=20}={}) {
     }
     runtime.load1End=loadavg()[0]
     return {runtime,samples,warmup,setupMs,simulation:summarize(simulation),delivery:summarize(delivery),
+      slowestPercent:Object.fromEntries(['discard','discardWithWaiters','discardWithReconnect'].map(k=>[k,slowest(http[k])])),
       http:Object.fromEntries(Object.entries(http).map(([name,values])=>[name,summarize(values)]))}
-  })
+  },mode)
 }
 
 if(import.meta.main) {
-  if(process.argv.length>4) throw new Error('usage: node tools/table-perf/run.mjs [samples] [warmup]')
-  const [samples,warmup]=process.argv.slice(2).map(Number)
-  console.log(JSON.stringify(await benchmark({samples,warmup}),null,2))
+  if(process.argv.length>5) throw new Error('usage: node tools/table-perf/run.mjs [samples] [warmup] [shared|split]')
+  const [samples,warmup]=process.argv.slice(2,4).map(Number)
+  console.log(JSON.stringify(await benchmark({samples,warmup,mode:process.argv[4]}),null,2))
 }

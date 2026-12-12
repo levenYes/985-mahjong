@@ -585,13 +585,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         offers.contribute(soloScope,me.id,body.wallShare,now)
         startRound(room,offers,id,soloScope,now)
       }
-      run('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)',id,availableNumber(),now,1,JSON.stringify(room))
+      run('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)',id,availableNumber({friends:!solo}),now,1,JSON.stringify(room))
       run('INSERT INTO mahjong_members VALUES(?,?)',me.id,id)
       if (solo) record(room,id,1,now)
     } else if (action==='mjjoin') {
-      if (typeof body.number!=='string' || !/^[1-9]\d$/.test(body.number)) fail('请输入两位房间号')
+      if (typeof body.number!=='string' || !/^[1-9]\d?$/.test(body.number)) fail('请选择有效房间号')
       id = one('SELECT id FROM mahjong_rooms WHERE number=?',body.number)?.id
-      if (body.id !== undefined) fail('请在麻将大厅输入两位房间号加入',410)
+      if (body.id !== undefined) fail('请在麻将大厅选择房间号加入',410)
       if (!id) fail('没有找到这个麻将房间',404)
       if (mine && mine!==id) fail('请先退出当前麻将房间',409)
     } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {

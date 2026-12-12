@@ -3,7 +3,7 @@ const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
 Page({
   ...require('../choice/cards'),
-  data:{room:null, number:'', loaded:false, busy:false, error:''},
+  data:{room:null, numbers:Array.from('123456789'), number:'', twoDigits:false, legacyInput:'', loaded:false, busy:false, error:''},
   onShow() {
     this.showProfile()
     this.active = true; this.refresh() },
@@ -13,7 +13,18 @@ Page({
   },
   onHide() { this.active = false; this.closeChoice(); clearTimeout(this.timer) },
   onUnload() { this.onHide() },
-  input(e) { this.setData({number:e.detail.value}) },
+  selectRoom(e) {
+    const number=String(e.currentTarget.dataset.number)
+    if (!this.data.busy && !this.data.twoDigits && this.data.numbers.includes(number))
+      this.setData({number,error:''})
+  },
+  toggleNumberMode() {
+    if (!this.data.busy) this.setData({twoDigits:!this.data.twoDigits,number:'',legacyInput:'',error:''})
+  },
+  input(e) {
+    if (this.data.twoDigits && !this.data.busy) this.setData({legacyInput:e.detail.value,number:/^[1-9]\d$/.test(e.detail.value) ? e.detail.value : '',error:''})
+  },
+
   async refresh() {
     clearTimeout(this.timer)
     if (!this.active || this.reading || this.data.busy) return
@@ -38,7 +49,7 @@ Page({
     try {
       const result = await api.call(action,body)
       if (this.active) {
-        this.setData({room:result.room})
+        this.setData({room:result.room,number:'',twoDigits:false,legacyInput:''})
         if (result.room && (action==='mjjoin' || action==='mjsolo')) this.enter()
       }
     } catch (e) { if (this.active) this.setData({error:e.message}) }
@@ -74,8 +85,8 @@ Page({
       complete:()=>{this.entering=false},
     })
   },
-  watch() { wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+encodeURIComponent(this.data.number)}) },
-  join() { return this.send('mjjoin',{number:this.data.number}) },
+  watch() { if (this.data.number && !this.data.room && !this.data.busy) wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+encodeURIComponent(this.data.number)}) },
+  join() { if (this.data.number && !this.data.room && !this.data.busy) return this.send('mjjoin',{number:this.data.number}) },
   enter() {
     if (!this.entering && this.data.room) {
       this.entering = true

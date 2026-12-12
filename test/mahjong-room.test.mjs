@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
 import game from '../miniprogram/mahjong/engine/table.js'
 import {localTable} from './local-room.mjs'
 
@@ -9,14 +10,14 @@ function indices(hand) {
     result.push(hand.findIndex((t,i)=>t===tile && !result.includes(i)))
   return result
 }
-for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按记分房号同桌，换牌、出牌和重进房间',async t=>{
+for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按一位房号同桌，换牌、出牌和重进房间',async t=>{
   const h=await localTable(t)
   const clients=Array.from({length:humans+1},()=>h.device())
   await Promise.all(clients.map(c=>c.boot()))
   const call=(i,action,body)=>clients[i].page.call(action,body)
   const {room:lobby}=await call(0,'mjcreate')
   const {id,number}=lobby
-  assert.match(number,/^[1-9]\d$/)
+  assert.match(number,/^[1-9]$/)
   const ledger=await call(0,'create',{key:'mahjong-room-score-overlap'})
   assert.notEqual(ledger.number,number)
   assert.equal((await h.post('mjstate',{id})).status,401)
@@ -384,4 +385,46 @@ test('好友通过房号入座，已分享的旧链接不能预览或入座',asy
   await assert.rejects(guest.page.call('mjjoin',{id,number}),e=>e.status===410)
   assert.equal((await guest.page.call('mjcurrent')).room,null)
   assert.equal((await guest.page.call('mjjoin',{number})).room.id,id)
+})
+
+test('好友桌共用 1 到 9 号，满桌不挤占练习和记分房，解散和超时后可复用',async t=>{
+  const h=await localTable(t)
+  const clients=Array.from({length:12},()=>h.device())
+  await Promise.all(clients.map(c=>c.boot()))
+  const call=(i,a,b)=>clients[i].page.call(a,b)
+  const tables=await Promise.all(Array.from({length:9},(_,i)=>call(i,'mjcreate',i%2?{variant:'sichuan'}:{})))
+  assert.deepEqual(tables.map(t=>t.room.number).sort(),Array.from('123456789'))
+  const {room}=tables[0]
+  assert.equal((await call(0,'mjcreate')).room.number,room.number)
+  await assert.rejects(call(9,'mjcreate'),e=>e.status===409 && /9/.test(e.message))
+  assert.equal((await call(9,'mjcurrent')).room,null)
+  for(const number of ['','0','01','10a','123',' 1',1,null]) {
+    await assert.rejects(call(9,'mjjoin',{number}),e=>e.status===400)
+  }
+  const practice=(await call(10,'mjsolo')).room
+  const ledger=await call(11,'create',{key:'nine-room-ledger'})
+  assert.match(practice.number,/^[1-9]\d$/)
+  assert.match(ledger.number,/^[1-9]\d$/)
+  assert.notEqual(practice.number,ledger.number)
+  await call(0,'mjleave',{id:room.id})
+  const next=(await call(9,'mjcreate')).room
+  assert.equal(next.number,room.number)
+  assert.notEqual(next.id,room.id)
+  assert.equal((await call(0,'mjjoin',{number:next.number})).room.id,next.id)
+  h.advance(62*60000)
+  assert.match((await call(0,'mjcreate')).room.number,/^[1-9]$/)
+})
+
+test('升级前的两位好友桌继续按原号入座，不占用新号',async t=>{
+  let file
+  const h=await localTable(t,path=>{file=path}), host=h.device(), guest=h.device()
+  await Promise.all([host.boot(),guest.boot()])
+  const {room}=await host.page.call('mjcreate')
+  const db=new DatabaseSync(file)
+  try {
+    db.prepare("UPDATE mahjong_rooms SET number='68' WHERE id=?").run(room.id)
+  } finally { db.close() }
+  await h.restart()
+  assert.equal((await guest.page.call('mjjoin',{number:'68'})).room.id,room.id)
+  assert.equal((await host.page.call('mjcurrent')).room.number,'68')
 })

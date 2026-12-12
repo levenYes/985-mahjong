@@ -132,7 +132,8 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
     const lobby=mounted('lobby',api,wx)
     screens.push(lobby)
     lobby.page.active=true
-    lobby.page.setData({loaded:true,number:number||''})
+    lobby.page.setData({loaded:true})
+    if(number) await lobby.use('selectRoom',{match:{'data-number':number}})
     await lobby.use(number?'join':'create')
     if (!number) {
       assert.equal(route,'/mahjong/pages/setup/setup')
@@ -933,7 +934,9 @@ test('横屏观战申请、本人同意、观看、收回和邀请卡使用真�
   let route,back=0
   const wx={getStorageSync:()=>false,navigateTo:o=>{route=o.url},redirectTo:o=>{route=o.url},navigateBack:()=>back++,showToast(){}}
   const lobby=mounted('lobby',watchApi,wx)
-  lobby.page.setData({loaded:true,number:room.number})
+  lobby.page.setData({loaded:true})
+  await lobby.use('toggleNumberMode')
+  await lobby.use('input',{event:'bindinput',value:room.number})
   await lobby.use('watch')
   assert.ok(route.includes('watch?number='+room.number))
   const application=mounted('watch',watchApi,wx)

@@ -79,3 +79,44 @@ test('启动发现未结束的麻将局时保留大厅，只有点回桌才进�
   await lobby.use('enter')
   assert.deepEqual(urls,['/mahjong/pages/table/table?id=unfinished'])
 })
+
+test('大厅九个房号先单选可改选，确认后才入桌，观战复用所选房号',{skip},async t=>{
+  const calls=[],urls=[]
+  const lobby=mounted('lobby',{call:async(a,b)=>{calls.push([a,b.number]);return {room:{id:'friend'}}}},
+    {navigateTo:o=>urls.push(o.url)})
+  const {page,use,find,draw}=lobby
+  t.after(()=>page.onHide())
+  page.active=true
+  page.setData({loaded:true})
+  assert.ok(find(draw(),'bindtap','join').attr.disabled)
+  assert.ok(!find(draw(),'bindinput','input'))
+  await use('join')
+  await use('watch')
+  for (const number of '123456789') {
+    await use('selectRoom',{match:{'data-number':number}})
+    assert.equal(page.data.number,number)
+    assert.match(find(draw(),'bindtap','selectRoom',{'data-number':number}).attr.class,/selected/)
+  }
+  assert.deepEqual(calls,[])
+  assert.deepEqual(urls,[])
+  await use('watch')
+  assert.deepEqual(urls,['/mahjong/pages/watch/watch?number=9'])
+  await use('selectRoom',{match:{'data-number':'2'}})
+  assert.ok(!find(draw(),'bindtap','join').attr.disabled)
+  await use('join')
+  assert.deepEqual(calls,[['mjjoin','2']])
+  assert.equal(urls.at(-1),'/mahjong/pages/table/table?id=friend')
+})
+
+test('两位房号观战仍可用，切回好友桌清空旧号',{skip},async()=>{
+  let url
+  const l=mounted('lobby',{},{navigateTo:o=>{url=o.url}})
+  l.page.setData({loaded:true})
+  await l.use('toggleNumberMode')
+  await l.use('input',{event:'bindinput',value:'68'})
+  await l.use('watch')
+  assert.equal(url,'/mahjong/pages/watch/watch?number=68')
+  await l.use('toggleNumberMode')
+  assert.equal(l.page.data.number,'')
+  assert.ok(l.find(l.draw(),'bindtap','join').attr.disabled)
+})

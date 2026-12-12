@@ -8,7 +8,7 @@ if (!file || !room || !Number.isSafeInteger(round) || round<1 ||
 }
 const db=new DatabaseSync(file,{readOnly:true})
 try {
-  const key=/^[0-9]{2}$/.test(room)?'number':'room'
+  const key=/^[0-9]{1,2}$/.test(room)?'number':'room'
   const sql='SELECT room,number,round,discard,version,offer_version,at,detail FROM mahjong_responses WHERE '+key+'=? AND round=?'+
     (discardArg===undefined?'':' AND discard=?')+' ORDER BY room,version'
   const rows=db.prepare(sql).iterate(room,round,...(discardArg===undefined?[]:[discard]))

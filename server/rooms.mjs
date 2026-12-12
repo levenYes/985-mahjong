@@ -91,9 +91,12 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     },Math.max(1,Math.min(idle,first+idle-now())))
     expiryTimer.unref()
   }
-  function availableNumber() {
+  function availableNumber({friends=false}={}) {
     const occupied = new Set(all('SELECT number FROM rooms WHERE closed=0 AND number IS NOT NULL UNION SELECT number FROM mahjong_rooms').map(row => row.number))
-    const free = Array.from({length:90}, (_,i) => String(i+10)).filter(number => !occupied.has(number))
+    // Reserve 1–9 for friend tables. Practice spectators and scorekeeping keep two digits.
+    const numbers = friends ? Array.from('123456789') : Array.from({length:90}, (_,i) => String(i+10))
+    const free = numbers.filter(number => !occupied.has(number))
+    if (!free.length && friends) fail('1 到 9 号房间都已占用，请稍后再开房',409)
     if (!free.length) fail('两位房间号已用完，请稍后再开房',409)
     return free[randomInt(free.length)]
   }

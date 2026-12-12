@@ -4697,13 +4697,13 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         offers.contribute(soloScope, me.id, body.wallShare, now);
         startRound(room, offers, id, soloScope, now);
       }
-      run("INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)", id, availableNumber(), now, 1, JSON.stringify(room));
+      run("INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)", id, availableNumber({ friends: !solo }), now, 1, JSON.stringify(room));
       run("INSERT INTO mahjong_members VALUES(?,?)", me.id, id);
       if (solo) record(room, id, 1, now);
     } else if (action === "mjjoin") {
-      if (typeof body.number !== "string" || !/^[1-9]\d$/.test(body.number)) fail("\u8BF7\u8F93\u5165\u4E24\u4F4D\u623F\u95F4\u53F7");
+      if (typeof body.number !== "string" || !/^[1-9]\d?$/.test(body.number)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u623F\u95F4\u53F7");
       id = one("SELECT id FROM mahjong_rooms WHERE number=?", body.number)?.id;
-      if (body.id !== void 0) fail("\u8BF7\u5728\u9EBB\u5C06\u5927\u5385\u8F93\u5165\u4E24\u4F4D\u623F\u95F4\u53F7\u52A0\u5165", 410);
+      if (body.id !== void 0) fail("\u8BF7\u5728\u9EBB\u5C06\u5927\u5385\u9009\u62E9\u623F\u95F4\u53F7\u52A0\u5165", 410);
       if (!id) fail("\u6CA1\u6709\u627E\u5230\u8FD9\u4E2A\u9EBB\u5C06\u623F\u95F4", 404);
       if (mine && mine !== id) fail("\u8BF7\u5148\u9000\u51FA\u5F53\u524D\u9EBB\u5C06\u623F\u95F4", 409);
     } else if (action !== "mjcurrent" && !creating && (!mine || id !== mine)) {

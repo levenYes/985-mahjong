@@ -40,9 +40,18 @@
             </button>
           </view>
           <view class="join-area">
-            <label for="room-number" class="pg-label">加入牌桌</label>
-            <input id="room-number" class="pg-input" type="number" maxlength="2" placeholder="输入两位房间号" value="{{number}}" bindinput="input" confirm-type="go" bindconfirm="join"/>
-            <view class="join-buttons"><button class="pg-primary" bindtap="join" disabled="{{busy || number.length!==2}}">加入房间</button><button class="pg-outline" bindtap="watch" disabled="{{busy || number.length!==2}}">申请观战</button></view>
+            <view class="room-picker-head">
+              <text class="pg-label">{{twoDigits?'输入两位房号':'选择房间号'}}</text>
+              <button class="number-mode" bindtap="toggleNumberMode" disabled="{{busy}}">{{twoDigits?'返回 1–9 号':'两位房号'}} ›</button>
+            </view>
+            <input wx:if="{{twoDigits}}" class="pg-input" type="number" maxlength="2" placeholder="练习观战或原两位房号" value="{{legacyInput}}" bindinput="input" disabled="{{busy}}" confirm-type="done"/>
+            <view wx:else class="room-picker">
+              <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{item===number?'selected':''}}" data-number="{{item}}" bindtap="selectRoom" disabled="{{busy}}" hover-class="room-pressed" aria-label="{{item}} 号房{{item===number?'，已选中':''}}">{{item}}</button>
+            </view>
+            <view class="join-buttons">
+              <button class="pg-primary" bindtap="join" disabled="{{busy || !number}}">加入房间</button>
+              <button class="pg-outline" bindtap="watch" disabled="{{busy || !number}}">申请观战</button>
+            </view>
           </view>
           <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">教学与练习<text aria-hidden="true"> ›</text></button>
         </block>

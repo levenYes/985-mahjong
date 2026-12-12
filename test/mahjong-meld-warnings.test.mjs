@@ -109,7 +109,7 @@ test('告警播报排在正在播放的语音后，两种告警连续出现时�
   t.after(()=>{delete globalThis.wx})
   const p = {...page,active:true,data:{...page.data}}
   const clips = ['/mahjong/assets/voice/serena/pon.mp3','/assets/meld-warnings/dragons.mp3',
-    '/assets/meld-warnings/nine.mp3','/mahjong/assets/voice/dylan/white.mp3']
+    '/assets/meld-warnings/nine.mp3','/table-audio/tile-voice/dylan/white.mp3']
   for (const clip of clips) p.playClip(clip)
   assert.equal(played.length,1)
   for (let i=0;i<clips.length;i++) {

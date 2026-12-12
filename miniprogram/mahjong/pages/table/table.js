@@ -383,15 +383,7 @@ Page({
   onShow() {
     this.needsSnapshot = true
     this.active = true
-    // Spectator links can reach the table without the lobby's audio preload.
-    if (!this.audioPackReady && typeof require.async === 'function') {
-      if (!this.audioPackLoading) {
-        this.audioPackLoading = true
-        require.async('../../../table-audio/ready.js').then(()=>{
-          this.audioPackReady=true
-        }).catch(()=>{}).finally(()=>{this.audioPackLoading=false})
-      }
-    }
+    this.prepareTableAudio()
     this.syncMusic()
     this.scheduleMaReveal()
     if (this.replayRound) {
@@ -1712,18 +1704,46 @@ Page({
     this.winShow=null
     if (this.data.winStage) this.setData({winStage:'',winFlights:[],winPattern:null,winFallback:false})
   },
+  async prepareTableAudio() {
+    if (this.audioPackReady || this.audioPackLoading || typeof require.async !== 'function') return
+    this.audioPackLoading=true
+    try {
+      await require.async('../../../table-audio/ready.js')
+      this.audioPackReady=true
+    } catch (_) {
+      this.pendingTileVoice=null
+      return
+    } finally {
+      this.audioPackLoading=false
+    }
+    const pending=this.pendingTileVoice
+    this.pendingTileVoice=null
+    if (pending && pending.round===this.g?.round && Date.now()-pending.at<4000 &&
+        this.active && this.data.sound && this.data.effectsVolume) this.playClip(pending.clip,true)
+  },
   play(voice, seat = 0) {
-    const win = voice==='win' || voice==='discard-win' || voice==='self-draw'
-    const folder = win ? '/table-audio/win-voice/' : '/mahjong/assets/voice/'
-    this.playClip(folder + this.speakerAt(seat) + '/' + voice + '.mp3', isTileId(voice))
+    const tileName=isTileId(voice)
+    const win=voice==='win' || voice==='discard-win' || voice==='self-draw'
+    let folder='/mahjong/assets/voice/'
+    if (tileName) folder='/table-audio/tile-voice/'
+    else if (win) folder='/table-audio/win-voice/'
+    this.playClip(folder + this.speakerAt(seat) + '/' + voice + '.mp3', tileName)
   },
   playClip(clip, tileName = false) {
+    this.pendingTileVoice=null
     if (this.audio) {
       const queue = this.voiceQueue || (this.voiceQueue = [])
       // A pending tile name is always last. Any newer cue supersedes it.
       if (queue[queue.length-1]?.tileName) queue.pop()
       queue.push({clip, tileName})
       return
+    }
+    if (tileName && !this.audioPackReady) {
+      this.prepareTableAudio()
+      if (this.audioPackLoading) {
+        this.pendingTileVoice={clip,round:this.g?.round,at:Date.now()}
+        return
+      }
     }
     const audio = wx.createInnerAudioContext()
     audio.volume=this.data.effectsVolume/100
@@ -1742,6 +1762,7 @@ Page({
     audio.play()
   },
   stopVoice() {
+    this.pendingTileVoice=null
     const audio = this.audio
     this.audio = null
     this.voiceQueue = []

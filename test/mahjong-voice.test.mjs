@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
-import {existsSync,readdirSync} from 'node:fs'
+import {existsSync,readdirSync,readFileSync} from 'node:fs'
 import test from 'node:test'
+import {compileFunction} from 'node:vm'
 const require=createRequire(import.meta.url)
 const {TILE_IDS}=require('../miniprogram/mahjong/engine/tiles')
 let page
@@ -16,12 +17,41 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
       for (const cue of [...TILE_IDS,'pon','kong','win','discard-win','self-draw','draw','riichi','count-3','count-2','count-1']) {
         let clip
         page.play.call({...page,g:{viewSeat:viewer},playClip:value=>{clip=value}},cue,seat)
+        if (TILE_IDS.includes(cue)) assert.ok(clip.startsWith('/table-audio/tile-voice/'))
         assert.ok(clip.endsWith('/'+speaker+'/'+cue+'.mp3'))
         assert.ok(existsSync(new URL('../miniprogram'+clip,import.meta.url)))
       }
     }
   }
 })
+test('语音分包冷启动只报最新牌名，静音、离桌、过期或新动作取消待播，下载失败可重试',async t=>{
+  const tableFile=require.resolve('../miniprogram/mahjong/pages/table/table.js')
+  const loader=createRequire(tableFile), played=[]
+  let resolvePack,rejectPack,requests=0
+  loader.async=path=>{
+    assert.equal(path,'../../../table-audio/ready.js')
+    requests++
+    return new Promise((resolve,reject)=>{resolvePack=resolve;rejectPack=reject})
+  }
+  const wx={createInnerAudioContext(){return {play(){played.push(this.src)},destroy(){},onEnded(){},onStop(){},onError(){}}}}
+  let definition
+  compileFunction(readFileSync(tableFile,'utf8'),['require','Page','wx'])(loader,p=>{definition=p},wx)
+  const fresh=()=>({...definition,active:true,data:{sound:true,effectsVolume:100}})
+  const settle=()=>new Promise(resolve=>setImmediate(resolve))
+  const p=fresh()
+  p.play('1m');p.play('2m');assert.equal(requests,1);assert.deepEqual(played,[])
+  rejectPack(Error('offline'));await settle()
+  p.play('3m');p.play('4m');assert.equal(requests,2)
+  resolvePack();await settle()
+  assert.deepEqual(played,['/table-audio/tile-voice/serena/4m.mp3'])
+  t.mock.timers.enable({apis:['Date'],now:10000})
+  for(const cancel of [q=>q.stopVoice(),q=>{q.active=false},q=>{q.data.sound=false},()=>t.mock.timers.tick(5000)]){
+    const q=fresh();q.play('5m');cancel(q);resolvePack();await settle()
+  }
+  const q=fresh();q.play('6m');q.play('pon');resolvePack();await settle()
+  assert.deepEqual(played,['/table-audio/tile-voice/serena/4m.mp3','/mahjong/assets/voice/serena/pon.mp3'])
+})
+
 test('快打时只保留最新待报牌名，动作告警依次播放，静音后迟到回调无效',t=>{
   const tracks=[]
   t.after(()=>{delete globalThis.wx})
@@ -176,11 +206,11 @@ test('真人只能设置自己的房间报牌声，重进保留，离桌后机�
   const ctx = {...page, version: 0, setData(){}, clearExchangeFeedback(){}, render(){}, playClip(src){this.clip = src}}
   ctx.accept(view)
   ctx.play('3m', 3)
-  assert.equal(ctx.clip, '/mahjong/assets/voice/serena/3m.mp3')
+  assert.equal(ctx.clip, '/table-audio/tile-voice/serena/3m.mp3')
   ctx.play('pon', 0)
   assert.equal(ctx.clip, '/mahjong/assets/voice/serena/pon.mp3')
   ctx.play('3m', 2)
-  assert.equal(ctx.clip, '/mahjong/assets/voice/dylan/3m.mp3')
+  assert.equal(ctx.clip, '/table-audio/tile-voice/dylan/3m.mp3')
   await assert.rejects(guest.page.call('mjleave', {id}),e=>e.status===409)
   const next = (await host.page.call('mjstate', {id})).room
   assert.equal(next.seats[1].speaker, 'serena')
@@ -469,13 +499,18 @@ test('一次刷新跨过两张牌只报最新牌名，重发、切后台和过�
   const latest = await read(cursor)
   assert.deepEqual(latest.missedVoices.map(e => [e.voice,e.seat]),events.slice(0,-1))
   p.accept(latest)
+  const expectedCues=events.filter(([voice],i)=>i===events.length-1 || !TILE_IDS.includes(voice))
+  const declarations=latest.game.players.flatMap((player,seat)=>player.riichi && !baseline.game.players[seat].riichi ? [seat] : [])
+  assert.deepEqual(calls.filter(([voice])=>voice!=='riichi'),expectedCues)
+  assert.deepEqual(calls.filter(([voice])=>voice==='riichi').map(([,seat])=>seat).sort(),declarations)
+  const firstCalls=calls.slice()
   p.accept(latest)
-  assert.deepEqual(calls,events.slice(-1))
+  assert.deepEqual(calls,firstCalls)
   p.needRiichiBaseline = true
   p.g = baseline.game
   assert.deepEqual({...p.voiceCursor()},{})
   p.accept(latest)
-  assert.deepEqual(calls,events.slice(-1))
+  assert.deepEqual(calls,firstCalls)
   assert.equal((await read({...cursor,round:2})).missedVoices,undefined)
   table.advance(4000)
   assert.deepEqual((await read(cursor)).missedVoices,[])

@@ -1,6 +1,6 @@
 const {chapters,rack} = require('./scenes')
 const {validExchange,sorted} = require('../../engine/table')
-const {tileLabel} = require('../../engine/tiles')
+const {tileLabel,isTileId} = require('../../engine/tiles')
 const course = chapters()
 const progressKey = '985-learn-v1'
 
@@ -133,11 +133,11 @@ Page({
     const turn=this.audioTurn
     let folder='/mahjong/assets/voice/serena/'
     if (['winds','dragons','nine'].includes(code)) folder='/assets/meld-warnings/'
-    else if (code.includes('-') || code==='straight') {
+    else if (isTileId(code) || code.includes('-') || code==='straight') {
       if (!require.async) return
       try { await require.async('../../../table-audio/ready.js') } catch (_) { return }
       if (this.audioTurn!==turn) return
-      folder='/table-audio/win-voice/serena/'
+      folder=isTileId(code) ? '/table-audio/tile-voice/serena/' : '/table-audio/win-voice/serena/'
     }
     this.audio=wx.createInnerAudioContext()
     this.audio.src=folder+code+'.mp3'

@@ -18,8 +18,8 @@ try {
     const index = integer(value ?? '38', 0, Number.MAX_SAFE_INTEGER)
     const seat = integer(seatArg ?? '3', 0, 3)
     const initial = deal(index, split)
-    const {outcomes, change} = play(initial, id, seat)
-    report = {index, seat, dealer:initial.dealer, outcomes, change:change ?? null}
+    const {outcomes, change, protection} = play(initial, id, seat)
+    report = {index, seat, dealer:initial.dealer, outcomes, change:change ?? null, ...(protection ? {protection} : {})}
   } else if (mode === 'compare') {
     const count = integer(value ?? '16', 1, 100000)
     const deals = Array.from({length:count}, (_, i) => paired(i, split, id))
@@ -28,7 +28,7 @@ try {
   console.log(JSON.stringify({mode, id, strategy, split, ...report}, null, 2))
 } catch (error) {
   console.error(error.message)
-  console.error('node tools/terminator/run.mjs play [classic|terminator|terminator-v2] [dev|eval|confirm] [种子编号] [座位 0–3]')
-  console.error('node tools/terminator/run.mjs compare [classic|terminator|terminator-v2] [dev|eval|confirm] [从 0 开始的牌副数]')
+  console.error('node tools/terminator/run.mjs play [classic|terminator|terminator-v2|terminator-v3] [dev|eval|confirm|trial] [种子编号] [座位 0–3]')
+  console.error('node tools/terminator/run.mjs compare [classic|terminator|terminator-v2|terminator-v3] [dev|eval|confirm|trial] [从 0 开始的牌副数]')
   process.exitCode = 1
 }

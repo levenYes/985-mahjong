@@ -5,8 +5,10 @@ import {compareActions, strategyName} from './strategy.mjs'
 
 export function deal(index, split) {
   assert.ok(Number.isSafeInteger(index) && index >= 0, '需要非负整数种子')
-  assert.ok(split === 'dev' || split === 'eval' || split === 'confirm', '请选择 dev、eval 或 confirm')
-  const key = fair.hash([split === 'confirm' ? '985-terminator-v2' : '985-terminator-v1', split, index])
+  assert.ok(['dev','eval','confirm','trial'].includes(split), '请选择 dev、eval、confirm 或 trial')
+  const domain = split === 'trial' ? '985-terminator-v3' :
+    split === 'confirm' ? '985-terminator-v2' : '985-terminator-v1'
+  const key = fair.hash([domain, split, index])
   const g = game.newRound(undefined, 20, {key})
   game.exchangeAll(g, g.players.map(p => game.suggestExchange(p.hand)))
   return g
@@ -74,14 +76,17 @@ function differs({classic,selected}) {
 export function play(initial, id = 'classic', target = 0) {
   strategyName(id)
   assert.ok(Number.isInteger(target) && target >= 0 && target < 4, '座位为 0–3')
-  let change
+  let change, protection
   const result = finish(structuredClone(initial), (args, step) => {
     const [g, seat] = args
     const choice = compareActions(...args, seat === target ? id : 'classic')
+    if (!protection && choice.review?.reason === 'protect-draws') {
+      protection = describe(g, seat, step, choice)
+    }
     if (!change && differs(choice)) change = describe(g, seat, step, choice)
     return choice.selected
   })
-  return {...result, change}
+  return {...result, change, ...(protection ? {protection} : {})}
 }
 
 // Share only the deterministic, identical prefix. Each seat gets a separate

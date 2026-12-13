@@ -172,6 +172,7 @@ function score(g, seat, tile, source, extra = [], wallAfterDraw = g.wall.length,
       kanDiscard: !self && g.phase === 'response' && g.rinshan,
       ...(kokushiDice ? { redDie: kokushiDice[0], whiteDie: kokushiDice[1] } : {}),
       riichi: p.riichi,
+      openRiichi: !!p.openHand,
       firstRon: !self && p.riichi && p.sinceRiichi === 0,
       firstTsumo: self && p.riichi && p.sinceRiichi === 1,
       heavenly:
@@ -521,7 +522,7 @@ function takeTurn(g, action) {
     { kind, tile } = action
   if (
     kind !== 'discard' &&
-    !turnOptions(g).some((o) => o.kind === kind && o.tile === tile)
+    !turnOptions(g).some((o) => o.kind === (kind === 'openRiichi' ? 'riichi' : kind) && o.tile === tile)
   )
     throw Error('当前不可执行该操作')
   if (kind === 'win') return declareWins(g, [seat], null, g.drawn)
@@ -537,8 +538,10 @@ function takeTurn(g, action) {
     delete p.fourthPonSource
   }
   delete g.openKanPayer
-  if (kind === 'riichi') {
+  if (kind === 'riichi' || kind === 'openRiichi') {
     p.riichi = true
+    // Keep the locked hand public, never the next draw awaiting a decision.
+    if (kind === 'openRiichi') p.openHand = p.hand.slice()
     // A called discard is popped. Its replacement naturally lands in this same slot.
     p.riichiRiverIndex = p.river.length
   }
@@ -549,7 +552,7 @@ function takeTurn(g, action) {
   g.phase = 'response'
   g.event = {
     seat,
-    text: kind === 'riichi' ? '立直' : tileLabel(tile),
+    text: kind === 'openRiichi' ? '明牌立直' : kind === 'riichi' ? '立直' : tileLabel(tile),
     voice: tile,
     tile,
   }
@@ -646,6 +649,7 @@ function resolve(g) {
       p.hand = without(p.hand, tile, 4)
       p.melds.push({ kind, tile })
     }
+    if (p.openHand) p.openHand = p.hand.slice()
     if (tile !== g.drawn) delete g.openKanPayer
     revealKanIndicator(g)
     bookKong(g, kind, source, null)
@@ -668,6 +672,26 @@ function actor(g) {
     return activeResponses(g)[0]?.seat ?? null
   return null
 }
+// Human declarations expose a locked hand. A bot can defend against that
+// exact wait, using only public tiles and its own hand, unless already locked.
+function avoidOpenWait(g, seat, action) {
+  if ((action.kind !== 'discard' && action.kind !== 'riichi') || g.players[seat].riichi) return action
+  const open = g.players.filter((p, i) => i !== seat && p.openHand)
+  if (!open.length) return action
+  const feeds = tile => open.some(p => scoreWinningHand({
+    concealedTiles: p.openHand.concat(tile), melds: p.melds, winTile: tile,
+    doraIndicators: g.indicators, context: {winMethod:'ron',riichi:true,openRiichi:true},
+  }).legal)
+  if (!feeds(action.tile)) return action
+  const {hand, melds} = g.players[seat]
+  let best = Infinity, safe
+  for (const tile of unique(hand)) {
+    if (tile === action.tile || feeds(tile)) continue
+    const distance = calculateShanten(countsFromTiles(without(hand, tile)), melds.length)
+    if (distance < best) { best = distance; safe = tile }
+  }
+  return safe ? {kind:'discard', tile:safe} : action
+}
 function autoStep(g, seat = actor(g), recordChoice) {
   if (g.phase === 'kokushiRoll') return actor(g) === null ? advanceKokushi(g) : rollKokushi(g)
   if (seat === null) {
@@ -680,7 +704,7 @@ function autoStep(g, seat = actor(g), recordChoice) {
   const options = responding
     ? responseOptions(g, seat).map(kind => ({kind}))
     : turnOptions(g)
-  const action = chooseAction(g, seat, options, responding)
+  const action = avoidOpenWait(g, seat, chooseAction(g, seat, options, responding))
   if (recordChoice) recordChoice(responding ? ['respond',action.kind,seat] : ['takeTurn',action])
   return responding ? respond(g, action.kind, seat) : takeTurn(g, action)
 }
@@ -699,6 +723,7 @@ module.exports = {
   respond,
   actor,
   autoStep,
+  avoidOpenWait,
   rollKokushi,
   advanceKokushi,
   names,

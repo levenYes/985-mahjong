@@ -233,7 +233,7 @@ function contextQualifications(context) {
 function contextBonuses(context, closed) {
     const bonuses = [];
     if (context.riichi)
-        bonuses.push(bonus("riichi", "立直", 2));
+        bonuses.push(context.openRiichi ? bonus("open-riichi", "明牌立直", 4) : bonus("riichi", "立直", 2));
     if (context.riichiDiscarder && context.winMethod === "ron")
         bonuses.push(bonus("riichi-discarder", "立直放炮", 2));
     if (context.kanDiscard && context.winMethod === "ron")
@@ -250,7 +250,7 @@ function contextBonuses(context, closed) {
     if (context.haitei)
         bonuses.push(bonus("haitei", "海底捞月", 2));
     if (!closed && context.riichi) {
-        return bonuses.filter((entry) => entry.code !== "riichi");
+        return bonuses.filter((entry) => entry.code !== "riichi" && entry.code !== "open-riichi");
     }
     return bonuses;
 }

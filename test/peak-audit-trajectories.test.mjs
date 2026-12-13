@@ -20,7 +20,7 @@ test('两算法共用定位十局，B 从第十一局生效，第 81 局只改�
   const {current,slow}=season(0,0)
   assert.deepEqual(current.before.slice(0,10),slow.before.slice(0,10))
   assert.deepEqual(current.before[9],[915,954,1000,1046,1085])
-  assert.deepEqual(current.before[10],[912,953,1000,1047,1088])
+  assert.deepEqual(current.before[10],[912,953,1000,1047,1089])
   assert.deepEqual(slow.before[10],[912,952,1000,1048,1088])
   for (const {before,fixed,jump} of [current,slow]) {
     assert.deepEqual([before.length,fixed.length,jump.length],[80,80,80])
@@ -31,7 +31,7 @@ test('两算法共用定位十局，B 从第十一局生效，第 81 局只改�
   const r=trajectories(0,1,0)
   assert.equal(r.stableLate.pairs.current,1)
   assert.equal(r.stableLate.withinPlayerSd.slow,0)
-  assert.deepEqual(r.recovery.handsCapped81,{current:59,slow:51,slowMinusCurrent:-8,ci95:null})
+  assert.deepEqual(r.recovery.handsCapped81,{current:81,slow:51,slowMinusCurrent:-30,ci95:null})
 })
 
 test('80 局内没追上的赛季保留在分母并按 81 计入截断时间',()=>{

@@ -56,7 +56,7 @@ test('同墙重排只动两条路径都未用于行牌的区间，同策略同�
   assert.throws(()=>experiment(0,0))
 })
 
-test('定位期相同，定段后现行因子 10 比历史候选 B 的 12 更平稳',()=>{
+test('定位期相同，定段后预期封顶与历史候选 B 均在第 17 局到达 1120 分',()=>{
   for (const rating of [900,1000,1300]) for (const d of [-10000,-80,0,80,10000]) {
     assert.equal(slowerDelta(d,rating,9),peakBaseDelta(d,rating))
     assert.ok(Math.abs(slowerDelta(d,rating,10))<=12)
@@ -64,7 +64,7 @@ test('定位期相同，定段后现行因子 10 比历史候选 B 的 12 更平
   assert.equal(slowerDelta(80,1000,10),9)
   assert.equal(slowerDelta(0,1000,10),0)
   const repeats=n=>[...Array(10).fill(0),...Array(n).fill(80)]
-  assert.ok(sequence(repeats(19))<1120 && sequence(repeats(20))>=1120)
+  assert.ok(sequence(repeats(16))<1120 && sequence(repeats(17))>=1120)
   assert.ok(sequence(repeats(16),1000,true)<1120 && sequence(repeats(17),1000,true)>=1120)
 })
 

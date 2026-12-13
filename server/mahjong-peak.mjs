@@ -3,6 +3,7 @@ import {Worker,parentPort,workerData} from 'node:worker_threads'
 import game from '../miniprogram/mahjong/engine/table.js'
 import fair from '../miniprogram/mahjong/fair/protocol.js'
 import match from '../miniprogram/mahjong/match.js'
+import {peakHistory} from './peak-history.mjs'
 import ranks from '../miniprogram/mahjong/peak-rank.js'
 
 import {classic,botName,versionFor,exchangeBot,playBot} from './peak-bots.mjs'
@@ -10,6 +11,7 @@ import {classic,botName,versionFor,exchangeBot,playBot} from './peak-bots.mjs'
 const seasonLength=28*86400000
 const firstSeason=Date.UTC(2026,11,11,16) // 12月12日，北京时间零点
 const qualify=10
+const official=20
 const {names:tierNames,borders,protection}=ranks
 
 function seasonAt(now) {
@@ -56,7 +58,7 @@ function legacyLevel(rating) {
 function legacyResult(hand) {
   const {number,score,reference,delta,previous,rating}=hand
   const before=peakRank(previous,number-1,legacyLevel(previous))
-  return rankedResult({number,score,reference,delta,previous,rating},before,settledLevel(rating,hand.level ?? -1))
+  return rankedResult({number,score,reference,delta,previous,rating,...(hand.scoringVersion?{baseDelta:hand.baseDelta,scoringVersion:hand.scoringVersion}:{})},before,settledLevel(rating,hand.level ?? -1))
 }
 function matchSummary(start,round,result) {
   const before=peakRank(start.rating,result.number-round,start.level ?? legacyLevel(start.rating))
@@ -67,7 +69,8 @@ export function peakBaseDelta(gap,rating,played=0) {
   const factor=played<qualify ? 24 : 10
   // Bounded observed performance and a rating-dependent expectation, both in [-1,1].
   const performance=Math.tanh(gap/80)
-  const expectation=Math.tanh((rating-1000)/400)
+  const effective=played<qualify ? rating : Math.min(rating,1040)
+  const expectation=Math.tanh((effective-1000)/400)
   return Math.max(-factor,Math.min(factor,Math.round(factor*(performance-expectation))))
 }
 export function protectPeakDelta(score,delta) {
@@ -121,6 +124,7 @@ export function peakContest({db,one,all,run,fail}) {
     stars INTEGER NOT NULL DEFAULT 0, rating INTEGER NOT NULL DEFAULT 1000, best INTEGER NOT NULL DEFAULT 1000,
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`)
+  const record=peakHistory({db,one,all,run},entryRank)
   function currentEntry(season,person) {
     return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended'
       OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
@@ -130,20 +134,38 @@ export function peakContest({db,one,all,run,fail}) {
   function board(me,now){
     const season=seasonAt(now)
     const entry=currentEntry(season,me.id)
-    const qualified=all(`SELECT name,rating,played,last,person=? AS mine,
-      rank() OVER (ORDER BY rating DESC) AS rank FROM mahjong_peak_entries
-      WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,me.id,season,qualify)
+    // A provisional player can see where they would enter the official
+    // standings. Their score never shifts anyone on the published board.
+    const listed=all(`WITH history AS (
+      SELECT person,MAX(highest) highest,MAX(through>recorded) partial
+      FROM mahjong_peak_totals GROUP BY person
+    ) SELECT e.name,e.rating,e.played,e.last,e.person=? AS mine,t.recorded,t.net,h.highest,h.partial,
+        rank() OVER (ORDER BY e.rating DESC) AS rank
+      FROM mahjong_peak_entries e
+      LEFT JOIN mahjong_peak_totals t ON t.season=e.season AND t.person=e.person
+      LEFT JOIN history h ON h.person=e.person
+      WHERE e.season=? AND e.played>=? ORDER BY e.rating DESC,e.name,e.person`,me.id,season,official)
+    const rank=listed.find(row=>row.mine)?.rank || null
     const mine=entry || {played:0,rating:1000,best:1000,stars:0}
-    const rank=qualified.find(row=>row.mine)?.rank || null
-    const above=rank && qualified.filter(row=>row.rating>mine.rating).at(-1)
+    const above=listed.filter(row=>row.rating>mine.rating)
+    const provisionalRank=!rank&&mine.played>=qualify ? above.length+1 : null
     const last=entry?.last && JSON.parse(entry.last)
-    return {season,endsAt:season+seasonLength,qualify,protection,
-      rows:qualified.map(row=>{
-        const {last,...visible}=row
-        return {...visible,...entryRank(row)}
-      }),
+    const personal=one(`SELECT MAX(highest) highest,MAX(through>recorded) partial,
+      MAX(CASE WHEN season=? THEN net END) net,MAX(CASE WHEN season=? THEN recorded END) recorded
+      FROM mahjong_peak_totals WHERE person=?`,season,season,me.id)
+    function stats(row,history){
+      const current=entryRank(row)
+      const recorded=history.recorded??0
+      const high=Math.max(history.highest??-1,current.level)
+      return {...current,highestTier:tierNames[high]||'',partialHistory:!!history.partial||recorded<row.played,
+        recorded,net:recorded||!row.played ? history.net??0 : null}
+    }
+    return {season,endsAt:season+seasonLength,qualify,official,protection,
+      rows:listed.map(row=>({name:row.name,rating:row.rating,played:row.played,mine:row.mine,
+        rank:row.rank,...stats(row,row)})),
       active:!!entry?.active,
-      mine:{...entryRank(mine),played:mine.played,rating:mine.rating,best:mine.best,rank,gap:above?above.rating-mine.rating:0},
+      mine:{...stats(mine,personal),played:mine.played,rating:mine.rating,best:mine.best,rank,provisionalRank,
+        gap:(rank||provisionalRank)&&above.length?above.at(-1).rating-mine.rating:0},
       thresholds:tierNames.slice(1).map((tier,i)=>({tier,rating:borders[i+1]})),
       last:last ? (last.rankVersion===2 ? last : legacyResult(last)) : null}
   }
@@ -169,12 +191,14 @@ export function peakContest({db,one,all,run,fail}) {
     const row=one('SELECT * FROM mahjong_peak_entries WHERE room=?',id)
     if(!row || row.played!==r.peak.number-1) fail('单排结算进度已更新',409)
     const score=r.game.players[0].score-r.game.openingScores[0],reference=r.peakReference
-    const delta=peakDelta(score,reference,row.rating,row.played),rating=row.rating+delta
+    const baseDelta=peakBaseDelta(score-reference,row.rating,row.played)
+    const delta=protectPeakDelta(score,baseDelta),rating=row.rating+delta
     const before=entryRank(row)
     const level=before.level<0 || r.game.round===r.roundLimit ? settledLevel(rating,before.level) : before.level
-    const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating},before,level)
+    const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating,baseDelta,scoringVersion:2},before,level)
     run(`UPDATE mahjong_peak_entries SET played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
       result.stars,rating,rating,JSON.stringify(result),id)
+    record(row,score,result.level)
     r.peak.rankVersion=2
     r.peak.result=result
     r.peak.tier=result.tier

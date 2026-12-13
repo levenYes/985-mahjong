@@ -3327,9 +3327,76 @@ function storedRows({ frames, archives }, db, room, round, person) {
 var import_table2 = __toESM(require_table(), 1);
 var import_protocol = __toESM(require_protocol(), 1);
 var import_match = __toESM(require_match(), 1);
-var import_peak_rank = __toESM(require_peak_rank(), 1);
 import { randomBytes, randomUUID } from "node:crypto";
 import { Worker, parentPort, workerData } from "node:worker_threads";
+
+// server/peak-history.mjs
+function peakHistory({ db, all, one, run }, entryRank2) {
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_peak_totals(
+    season INTEGER, person TEXT, through INTEGER NOT NULL, recorded INTEGER NOT NULL,
+    net INTEGER NOT NULL, highest INTEGER NOT NULL, PRIMARY KEY(season,person));
+    CREATE INDEX IF NOT EXISTS mahjong_peak_high ON mahjong_peak_totals(person,highest);`);
+  const save = (season, person, through, recorded, net, highest) => run(
+    `INSERT INTO mahjong_peak_totals VALUES(?,?,?,?,?,?)
+     ON CONFLICT(season,person) DO UPDATE SET through=excluded.through,recorded=excluded.recorded,
+       net=excluded.net,highest=excluded.highest`,
+    season,
+    person,
+    through,
+    recorded,
+    net,
+    highest
+  );
+  const missing = all(`SELECT e.*,r.data AS snapshot FROM mahjong_peak_entries e
+    LEFT JOIN mahjong_rooms r ON r.id=e.room
+    LEFT JOIN mahjong_peak_totals t USING(season,person)
+    WHERE e.played>coalesce(t.through,0)`);
+  if (missing.length) {
+    const hasFrames = one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mahjong_peak_frames'");
+    const pending = new Map(missing.map((e) => [JSON.stringify([e.season, e.person]), /* @__PURE__ */ new Map()]));
+    if (hasFrames) for (const f of db.prepare(`SELECT person,json_extract(frame,'$.peak.season') season,
+        json_extract(frame,'$.peak.result') result FROM mahjong_peak_frames WHERE finished IS NOT NULL
+        ORDER BY finished`).iterate()) {
+      const result = JSON.parse(f.result);
+      if (result) pending.get(JSON.stringify([f.season, f.person]))?.set(result.number, result);
+    }
+    for (const e of missing) {
+      const prior = one("SELECT * FROM mahjong_peak_totals WHERE season=? AND person=?", e.season, e.person);
+      const hands = pending.get(JSON.stringify([e.season, e.person]));
+      const last = e.last && JSON.parse(e.last);
+      if (last?.number === e.played) hands.set(last.number, last);
+      const low = prior?.through ?? 0;
+      let recorded = prior?.recorded ?? 0, net = prior?.net ?? 0, highest = Math.max(prior?.highest ?? -1, entryRank2(e).level);
+      const room = e.snapshot && JSON.parse(e.snapshot), g = room?.game;
+      const ended = g?.phase === "ended", rounds = ended ? g?.round : g?.round - 1;
+      const total = ended ? g?.players?.[0]?.score : g?.openingScores?.[0];
+      const useRoom = room?.peak?.season === e.season && room.peak.number === e.played + (ended ? 0 : 1) && rounds > 0 && rounds <= e.played - low && Number.isSafeInteger(total);
+      if (useRoom) {
+        recorded += rounds;
+        net += total;
+      }
+      for (const [n, result] of hands) {
+        if (!Number.isInteger(n) || n <= low || n > e.played) continue;
+        if (n >= 10 && Number.isInteger(result.level)) highest = Math.max(highest, result.level);
+        if (useRoom && n > e.played - rounds) continue;
+        if (Number.isSafeInteger(result.score)) {
+          recorded++;
+          net += result.score;
+        }
+      }
+      save(e.season, e.person, e.played, recorded, net, highest);
+    }
+  }
+  return (row, score, level) => {
+    run(`INSERT INTO mahjong_peak_totals VALUES(?,?,?,1,?,?)
+      ON CONFLICT(season,person) DO UPDATE SET through=excluded.through,
+        recorded=recorded+1,net=net+excluded.net,highest=MAX(highest,excluded.highest)
+      WHERE excluded.through>through`, row.season, row.person, row.played + 1, score, level);
+  };
+}
+
+// server/mahjong-peak.mjs
+var import_peak_rank = __toESM(require_peak_rank(), 1);
 
 // server/peak-bots.mjs
 var import_table = __toESM(require_table(), 1);
@@ -4035,6 +4102,7 @@ function playBot(engine3, g, seat, version) {
 var seasonLength = 28 * 864e5;
 var firstSeason = Date.UTC(2026, 11, 11, 16);
 var qualify = 10;
+var official = 20;
 var { names: tierNames, borders, protection } = import_peak_rank.default;
 function seasonAt(now) {
   return firstSeason + Math.floor((now - firstSeason) / seasonLength) * seasonLength;
@@ -4083,7 +4151,7 @@ function legacyLevel(rating) {
 function legacyResult(hand) {
   const { number, score, reference, delta, previous, rating } = hand;
   const before = peakRank(previous, number - 1, legacyLevel(previous));
-  return rankedResult({ number, score, reference, delta, previous, rating }, before, settledLevel(rating, hand.level ?? -1));
+  return rankedResult({ number, score, reference, delta, previous, rating, ...hand.scoringVersion ? { baseDelta: hand.baseDelta, scoringVersion: hand.scoringVersion } : {} }, before, settledLevel(rating, hand.level ?? -1));
 }
 function matchSummary(start, round, result) {
   const before = peakRank(start.rating, result.number - round, start.level ?? legacyLevel(start.rating));
@@ -4097,14 +4165,12 @@ function matchSummary(start, round, result) {
 function peakBaseDelta(gap, rating, played = 0) {
   const factor = played < qualify ? 24 : 10;
   const performance = Math.tanh(gap / 80);
-  const expectation = Math.tanh((rating - 1e3) / 400);
+  const effective = played < qualify ? rating : Math.min(rating, 1040);
+  const expectation = Math.tanh((effective - 1e3) / 400);
   return Math.max(-factor, Math.min(factor, Math.round(factor * (performance - expectation))));
 }
 function protectPeakDelta(score, delta) {
   return score > 0 ? Math.max(1, delta) : score === 0 ? Math.max(0, delta) : delta;
-}
-function peakDelta(score, reference, rating, played = 0) {
-  return protectPeakDelta(score, peakBaseDelta(score - reference, rating, played));
 }
 function prepareDeal(botVersion) {
   const ticket = randomUUID(), secret = randomBytes(32).toString("hex");
@@ -4152,6 +4218,7 @@ function peakContest({ db, one, all, run, fail }) {
     stars INTEGER NOT NULL DEFAULT 0, rating INTEGER NOT NULL DEFAULT 1000, best INTEGER NOT NULL DEFAULT 1000,
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`);
+  const record = peakHistory({ db, one, all, run }, entryRank);
   function currentEntry(season, person) {
     return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended'
       OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
@@ -4161,24 +4228,59 @@ function peakContest({ db, one, all, run, fail }) {
   function board2(me, now) {
     const season = seasonAt(now);
     const entry = currentEntry(season, me.id);
-    const qualified = all(`SELECT name,rating,played,last,person=? AS mine,
-      rank() OVER (ORDER BY rating DESC) AS rank FROM mahjong_peak_entries
-      WHERE season=? AND played>=? ORDER BY rating DESC,name,person`, me.id, season, qualify);
+    const listed = all(`WITH history AS (
+      SELECT person,MAX(highest) highest,MAX(through>recorded) partial
+      FROM mahjong_peak_totals GROUP BY person
+    ) SELECT e.name,e.rating,e.played,e.last,e.person=? AS mine,t.recorded,t.net,h.highest,h.partial,
+        rank() OVER (ORDER BY e.rating DESC) AS rank
+      FROM mahjong_peak_entries e
+      LEFT JOIN mahjong_peak_totals t ON t.season=e.season AND t.person=e.person
+      LEFT JOIN history h ON h.person=e.person
+      WHERE e.season=? AND e.played>=? ORDER BY e.rating DESC,e.name,e.person`, me.id, season, official);
+    const rank = listed.find((row) => row.mine)?.rank || null;
     const mine = entry || { played: 0, rating: 1e3, best: 1e3, stars: 0 };
-    const rank = qualified.find((row) => row.mine)?.rank || null;
-    const above = rank && qualified.filter((row) => row.rating > mine.rating).at(-1);
+    const above = listed.filter((row) => row.rating > mine.rating);
+    const provisionalRank = !rank && mine.played >= qualify ? above.length + 1 : null;
     const last = entry?.last && JSON.parse(entry.last);
+    const personal = one(`SELECT MAX(highest) highest,MAX(through>recorded) partial,
+      MAX(CASE WHEN season=? THEN net END) net,MAX(CASE WHEN season=? THEN recorded END) recorded
+      FROM mahjong_peak_totals WHERE person=?`, season, season, me.id);
+    function stats(row, history) {
+      const current = entryRank(row);
+      const recorded = history.recorded ?? 0;
+      const high = Math.max(history.highest ?? -1, current.level);
+      return {
+        ...current,
+        highestTier: tierNames[high] || "",
+        partialHistory: !!history.partial || recorded < row.played,
+        recorded,
+        net: recorded || !row.played ? history.net ?? 0 : null
+      };
+    }
     return {
       season,
       endsAt: season + seasonLength,
       qualify,
+      official,
       protection,
-      rows: qualified.map((row) => {
-        const { last: last2, ...visible } = row;
-        return { ...visible, ...entryRank(row) };
-      }),
+      rows: listed.map((row) => ({
+        name: row.name,
+        rating: row.rating,
+        played: row.played,
+        mine: row.mine,
+        rank: row.rank,
+        ...stats(row, row)
+      })),
       active: !!entry?.active,
-      mine: { ...entryRank(mine), played: mine.played, rating: mine.rating, best: mine.best, rank, gap: above ? above.rating - mine.rating : 0 },
+      mine: {
+        ...stats(mine, personal),
+        played: mine.played,
+        rating: mine.rating,
+        best: mine.best,
+        rank,
+        provisionalRank,
+        gap: (rank || provisionalRank) && above.length ? above.at(-1).rating - mine.rating : 0
+      },
       thresholds: tierNames.slice(1).map((tier, i) => ({ tier, rating: borders[i + 1] })),
       last: last ? last.rankVersion === 2 ? last : legacyResult(last) : null
     };
@@ -4209,10 +4311,11 @@ function peakContest({ db, one, all, run, fail }) {
     const row = one("SELECT * FROM mahjong_peak_entries WHERE room=?", id);
     if (!row || row.played !== r.peak.number - 1) fail("\u5355\u6392\u7ED3\u7B97\u8FDB\u5EA6\u5DF2\u66F4\u65B0", 409);
     const score = r.game.players[0].score - r.game.openingScores[0], reference = r.peakReference;
-    const delta = peakDelta(score, reference, row.rating, row.played), rating = row.rating + delta;
+    const baseDelta = peakBaseDelta(score - reference, row.rating, row.played);
+    const delta = protectPeakDelta(score, baseDelta), rating = row.rating + delta;
     const before = entryRank(row);
     const level = before.level < 0 || r.game.round === r.roundLimit ? settledLevel(rating, before.level) : before.level;
-    const result = rankedResult({ number: r.peak.number, score, reference, delta, previous: row.rating, rating }, before, level);
+    const result = rankedResult({ number: r.peak.number, score, reference, delta, previous: row.rating, rating, baseDelta, scoringVersion: 2 }, before, level);
     run(
       `UPDATE mahjong_peak_entries SET played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
       result.stars,
@@ -4221,6 +4324,7 @@ function peakContest({ db, one, all, run, fail }) {
       JSON.stringify(result),
       id
     );
+    record(row, score, result.level);
     r.peak.rankVersion = 2;
     r.peak.result = result;
     r.peak.tier = result.tier;

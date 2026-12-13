@@ -763,8 +763,8 @@
       </block>
       <block wx:else>
         <view>{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/>　巅峰分 {{peak.result.previous}} → {{peak.result.rating}}（{{peak.result.delta>0?'+':''}}{{peak.result.delta}}）</view>
-        <text>本局 {{peak.result.score}} 分 · 同牌机器人 {{peak.result.reference}} 分</text>
       </block>
+      <text wx:if="{{peak.result.score!=null}}" class="peak-breakdown">{{peak.summary?'末局':'本局'}}净分 {{peak.result.score>0?'+':''}}{{peak.result.score}} · 同牌参考 {{peak.result.reference>0?'+':''}}{{peak.result.reference}} · 差额 {{peak.result.score>peak.result.reference?'+':''}}{{peak.result.score-peak.result.reference}} · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}{{peak.result.baseDelta!=null && peak.result.baseDelta!==peak.result.delta?(peak.result.score>0?'（净赢保底）':'（持平保护）'):''}}</text>
       <template is="peak-distance" data="{{peak}}"/>
     </view>
     <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次，扣 {{weekend.penalty}} 分<text wx:if="{{weekend.finishOrder}}">　第 {{weekend.finishOrder}} 位完赛，奖励 {{weekend.bonus}} 分</text>　本局净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>

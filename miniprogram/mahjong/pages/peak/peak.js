@@ -4,7 +4,7 @@ function day(stamp) {
   return (date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日'
 }
 Page({
-  data:{board:null,busy:false,error:'',rules:false},
+  data:{board:null,stats:false,busy:false,error:'',rules:false},
   onShow(){this.visible=true;this.refresh()},
   onHide(){this.visible=false;clearTimeout(this.timer)},
   onUnload(){this.onHide()},
@@ -21,6 +21,7 @@ Page({
       if(this.visible && !this.data.busy)this.timer=setTimeout(()=>this.refresh(),5000)
     }
   },
+  toggleStats(){this.setData({stats:!this.data.stats})},
   toggleRules(){this.setData({rules:!this.data.rules})},
   async enter(){
     const {board,busy}=this.data

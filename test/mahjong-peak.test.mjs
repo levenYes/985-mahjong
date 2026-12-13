@@ -57,15 +57,15 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
   assert.deepEqual(after.last,r)
   assert.equal(after.rows.length,0)
   const db=new DatabaseSync(file)
-  db.prepare('UPDATE mahjong_peak_entries SET played=10 WHERE season=?').run(b.season)
-  db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,stars) VALUES(?,?,?,?,?,?)').run(b.season,'fixture','同分牌友',12,r.rating,20)
+  db.prepare('UPDATE mahjong_peak_entries SET played=20 WHERE season=?').run(b.season)
+  db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,stars) VALUES(?,?,?,?,?,?)').run(b.season,'fixture','同分牌友',20,r.rating,20)
   db.close()
   const ranked=await call('mjpeak')
   assert.equal(ranked.mine.rank,1)
   assert.deepEqual(Array.from(ranked.rows,row=>row.rank),[1,1])
   assert.equal(ranked.rows[0].tier,ranked.rows[1].tier)
   assert.equal(ranked.rows[0].stars,ranked.rows[1].stars)
-  const again=await call('mjpeakstart',{season:b.season,played:10})
+  const again=await call('mjpeakstart',{season:b.season,played:20})
   assert.notEqual(again.room.id,id)
   h.advance(28*86400000)
   const next=await call('mjpeak')
@@ -159,7 +159,7 @@ test('既有玩家按当前分数定段，段内进度与历史完赛星无关',
   const expected=new Map()
   for(const [floor,below,above] of [[940,'青铜','白银'],[1060,'白银','黄金'],[1180,'黄金','铂金'],[1300,'铂金','钻石'],[1420,'钻石','王者'],[1540,'王者','最强王者']]){
     for(const [rating,tier,stars] of [[floor-1,below,4],[floor,above,0]]){
-      insert.run(season,String(rating),String(rating),10,rating)
+      insert.run(season,String(rating),String(rating),20,rating)
       expected.set(rating,[tier,stars])
     }
   }
@@ -185,7 +185,7 @@ test('第 10 至 13 局同场跨定段，重进后以赛季累计局数决定计
   for(let i=1;i<=4;i++) {
     room=await playHand(h,call,room)
     const r=room.peak.result, k=i===1 ? 24 : 10
-    const d=Math.round(k*(Math.tanh((r.score-r.reference)/80)-Math.tanh((rating-1000)/400)))
+    const d=Math.round(k*(Math.tanh((r.score-r.reference)/80)-Math.tanh(((i===1?rating:Math.min(rating,1040))-1000)/400)))
     const floor=r.score>0 ? 1 : r.score===0 ? 0 : -k
     const delta=Math.max(floor,Math.min(k,d)) || 0
     assert.equal(r.number,i+9)

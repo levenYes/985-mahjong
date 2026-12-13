@@ -14,11 +14,15 @@
           </view>
           <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>
           <view class="peak-tier"><text>{{board.mine.tier}}</text><template wx:if="{{board.mine.nextTier}}" is="rank-stars" data="{{count:board.mine.stars}}"/><text wx:if="{{board.mine.nextTier && board.mine.stars>0}}">段内 {{board.mine.stars}} 星</text><text wx:if="{{board.mine.protected}}">保段线 {{board.mine.demotion}} 分</text></view>
-          <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} 局定段上榜</view>
+          <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} 局定段</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier && board.mine.remaining===0}}">已达{{board.mine.nextTier}}晋升线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.pending}}">低于保段线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier}}">距{{board.mine.nextTier}}还差 <text>{{board.mine.remaining}}</text> 分</view>
           <text class="pg-lead">赛季最高 {{board.mine.best}} · {{board.mine.played}} 局</text>
+          <view wx:if="{{board.official}}" class="peak-personal">
+            <text>{{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</text>
+            <text>{{board.mine.recorded===board.mine.played?'赛季净胜':'已记'+board.mine.recorded+'局净胜'}} {{board.mine.net==null?'—':(board.mine.net>0?'+':'')+board.mine.net}}</text>
+          </view>
           <button class="pg-primary peak-enter" disabled="{{busy}}" bindtap="enter">{{busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
         </block>
         <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
@@ -31,15 +35,28 @@
           <view>定位、青铜、白银和黄金对战初代，铂金和钻石对战终结者，王者和最强王者对战天降。每局按开局时的段位匹配。</view>
           <view>每局按牌桌净分结算。净赢至少加 1 分，持平不扣分。同牌参考分由初代坐你的座位，对战同样的三家机器人得出。表现超过预期，即使净输也能加分。</view>
           <view>满 10 局首次定段。每局计分，每场打完 4 局才升降段。最强王者以下每段 120 分，每满 24 分点亮一颗星，四星后再积 24 分到达晋升线。晋升线下 {{board.protection}} 分内保段。例如 1060 分升黄金，低于 1030 分才降回白银。</view>
-          <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。满 10 局按当前巅峰分排名，同分并列。</view>
+          <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。第 11 局起，超过 1040 分的部分不再增加计分难度。</view>
+          <view>满 10 局可看自己插入正式榜的暂定名次，满 20 局正式上榜。按巅峰分排名，同分并列。</view>
+          <view>历史最高只计实际获得的段位。赛季净胜分为本赛季牌桌净分之和。早期战绩不完整时仅显示可查最高和已记录局数的净分。</view>
           <view>青铜起步，晋升门槛为<text wx:for="{{board.thresholds}}" wx:key="tier">{{item.tier}} {{item.rating}} 分{{index===board.thresholds.length-1?'。':'、'}}</text></view>
           <view>每季 28 天。赛季结束后重新定段计分，未完牌局随赛季结束。</view>
         </scroll-view>
       </view>
       <view wx:else class="pg-card peak-board">
-        <view class="peak-heading"><text>巅峰榜</text></view>
+        <view class="peak-heading"><text>{{stats?'赛季战绩':'巅峰榜'}}</text>
+          <button wx:if="{{board.official}}" class="stats-toggle" bindtap="toggleStats">{{stats?'看排名':'看战绩'}}</button>
+        </view>
         <block wx:if="{{board}}">
-          <scroll-view scroll-y class="peak-list">
+          <scroll-view wx:if="{{stats}}" scroll-y class="peak-list">
+            <view class="stats-row stats-header"><text>牌友</text><text>历史最高</text><text>赛季净胜分</text><text>已记 / 总局</text></view>
+            <view class="stats-row {{item.mine?'is-me':''}}" wx:for="{{board.rows}}" wx:key="index">
+              <text class="name">{{item.name}}</text><text>{{item.highestTier || '—'}}{{item.partialHistory?'*':''}}</text>
+              <text>{{item.net==null?'—':(item.net>0?'+':'')+item.net}}{{item.recorded!==item.played?'*':''}}</text>
+              <text>{{item.recorded}} / {{item.played}}</text>
+            </view>
+            <view class="stats-note">{{board.rows.length?'* 仅统计可查记录。净胜分含庄码和杠分。':'暂无满 20 局的牌友'}}</view>
+          </scroll-view>
+          <scroll-view wx:else scroll-y class="peak-list">
             <view class="podium {{board.rows.length<=3?'compact':''}}">
               <view wx:for="{{[board.rows[0] || {rank:1,vacant:true}, board.rows[1] || {rank:2,vacant:true}, board.rows[2] || {rank:3,vacant:true}]}}" wx:key="index" class="seat rank-{{item.rank}} {{item.mine?'mine':''}} {{item.vacant?'vacant':''}}">
                 <image class="medal" mode="aspectFit" src="./medal-{{item.rank}}.svg" aria-label="第{{item.rank}}名{{item.vacant?'空缺':''}}"/>
@@ -58,9 +75,9 @@
             </view>
           </scroll-view>
           <view class="peak-standing">
-            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
+            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:elif="{{board.mine.provisionalRank}}">暂定第 {{board.mine.provisionalRank}} 名</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
             <text wx:if="{{board.last}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}</text>
-            <text wx:if="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>
+            <text wx:if="{{board.mine.provisionalRank}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:elif="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>
             <text wx:elif="{{board.rows.length}}">共 {{board.rows.length}} 人上榜</text>
             <text wx:else>暂无上榜牌友</text>
           </view>

@@ -49,3 +49,19 @@ test('榜首本人和定位中的空榜均不显示虚构名次',async t=>{
   assert.match(label(empty),/再打\s*6\s*局/)
   assert.doesNotMatch(label(empty),/第\s*\d+\s*名/)
 })
+
+test('个人段位、领奖台和榜单同时展示四个星位，零星、满星和无星段位分开显示',async t=>{
+  const ui=await standings(t,[1,2,3,4,5],3)
+  const {mine,rows}=ui.page.data.board
+  rows.forEach((r,i)=>Object.assign(r,{nextTier:'铂金',stars:4-i}))
+  Object.assign(mine,rows[3])
+  const icons=node=>nodes(node,'rank-star').map(n=>n.attr.src.split('/').pop())
+  const on='star-gold.svg',off='star-empty.svg'
+  const view=ui.draw()
+  assert.deepEqual(icons(nodes(view,'peak-tier')[0]),[on,off,off,off])
+  assert.deepEqual(icons(nodes(view,'plinth')[0]),[on,on,on,on])
+  assert.deepEqual(icons(nodes(view,'peak-row')[1]),[off,off,off,off])
+  Object.assign(mine,{tier:'王者',level:5,nextTier:''})
+  assert.deepEqual(icons(nodes(ui.draw(),'peak-tier')[0]),[])
+  assert.deepEqual(icons((await standings(t,[])).draw()),[])
+})

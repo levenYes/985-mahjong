@@ -271,3 +271,28 @@ test('保底按本局净分判断，计入榜单和全场总分，重试不重�
   assert.equal(room.peak.summary.delta,-2)
   assert.equal(board().mine.rating,1048)
 })
+
+test('座位沿用段内星，旧房续打和结算与榜单一致，保段零星区别于未定段',t=>{
+  const {api,add,board,me,now,season,run}=fixture(t)
+  add('me',1011,12)
+  let room
+  api.enter(me,{season,played:12},now,{},(id,peak)=>{
+    room={peak,roundLimit:4,game:{round:1,players:[{score:100}],openingScores:[0]},peakReference:0}
+    run("UPDATE mahjong_peak_entries SET room='me' WHERE room=?",id)
+  })
+  assert.equal(room.peak.stars,2)
+  delete room.peak.stars
+  assert.equal(api.view('me',room).stars,2)
+  api.settle('me',room)
+  assert.equal(room.peak.stars,3)
+  assert.equal(room.peak.stars,board().mine.stars)
+  delete room.peak.stars
+  assert.equal(api.view('me',room).stars,3)
+  delete room.peak.result
+  run("UPDATE mahjong_peak_entries SET rating=1050,last=? WHERE person='me'",JSON.stringify({level:2,rankVersion:2,number:13}))
+  assert.equal(api.view('me',room).stars,0)
+  run("UPDATE mahjong_peak_entries SET played=9,last=NULL WHERE person='me'")
+  assert.equal(api.view('me',room).stars,null)
+  run("UPDATE mahjong_peak_entries SET played=15,rating=1420 WHERE person='me'")
+  assert.equal(api.view('me',room).stars,null)
+})

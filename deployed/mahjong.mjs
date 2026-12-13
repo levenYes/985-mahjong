@@ -3489,10 +3489,10 @@ function peakContest({ db, one, all, run, fail }) {
     if (entry?.room) run("DELETE FROM mahjong_rooms WHERE id=?", entry.room);
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`, season, me.id, me.name, id);
-    const { tier, level } = entryRank(entry || { rating: 1e3, played: 0 });
+    const { tier, level, stars, nextTier } = entryRank(entry || { rating: 1e3, played: 0 });
     create(
       id,
-      { season, endsAt: season + seasonLength, number: body.played + 1, tier, rankVersion: 2 },
+      { season, endsAt: season + seasonLength, number: body.played + 1, tier, stars: nextTier ? stars : null, rankVersion: 2 },
       deal,
       { rating: entry?.rating ?? 1e3, level }
     );
@@ -3517,19 +3517,24 @@ function peakContest({ db, one, all, run, fail }) {
     r.peak.rankVersion = 2;
     r.peak.result = result;
     r.peak.tier = result.tier;
+    r.peak.stars = result.nextTier ? result.stars : null;
     if (r.peakStart && r.game.round === r.roundLimit) {
       r.peak.summary = matchSummary(r.peakStart, r.game.round, result);
     }
   }
   function view(id, room) {
     const event = room.peak;
-    if (!event || event.rankVersion === 2) return event;
+    if (!event || event.rankVersion === 2 && event.stars !== void 0) return event;
+    if (event.rankVersion === 2 && event.result) {
+      return { ...event, stars: event.result.nextTier ? event.result.stars : null };
+    }
     if (event.result) {
       const result = legacyResult(event.result);
-      return { ...event, tier: result.tier, result, summary: event.summary && matchSummary(room.peakStart, room.game.round, result) };
+      return { ...event, tier: result.tier, stars: result.nextTier ? result.stars : null, result, summary: event.summary && matchSummary(room.peakStart, room.game.round, result) };
     }
     const row = one("SELECT rating,played,last FROM mahjong_peak_entries WHERE room=?", id);
-    return { ...event, tier: entryRank(row).tier };
+    const { tier, stars, nextTier } = entryRank(row);
+    return { ...event, tier, stars: nextTier ? stars : null };
   }
   function expire(now) {
     const season = seasonAt(now);

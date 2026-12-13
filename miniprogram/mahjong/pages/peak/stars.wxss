@@ -1,0 +1,2 @@
+.rank-stars { display:inline-flex; align-items:center; gap:.06em; vertical-align:middle; flex:none; }
+.rank-star { width:1em; height:1em; }

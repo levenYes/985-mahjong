@@ -432,6 +432,32 @@ function drawFrame(c, width, height, show, images, seconds) {
       })
     } else paint()
   }
+  function rankStar(x, y, lit, pulse) {
+    if (lit) light(x, y, 44, 38, gold, 0.34 + pulse * 0.6)
+    layer(1, x, y, () => {
+      const size = 1 + pulse * 0.28
+      c.scale(size, size)
+      c.beginPath()
+      for (let i = 0; i < 10; i++) {
+        const a = (i * PI) / 5, r = i % 2 ? 13 : 26
+        if (i) c.lineTo(sin(a) * r, -cos(a) * r)
+        else c.moveTo(0, -r)
+      }
+      c.closePath()
+      c.lineJoin = 'round'
+      c.lineWidth = 4
+      c.strokeStyle = lit ? '#fff3aa' : '#a1b7c1'
+      if (lit) {
+        const g = c.createLinearGradient(0, -25, 0, 23)
+        g.addColorStop(0, '#fffbd0')
+        g.addColorStop(0.48, '#ffda4f')
+        g.addColorStop(1, '#ef870a')
+        c.fillStyle = g
+      } else c.fillStyle = '#112e3c'
+      c.fill()
+      c.stroke()
+    })
+  }
   function result(final) {
     const threshold = down ? borders[before] - protection : borders[level]
     const from = normal || place ? previous : threshold
@@ -454,12 +480,16 @@ function drawFrame(c, width, height, show, images, seconds) {
         const xx = 482 + 636 * cl((points - lo) / (hi - lo))
         line(482, 696, 1118, 696, '#ffffff44', 6)
         line(482, 696, xx, 696, col, 6)
-        for (let i = 0; i < 6; i++) {
-          const x = 482 + i * 127.2
-          gem(x, 696, 8, '#14202a')
-          gem(x, 696, 5, x <= xx + 0.1 ? col : '#8d8179')
-        }
         glint(xx, 696, 0.87, col)
+        gem(482, 696, 6, col)
+        gem(1118, 696, 6, points >= hi ? col : '#8d8179')
+        for (let i = 1; i <= 4; i++) {
+          const mark = lerp(lo, hi, i / 5)
+          const lit = points >= mark
+          const changed = final && normal && lit !== (previous >= mark)
+          const pulse = changed ? sin(PI * lin(age, 0.18, 0.87)) : 0
+          rankStar(lerp(482, 1118, i / 5), 696, lit, pulse)
+        }
         text(index > 0 && points < lo ? '保段线 ' + (lo - protection) : names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
         text(names[index + 1] + ' ' + hi, 1118, 740, 22, paper, sans, 500, 0, 'right')
       } else if (index < 0) text('定位进度  ' + show.number + ' / 10', 800, 691, 23, ice, sans)

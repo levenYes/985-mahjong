@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import game from '../miniprogram/mahjong/engine/table.js'
 import fair from '../miniprogram/mahjong/fair/protocol.js'
 import tiles from '../miniprogram/mahjong/engine/tiles.js'
-import { choose, exchange } from '../tools/sparrow/player.mjs'
+import { choose, displayName, exchange } from '../tools/sparrow/player.mjs'
 import { observe } from '../tools/sparrow/view.mjs'
 import { gate } from '../tools/sparrow/report.mjs'
+
+test('研究策略以天降为展示名', () => {
+  assert.equal(displayName, '天降')
+})
 
 function deal(i) {
   return game.newRound(undefined, 20, { key: fair.hash(['sparrow-test', i]) })

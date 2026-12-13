@@ -4,6 +4,9 @@ import tiles from '../../miniprogram/mahjong/engine/tiles.js'
 import { observe } from './view.mjs'
 import { attack } from './attack.mjs'
 import { danger } from './risk.mjs'
+
+export const displayName = '天降'
+
 const { countsFromTiles, tileIndex, TILE_IDS, isTerminalOrHonorIndex: outside } = tiles
 // Tie-break distant hands by pairs, useful neighbors, flush and outside potential.
 function potential(h) {

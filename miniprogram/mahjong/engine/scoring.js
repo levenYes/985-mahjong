@@ -233,7 +233,7 @@ function contextQualifications(context) {
 function contextBonuses(context, closed) {
     const bonuses = [];
     if (context.riichi)
-        bonuses.push(bonus("riichi", "立直", 2));
+        bonuses.push(context.openRiichi ? bonus("riichi", "明牌立直", 4) : bonus("riichi", "立直", 2));
     if (context.riichiDiscarder && context.winMethod === "ron")
         bonuses.push(bonus("riichi-discarder", "立直放炮", 2));
     if (context.kanDiscard && context.winMethod === "ron")

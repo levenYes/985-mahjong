@@ -7,6 +7,7 @@ function visibleCounts(g) {
   const seen = knownPhysicalCounts({
     concealedTiles:self.hand, melds:self.melds, doraIndicators:g.indicators,
     opponentDiscards:g.players.flatMap(p => p.river),
+    publicTiles:others.flatMap(p => p.openHand || []),
     opponentMelds:others.flatMap(p => p.melds.filter(m => m.tile)),
   })
   // A rob offer identifies all four copies, whether the kong was concealed or added.
@@ -52,7 +53,7 @@ function waitHint(g, selected, declaringRiichi) {
   for (const [index, tile] of TILE_IDS.entries()) {
     if (held[index] >= 4) continue
     const hand = {concealedTiles:base.concat(tile), winTile:tile, melds:self.melds, doraIndicators:g.indicators}
-    const context = {riichi:!!(self.riichi || declaringRiichi)}
+    const context = {riichi:!!(self.riichi || declaringRiichi), openRiichi:!!self.openHand || declaringRiichi==='open'}
     const fanFor = winMethod => {
       const result = scoreWinningHand({...hand, context:{...context, winMethod}})
       if (!result.legal) return ''

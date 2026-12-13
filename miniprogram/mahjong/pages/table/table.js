@@ -27,6 +27,7 @@ const {
 const labels = {
   win: '胡牌',
   riichi: '立直',
+  openRiichi: '明牌立直',
   openKan: '明杠',
   addedKan: '公杠',
   concealedKan: '暗杠',
@@ -733,7 +734,7 @@ Page({
     let preview
     if (this.data.waiting) this.setData({roomBusy:true})
     try {
-      if (action==='mjturn' && ['discard','riichi'].includes(body.kind))
+      if (action==='mjturn' && ['discard','riichi','openRiichi'].includes(body.kind))
         preview=this.startPendingDiscard(body.index)
       if (preview) this.discardVersion=this.version
       const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
@@ -1069,6 +1070,7 @@ Page({
     if (!names.length) return
     const callers = [this.data.riichiNotice, ...names].filter(Boolean)
     this.setData({riichiNotice:callers.join('、'), riichiSeat:lastSeat, riichiThrows,
+      riichiPublic:!!g.players[lastSeat].openHand,
       riichiPosition:callers.length === 1 ? seatPositions[lastSeat] : ''})
     clearTimeout(this.riichiTimer)
     this.riichiTimer = setTimeout(() => this.setData({riichiNotice:'',riichiThrows:{}}), 2400)
@@ -1332,8 +1334,10 @@ Page({
     let riverMatchCount = 0, ponMatchCount = 0
     const choices = options.filter(o=>o.kind!=='riichi').flatMap(o =>
       o.kind === 'win' && g.meldsAfterWin ? [o, ...g.meldsAfterWin.map(kind => ({kind}))] : [o])
-    if (options.some((o) => o.kind === 'riichi'))
+    if (options.some((o) => o.kind === 'riichi')) {
       choices.push({ kind: 'riichi' })
+      if (!this.choosingRiichi && !blood) choices.push({kind:'openRiichi'})
+    }
     const wins = new Map(g.results.map((win) => [win.seat, win]))
     const publicDora = doraByTile(g.indicators)
     const seatDora = g.players.map((_, seat) => {
@@ -1345,7 +1349,7 @@ Page({
     const discarded = g.event.tile && g.event.voice === g.event.tile
     const discardSeat = discarded ? g.event.seat : -1
     const finalTiles = (player, seat) => {
-      if (phase !== 'ended') return []
+      if (phase !== 'ended') return seat && player.openHand ? tiles(player.openHand) : []
       const win = wins.get(seat)
       if (!win) return tiles(player.revealedHand || (seat === 0 && player.hand) || [])
       const rest = win.concealed.slice()
@@ -1382,6 +1386,7 @@ Page({
       roundChange: signedScore(player.score - g.openingScores[i]),
       active: publicSeat === i,
       riichi: player.riichi,
+      openRiichi: !!player.openHand,
       winner: wins.has(i),
       dora: seatDora[i],
       hasMelds: player.melds.length > 0,
@@ -1432,6 +1437,7 @@ Page({
         '的' +
         tileLabel(g.pending.tile) +
         '，请选择响应'
+    else if (this.choosingRiichi==='open') hint = '选择要打出的牌，确认后公开手牌'
     else if (this.choosingRiichi) hint = '点选可立直的手牌，再次点击确认'
     else if (own && p.riichi) hint = choices.length ? '请选择操作，或打出新摸的牌' : '已立直，自动打出新摸的牌'
     const stage = this.data.motionStage
@@ -1481,6 +1487,7 @@ Page({
       publicDora,
       handDora: seatDora[0],
       choosingRiichi:!!this.choosingRiichi,
+      choosingOpen:this.choosingRiichi==='open',
       selectedRisk:risks[selectedRiverTile] || '',
       readyHint: readyHint || null,
       selectedWait:own && phase==='turn' && this.highlight>=0 && !!readyHint?.discard,
@@ -1949,8 +1956,11 @@ Page({
   },
   sameWinOffer(g) {
     const prompt = this.winPrompt
-    if (!prompt || g?.actor !== 0 || g.round !== prompt.round || g.phase !== prompt.phase ||
-        !g.options.some(option => option.kind === 'win')) return false
+    if (!prompt || g?.actor !== 0 || g.round !== prompt.round || g.phase !== prompt.phase) return false
+    if (prompt.open) return this.choosingRiichi==='open' && this.version===prompt.version &&
+      g.eventNumber===prompt.event && g.players[0].hand[prompt.index]===prompt.tile &&
+      g.options.some(o=>o.kind==='riichi' && o.tile===prompt.tile)
+    if (!g.options.some(option => option.kind === 'win')) return false
     return this.version === prompt.version ||
       (prompt.offer != null && prompt.offer === g.pending?.sinceVersion)
   },
@@ -1965,6 +1975,17 @@ Page({
     const valid = this.active && !this.leftRoom && this.sameWinOffer(this.g)
     this.closePassWin()
     if (valid) return prompt.submit()
+  },
+  confirmOpenRiichi(index,submit) {
+    const g=this.g, tile=g.players[0].hand[index]
+    const hint=this.discardWaits?.[index]
+    if (!hint || !g.options.some(o=>o.kind==='riichi' && o.tile===tile)) return
+    const id=this.passWinSequence=(this.passWinSequence || 0)+1
+    this.winPrompt={id,submit,open:true,version:this.version,round:g.round,phase:g.phase,event:g.eventNumber,index,tile}
+    this.setData({passWinDialog:{id,tile,title:'确认明牌立直？',confirmText:'确认明牌立直',
+      context:'打出'+tileLabel(tile)+'，听'+hint.cards.map(c=>c.label).join('、'),
+      disclosure:(g.options.some(o=>o.kind==='win')?'将放弃本次自摸。':'')+
+        '确认后向全桌亮出手牌，本局不能撤回。明牌立直加 4 番，与普通立直不叠加。'}})
   },
   confirmPassWin(submit, confirmText = '确认过胡') {
     const g = this.g
@@ -2069,10 +2090,14 @@ Page({
         this.highlight = i
         return this.render()
       }
-      return this.confirmPassWin(() => {
+      const open=this.choosingRiichi==='open'
+      const submit=() => {
         this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null
-        return this.send('mjturn',{kind:this.choosingRiichi?'riichi':'discard',index:i})
-      }, (this.choosingRiichi ? '立直打' : '打出') + tileLabel(t))
+        return this.send('mjturn',open ? {kind:'openRiichi',index:i,confirmOpenRiichi:true}
+          : {kind:this.choosingRiichi?'riichi':'discard',index:i})
+      }
+      if (open) return this.confirmOpenRiichi(i,submit)
+      return this.confirmPassWin(submit, (this.choosingRiichi ? '立直打' : '打出') + tileLabel(t))
     } else if (g.phase === 'turn' || g.phase === 'response' || g.phase === 'rob') {
       this.inspectedIndex = i
     } else return
@@ -2111,10 +2136,10 @@ Page({
     }
     if (option.kind==='pass') return this.confirmPassWin(() => this.send('mjrespond',{kind:'pass'}))
     this.highlight=-1
-    if (option.kind==='riichi') {
+    if (option.kind==='riichi' || option.kind==='openRiichi') {
       this.cancelSwipe()
       this.manualDraw = this.g.eventNumber
-      this.choosingRiichi=!this.choosingRiichi
+      this.choosingRiichi=option.kind==='openRiichi' ? 'open' : !this.choosingRiichi
       return this.render()
     }
     const submit = () => this.send(this.g.phase==='turn' ? 'mjturn' : 'mjrespond',
@@ -2269,6 +2294,9 @@ Page({
     if (!player?.warning && !player?.honorPayer && !player?.fourthPayer) return
     if (this.replayRound) this.pauseReplay()
     this.setData({sheet:'meldRisk', riskSeat:seat})
+  },
+  showRevealedHand(e) {
+    if (this.g?.phase==='ended') this.showSheet(e)
   },
   showSheet(e) {
     this.cancelWinShow()

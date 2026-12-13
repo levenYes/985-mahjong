@@ -78,7 +78,7 @@ function visibility(g, seat) {
     concealedTiles: g.players[seat].hand,
     melds: g.players[seat].melds,
     doraIndicators: g.indicators,
-    publicTiles: g.players.flatMap((p) => p.river),
+    publicTiles: g.players.flatMap((p,i) => i!==seat && p.openHand ? p.river.concat(p.openHand) : p.river),
     opponentMelds: g.players.flatMap((p, i) =>
       i === seat ? [] : p.melds,
     ),

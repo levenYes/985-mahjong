@@ -9,7 +9,8 @@ function fingerprint(h) {
 }
 function face(p,ended) {
   return [p.handCount??p.hand.length,p.score,!!p.riichi,p.river,
-    p.melds.map(m=>[m.kind,m.tile??null]),ended ? p.revealedHand||p.hand : null]
+    p.melds.map(m=>[m.kind,m.tile??null]),ended ? p.revealedHand||p.hand : null,
+    ...(p.openHand ? [p.openHand] : [])]
 }
 function stateDigest(g,seat,fromEngine) {
   const abs=i=>fromEngine || i==null ? i : (i+seat)%4

@@ -75,7 +75,7 @@ function step(room, now, apply, seat, index) {
     if (g.event.voice && g.event.voice !== 'win') {
       const recent = (room.voiceEvents || []).filter(e => now - e.at < voiceCatchUpMs)
       recent.push({number:room.eventNumber, at:now, seat:g.event.seat, voice:g.event.voice,
-        riichi:g.event.text === '立直'})
+        riichi:g.event.text === '立直' || g.event.text === '明牌立直'})
       room.voiceEvents = recent
     }
   }
@@ -193,6 +193,7 @@ function board(room, self, recording = false) {
       return {avatar:room.people[i]?.avatar || '',...(room.people[i]?.stars ? {stars:room.people[i].stars} : {}),...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(game===blood ? {won:p.won,missing:g.phase==='dingque' && i!==self?null:p.missing} : {}),
         ...(i===self && g.bloodVersion===2 ? {draws:p.draws} : {}),
+        ...(p.openHand ? {openHand:p.openHand} : {}),
         ...(g.phase==='ended' ? {revealedHand:p.hand} : {}),
         ...(g.phase==='ended' && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer)
           ? {fourthSetReview:{source:rel(p.fourthSetSource ?? p.fourthSetPayer), waits:p.fourthSetWaits}} : {}),
@@ -849,7 +850,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (action==='mjturn' && g.phase!=='turn' || action==='mjrespond' && !['response','rob'].includes(g.phase)) fail('牌桌已更新',409)
       const kind = body.kind, index = body.index
       let tile = body.tile
-      if (kind==='discard' || kind==='riichi') {
+      if (kind==='openRiichi' && (responding || game!==standard || body.confirmOpenRiichi!==true))
+        fail('请确认明牌立直后再出牌')
+      if (kind==='discard' || kind==='riichi' || kind==='openRiichi') {
         const p = g.players[self]
         if (!Number.isInteger(index) || index<0 || index>=p.hand.length || (p.riichi && index!==p.hand.length-1)) fail('请选择可打出的手牌')
         tile = p.hand[index]

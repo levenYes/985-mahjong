@@ -13,7 +13,7 @@
 | 起手牌和后续摸牌怎样产生？ | [牌桌引擎](miniprogram/mahjong/engine/table.js) 中，`shuffledWall` 按 34 种牌各四张，用带拒绝采样的 Fisher–Yates 洗牌（验牌轮次使用双方提供的随机材料）。`newRound` 给庄家发 14 张、闲家各发 13 张。 |
 | 机器人怎么出牌？ | [机器人决策](miniprogram/mahjong/engine/bot.js) 与[防守判断](miniprogram/mahjong/engine/bot-defense.js) |
 | 胡牌和分数怎么算？ | [胡牌计分](miniprogram/mahjong/engine/scoring.js)、[牌局结算](miniprogram/mahjong/engine/table.js)与[相关测试](test) |
-| 谁能看我的手牌？ | [房间服务](server/mahjong.mjs)按座位返回牌局视图，结束时亮牌。[观战服务](server/mahjong-watch.mjs)要求被观战者本人同意，牌手可以撤销授权。 |
+| 谁能看我的手牌？ | [房间服务](server/mahjong.mjs)按座位返回牌局视图。确认明牌立直后公开锁定的手牌，其他暗手在本局结束时亮牌。[观战服务](server/mahjong-watch.mjs)要求被观战者本人同意，牌手可以撤销授权。 |
 
 联机对局由 Node.js 服务保存完整牌局、执行摸打和结算，并用 SQLite 保存房间及回放。服务器运维者具有系统访问权限。新开的牌局使用 v1 验牌凭证。手机在换三张前保存封条、校验起手牌和新摸牌的位置，结算后依据公开的随机数与操作记录重新运行规则，并与本机留存的牌面摘要比较。换三张后的首张庄家牌不算新的摸牌。
 
@@ -40,6 +40,8 @@
 ## 线上版本记录
 
 985 麻将和川麻的好友桌共用 1 到 9 号房间，开桌时随机分配空号。大厅九宫格区分空房、已开房和选中房间，点选后再点「加入房间」或「申请观战」。满员或开局后只能申请观战。房间解散或超时后释放号码，同号新房需要重新选择。练习桌通过分享邀请观战，线下记分房号不变。
+
+版本 `2026.12.13.28` 增加明牌立直。门清听牌时点「明牌立直」，选好弃牌后核对听口，点击「确认明牌立直」才出牌、亮牌。明牌立直胡牌加 4 番，替代普通立直的 2 番。两者都不单独提供胡牌资格，摸打、暗杠和放炮规则相同。机器人会利用已经公开的手牌避开听口。普通立直仍保密。
 
 版本 `2026.12.13.27` 从第 11 局起，计算预期时超过 1040 分的部分不再增加难度。实际积分照常累计，旧局不重算。详见[完整赛季模拟](tools/peak-audit/SEASON.md)。满 10 局显示本人插入正式榜后的暂定名次，满 20 局正式上榜，同分并列。计分明细列出本局净分、初代同牌参考、差额、巅峰分变化和触发的保护。
 
@@ -365,7 +367,7 @@
 
 上一版 `2026.12.7` 加入四喜、三元自摸包牌。牌手已经碰或明杠两种风牌或两种三元牌，第三种由谁供碰或明杠，自摸相应四喜或大三元时就由谁包三份。与第四副满六番、杠爆重合时，供第三种的人优先。
 
-本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `b1f10e314f3cc34df3e4378e2e0eaa75f86055371cd8b919999e8de03f0c7622`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
+本次发布对应的[线上麻将引擎打包文件](deployed/mahjong.mjs) 可直接下载。文件的 SHA-256 为 `dd9de3248e34e25dd6880d61066ad7fc0ccf2031181b05e448fac4c5e869fa2c`。同次核对中，`server/` 下的 `start.mjs`、`rooms.mjs`、`table-pace.mjs`、`settlement.mjs`、`wechat.mjs`、`replay-worker.mjs` 和 `replay-storage.mjs` 七个文件与部署文件逐字节一致。
 
 使用 esbuild 0.25.12 按 Node ESM 打包 server/mahjong.mjs，并逐字嵌入客户端换牌时钟。核对此次线上版本的行为，请以线上打包文件为准。
 

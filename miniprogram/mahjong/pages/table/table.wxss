@@ -655,7 +655,8 @@ button.move {
 button.move::after { border: 0; }
 button.move-pass { --rim: #a2cecb; --mid: #448185; --deep: #234b54; --glow: #a1d4cf; }
 button.move-riichi { --rim: #f2d8a4; --mid: #ac4f40; --deep: #672723; --glow: #efae84; }
-.move-cancel-riichi .move-label { width:2em; white-space:normal; font-size:calc(var(--move-size) * .30); line-height:1.08; }
+button.move-openRiichi { --rim:#ffeda8; --mid:#b77723; --deep:#743713; --glow:#ffda70; }
+.move-openRiichi .move-label,.move-cancel-riichi .move-label { width:2em; white-space:normal; font-size:calc(var(--move-size) * .30); line-height:1.08; }
 button.move-win {
   --seal-size: calc(var(--move-size) * 1.28);
   --rim: #ffdf86; --deep: #691b15; --glow: #ffc451;
@@ -2052,3 +2053,12 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   .peak-actions .secondary { padding:4px; font-size:11px; }
   .peak-actions .finish-order { font-size:12px; }
 }
+
+.choice-card.open-confirm { width:370px; }
+.open-confirm .choice-info { justify-content:flex-start; }
+.open-confirm .choice-copy { min-width:0; }
+.open-confirm .choice-copy .choice-context { color:#ffe1a2; }
+.open-confirm > .choice-context { margin-top:13px; }
+.open-marker { background:linear-gradient(135deg,#a66918,#64330d); border-color:#ffe39a; }
+.open-marker .riichi-label { font-size:clamp(12px,3.4vh,19px); }
+.riichi-word.open-word { font-size:clamp(19px,3.25vw,36px); white-space:nowrap; }

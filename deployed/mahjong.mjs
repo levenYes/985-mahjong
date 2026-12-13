@@ -673,7 +673,7 @@ var require_scoring = __commonJS({
     function contextBonuses(context, closed) {
       const bonuses = [];
       if (context.riichi)
-        bonuses.push(bonus("riichi", "\u7ACB\u76F4", 2));
+        bonuses.push(context.openRiichi ? bonus("riichi", "\u660E\u724C\u7ACB\u76F4", 4) : bonus("riichi", "\u7ACB\u76F4", 2));
       if (context.riichiDiscarder && context.winMethod === "ron")
         bonuses.push(bonus("riichi-discarder", "\u7ACB\u76F4\u653E\u70AE", 2));
       if (context.kanDiscard && context.winMethod === "ron")
@@ -1372,7 +1372,7 @@ var require_bot = __commonJS({
         concealedTiles: g.players[seat].hand,
         melds: g.players[seat].melds,
         doraIndicators: g.indicators,
-        publicTiles: g.players.flatMap((p) => p.river),
+        publicTiles: g.players.flatMap((p, i) => i !== seat && p.openHand ? p.river.concat(p.openHand) : p.river),
         opponentMelds: g.players.flatMap(
           (p, i) => i === seat ? [] : p.melds
         )
@@ -2221,6 +2221,7 @@ var require_table = __commonJS({
           kanDiscard: !self && g.phase === "response" && g.rinshan,
           ...kokushiDice ? { redDie: kokushiDice[0], whiteDie: kokushiDice[1] } : {},
           riichi: p.riichi,
+          openRiichi: !!p.openHand,
           firstRon: !self && p.riichi && p.sinceRiichi === 0,
           firstTsumo: self && p.riichi && p.sinceRiichi === 1,
           heavenly: self && !g.discards && !g.rinshan && !p.melds.length && seat === g.dealer,
@@ -2516,7 +2517,7 @@ var require_table = __commonJS({
     function takeTurn(g, action) {
       if (g.phase !== "turn") throw Error("\u8FD8\u6CA1\u8F6E\u5230\u51FA\u724C");
       const seat = g.turn, p = g.players[seat], { kind, tile } = action;
-      if (kind !== "discard" && !turnOptions(g).some((o) => o.kind === kind && o.tile === tile))
+      if (kind !== "discard" && !turnOptions(g).some((o) => o.kind === (kind === "openRiichi" ? "riichi" : kind) && o.tile === tile))
         throw Error("\u5F53\u524D\u4E0D\u53EF\u6267\u884C\u8BE5\u64CD\u4F5C");
       if (kind === "win") return declareWins(g, [seat], null, g.drawn);
       if (kind === "addedKan" || kind === "concealedKan") {
@@ -2531,8 +2532,9 @@ var require_table = __commonJS({
         delete p.fourthPonSource;
       }
       delete g.openKanPayer;
-      if (kind === "riichi") {
+      if (kind === "riichi" || kind === "openRiichi") {
         p.riichi = true;
+        if (kind === "openRiichi") p.openHand = p.hand.slice();
         p.riichiRiverIndex = p.river.length;
       }
       p.river.push(tile);
@@ -2542,7 +2544,7 @@ var require_table = __commonJS({
       g.phase = "response";
       g.event = {
         seat,
-        text: kind === "riichi" ? "\u7ACB\u76F4" : tileLabel(tile),
+        text: kind === "openRiichi" ? "\u660E\u724C\u7ACB\u76F4" : kind === "riichi" ? "\u7ACB\u76F4" : tileLabel(tile),
         voice: tile,
         tile
       };
@@ -2631,6 +2633,7 @@ var require_table = __commonJS({
           p.hand = without(p.hand, tile, 4);
           p.melds.push({ kind, tile });
         }
+        if (p.openHand) p.openHand = p.hand.slice();
         if (tile !== g.drawn) delete g.openKanPayer;
         revealKanIndicator(g);
         bookKong(g, kind, source, null);
@@ -2653,6 +2656,30 @@ var require_table = __commonJS({
         return activeResponses(g)[0]?.seat ?? null;
       return null;
     }
+    function avoidOpenWait(g, seat, action) {
+      if (action.kind !== "discard" && action.kind !== "riichi" || g.players[seat].riichi) return action;
+      const open = g.players.filter((p, i) => i !== seat && p.openHand);
+      if (!open.length) return action;
+      const feeds = (tile) => open.some((p) => scoreWinningHand({
+        concealedTiles: p.openHand.concat(tile),
+        melds: p.melds,
+        winTile: tile,
+        doraIndicators: g.indicators,
+        context: { winMethod: "ron", riichi: true, openRiichi: true }
+      }).legal);
+      if (!feeds(action.tile)) return action;
+      const { hand, melds } = g.players[seat];
+      let best = Infinity, safe;
+      for (const tile of unique(hand)) {
+        if (tile === action.tile || feeds(tile)) continue;
+        const distance2 = calculateShanten(countsFromTiles5(without(hand, tile)), melds.length);
+        if (distance2 < best) {
+          best = distance2;
+          safe = tile;
+        }
+      }
+      return safe ? { kind: "discard", tile: safe } : action;
+    }
     function autoStep(g, seat = actor(g), recordChoice) {
       if (g.phase === "kokushiRoll") return actor(g) === null ? advanceKokushi(g) : rollKokushi(g);
       if (seat === null) {
@@ -2661,7 +2688,7 @@ var require_table = __commonJS({
       }
       const responding = g.phase !== "turn";
       const options = responding ? responseOptions(g, seat).map((kind) => ({ kind })) : turnOptions(g);
-      const action = chooseAction(g, seat, options, responding);
+      const action = avoidOpenWait(g, seat, chooseAction(g, seat, options, responding));
       if (recordChoice) recordChoice(responding ? ["respond", action.kind, seat] : ["takeTurn", action]);
       return responding ? respond(g, action.kind, seat) : takeTurn(g, action);
     }
@@ -2680,6 +2707,7 @@ var require_table = __commonJS({
       respond,
       actor,
       autoStep,
+      avoidOpenWait,
       rollKokushi,
       advanceKokushi,
       names,
@@ -4064,6 +4092,7 @@ function publicView(g, seat, options, responding) {
     players: g.players.map((p, i) => ({
       ...i === seat ? { hand: p.hand.slice() } : {},
       river: p.river.slice(),
+      ...p.openHand ? { openHand: p.openHand.slice() } : {},
       melds: p.melds.map(({ kind, tile }) => ({ kind, tile })),
       riichi: p.riichi,
       passedDiscards: p.passedDiscards?.slice()
@@ -4095,7 +4124,7 @@ function playBot(engine3, g, seat, version) {
   const responding = g.phase !== "turn";
   const options = responding ? engine3.responseOptions(g, seat).map((kind) => ({ kind })) : engine3.turnOptions(g);
   const action = chooseBot(version, g, seat, options, responding);
-  return responding ? engine3.respond(g, action.kind, seat) : engine3.takeTurn(g, action);
+  return responding ? engine3.respond(g, action.kind, seat) : engine3.takeTurn(g, import_table.default.avoidOpenWait(g, seat, action));
 }
 
 // server/mahjong-peak.mjs
@@ -4965,7 +4994,7 @@ function step(room, now, apply, seat, index) {
         at: now,
         seat: g.event.seat,
         voice: g.event.voice,
-        riichi: g.event.text === "\u7ACB\u76F4"
+        riichi: g.event.text === "\u7ACB\u76F4" || g.event.text === "\u660E\u724C\u7ACB\u76F4"
       });
       room.voiceEvents = recent;
     }
@@ -5099,6 +5128,7 @@ function board(room, self, recording = false) {
         ...i === self ? { hand: p.hand } : {},
         ...game4 === blood ? { won: p.won, missing: g.phase === "dingque" && i !== self ? null : p.missing } : {},
         ...i === self && g.bloodVersion === 2 ? { draws: p.draws } : {},
+        ...p.openHand ? { openHand: p.openHand } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
         ...g.phase === "ended" && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer) ? { fourthSetReview: { source: rel(p.fourthSetSource ?? p.fourthSetPayer), waits: p.fourthSetWaits } } : {},
         ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
@@ -5789,7 +5819,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (action === "mjturn" && g.phase !== "turn" || action === "mjrespond" && !["response", "rob"].includes(g.phase)) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const kind = body.kind, index = body.index;
       let tile = body.tile;
-      if (kind === "discard" || kind === "riichi") {
+      if (kind === "openRiichi" && (responding || game4 !== standard || body.confirmOpenRiichi !== true))
+        fail("\u8BF7\u786E\u8BA4\u660E\u724C\u7ACB\u76F4\u540E\u518D\u51FA\u724C");
+      if (kind === "discard" || kind === "riichi" || kind === "openRiichi") {
         const p = g.players[self];
         if (!Number.isInteger(index) || index < 0 || index >= p.hand.length || p.riichi && index !== p.hand.length - 1) fail("\u8BF7\u9009\u62E9\u53EF\u6253\u51FA\u7684\u624B\u724C");
         tile = p.hand[index];

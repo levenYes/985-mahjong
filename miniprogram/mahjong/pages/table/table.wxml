@@ -19,7 +19,7 @@
   <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
     <button class="wait-toggle {{selectedWait && !expanded && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{expanded?'收起听牌提示':'查看听牌明细'}}">
       <block wx:if="{{selectedWait && !expanded && !pendingDiscard}}">
-        <text class="wait-discard">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
+        <text class="wait-discard">{{choosingOpen?'明牌立直打':choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
         <text class="wait-inline">未见<block wx:for="{{readyHint.cards}}" wx:key="tile"><text wx:if="{{index<3}}"> {{item.label}}×{{item.remaining}}</text></block><text wx:if="{{readyHint.cards.length>3}}"> 等{{readyHint.cards.length}}种</text></text>
       </block>
       <block wx:else><text>听</text><text class="wait-count">{{readyHint.total}}张</text></block>
@@ -32,7 +32,7 @@
           <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
         </view>
         <view class="wait-details">
-          <text wx:if="{{readyHint.discard}}" class="wait-heading">{{choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
+          <text wx:if="{{readyHint.discard}}" class="wait-heading">{{choosingOpen?'明牌立直打':choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
           <scroll-view scroll-y class="wait-scroll">
             <view class="wait-grid">
               <view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card {{item.remaining===0?'wait-empty':''}}" aria-label="{{item.label}}，{{item.fan}}，未见{{item.remaining}}张">
@@ -367,7 +367,7 @@
           </block>
         </view>
         <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
-          <view wx:if="{{player.seat!==0 && player.showReveal}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} revealed-rack {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}" data-sheet="result" bindtap="showSheet">
+          <view wx:if="{{player.seat!==0 && player.showReveal}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} revealed-rack {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}" data-sheet="result" bindtap="showRevealedHand">
             <view class="face rack-face {{item.winning?'winning-piece':''}}" wx:for="{{player.reveal}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile}}"/><text wx:if="{{player.dora[item.tile]}}" class="dora-badge">宝</text></view>
             <template is="seat-melds" data="{{player}}"/>
           </view>
@@ -480,9 +480,9 @@
               <text wx:if="{{sheet==='winReveal' && player.resultRole}}" class="seat-call {{player.winner?'seat-call-win':'seat-call-source'}}">{{player.winner && winStage==='claim'?winReveal.callWord:player.resultRole}}</text>
               <text wx:if="{{quickBubble && quickBubble.seat===player.seat}}" class="quick-bubble quick-seat-{{player.seat}}" aria-live="polite">{{quickBubble.label}}</text>
             </view>
-            <view wx:if="{{player.riichi}}" class="riichi-marker" aria-label="{{player.name}}已立直">
+            <view wx:if="{{player.riichi}}" class="riichi-marker{{player.openRiichi?' open-marker':''}}" aria-label="{{player.name}}已{{player.openRiichi?'明牌立直':'立直'}}">
               <view class="riichi-stick" aria-hidden="true"></view>
-              <text class="riichi-label">立直</text>
+              <text class="riichi-label">{{player.openRiichi?'明立直':'立直'}}</text>
             </view>
             <template is="seat-progress" data="{{player}}"/>
           </view>
@@ -504,7 +504,7 @@
         <text class="meld-warning-seat">{{item.position}} · {{item.name}}</text>
       </view>
       <view wx:if="{{riichiNotice && phase!=='ended' && !replayMode}}" class="riichi-call seat-call-{{riichiSeat}}" aria-live="polite">
-        <view class="riichi-inscription"><text class="riichi-word">立直</text><view class="riichi-stick" aria-hidden="true"></view></view>
+        <view class="riichi-inscription"><text class="riichi-word{{riichiPublic?' open-word':''}}">{{riichiPublic?'明牌立直':'立直'}}</text><view class="riichi-stick" aria-hidden="true"></view></view>
         <text class="riichi-callers">{{riichiPosition ? riichiPosition+' · ' : ''}}{{riichiNotice}}</text>
       </view>
       <view wx:if="{{burst && !riichiNotice}}" class="burst">{{burst}}</view>
@@ -569,7 +569,7 @@
           <view class="auto-track"><view class="auto-thumb"/></view><text>本局不碰</text>
         </button>
       </view>
-      <template is="wait-preview" data="{{readyHint:swipeArmed ? swipeWait : readyHint, selectedWait, choosingRiichi, sheet, pendingDiscard, publicDora, hasChoices,
+      <template is="wait-preview" data="{{readyHint:swipeArmed ? swipeWait : readyHint, selectedWait, choosingRiichi, choosingOpen, sheet, pendingDiscard, publicDora, hasChoices,
         expanded:!pendingDiscard && (sheet==='waits' || swipeArmed || selectedWait && !waitCollapsed)}}"/>
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
@@ -850,7 +850,7 @@
         <view class="rule"><text>四暗刻（大富豪）</text>四组刻子均未碰、未明杠或加杠，计 10 番。暗杠可算一组。吃胡补成第四刻或将牌都算，门清和对对胡不再另计。</view>
         <view class="rule"><text>下一局谁坐庄</text>一人胡牌，由胡牌的人坐庄。双响时，有庄家胡就连庄，两位胡家都是闲家则由放炮者坐庄。三响或流局，原庄家连庄。</view>
         <view class="rule"><text>庄家买码</text>首局买{{minDealerMa}}个。连庄加2个，换庄减2个，最低{{minDealerMa}}个。胡牌后翻码，余牌不足就另开一副翻全部。本局庄家为东，下家为南，对家为西，上家为北。东中一五九归东，南发二六归南，西白三七归西，北四八归北。每个码跟所中座位的胡牌收付和每笔已成杠的收付。一炮多响共翻一次。</view>
-        <view class="rule"><text>宝牌与立直</text>指示牌的下一张是宝牌，每张加 1 番，累计 3 张即可取得资格。杠后翻新指示。门清与立直各加 2 番。</view>
+        <view class="rule"><text>宝牌与立直</text>指示牌的下一张是宝牌，每张加 1 番，累计 3 张即可取得资格。杠后翻新指示。门清加 2 番。普通立直加 2 番，明牌立直加 4 番，二者不叠加。明牌立直须二次确认，确认后向全桌公开手牌，不能撤回。两种立直的条件、摸打和放炮规则相同。</view>
         <view class="rule"><text>海底捞月</text>自摸牌墙最后四张中的任意一张，加 2 番。吃胡不加。</view>
         <view class="rule"><text>结算</text>每番 2 分。自摸三家各付，已立直的付款者自己多付2番，庄码也跟该家实际付款计算。放铳者独付，允许一炮多响。暗杠三家各付2分，公杠（碰后加杠）三家各付1分，明杠由点杠一家付3分。成杠时暂记分，流局时全部退回。杠后补牌，紧接着打出的第一张被胡，算杠炮，每位胡家加 2 番。连续杠按最后一次补牌算一次。立直放炮另加 2 番，两项可叠加，买码按加番后的胡分收付。胡家或放炮者已立直，各多翻一张指示牌。四家都立直时，自摸额外翻两张。不预留牌，结算时从牌山尾部依次翻，剩几张就翻几张。</view>
       </block>
@@ -864,7 +864,7 @@
   </view></view>
   </block>
   <view wx:if="{{passWinDialog}}" class="choice-shade" catchtap="closePassWin" catchtouchmove="noop">
-    <view class="choice-card" catchtap="noop" aria-role="dialog" aria-label="{{passWinDialog.title}}">
+    <view class="choice-card{{passWinDialog.disclosure?' open-confirm':''}}" catchtap="noop" aria-role="dialog" aria-label="{{passWinDialog.title}}">
       <view class="choice-info">
         <view wx:if="{{passWinDialog.tile}}" class="choice-tile"><template is="tile-face" data="{{tile:passWinDialog.tile}}"/></view>
         <view class="choice-copy">
@@ -872,6 +872,7 @@
           <text wx:if="{{passWinDialog.context}}" class="choice-context">{{passWinDialog.context}}</text>
         </view>
       </view>
+      <text wx:if="{{passWinDialog.disclosure}}" class="choice-context">{{passWinDialog.disclosure}}</text>
       <view class="choice-actions">
         <button bindtap="closePassWin" class="choice-back" hover-class="choice-pressed">返回选择</button>
         <button bindtap="submitPassWin" data-id="{{passWinDialog.id}}" class="choice-confirm" hover-class="choice-pressed">{{passWinDialog.confirmText}}</button>

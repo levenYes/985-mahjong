@@ -30,6 +30,7 @@ function publicView(g,seat,options,responding){
   return {
     players:g.players.map((p,i)=>({
       ...(i===seat?{hand:p.hand.slice()}:{}),river:p.river.slice(),
+      ...(p.openHand?{openHand:p.openHand.slice()}:{}),
       melds:p.melds.map(({kind,tile})=>({kind,tile})),riichi:p.riichi,
       passedDiscards:p.passedDiscards?.slice(),
     })),
@@ -58,5 +59,5 @@ export function playBot(engine,g,seat,version){
   const responding=g.phase!=='turn'
   const options=responding?engine.responseOptions(g,seat).map(kind=>({kind})):engine.turnOptions(g)
   const action=chooseBot(version,g,seat,options,responding)
-  return responding?engine.respond(g,action.kind,seat):engine.takeTurn(g,action)
+  return responding?engine.respond(g,action.kind,seat):engine.takeTurn(g,game.avoidOpenWait(g,seat,action))
 }

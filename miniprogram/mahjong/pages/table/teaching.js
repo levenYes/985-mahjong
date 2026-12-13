@@ -5,7 +5,7 @@ function missingQualification(g,hand,tile,method) {
   const self=g.players[0]
   const score=scoreWinningHand({
     concealedTiles:hand, melds:self.melds, winTile:tile, doraIndicators:g.indicators,
-    context:{winMethod:method==='自摸'?'tsumo':'ron',riichi:!!self.riichi}
+    context:{winMethod:method==='自摸'?'tsumo':'ron',riichi:!!self.riichi,openRiichi:!!self.openHand}
   })
   if (score.legal || score.shape==='none') return null
   const bonuses=score.bonuses.map(b=>b.label+' '+b.fan+' 番').join('、')
@@ -67,7 +67,7 @@ function advice(g,players,ready,issue,muted) {
     if (can('addedKan')) tips.push({id:'addedKan',title:'公杠',text:'给碰出的刻子补一张，其他三家各付 1 分。若被抢杠胡，你要包三份。'})
     const risk=players.slice(1).find(p=>p.warning)?.warning
     if (risk) tips.push({id:'risk-'+risk.label,title:risk.label,text:risk.details.map(d=>d.text).join(' ')})
-    if (can('riichi')) tips.push({id:'riichi',title:'立直',text:'立直加 2 番。选定出牌后普通摸牌自动打出，立直放炮多付 2 番。'})
+    if (can('riichi')) tips.push({id:'riichi',title:'立直',text:'普通立直加 2 番，明牌立直确认后亮牌、加 4 番。立直后自动摸打，放炮多付 2 番。'})
     if (ready) tips.push({id:'ready',title:'听牌',text:'点「听」看可胡的牌和番数。未见 '+ready.total+' 张，可能在牌墙，也可能在其他人手里。'})
     if (g.indicators.length) tips.push(treasureTip(g))
     if (g.actor===0 && g.phase==='turn') tips.push({id:'turn',title:'出牌',text:'点一下查看同牌，再点一次或上滑松手打出。985 可以碰、杠、胡，不能吃牌。'})

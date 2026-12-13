@@ -50,17 +50,22 @@ test('榜首本人和定位中的空榜均不显示虚构名次',async t=>{
   assert.doesNotMatch(label(empty),/第\s*\d+\s*名/)
 })
 
-test('个人段位、领奖台和榜单同时展示四个星位，零星、满星和无星段位分开显示',async t=>{
+test('个人段位、领奖台和榜单只显示已获得的金星，零星不占位',async t=>{
   const ui=await standings(t,[1,2,3,4,5],3)
   const {mine,rows}=ui.page.data.board
   rows.forEach((r,i)=>Object.assign(r,{nextTier:'铂金',stars:4-i}))
   Object.assign(mine,rows[3])
   const icons=node=>nodes(node,'rank-star').map(n=>n.attr.src.split('/').pop())
-  const on='star-gold.svg',off='star-empty.svg'
+  const on='star-gold.svg'
   const view=ui.draw()
-  assert.deepEqual(icons(nodes(view,'peak-tier')[0]),[on,off,off,off])
+  assert.deepEqual(icons(nodes(view,'peak-tier')[0]),[on])
   assert.deepEqual(icons(nodes(view,'plinth')[0]),[on,on,on,on])
-  assert.deepEqual(icons(nodes(view,'peak-row')[1]),[off,off,off,off])
+  assert.deepEqual(nodes(view,'plinth').map(n=>icons(n).length),[4,3,2])
+  assert.deepEqual(nodes(view,'peak-row').map(icons),[[on],[]])
+  mine.stars=0
+  const tier=nodes(ui.draw(),'peak-tier')[0]
+  assert.deepEqual(nodes(tier,'rank-stars'),[])
+  assert.doesNotMatch(label(tier),/段内 0 星/)
   Object.assign(mine,{tier:'最强王者',level:6,nextTier:''})
   assert.deepEqual(icons(nodes(ui.draw(),'peak-tier')[0]),[])
   assert.deepEqual(icons((await standings(t,[])).draw()),[])

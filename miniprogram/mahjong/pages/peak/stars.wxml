@@ -1,6 +1,6 @@
 <template name="rank-stars">
-  <view class="rank-stars" aria-label="段内 {{count}} 星，满星 4 星">
-    <image wx:for="{{[1,2,3,4]}}" wx:key="*this" class="rank-star" aria-hidden="true"
-      src="/mahjong/pages/peak/{{item<=count?'star-gold':'star-empty'}}.svg"/>
+  <view wx:if="{{count>0}}" class="rank-stars" aria-label="段内 {{count}} 星">
+    <image wx:for="{{[1,2,3,4]}}" wx:key="*this" wx:if="{{item<=count}}" class="rank-star"
+      aria-hidden="true" src="/mahjong/pages/peak/star-gold.svg"/>
   </view>
 </template>

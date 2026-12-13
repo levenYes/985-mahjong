@@ -234,6 +234,7 @@ test('巅峰榜、单局和四局结算标明下段差距，保段与待晋升�
     }
     for (const text of render(1042,1)) assert.match(text,/距黄金还差 18 分/)
     const kept=render(1030,2)
+    for (const text of kept) assert.doesNotMatch(text,/段内 0 星|★0/)
     assert.match(kept[0],/保段线 1030 分/)
     for (const text of kept) assert.match(text,/距铂金还差 150 分/)
     for(const text of render(1061,1).slice(0,2)) assert.match(text,/已达黄金晋升线，场末判定/)

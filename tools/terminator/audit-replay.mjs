@@ -36,7 +36,7 @@ function visible(g, seat) {
     indicators:g.indicators.slice(), wall:restrict({length:g.wall.length}),
     players:g.players.map((p,i) => restrict({
       ...(i===seat ? {hand:p.hand.slice()} : {}),
-      river:p.river.slice(), riichi:p.riichi, passedDiscards:p.passedDiscards?.slice(),
+      river:p.river.slice(), riichi:p.riichi, openHand:p.openHand?.slice(), passedDiscards:p.passedDiscards?.slice(),
       melds:p.melds.map(({kind,tile}) => ({kind,tile})),
     }))}
   if (g.phase === 'turn') view.drawn = g.drawn
@@ -48,6 +48,7 @@ function seenCounts(view, seat) {
   const publicTiles = [...view.indicators,...view.players[seat].hand]
   for (const p of view.players) {
     publicTiles.push(...p.river)
+    if (p!==view.players[seat] && p.openHand) publicTiles.push(...p.openHand)
     for (const m of p.melds) publicTiles.push(...Array(m.kind==='pon'?3:4).fill(m.tile))
   }
   const seen = countsFromTiles(publicTiles)

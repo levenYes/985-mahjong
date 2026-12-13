@@ -56,25 +56,40 @@ function playerStandings(rows) {
   }).sort((a,b) => b.net - a.net)
 }
 
+// Assign the time before applying any player or table filter. A filter must
+// never move a match into a different day. Keep finished for individual replays.
+function matchRounds(items) {
+  const latest = new Map()
+  for (const row of items) latest.set(row.id,Math.max(latest.get(row.id) ?? row.finished,row.finished))
+  return items.map(row=>({...row,matchFinished:latest.get(row.id),tableType:roundTableType(row)}))
+}
+
 function groupRounds(rows) {
   const matches = new Map()
   for (const row of rows) {
     let match = matches.get(row.id)
     if (!match) {
-      match = {id:row.id, variant:row.variant, names:row.names, finished:row.finished, round:0, total:0,
-        tableType:row.tableType}
+      match = {id:row.id, variant:row.variant, names:row.names, finished:row.matchFinished, round:0, total:0,
+        people:new Map(), tableType:row.tableType}
       matches.set(row.id,match)
     }
     if (match.tableType!==row.tableType) match.tableType=''
     match.round++
     match.total += row.total
+    for (const person of row.participants || []) {
+      if (!match.people.has(person.key)) match.people.set(person.key,{...person,score:0,rounds:0})
+      const player=match.people.get(person.key)
+      player.score += person.score
+      player.rounds++
+    }
   }
-  return Array.from(matches.values())
+  return Array.from(matches.values(),({people,...match})=>({...match,participants:Array.from(people.values())}))
+    .sort((a,b)=>b.finished-a.finished)
 }
 
 function entries(items, rounds) {
   let previousDay
-  return items.map(row=>{
+  return items.map(({participants,...row})=>{
     const time=timeLabel(row.finished), [day,clock]=time.split(' ')
     const score=rounds ? row.delta : row.total
     const dayHeading=day===previousDay ? '' : day
@@ -114,15 +129,16 @@ Page({
       this.clockOffset=Number.isFinite(response.historyNow) ? response.historyNow-Date.now() : 0
       const now=this.now()
       this.loadedDay=dateKey(now)
-      const items=response.items.filter(row=>row.finished>=historyStart(now))
       if (id) {
+        const rounds=response.items
+        const items=rounds.length && rounds[rounds.length-1].finished>=historyStart(now) ? rounds : []
         const last = items[items.length-1]
         this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
-        const {byRound} = response
+        const {byRound,items} = response
         this.setData({byRound:byRound===true,tableType:byRound===true ? savedTableType() : 'all'})
-        this.matches = byRound ? items.map(row=>({...row,tableType:roundTableType(row)})) : items
+        this.matches = byRound ? matchRounds(items) : items
         this.applyRange(this.data.range)
       }
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
@@ -148,29 +164,29 @@ Page({
     const filtered = (this.matches || []).filter(row => {
       if (this.data.variant && (row.variant || '985')!==this.data.variant) return false
       if (this.data.tableType!=='all' && row.tableType!==this.data.tableType) return false
-      const minute = beijingMinute(row.finished)
+      const minute = beijingMinute(row.matchFinished ?? row.finished)
       return minute >= first && minute <= last
     })
-    const standings = playerStandings(filtered.filter(row=>Array.isArray(row.participants)))
+    const allMatches = this.data.byRound ? groupRounds(filtered) : filtered
+    const standings = playerStandings(allMatches.filter(row=>Array.isArray(row.participants)))
     const key = this.data.playerKey
-    const rows = key ? filtered.flatMap(row=>{
+    const matches = key ? allMatches.flatMap(row=>{
       const participant = row.participants?.find(p=>p.key===key)
-      return participant ? [{...row,total:participant.score}] : []
-    }) : filtered
-    const matches = this.data.byRound ? groupRounds(rows) : rows
+      return participant ? [{...row,total:participant.score,round:participant.rounds ?? row.round}] : []
+    }) : allMatches
     this.filteredRounds = this.data.byRound ? filtered : []
     let gained = 0, lost = 0, wins = 0, losses = 0, rounds = 0
-    for (const row of rows) {
-      rounds += this.data.byRound ? 1 : row.round
+    for (const row of matches) {
+      rounds += row.round
       if (row.total > 0) { gained += row.total; wins++ }
       if (row.total < 0) { lost += row.total; losses++ }
     }
     this.setData({range, start, end, startTime, endTime, today, items:entries(matches,false),
       standings, expandedId:'', expandedRounds:[],
-      standingsIncomplete:rows.some(row=>!Array.isArray(row.participants)),
+      standingsIncomplete:filtered.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
       gainTone:scoreTone(gained), lossTone:scoreTone(lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
-      wins, losses, ties:rows.length-wins-losses, rounds})
+      wins, losses, ties:matches.length-wins-losses, rounds})
   },
   filterVariant(e) {
     const variant=e.currentTarget.dataset.variant

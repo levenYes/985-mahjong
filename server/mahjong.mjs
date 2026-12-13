@@ -340,6 +340,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       room TEXT, round INTEGER, person TEXT, version INTEGER, frame TEXT NOT NULL,
       finished INTEGER, outcome TEXT, PRIMARY KEY(room,round,person,version));
     CREATE INDEX IF NOT EXISTS mahjong_settled_seats ON mahjong_frames(room,round,version) WHERE finished IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS mahjong_match_finished ON mahjong_frames(person,room,finished) WHERE finished IS NOT NULL;
     CREATE INDEX IF NOT EXISTS mahjong_finished ON mahjong_frames(person,finished DESC) WHERE finished IS NOT NULL;`)
   initializeSpeakerPreferences(db)
   const offers = wallOffers({db,one,run,fail})
@@ -347,6 +348,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const peak=peakContest({db,one,all,run,fail})
   const weekend=weekendContest({db,one,all,run,fail})
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished,publicSpeaker})
+  // A recent settlement admits all settled hands of this player's match.
+  // The room number can be reused, so group by the immutable room id.
+  const recentRooms = 'SELECT DISTINCT room FROM mahjong_frames WHERE person=? AND finished>=?'
+  function requireRecentMatch(person,id,now) {
+    if (typeof id!=='string' || !one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND finished>=? LIMIT 1',
+      person,id,historyWindow.historyStart(now))) fail('回放不存在',404)
+  }
   function startRound(room,offers,id,scope,now,deal) {
     delete room.privateDraw
     delete room.drawVote
@@ -528,10 +536,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         FROM mahjong_frames f JOIN (
           SELECT room,MIN(round) AS firstRound,MIN(version) AS firstVersion,MAX(round) AS lastRound,
             MAX(version) AS version,COUNT(DISTINCT round) AS roundCount FROM mahjong_frames
-          WHERE person=? AND finished>=? GROUP BY room${byRound ? ',round' : ''}
+          WHERE person=? AND finished IS NOT NULL AND room IN (${recentRooms}) GROUP BY room${byRound ? ',round' : ''}
         ) last ON f.room=last.room AND f.round=last.lastRound AND f.version=last.version
         JOIN mahjong_frames first ON first.room=f.room AND first.round=last.firstRound AND first.person=f.person AND first.version=last.firstVersion
-        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room`,me.id,historyWindow.historyStart(now),me.id)
+        WHERE f.person=? AND f.finished IS NOT NULL ORDER BY f.finished DESC,f.room,f.round DESC`,me.id,me.id,historyWindow.historyStart(now),me.id)
       return {historyNow:now,...(byRound ? {byRound:true} : {}),items:rows.map(row=>{
         const names=JSON.parse(row.names), scores=JSON.parse(row.scores), people=JSON.parse(row.people)
         const opening = JSON.parse(row.opening)
@@ -547,24 +555,26 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       })}
     }
     if (action==='mjmatchrounds') {
-      if (typeof body.id!=='string') fail('回放不存在',404)
+      requireRecentMatch(me.id,body.id,now)
       const items=all(`SELECT f.round,f.finished,f.outcome,
         json_extract(f.frame,'$.players[0].score') AS total,
         json_extract(f.frame,'$.players[0].score')-json_extract(f.frame,'$.openingScores[0]') AS delta
         FROM mahjong_frames f JOIN (
           SELECT round,MAX(version) AS version FROM mahjong_frames
-          WHERE person=? AND room=? AND finished>=? GROUP BY round
+          WHERE person=? AND room=? AND finished IS NOT NULL GROUP BY round
         ) last ON f.round=last.round AND f.version=last.version
-        WHERE f.person=? AND f.room=? ORDER BY f.round`,me.id,body.id,historyWindow.historyStart(now),me.id,body.id)
+        WHERE f.person=? AND f.room=? ORDER BY f.round`,me.id,body.id,me.id,body.id)
       if (!items.length) fail('回放不存在',404)
       const opening = items[0].total - items[0].delta
       return {historyNow:now,items:items.map(row=>({...row,total:row.total-opening}))}
     }
     if (action==='mjreplays') return {items:all(`SELECT room AS id,round,finished,outcome FROM mahjong_frames
-      WHERE person=? AND finished>=? ORDER BY finished DESC,rowid DESC LIMIT 5`,me.id,historyWindow.historyStart(now))}
+      WHERE person=? AND finished IS NOT NULL AND room IN (${recentRooms})
+      ORDER BY finished DESC,rowid DESC LIMIT 5`,me.id,me.id,historyWindow.historyStart(now))}
     if (action==='mjreplay') {
-      if (typeof body.id!=='string' || !Number.isSafeInteger(body.round)) fail('回放不存在',404)
-      if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished>=?',me.id,body.id,body.round,historyWindow.historyStart(now)))
+      requireRecentMatch(me.id,body.id,now)
+      if (!Number.isSafeInteger(body.round)) fail('回放不存在',404)
+      if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL',me.id,body.id,body.round))
         fail('回放不存在',404)
       if (replay) return replay.read(body.id,body.round,me.id)
       return readReplay(db,body.id,body.round,me.id)

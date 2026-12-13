@@ -1517,7 +1517,7 @@ test('战绩按每局真人数区分桌型，记住桌型并与玩法、回放�
   assert.equal((await mount()).page.data.tableType,'all')
 })
 
-test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可展开对应分数和回放', {skip:!existsSync(compiler)},async()=>{
+test('跨午夜按末局结算分钟整场归属，同桌牌友按场统计并保留逐局分数和回放', {skip:!existsSync(compiler)},async()=>{
   const round=(id,n,stamp,score,humansOnly)=>({
     id,round:n,finished:new Date(stamp).getTime(),total:score,humansOnly,outcome:'流局',
     names:['我','阿琪','东','北'],
@@ -1534,19 +1534,45 @@ test('真人桌跨午夜只计所选分钟内结算的局，点同桌牌友可�
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
   const data=ui.page.data
   assert.deepEqual([data.gained,data.lost,data.net,data.wins,data.losses,data.ties,data.rounds],
-    ['+6 分','-9 分','-3 分',1,1,0,2])
+    ['0 分','-3 分','-3 分',0,1,0,2])
   assert.deepEqual(Array.from(data.items,row=>row.amount),['-3 分'])
-  assert.equal(data.standings.find(p=>p.key==='me').lossLabel,'-6 分')
+  assert.equal(data.standings.find(p=>p.key==='me').gainLabel,'+3 分')
   await ui.use('selectPlayer',{match:{'data-key':'me'}})
   await ui.use('selectTableType',{match:{'data-type':'all'}})
   ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:00',endTime:'00:09'})
   await ui.use('selectTableType',{match:{'data-type':'human'}})
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
-  assert.deepEqual([ui.page.data.net,ui.page.data.rounds,ui.page.data.items.length],['+6 分',1,1])
+  assert.deepEqual([ui.page.data.net,ui.page.data.rounds,ui.page.data.items.length],['-3 分',2,1])
   await ui.use('selectMatch',{match:{'data-id':'human'}})
-  assert.deepEqual(Array.from(ui.page.data.expandedRounds,r=>[r.round,r.amount]),[[2,'+6 分']])
+  assert.deepEqual(Array.from(ui.page.data.expandedRounds,r=>[r.round,r.amount]),[[2,'+6 分'],[1,'-9 分']])
   await ui.use('replay',{match:{'data-round':2}})
   assert.match(url,/id=human&replay=2$/)
+  ui.page.applyRange('custom',{start:'2026-12-08',end:'2026-12-08',startTime:'00:00',endTime:'23:59'})
+  assert.deepEqual([data.net,data.rounds,data.items.length,data.standings.length],['0 分',0,0,0])
+  ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:02',endTime:'00:02'})
+  assert.deepEqual([data.net,data.rounds,data.items[0].clock],['-3 分',2,'00:02'])
+})
+
+test('末局跨近30天边界仍可查看整场，胜负平、得失与同桌按场算', {skip:!existsSync(compiler)},async()=>{
+  const now=Date.parse('2026-12-14T02:00:00+08:00'), day=86400000
+  const round=(id,n,ago,total)=>({id,round:n,finished:now-ago,total,delta:total,names:['我','甲'],
+    participants:[{key:'me',name:'我',score:total},{key:'a',name:'甲',score:-total}]})
+  const items=[round('win',2,1,-20),round('win',1,day,30),round('tie',2,6*day,-5),
+    round('tie',1,7*day,5),round('loss',2,29*day,2),round('loss',1,30*day,-8),round('old',1,31*day,11)]
+  const ui=mounted('history',{call:async()=>({historyNow:now,byRound:true,items})},{})
+  await ui.page.onLoad({})
+  const d=ui.page.data
+  assert.deepEqual([d.net,d.gained,d.lost,d.wins,d.losses,d.ties,d.rounds],['+4 分','+10 分','-6 分',1,1,1,6])
+  assert.deepEqual(Array.from(d.items,r=>[r.id,r.amount,r.round]),[['win','+10 分',2],['tie','0 分',2],['loss','-6 分',2]])
+  const peer=d.standings.find(x=>x.key==='a')
+  assert.deepEqual([peer.gain,peer.loss,peer.net],[6,-10,-4])
+  ui.page.applyRange('week')
+  assert.deepEqual([d.net,d.wins,d.losses,d.ties,d.rounds],['+10 分',1,0,1,4])
+  ui.page.applyRange('today')
+  assert.deepEqual([d.net,d.wins,d.losses,d.ties,d.rounds],['+10 分',1,0,0,2])
+  const detail=mounted('history',{call:async()=>({historyNow:now,items:[items[5],{...items[4],total:-6}]})},{})
+  await detail.page.onLoad({id:'loss'})
+  assert.deepEqual([detail.page.data.items.length,detail.page.data.total,detail.page.data.partial],[2,'-6 分',false])
 })
 
 test('换牌前协商流局的回放、关键步和读屏提示均显示流局', {skip:!existsSync(compiler)}, async t=>{

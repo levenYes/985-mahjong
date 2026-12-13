@@ -81,10 +81,16 @@ test('最近30个北京时间自然日限制列表、场次与直达回放，原
   assert.ok(replayRows(db,id,1,person).length)
 })
 
-test('跨30天边界的同一场只汇总窗口内的局及其净分',async t=>{
+test('跨30天的同一场按末局整场进出，归档回放仅本人可看',async t=>{
   const {db,table,call,id}=await finishedGame(t)
   const old=db.prepare('SELECT * FROM mahjong_frames WHERE finished IS NOT NULL').get()
+  const first=JSON.parse(old.frame)
+  first.players.forEach((p,i)=>{p.score=[20,-20,0,0][i]})
+  db.prepare('UPDATE mahjong_frames SET frame=? WHERE room=? AND finished IS NOT NULL').run(JSON.stringify(first),id)
   const day=86400000, recent=old.finished+30*day
+  const [entry]=archiveBatch(db,recent)
+  if (entry) assert.ok(archiveView(db,entry,recent))
+  assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_replay_archives').get().n,1)
   table.advance(30*day)
   const frame=JSON.parse(old.frame)
   frame.round=2
@@ -93,12 +99,21 @@ test('跨30天边界的同一场只汇总窗口内的局及其净分',async t=>{
   db.prepare('INSERT INTO mahjong_frames(room,round,person,version,frame,finished,outcome) VALUES(?,?,?,?,?,?,?)')
     .run(id,2,old.person,old.version+1,JSON.stringify(frame),recent,old.outcome)
   const legacy=(await call('mjmatches')).items
-  assert.deepEqual(legacy.map(r=>[r.round,r.total]),[[1,3]])
-  assert.deepEqual(legacy[0].participants.map(p=>p.score),[3,-3,0,0])
+  assert.deepEqual(legacy.map(r=>[r.round,r.total]),[[2,23]])
+  assert.deepEqual(legacy[0].participants.map(p=>p.score),[23,-23,0,0])
   const rounds=(await call('mjmatches',{byRound:true})).items
-  assert.deepEqual(rounds.map(r=>[r.round,r.total]),[[2,3]])
+  assert.deepEqual(rounds.map(r=>[r.round,r.total]),[[2,3],[1,20]])
   const detail=(await call('mjmatchrounds',{id})).items
-  assert.deepEqual(detail.map(r=>[r.round,r.delta,r.total]),[[2,3,3]])
-  await assert.rejects(call('mjreplay',{id,round:1}),e=>e.status===404)
+  assert.deepEqual(detail.map(r=>[r.round,r.delta,r.total]),[[1,20,20],[2,3,23]])
+  assert.ok((await call('mjreplay',{id,round:1})).frames.length)
   assert.ok((await call('mjreplay',{id,round:2})).frames.length)
+  assert.deepEqual((await call('mjreplays')).items.map(r=>r.round),[2,1])
+  const stranger=table.device()
+  await stranger.boot()
+  for(const a of ['mjmatchrounds','mjreplay'])
+    await assert.rejects(stranger.page.call(a,{id,round:1}),e=>e.status===404)
+  table.advance(30*day)
+  assert.deepEqual((await call('mjmatches',{byRound:true})).items,[])
+  for(const round of [1,2])await assert.rejects(call('mjreplay',{id,round}),e=>e.status===404)
+  await assert.rejects(call('mjmatchrounds',{id}),e=>e.status===404)
 })

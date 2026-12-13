@@ -2044,3 +2044,11 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .rank-stage { position:fixed; inset:0; z-index:150; background:#051823; }
 .rank-canvas { display:block; width:100vw; height:100vh; }
 .finish-order .peak-distance {display:block;font-size:clamp(11px,3vh,14px);line-height:1.3;color:#fff3cc;}
+
+.peak-actions .finish-order { text-align:center; }
+@media (max-width:700px) {
+  .peak-actions .next-round-count { display:none; }
+  .peak-actions button.next-round-button { min-width:88px; padding:0 8px; }
+  .peak-actions .secondary { padding:4px; font-size:11px; }
+  .peak-actions .finish-order { font-size:12px; }
+}

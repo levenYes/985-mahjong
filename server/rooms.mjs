@@ -403,7 +403,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         return result
       }
       let data=transact()
-      if (data?.preparePeak) data=transact(await takePeakDeal())
+      if (data?.preparePeak) data=transact(await takePeakDeal(data.preparePeak))
       if (action==='mjreplay' && replay) return res.end(await data)
       if (action==='mjstate' && body.wait===true) {
         let supported=true

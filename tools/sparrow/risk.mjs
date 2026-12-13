@@ -1,7 +1,6 @@
 import tiles from '../../miniprogram/mahjong/engine/tiles.js'
-import { readFileSync } from 'node:fs'
+import model from './risk.json' with { type: 'json' }
 import { features } from './view.mjs'
-const model = JSON.parse(readFileSync(new URL('./risk.json', import.meta.url)))
 function predict(x) {
   for (let k = 0; k < model.length; k += 2) {
     const w = model[k],

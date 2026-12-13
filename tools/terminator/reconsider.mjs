@@ -35,7 +35,7 @@ export function exposure(seat, dealer, count, remaining, seen) {
   return factors
 }
 
-function riskModel(view,seat,seen,dora) {
+export function riskModel(view,seat,seen,dora) {
   const counts=exposure(seat,view.dealer,view.dealerMaCount,view.wall.length,seen)
   const opponents=view.players.map(p=>risk.opponentView(p,view.wall.length))
   return tile=>{
@@ -79,7 +79,7 @@ function switchDraws(view,player,seen,discard,hint) {
   return {improving,unseen}
 }
 
-function distance(player,seen,dora,tile) {
+export function distance(player,seen,dora,tile) {
   const counts=countsFromTiles(player.hand)
   counts[tileIndex(tile)]--
   const fixed=player.melds.length

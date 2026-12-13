@@ -8,7 +8,7 @@ import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
-import bot from '../miniprogram/mahjong/engine/bot.js'
+import {classic,botName,versionFor,exchangeBot,chooseBot,playBot} from './peak-bots.mjs'
 import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
 const standard=auditEngine(engine), blood=auditEngine(sichuan)
 const rulesFor=g=>g?.variant==='sichuan'?blood:standard
@@ -57,7 +57,7 @@ function moveDelay(room) {
   const offer=game.activeResponses(g)[0]
   if (offer && !room.people[offer.seat] && !offer.options.includes('win')) {
     const options=offer.options.map(kind=>({kind}))
-    const {kind}=bot.chooseAction(g,offer.seat,options,true)
+    const {kind}=chooseBot(room.peak?.botVersion ?? classic,g,offer.seat,options,true)
     room.botReply={seat:offer.seat,kind}
     if (kind==='pass') return 150
   }
@@ -94,7 +94,7 @@ function finishExchange(room, now) {
   const g = room.game
   if (room.people.some((person, i) => person && !room.picks[i])) return
   const game=rulesFor(g)
-  game.exchangeAll(g, g.players.map((p, i) => room.picks[i] || game.suggestExchange(p.hand)))
+  game.exchangeAll(g, g.players.map((p, i) => room.picks[i] || (room.peak ? exchangeBot(room.peak.botVersion,p.hand) : game.suggestExchange(p.hand))))
   if (game===blood) g.players.forEach((p,i)=>{
     if (!room.people[i]) game.chooseSuit(g,i,game.suggestSuit(p.hand))
   })
@@ -120,7 +120,7 @@ function ceremonyView(room,self,now) {
   if (age>=duration*awards.length) return
   return {age,duration,awards:awards.map(a=>({...a,seat:(a.seat+4-self)%4}))}
 }
-const seatName = (room,i) => room.people[i]?.name || '机器人' + (i+1)
+const seatName = (room,i) => room.people[i]?.name || (room.peak ? botName(room.peak.botVersion) : '机器人') + (i+1)
 
 function canRequestDraw(g) {
   return !!g && g.variant!=='sichuan' && ['exchange','turn','response','rob'].includes(g.phase) &&
@@ -427,7 +427,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const roll=g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
     const resolved=g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
     if (response || roll || resolved || (actor!==null && !r.people[actor])) {
-      return {respondingSeat:response?.seat, apply:now=>step(r,now,()=>game.autoStep(g,response?.seat ?? actor))}
+      return {respondingSeat:response?.seat, apply:now=>step(r,now,()=>playBot(game,g,response?.seat ?? actor,r.peak?.botVersion))}
     }
     if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
       return {apply:now=>step(r,now,()=>game.takeTurn(g,{kind:'discard',tile:g.drawn}),g.turn,g.players[g.turn].hand.length-1)}
@@ -495,7 +495,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
         record(room,id,1,now)
       })
-      return id ? handle('mjstate',me,{id},now) : {preparePeak:true}
+      return typeof id==='string' ? handle('mjstate',me,{id},now) : id
     }
     if (action==='mjweekend' || action==='mjweekendstart') {
       if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加周末赛',403)
@@ -794,7 +794,11 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (matchFinished(r)) fail('本场已结束',409)
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
-      if (r.peak && !preparedDeal) return {preparePeak:true}
+      if (r.peak) {
+        const version=versionFor(r.peak.tier)
+        if (!preparedDeal) return {preparePeak:version}
+        if (preparedDeal.botVersion!==version) fail('段位已更新，请重新开始下一局',409)
+      }
       if (!r.weekend && !r.peak) offers.contribute(nextScope,me.id,body.wallShare,now)
       if (person.nextReadyRound!==g.round) {
         person.nextReadyRound = g.round
@@ -802,6 +806,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
           const deal=r.peak ? preparedDeal : r.weekend && weekend.deal(id,r.weekend.offset+g.round)
           if (r.peak) {
             r.peak.number++
+            r.peak.botVersion=deal.botVersion
             r.peakReference=deal.reference
             delete r.peak.result
           }

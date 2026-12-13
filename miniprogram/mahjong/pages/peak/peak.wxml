@@ -13,7 +13,7 @@
             <view wx:else class="peak-tile">雀</view>
           </view>
           <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>
-          <view class="peak-tier"><text>{{board.mine.tier}}</text><template wx:if="{{board.mine.nextTier}}" is="rank-stars" data="{{count:board.mine.stars}}"/><text wx:if="{{board.mine.nextTier}}">段内 {{board.mine.stars}} 星</text><text wx:if="{{board.mine.protected}}">保段线 {{board.mine.demotion}} 分</text></view>
+          <view class="peak-tier"><text>{{board.mine.tier}}</text><template wx:if="{{board.mine.nextTier}}" is="rank-stars" data="{{count:board.mine.stars}}"/><text wx:if="{{board.mine.nextTier && board.mine.stars>0}}">段内 {{board.mine.stars}} 星</text><text wx:if="{{board.mine.protected}}">保段线 {{board.mine.demotion}} 分</text></view>
           <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} 局定段上榜</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier && board.mine.remaining===0}}">已达{{board.mine.nextTier}}晋升线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.pending}}">低于保段线，场末判定</view>

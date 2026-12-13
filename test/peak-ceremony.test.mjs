@@ -209,3 +209,16 @@ test('四局动画以结算后的段位显示距下段的分差，最强王者�
     assert.deepEqual(labels.filter(s=>String(s).includes('还差')),goal?[goal]:[])
   }
 })
+
+test('四局动画仅绘制已点亮的星，升星、掉星及零星没有空星轮廓',async()=>{
+  const {drawFrame}=await import('../miniprogram/mahjong/pages/table/peak-stage.js')
+  const images=Array.from({length:7},()=>({width:520,height:360}))
+  for(const [previous,rating,stars] of [[964,963,0],[963,964,1],[1012,1011,2],[1011,1012,3],[1035,1036,4]]){
+    const outlines=[]
+    const ctx=new Proxy({stroke(){
+      if(this.strokeStyle==='#fff3aa'||this.strokeStyle==='#a1b7c1')outlines.push(this.strokeStyle)
+    }},{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))})
+    drawFrame(ctx,1280,600,{kind:rating>previous?'gain':'loss',before:1,level:1,previous,rating,delta:rating-previous},images,2.4)
+    assert.deepEqual(outlines,Array(stars).fill('#fff3aa'))
+  }
+})

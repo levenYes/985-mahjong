@@ -432,8 +432,8 @@ function drawFrame(c, width, height, show, images, seconds) {
       })
     } else paint()
   }
-  function rankStar(x, y, lit, pulse) {
-    if (lit) light(x, y, 44, 38, gold, 0.34 + pulse * 0.6)
+  function rankStar(x, y, pulse) {
+    light(x, y, 44, 38, gold, 0.34 + pulse * 0.6)
     layer(1, x, y, () => {
       const size = 1 + pulse * 0.28
       c.scale(size, size)
@@ -446,14 +446,12 @@ function drawFrame(c, width, height, show, images, seconds) {
       c.closePath()
       c.lineJoin = 'round'
       c.lineWidth = 4
-      c.strokeStyle = lit ? '#fff3aa' : '#a1b7c1'
-      if (lit) {
-        const g = c.createLinearGradient(0, -25, 0, 23)
-        g.addColorStop(0, '#fffbd0')
-        g.addColorStop(0.48, '#ffda4f')
-        g.addColorStop(1, '#ef870a')
-        c.fillStyle = g
-      } else c.fillStyle = '#112e3c'
+      c.strokeStyle = '#fff3aa'
+      const g = c.createLinearGradient(0, -25, 0, 23)
+      g.addColorStop(0, '#fffbd0')
+      g.addColorStop(0.48, '#ffda4f')
+      g.addColorStop(1, '#ef870a')
+      c.fillStyle = g
       c.fill()
       c.stroke()
     })
@@ -485,10 +483,10 @@ function drawFrame(c, width, height, show, images, seconds) {
         gem(1118, 696, 6, points >= hi ? col : '#8d8179')
         for (let i = 1; i <= 4; i++) {
           const mark = lerp(lo, hi, i / 5)
-          const lit = points >= mark
-          const changed = final && normal && lit !== (previous >= mark)
+          if (points < mark) break
+          const changed = final && normal && previous < mark
           const pulse = changed ? sin(PI * lin(age, 0.18, 0.87)) : 0
-          rankStar(lerp(482, 1118, i / 5), 696, lit, pulse)
+          rankStar(lerp(482, 1118, i / 5), 696, pulse)
         }
         text(index > 0 && points < lo ? '保段线 ' + (lo - protection) : names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
         text(names[index + 1] + ' ' + hi, 1118, 740, 22, paper, sans, 500, 0, 'right')

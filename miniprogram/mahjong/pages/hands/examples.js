@@ -49,7 +49,8 @@ const groups=[
 const bonuses=[
   ['closed-hand','门清','没有碰、明杠或公杠。暗杠保留门清。'],
   ['dora','宝牌 1–2 张','每张加 1 番。满三张才取得资格。'],
-  ['riichi','立直','门清听牌后可选普通立直加 2 番，或确认明牌立直、公开手牌加 4 番。'],
+  ['riichi','普通立直','门清听牌后宣告立直，保留暗手。'],
+  ['open-riichi','明牌立直','门清听牌后确认亮牌。加 4 番，与普通立直不叠加。'],
   ['riichi-discarder','立直放炮','胡了已经立直的人打出的牌。'],
   ['first-ron','初炮','立直后，自己首次摸牌前吃胡。'],
   ['first-tsumo','初摸','立直后第一次摸牌就自摸。'],
@@ -57,7 +58,7 @@ const bonuses=[
   ['rinshan','杠上开花','开杠后的补牌正好自摸。'],
   ['robbing-kan','抢杠胡','抢别人补的公杠。只有国士可抢暗杠。'],
   ['haitei','海底捞月','自摸后牌墙剩 0 至 3 张。']
-].map(([code,label,rule])=>({code,label,rule,fan:code==='dora'?'每张 +1':'+2'}))
+].map(([code,label,rule])=>({code,label,rule,fan:code==='dora'?'每张 +1':code==='open-riichi'?'+4':'+2'}))
 
 const compare=[
   {tiles:'123m 123p 235s 567m 55p',win:'5s',focus:[2],rule:'二、三、五索凑不成顺子。其余三组和将都齐了，仍然差一组。'},

@@ -33,7 +33,7 @@ test('明牌立直与普通立直同一组合法弃牌，只公开锁定的牌�
     g.wall=['2p','3s','4m','8p','8s']
     game.takeTurn(g,{kind:'win'})
     const {result}=g.results[0]
-    assert.deepEqual(result.bonuses.filter(b=>b.code==='riichi').map(b=>b.fan),[open?4:2])
+    assert.deepEqual(result.bonuses.filter(b=>b.code==='riichi'||b.code==='open-riichi').map(b=>b.fan),[open?4:2])
     wins.push(result.totalFan)
     assert.equal(game.newRound(g).players[0].openHand,undefined)
   }

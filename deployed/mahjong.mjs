@@ -673,7 +673,7 @@ var require_scoring = __commonJS({
     function contextBonuses(context, closed) {
       const bonuses = [];
       if (context.riichi)
-        bonuses.push(context.openRiichi ? bonus("riichi", "\u660E\u724C\u7ACB\u76F4", 4) : bonus("riichi", "\u7ACB\u76F4", 2));
+        bonuses.push(context.openRiichi ? bonus("open-riichi", "\u660E\u724C\u7ACB\u76F4", 4) : bonus("riichi", "\u7ACB\u76F4", 2));
       if (context.riichiDiscarder && context.winMethod === "ron")
         bonuses.push(bonus("riichi-discarder", "\u7ACB\u76F4\u653E\u70AE", 2));
       if (context.kanDiscard && context.winMethod === "ron")
@@ -690,7 +690,7 @@ var require_scoring = __commonJS({
       if (context.haitei)
         bonuses.push(bonus("haitei", "\u6D77\u5E95\u635E\u6708", 2));
       if (!closed && context.riichi) {
-        return bonuses.filter((entry) => entry.code !== "riichi");
+        return bonuses.filter((entry) => entry.code !== "riichi" && entry.code !== "open-riichi");
       }
       return bonuses;
     }

@@ -66,13 +66,13 @@ function present(page) {
   if (page.rankSeen === key || read(seenKey) === key) return
   page.rankSeen = key
   save(seenKey, key)
-  const { previous, previousTier: from, delta } = peak.summary
+  const { previous, previousTier: from, delta, idlePenalty = 0 } = peak.summary
   const { tier, rating, number } = peak.result
   const before = tiers.indexOf(from),
     level = tiers.indexOf(tier)
   const kind = outcome(before, level, delta)
   const hands =
-    card.hands.length === 4 && card.hands.every(Number.isFinite) && card.hands.reduce((a, b) => a + b, 0) === delta
+    card.hands.length === 4 && card.hands.every(Number.isFinite) && card.hands.reduce((a, b) => a + b, 0) === delta + idlePenalty
       ? card.hands.slice()
       : null
   const show = {
@@ -85,6 +85,7 @@ function present(page) {
     previous,
     rating,
     delta,
+    idlePenalty,
     hands,
     number,
     duration: durations[kind],

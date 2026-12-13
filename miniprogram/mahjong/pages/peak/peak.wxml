@@ -1,8 +1,8 @@
 <import src="./stars.wxml"/>
-<view class="pg peak">
+<view class="pg peak {{clock?'has-clock':''}}">
   <image class="peak-scene" src="./summit.svg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
-    <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
+    <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button wx:if="{{history.length}}" class="idle-history-link" bindtap="toggleHistory">活跃扣分 -{{history.length*10}} · 记录 ›</button><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">巅峰单排</text>
@@ -23,18 +23,31 @@
             <text>{{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</text>
             <text>{{board.mine.recorded===board.mine.played?'赛季净胜':'已记'+board.mine.recorded+'局净胜'}} {{board.mine.net==null?'—':(board.mine.net>0?'+':'')+board.mine.net}}</text>
           </view>
+          <view wx:if="{{clock}}" class="idle-card {{clock.tone}}">
+            <view class="idle-line">距扣 10 分 <text class="idle-time">{{clock.time}}</text></view>
+            <view class="idle-line"><view class="idle-dots" aria-label="已完成 {{board.activity.completed}} 局"><view wx:for="{{[1,2,3,4]}}" wx:key="*this" class="idle-dot {{item<=board.activity.completed?'done':''}}"/></view>再打 {{4-board.activity.completed}} 局重置</view>
+          </view>
           <button class="pg-primary peak-enter" disabled="{{busy}}" bindtap="enter">{{busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
         </block>
         <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
         <text wx:if="{{error}}" class="peak-error">{{error}}</text>
       </view>
-      <view class="pg-surface pg-card" wx:if="{{rules}}">
+      <view class="pg-surface pg-card idle-history" wx:if="{{historyOpen}}">
+        <view class="idle-head"><text class="pg-list-title">本赛季活跃扣分</text><button bindtap="toggleHistory">返回</button></view>
+        <view class="idle-reason">连续 24 小时未完成一场（4 局），每次扣 10 巅峰分。</view>
+        <scroll-view scroll-y class="idle-log">
+          <view wx:for="{{history}}" wx:key="at" class="idle-entry"><text>{{item.stamp}}</text><text>{{item.previous}} → {{item.rating}}</text><text>−10 分</text></view>
+        </scroll-view>
+      </view>
+      <view class="pg-surface pg-card" wx:elif="{{rules}}">
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
+          <view>正式榜前三名（含并列）每连续 24 小时未打完一场扣 10 巅峰分。进入或重回前三时开始计时，跌出前三停止。打完第 4 局才重置，可分次续打。到期仍在打也会先扣分。</view>
+          <view>活跃扣分按保段线即时调整段位，不影响赛季净胜分和历史最高段位。新赛季重新计时。</view>
           <view>每场 4 局，一人对三个机器人，独立定庄，庄买 20 码。离桌后从原局继续。</view>
           <view>定位、青铜、白银和黄金对战初代，铂金和钻石对战终结者，王者和最强王者对战天降。每局按开局时的段位匹配。</view>
           <view>每局按牌桌净分结算。净赢至少加 1 分，持平不扣分。同牌参考分由初代坐你的座位，对战同样的三家机器人得出。表现超过预期，即使净输也能加分。</view>
-          <view>满 10 局首次定段。每局计分，每场打完 4 局才升降段。最强王者以下每段 120 分，每满 24 分点亮一颗星，四星后再积 24 分到达晋升线。晋升线下 {{board.protection}} 分内保段。例如 1060 分升黄金，低于 1030 分才降回白银。</view>
+          <view>满 10 局首次定段。对局逐局计分，打完 4 局才判定对局升降段。最强王者以下每段 120 分，每满 24 分点亮一颗星，四星后再积 24 分到达晋升线。晋升线下 {{board.protection}} 分内保段。例如 1060 分升黄金，低于 1030 分才降回白银。</view>
           <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。第 11 局起，超过 1040 分的部分不再增加计分难度。</view>
           <view>满 10 局可看自己插入正式榜的暂定名次，满 20 局正式上榜。按巅峰分排名，同分并列。</view>
           <view>历史最高只计实际获得的段位。赛季净胜分为本赛季牌桌净分之和。早期战绩不完整时仅显示可查最高和已记录局数的净分。</view>

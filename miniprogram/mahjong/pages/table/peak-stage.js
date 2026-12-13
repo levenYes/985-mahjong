@@ -250,7 +250,7 @@ function drawFrame(c, width, height, show, images, seconds) {
       let scale = 1 + 0.68 * (1 - q)
       c.scale(scale, scale)
       light(0, 0, 463, 265, '#ec902a', 0.42)
-      text('本场巅峰分', 0, -112, 31, paper, song, 600, 8)
+      text(show.idlePenalty ? '本场巅峰分 · 含活跃扣分 −' + show.idlePenalty : '本场巅峰分', 0, -112, 31, paper, song, 600, 8)
       text(signed(delta), 0, 18, 190, paper, num, 700)
       glint(99, 70, 0.85, gold)
     })

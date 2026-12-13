@@ -3,10 +3,25 @@ function day(stamp) {
   const date=new Date(stamp+8*3600000)
   return (date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日'
 }
+const pad=n=>String(n).padStart(2,'0')
+function stamp(ms) {
+  const date=new Date(ms+8*3600000)
+  return day(ms)+' '+pad(date.getUTCHours())+':'+pad(date.getUTCMinutes())
+}
 Page({
-  data:{board:null,stats:false,busy:false,error:'',rules:false},
+  data:{board:null,historyOpen:false,clock:null,stats:false,busy:false,error:'',rules:false},
   onShow(){this.visible=true;this.refresh()},
-  onHide(){this.visible=false;clearTimeout(this.timer)},
+  onHide(){this.visible=false;clearTimeout(this.timer);clearTimeout(this.tick)},
+  toggleHistory(){this.setData({historyOpen:!this.data.historyOpen})},
+  countdown(){
+    clearTimeout(this.tick)
+    if(!this.visible || !this.deadline)return
+    const seconds=Math.max(0,Math.ceil((this.deadline-Date.now())/1000))
+    const time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(pad).join(':')
+    this.setData({clock:{time,tone:seconds<=3600?'urgent':seconds<=21600?'soon':''}})
+    if(seconds)this.tick=setTimeout(()=>this.countdown(),1000)
+    else if(!this.reading)this.refresh()
+  },
   onUnload(){this.onHide()},
   async refresh(){
     clearTimeout(this.timer)
@@ -14,7 +29,14 @@ Page({
     this.reading=true
     try{
       const board=await api.call('mjpeak')
-      if(this.visible)this.setData({board,period:day(board.season)+' – '+day(board.endsAt-1),error:''})
+      if(this.visible){
+        const activity=board.activity
+        const history=(activity?.history||[]).map(h=>({...h,stamp:stamp(h.at)}))
+        this.deadline=activity?.dueAt ? Date.now()+activity.dueAt-activity.now : null
+        this.setData({board,period:day(board.season)+' – '+day(board.endsAt-1),error:'',
+          history,historyOpen:this.data.historyOpen && history.length>0,...(!this.deadline?{clock:null}:{})})
+        this.countdown()
+      }
     }catch(error){if(this.visible)this.setData({error:error.message})}
     finally{
       this.reading=false
@@ -22,7 +44,7 @@ Page({
     }
   },
   toggleStats(){this.setData({stats:!this.data.stats})},
-  toggleRules(){this.setData({rules:!this.data.rules})},
+  toggleRules(){this.setData({historyOpen:false,rules:!this.data.rules})},
   async enter(){
     const {board,busy}=this.data
     if(!board || busy)return

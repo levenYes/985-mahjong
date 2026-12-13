@@ -426,13 +426,22 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       res.end(JSON.stringify({error:e.status?e.message:'服务暂时不可用'}))
     }
   })
+  let peakTimer
   server.on('listening',()=>{
+    // First installation gives existing leaders a full day. Restarting
+    // preserves saved deadlines, even when no client is online.
+    mahjong.peakActivity(now(),true)
+    peakTimer=setInterval(()=>{
+      try { if(mahjong.peakActivity(now())) pace.flush() }
+      catch(error) { console.error('巅峰赛活跃扣分失败',error.message) }
+    },1000)
+    peakTimer.unref()
     expireRooms(now())
     pace.flush()
     pace.start()
     scheduleExpiry()
     replay?.start()
   })
-  server.on('close',()=>{clearTimeout(expiryTimer);pace.close();replay?.close();db.close()})
+  server.on('close',()=>{clearInterval(peakTimer);clearTimeout(expiryTimer);pace.close();replay?.close();db.close()})
   return server
 }

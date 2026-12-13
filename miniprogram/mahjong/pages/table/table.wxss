@@ -1,3 +1,4 @@
+@import "../peak/stars.wxss";
 @import "./champion.wxss";
 @import "../proofs/detail.wxss";
 @import "../choice/cards.wxss";
@@ -2034,6 +2035,9 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .sc-wall-end text:first-child {flex:none;align-self:flex-start;font-weight:700;color:#ffdb94}
 
 .seat-id .peak-badge {color:#ffe1a1;font-size:11px;}
+.peak-badge .seat-stars {color:#ffda56;font-weight:700;}
+.peak-result .rank-stars,.finish-order .rank-stars {font-size:clamp(15px,4.5vh,24px);margin-left:4px;}
+.peak-result .peak-earned {color:#ffe098;}
 .peak-result text {display:block;font-size:12px;}
 .peak-result .peak-distance {font-weight:600;color:#ffda88;}
 

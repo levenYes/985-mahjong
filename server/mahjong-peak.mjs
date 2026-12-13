@@ -3,6 +3,7 @@ import {Worker,parentPort,workerData} from 'node:worker_threads'
 import game from '../miniprogram/mahjong/engine/table.js'
 import fair from '../miniprogram/mahjong/fair/protocol.js'
 import match from '../miniprogram/mahjong/match.js'
+import {peakActivity} from './peak-activity.mjs'
 import {peakHistory} from './peak-history.mjs'
 import ranks from '../miniprogram/mahjong/peak-rank.js'
 
@@ -36,8 +37,8 @@ function settledLevel(rating,held) {
 // Migrate legacy results once using their earned tier and the new protection band.
 function entryRank(row) {
   const last=row.last && JSON.parse(row.last)
-  const level=last?.rankVersion===2 && last.number===row.played ? last.level
-    : settledLevel(row.rating,last?.level ?? -1)
+  const level=row.idleLevel ?? (last?.rankVersion===2 && last.number===row.played ? last.level
+    : settledLevel(row.rating,last?.level ?? -1))
   return peakRank(row.rating,row.played,level)
 }
 function starChange(before,after) {
@@ -124,14 +125,22 @@ export function peakContest({db,one,all,run,fail}) {
     stars INTEGER NOT NULL DEFAULT 0, rating INTEGER NOT NULL DEFAULT 1000, best INTEGER NOT NULL DEFAULT 1000,
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`)
+  const activity=peakActivity({db,one,all,run},{official,seasonAt,seasonLength,
+    afterLoss(row,rating) {
+      const held=entryRank(row).level
+      return peakRank(rating,row.played,Math.min(held,levelAt(rating+protection)))
+    }})
   const record=peakHistory({db,one,all,run},entryRank)
   function currentEntry(season,person) {
-    return one(`SELECT e.*,COALESCE(json_extract(r.data,'$.game.phase')!='ended'
+    return one(`SELECT e.*,CASE WHEN json_extract(r.data,'$.roundLimit')=4
+      THEN (json_extract(r.data,'$.game.round')-(json_extract(r.data,'$.game.phase')!='ended'))%4 ELSE 0 END AS completed,
+      COALESCE(json_extract(r.data,'$.game.phase')!='ended'
       OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
       FROM mahjong_peak_entries e LEFT JOIN mahjong_rooms r ON r.id=e.room
       WHERE e.season=? AND e.person=?`,season,person)
   }
   function board(me,now){
+    activity.sweep(now,true)
     const season=seasonAt(now)
     const entry=currentEntry(season,me.id)
     // A provisional player can see where they would enter the official
@@ -139,7 +148,7 @@ export function peakContest({db,one,all,run,fail}) {
     const listed=all(`WITH history AS (
       SELECT person,MAX(highest) highest,MAX(through>recorded) partial
       FROM mahjong_peak_totals GROUP BY person
-    ) SELECT e.name,e.rating,e.played,e.last,e.person=? AS mine,t.recorded,t.net,h.highest,h.partial,
+    ) SELECT e.name,e.rating,e.played,e.last,e.idleLevel,e.person=? AS mine,t.recorded,t.net,h.highest,h.partial,
         rank() OVER (ORDER BY e.rating DESC) AS rank
       FROM mahjong_peak_entries e
       LEFT JOIN mahjong_peak_totals t ON t.season=e.season AND t.person=e.person
@@ -163,13 +172,14 @@ export function peakContest({db,one,all,run,fail}) {
     return {season,endsAt:season+seasonLength,qualify,official,protection,
       rows:listed.map(row=>({name:row.name,rating:row.rating,played:row.played,mine:row.mine,
         rank:row.rank,...stats(row,row)})),
-      active:!!entry?.active,
+      active:!!entry?.active,activity:activity.personal(season,me.id,entry,now),
       mine:{...stats(mine,personal),played:mine.played,rating:mine.rating,best:mine.best,rank,provisionalRank,
         gap:(rank||provisionalRank)&&above.length?above.at(-1).rating-mine.rating:0},
       thresholds:tierNames.slice(1).map((tier,i)=>({tier,rating:borders[i+1]})),
       last:last ? (last.rankVersion===2 ? last : legacyResult(last)) : null}
   }
   function enter(me,body,now,deal,create) {
+    activity.sweep(now)
     const season=seasonAt(now)
     if(body.season!==season) fail('赛季已更新，请刷新榜单',409)
     const entry=currentEntry(season,me.id)
@@ -187,7 +197,8 @@ export function peakContest({db,one,all,run,fail}) {
       {rating:entry?.rating ?? 1000,level})
     return id
   }
-  function settle(id,r) {
+  function settle(id,r,now) {
+    if(now!=null) activity.sweep(now,false,id)
     const row=one('SELECT * FROM mahjong_peak_entries WHERE room=?',id)
     if(!row || row.played!==r.peak.number-1) fail('单排结算进度已更新',409)
     const score=r.game.players[0].score-r.game.openingScores[0],reference=r.peakReference
@@ -196,15 +207,19 @@ export function peakContest({db,one,all,run,fail}) {
     const before=entryRank(row)
     const level=before.level<0 || r.game.round===r.roundLimit ? settledLevel(rating,before.level) : before.level
     const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating,baseDelta,scoringVersion:2},before,level)
-    run(`UPDATE mahjong_peak_entries SET played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
+    run(`UPDATE mahjong_peak_entries SET idleLevel=NULL,played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
       result.stars,rating,rating,JSON.stringify(result),id)
     record(row,score,result.level)
+    if(now!=null && result.number>=official)
+      activity.align(row.season,now,r.roundLimit===4 && r.game.round===4 ? row.person : null)
     r.peak.rankVersion=2
     r.peak.result=result
     r.peak.tier=result.tier
     r.peak.stars=result.nextTier ? result.stars : null
     if(r.peakStart && r.game.round===r.roundLimit){
       r.peak.summary=matchSummary(r.peakStart,r.game.round,result)
+      const cost=activity.matchCost(id)
+      if(cost) r.peak.summary.idlePenalty=cost
     }
   }
   // Older rooms can still be resumed after the scoring update.
@@ -228,5 +243,5 @@ export function peakContest({db,one,all,run,fail}) {
     run('DELETE FROM mahjong_rooms WHERE id IN (SELECT room FROM mahjong_peak_entries WHERE season<?)',season)
     run('UPDATE mahjong_peak_entries SET room=NULL WHERE season<? AND room IS NOT NULL',season)
   }
-  return {board,enter,settle,expire,view}
+  return {board,enter,settle,expire,view,sweep:activity.sweep}
 }

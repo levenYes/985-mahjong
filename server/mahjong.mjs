@@ -456,7 +456,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     row.version++
     if (g?.pending) g.pending.sinceVersion ??= row.version
     if (r.peak) {
-      if(g.phase==='ended' && before.phase!=='ended') peak.settle(row.id,r)
+      if(g.phase==='ended' && before.phase!=='ended') peak.settle(row.id,r,now)
     } else if (r.weekend) {
       if (g.phase==='ended' && before.phase!=='ended') weekend.settle(row.id,r,now)
     } else {
@@ -614,6 +614,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (typeof id!=='string' || !(one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_peak_entries WHERE room=? AND person=?',id,me.id)))
         fail('你已不在这个麻将房间',403)
     }
+    if (action==='mjnext') peak.sweep(now)
     const row = one('SELECT * FROM mahjong_rooms WHERE id=?',id)
     if (!row) fail('房间已结束',404)
     const r = JSON.parse(row.data)
@@ -909,5 +910,5 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       ceremony:ceremonyView(r,self,now),
       game:r.game ? board(r,self) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
   }
-  return {expire,handle,transferSpeaker,nextDue,tick}
+  return {expire,handle,transferSpeaker,nextDue,tick,peakActivity:peak.sweep}
 }

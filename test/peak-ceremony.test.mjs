@@ -16,13 +16,13 @@ function fixture(t) {
       Object.assign(this.data, x)
     },
   }
-  function finish(round, delta = 18, previousTier = '白银', tier = '黄金', total = 38, change = null) {
+  function finish(round, delta = 18, previousTier = '白银', tier = '黄金', total = 38, change = null, idlePenalty = 0) {
     p.g.round = round
     p.g.matchFinished = round === 4
     p.data.peak = {
       season: 100,
       result: { number: 12 + round, tier, delta, rating: 1032 + total, change },
-      summary: round === 4 ? { previousTier, previous: 1032, delta: total } : undefined,
+      summary: round === 4 ? { previousTier, previous: 1032, delta: total, idlePenalty } : undefined,
     }
     stage.present(p)
     return p.data.rankCeremony
@@ -221,4 +221,14 @@ test('四局动画仅绘制已点亮的星，升星、掉星及零星没有空�
     drawFrame(ctx,1280,600,{kind:rating>previous?'gain':'loss',before:1,level:1,previous,rating,delta:rating-previous},images,2.4)
     assert.deepEqual(outlines,Array(stars).fill('#fff3aa'))
   }
+})
+
+test('本场中途扣分，四张成绩卡保留单局分数，总变化单列活跃扣分',t=>{
+  const {p,finish}=fixture(t)
+  for (let i=1;i<4;i++)finish(i,2)
+  const show=finish(4,1,'白银','白银',-3,null,10)
+  assert.deepEqual(show.hands,[2,2,2,1])
+  assert.equal(show.idlePenalty,10)
+  assert.equal(show.delta,-3)
+  stage.dismiss(p)
 })

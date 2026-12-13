@@ -759,6 +759,7 @@
     <view wx:if="{{peak.result}}" class="round-bill peak-result">
       <block wx:if="{{peak.summary}}">
         <view>本场巅峰分 {{peak.summary.delta>0?'+':''}}{{peak.summary.delta}}（{{peak.summary.previous}} → {{peak.result.rating}}）</view>
+        <text wx:if="{{peak.summary.idlePenalty}}">四局合计 {{peak.summary.delta+peak.summary.idlePenalty>0?'+':''}}{{peak.summary.delta+peak.summary.idlePenalty}} · 活跃扣分 −{{peak.summary.idlePenalty}}</text>
         <view class="peak-earned">{{peak.summary.previousTier!==peak.result.tier?peak.summary.previousTier+' → ':''}}{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/></view>
       </block>
       <block wx:else>

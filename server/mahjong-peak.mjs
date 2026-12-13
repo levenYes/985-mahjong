@@ -5,6 +5,8 @@ import fair from '../miniprogram/mahjong/fair/protocol.js'
 import match from '../miniprogram/mahjong/match.js'
 import ranks from '../miniprogram/mahjong/peak-rank.js'
 
+import {classic,botName,versionFor,exchangeBot,playBot} from './peak-bots.mjs'
+
 const seasonLength=28*86400000
 const firstSeason=Date.UTC(2026,11,11,16) // 12月12日，北京时间零点
 const qualify=10
@@ -75,34 +77,41 @@ export function protectPeakDelta(score,delta) {
 export function peakDelta(score,reference,rating,played=0) {
   return protectPeakDelta(score,peakBaseDelta(score-reference,rating,played))
 }
-function prepareDeal() {
+function prepareDeal(botVersion) {
   const ticket=randomUUID(),secret=randomBytes(32).toString('hex')
   const key=fair.derive(ticket,secret,[null,null,null,null])
   const g=game.newRound(null,match.defaultMinDealerMa,{key})
-  game.exchangeAll(g,g.players.map(p=>game.suggestExchange(p.hand)))
+  game.exchangeAll(g,g.players.map((p,i)=>exchangeBot(i===0?classic:botVersion,p.hand)))
   for(let moves=0;g.phase!=='ended';moves++){
     if(moves>=600) throw Error('同牌参考未完成')
-    game.autoStep(g)
+    const seat=game.actor(g)
+    playBot(game,g,seat,seat===0?classic:botVersion)
   }
-  return {ticket,secret,reference:g.players[0].score}
+  return {ticket,secret,botVersion,reference:g.players[0].score}
 }
-if(workerData==='985-peak-deals') parentPort.postMessage(Array.from({length:4},prepareDeal))
+if(workerData?.job==='985-peak-deals'){
+  parentPort.postMessage(Array.from({length:4},()=>prepareDeal(workerData.version)))
+}
 
-// The source module and the deployed single-file bundle can both launch themselves.
-let stock=[], refilling
-function refill() {
-  if(!refilling) refilling=new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL(import.meta.url),{workerData:'985-peak-deals',execArgv:[]})
-    worker.once('message',deals=>{stock.push(...deals);resolve()})
+// Each queue is tied to the opponents used to compute the seat-0 reference.
+// Refill off the request thread, including in the deployed single-file bundle.
+const queues=new Map()
+function refill(queue,version) {
+  if(!queue.pending) queue.pending=new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL(import.meta.url),{workerData:{job:'985-peak-deals',version},execArgv:[]})
+    worker.once('message',deals=>{queue.stock.push(...deals);resolve()})
     worker.once('error',reject)
-    worker.once('exit',code=>{if(code)reject(Error('参考牌局准备失败'))})
-  }).finally(()=>{refilling=null})
-  return refilling
+    worker.once('exit',code=>reject(Error('参考牌局准备失败 '+code)))
+  }).finally(()=>{queue.pending=null})
+  return queue.pending
 }
-export async function takePeakDeal() {
-  while(!stock.length) await refill()
-  const deal=stock.pop()
-  if(!stock.length) refill().catch(()=>{})
+export async function takePeakDeal(version=classic) {
+  botName(version) // Validate before allocating a queue.
+  if(!queues.has(version)) queues.set(version,{stock:[],pending:null})
+  const queue=queues.get(version)
+  while(!queue.stock.length) await refill(queue,version)
+  const deal=queue.stock.pop()
+  if(!queue.stock.length) refill(queue,version).catch(()=>{})
   return deal
 }
 
@@ -144,13 +153,15 @@ export function peakContest({db,one,all,run,fail}) {
     const entry=currentEntry(season,me.id)
     if(body.played!==(entry?.played || 0)) fail('单排进度已更新，请刷新榜单',409)
     if(entry?.active) return entry.room
-    if(!deal) return null
+    const {tier,level,stars,nextTier}=entryRank(entry || {rating:1000,played:0})
+    const botVersion=versionFor(tier)
+    if(!deal) return {preparePeak:botVersion}
+    if(deal.botVersion!==botVersion) fail('段位已更新，请刷新榜单',409)
     const id=randomUUID()
     if(entry?.room) run('DELETE FROM mahjong_rooms WHERE id=?',entry.room)
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`,season,me.id,me.name,id)
-    const {tier,level,stars,nextTier}=entryRank(entry || {rating:1000,played:0})
-    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier,stars:nextTier ? stars : null,rankVersion:2},deal,
+    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier,botVersion,stars:nextTier ? stars : null,rankVersion:2},deal,
       {rating:entry?.rating ?? 1000,level})
     return id
   }

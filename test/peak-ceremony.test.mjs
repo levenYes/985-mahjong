@@ -51,7 +51,9 @@ for (const [from, to, total, kind] of [
   ['白银', '青铜', -56, 'down'],
   ['定位中', '黄金', 25, 'place'],
   ['定位中', '定位中', -1, 'loss'],
-  ['钻石', '王者', 280, 'king'],
+  ['钻石', '王者', 280, 'up'],
+  ['王者', '最强王者', 8, 'king'],
+  ['最强王者', '王者', -10, 'down'],
 ])
   test('只比较整场首尾 ' + kind, (t) => {
     const { finish } = fixture(t)
@@ -98,7 +100,7 @@ test('所有段位在各阶段均能绘制，静音、跳过和延迟回调不�
       },
     },
   )
-  const images = Array.from({ length: 6 }, () => ({ width: 520, height: 360 }))
+  const images = Array.from({ length: 7 }, () => ({ width: 520, height: 360 }))
   for (const [kind, before, level] of [
     ['gain', -1, -1],
     ['place', -1, 0],
@@ -106,7 +108,9 @@ test('所有段位在各阶段均能绘制，静音、跳过和延迟回调不�
     ['up', 1, 2],
     ['down', 4, 3],
     ['loss', 4, 4],
-    ['king', 4, 5],
+    ['up', 4, 5],
+    ['king', 5, 6],
+    ['down', 6, 5],
     ['even', 5, 5],
   ]) {
     for (let frame = 0; frame < 160; frame++)
@@ -191,13 +195,13 @@ test('所有段位在各阶段均能绘制，静音、跳过和延迟回调不�
   assert.equal(played, 1)
 })
 
-test('四局动画以结算后的段位显示距下段的分差，王者和定位期除外',async()=>{
+test('四局动画以结算后的段位显示距下段的分差，最强王者和定位期除外',async()=>{
   const {drawFrame}=await import('../miniprogram/mahjong/pages/table/peak-stage.js')
-  const images=Array.from({length:6},()=>({width:520,height:360}))
+  const images=Array.from({length:7},()=>({width:520,height:360}))
   for(const [kind,before,level,rating,goal] of [
     ['gain',1,1,1042,'距黄金还差 18 分'],['up',1,2,1062,'距铂金还差 118 分'],
     ['loss',2,2,1030,'距铂金还差 150 分'],['down',2,1,1029,'距黄金还差 31 分'],
-    ['king',4,5,1420,null],['gain',-1,-1,1042,null],
+    ['up',4,5,1420,'距最强王者还差 120 分'],['king',5,6,1540,null],['gain',-1,-1,1042,null],
   ]){
     const labels=[]
     const ctx=new Proxy({fillText:s=>labels.push(s)},{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))})

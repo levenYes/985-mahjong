@@ -62,7 +62,7 @@ var require_tiles = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.TERMINAL_HONOR_INDICES = exports.TILE_IDS = void 0;
     exports.isTileId = isTileId;
-    exports.tileIndex = tileIndex;
+    exports.tileIndex = tileIndex5;
     exports.tileFromIndex = tileFromIndex;
     exports.tileLabel = tileLabel;
     exports.tileShortLabel = tileShortLabel;
@@ -72,13 +72,13 @@ var require_tiles = __commonJS({
     exports.rankOfIndex = rankOfIndex;
     exports.isTerminalIndex = isTerminalIndex;
     exports.isTerminalOrHonorIndex = isTerminalOrHonorIndex;
-    exports.nextDora = nextDora;
+    exports.nextDora = nextDora3;
     exports.emptyCounts = emptyCounts;
-    exports.countsFromTiles = countsFromTiles;
+    exports.countsFromTiles = countsFromTiles5;
     exports.tilesFromCounts = tilesFromCounts;
     exports.physicalTilesForMeld = physicalTilesForMeld;
-    exports.isClosedHand = isClosedHand;
-    exports.knownPhysicalCounts = knownPhysicalCounts;
+    exports.isClosedHand = isClosedHand2;
+    exports.knownPhysicalCounts = knownPhysicalCounts2;
     exports.validatePhysicalCounts = validatePhysicalCounts;
     exports.parseCompactTiles = parseCompactTiles;
     exports.TILE_IDS = [
@@ -159,7 +159,7 @@ var require_tiles = __commonJS({
     function isTileId(value) {
       return typeof value === "string" && TILE_INDEX.has(value);
     }
-    function tileIndex(tile) {
+    function tileIndex5(tile) {
       var _a;
       return (_a = TILE_INDEX.get(tile)) !== null && _a !== void 0 ? _a : -1;
     }
@@ -205,8 +205,8 @@ var require_tiles = __commonJS({
     function isTerminalOrHonorIndex(index) {
       return isHonorIndex(index) || isTerminalIndex(index);
     }
-    function nextDora(indicator) {
-      const index = tileIndex(indicator);
+    function nextDora3(indicator) {
+      const index = tileIndex5(indicator);
       if (index < 27) {
         const suitStart = Math.floor(index / 9) * 9;
         const next = suitStart + (index - suitStart + 1) % 9;
@@ -218,29 +218,29 @@ var require_tiles = __commonJS({
     function emptyCounts() {
       return Array.from({ length: exports.TILE_IDS.length }, () => 0);
     }
-    function countsFromTiles(tiles) {
+    function countsFromTiles5(tiles9) {
       const counts = emptyCounts();
-      for (const tile of tiles)
-        counts[tileIndex(tile)] += 1;
+      for (const tile of tiles9)
+        counts[tileIndex5(tile)] += 1;
       return counts;
     }
     function tilesFromCounts(counts) {
-      const tiles = [];
+      const tiles9 = [];
       counts.forEach((count, index) => {
         for (let copy = 0; copy < count; copy += 1)
-          tiles.push(tileFromIndex(index));
+          tiles9.push(tileFromIndex(index));
       });
-      return tiles;
+      return tiles9;
     }
     function physicalTilesForMeld(meld) {
       const count = meld.kind === "pon" ? 3 : 4;
       return Array.from({ length: count }, () => meld.tile);
     }
-    function isClosedHand(melds) {
+    function isClosedHand2(melds) {
       return melds.every((meld) => meld.kind === "concealedKan");
     }
-    function knownPhysicalCounts({ concealedTiles, melds, doraIndicators = [], publicTiles = [], opponentDiscards = [], opponentMelds = [] }) {
-      return countsFromTiles([
+    function knownPhysicalCounts2({ concealedTiles, melds, doraIndicators = [], publicTiles = [], opponentDiscards = [], opponentMelds = [] }) {
+      return countsFromTiles5([
         ...concealedTiles,
         ...melds.flatMap(physicalTilesForMeld),
         ...doraIndicators,
@@ -480,9 +480,9 @@ var require_scoring = __commonJS({
     function allPhysicalTiles(concealedTiles, melds) {
       return [...concealedTiles, ...melds.flatMap(tiles_js_1.physicalTilesForMeld)];
     }
-    function doraCount(tiles, indicators) {
+    function doraCount(tiles9, indicators) {
       const doraTargets = indicators.map(tiles_js_1.nextDora);
-      return tiles.reduce((total, tile) => total + doraTargets.filter((target) => target === tile).length, 0);
+      return tiles9.reduce((total, tile) => total + doraTargets.filter((target) => target === tile).length, 0);
     }
     function qualifiedFourthSetWaits(melds, indicators) {
       const fixedTiles = melds.flatMap(tiles_js_1.physicalTilesForMeld);
@@ -979,11 +979,11 @@ var require_ma_payments = __commonJS({
 var require_routes = __commonJS({
   "miniprogram/mahjong/engine/routes.js"(exports, module) {
     var { standardShanten, kokushiShanten } = require_shanten();
-    var straights = [];
+    var straights2 = [];
     for (let suit = 0; suit < 3; suit++)
-      straights.push(Array.from({ length: 9 }, (_, i) => suit * 9 + i));
+      straights2.push(Array.from({ length: 9 }, (_, i) => suit * 9 + i));
     for (let start = 0; start < 7; start++) {
-      straights.push(
+      straights2.push(
         [0, 9, 18].flatMap((suit) => [0, 1, 2].map((i) => suit + start + i))
       );
     }
@@ -1012,7 +1012,7 @@ var require_routes = __commonJS({
         best = Math.min(best, standardShanten(suited, fixed));
       }
       if (fixed <= 1 && best > generic) {
-        for (const pattern of straights) {
+        for (const pattern of straights2) {
           let missing = 0;
           for (const i of pattern) if (!counts[i]) missing += seen[i] >= 4 ? 14 : 1;
           if (missing > best || missing > 3) continue;
@@ -1024,7 +1024,7 @@ var require_routes = __commonJS({
       return Math.max(generic, best);
     }
     function straightCoverage(counts) {
-      return Math.max(...straights.map((pattern) => pattern.reduce((n, tile) => n + Number(counts[tile] > 0), 0)));
+      return Math.max(...straights2.map((pattern) => pattern.reduce((n, tile) => n + Number(counts[tile] > 0), 0)));
     }
     module.exports = { routeDistance, straightCoverage };
   }
@@ -1033,17 +1033,17 @@ var require_routes = __commonJS({
 // miniprogram/mahjong/engine/risk-features.js
 var require_risk_features = __commonJS({
   "miniprogram/mahjong/engine/risk-features.js"(exports, module) {
-    var { tileIndex } = require_tiles();
+    var { tileIndex: tileIndex5 } = require_tiles();
     function opponentView(player, wallCount) {
       const river = Array(34).fill(0), riverSuit = [0, 0, 0], meldSuit = [0, 0, 0];
       for (const tile of player.river) {
-        const i = tileIndex(tile);
+        const i = tileIndex5(tile);
         river[i]++;
         if (i < 27) riverSuit[Math.floor(i / 9)]++;
       }
       for (const meld of player.melds) {
         if (meld.kind === "concealedKan") continue;
-        const i = tileIndex(meld.tile);
+        const i = tileIndex5(meld.tile);
         if (i < 27) meldSuit[Math.floor(i / 9)]++;
       }
       const turns = Math.min(1, Math.max(0, (82 - wallCount) / 80));
@@ -1074,14 +1074,14 @@ var require_risk_features = __commonJS({
       }
       return { copies, ways, sequences };
     }
-    function features(i, tile, shape, view, dora) {
-      const { copies, ways, sequences } = shape, { sets, ready, turns, river, riverSuit, meldSuit } = view;
+    function features2(i, tile, shape, view, dora) {
+      const { copies, ways, sequences } = shape, { sets: sets2, ready, turns, river, riverSuit, meldSuit } = view;
       const honor = Number(i >= 27), suit = Math.floor(i / 9), r = i % 9;
       const inside = Number(!honor && r > 0 && r < 8), passed = Number(view.passed.has(tile));
       const same = honor ? 0 : meldSuit[suit];
       const others = meldSuit.reduce((a, b) => a + b, 0) - same;
       const color = Number(!honor && same > 0 && !others);
-      const outside = Number(
+      const outside3 = Number(
         !honor && !same && others > 0 && meldSuit.filter((n) => n).length === 1
       );
       const suitRatio = honor ? 0 : (riverSuit[suit] + 1) / (view.riverCount + 4);
@@ -1091,12 +1091,12 @@ var require_risk_features = __commonJS({
         1,
         turns,
         turns * turns,
-        Number(sets === 1),
-        Number(sets === 2),
-        Number(sets >= 3),
+        Number(sets2 === 1),
+        Number(sets2 === 2),
+        Number(sets2 >= 3),
         ready,
         turns * ready,
-        turns * sets,
+        turns * sets2,
         honor,
         inside,
         Number(copies === 0),
@@ -1105,13 +1105,13 @@ var require_risk_features = __commonJS({
         ways / 3,
         sequences / 3,
         honor * Number(copies === 0),
-        outside,
+        outside3,
         color,
         color * Math.min(same, 3),
-        outside * Math.min(others, 3),
+        outside3 * Math.min(others, 3),
         suitRatio,
         color * suitRatio,
-        Number(sets >= 2) * suitRatio,
+        Number(sets2 >= 2) * suitRatio,
         inRiver,
         side,
         passed,
@@ -1119,12 +1119,12 @@ var require_risk_features = __commonJS({
         ready * honor,
         ready * color,
         ready * passed,
-        sets * honor,
+        sets2 * honor,
         Number(honor && copies >= 2),
         Number(!ways && !copies)
       ];
     }
-    var weights = [
+    var weights2 = [
       -9.888157,
       4.983286,
       -0.951531,
@@ -1161,9 +1161,9 @@ var require_risk_features = __commonJS({
       -2.522002
     ];
     function ronChance(i, tile, shape, view, dora) {
-      const values = features(i, tile, shape, view, dora);
+      const values = features2(i, tile, shape, view, dora);
       let logOdds = 0;
-      for (let j = 0; j < weights.length; j++) logOdds += weights[j] * values[j];
+      for (let j = 0; j < weights2.length; j++) logOdds += weights2[j] * values[j];
       return 1 / (1 + Math.exp(-logOdds));
     }
     module.exports = { opponentView, tileShape, ronChance };
@@ -1184,7 +1184,7 @@ var require_call_rules = __commonJS({
 // miniprogram/mahjong/engine/bot-defense.js
 var require_bot_defense = __commonJS({
   "miniprogram/mahjong/engine/bot-defense.js"(exports, module) {
-    var { TILE_IDS, tileIndex } = require_tiles();
+    var { TILE_IDS: TILE_IDS4, tileIndex: tileIndex5 } = require_tiles();
     var { qualifiedFourthSetWaits } = require_scoring();
     var { opponentView, tileShape, ronChance } = require_risk_features();
     var { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require_call_rules();
@@ -1195,12 +1195,12 @@ var require_bot_defense = __commonJS({
         if (called.length !== 2) continue;
         const missing = family.filter((tile) => !called.some((m) => m.tile === tile));
         for (const tile of missing) {
-          const i = tileIndex(tile);
+          const i = tileIndex5(tile);
           const copies = remaining[i];
           const kanOnly = wallSize < minWallForRiichiOrPon;
           if (copies < (kanOnly ? 3 : 2)) continue;
           const fourthWind = missing.find((other) => other !== tile);
-          if (fourthWind && remaining[tileIndex(fourthWind)] < 2 && !player.melds.some((m) => m.tile === fourthWind)) continue;
+          if (fourthWind && remaining[tileIndex5(fourthWind)] < 2 && !player.melds.some((m) => m.tile === fourthWind)) continue;
           const pairWeight = kanOnly ? 0.25 : copies * (copies - 1) / 6;
           const draws = Math.min(1, wallSize / 24);
           costs[i] += 2 * pairWeight * draws * (fourthWind ? 0.7 : 1);
@@ -1208,13 +1208,13 @@ var require_bot_defense = __commonJS({
       }
     }
     function fourthSetCost(melds, tile, remaining, wallSize, indicators) {
-      const copies = remaining[tileIndex(tile)];
+      const copies = remaining[tileIndex5(tile)];
       if (copies < 2 || wallSize < minWallForKan) return 0;
       let cost = 0;
       for (const kind of ["pon", "openKan"]) {
         if (kind === "pon" ? wallSize < minWallForRiichiOrPon : copies < 3) continue;
         const waits = qualifiedFourthSetWaits([...melds, { kind, tile }], indicators);
-        const live = waits.reduce((n, wait) => n + remaining[tileIndex(wait)], 0);
+        const live = waits.reduce((n, wait) => n + remaining[tileIndex5(wait)], 0);
         const callWeight = kind === "pon" ? copies * (copies - 1) / 6 : 0.25;
         cost = Math.max(cost, 2 * callWeight * Math.min(1, live / 12) * Math.min(1, wallSize / 24));
       }
@@ -1222,19 +1222,19 @@ var require_bot_defense = __commonJS({
     }
     function discardDanger(g, seat, seen, dora) {
       const remaining = seen.map((n) => Math.max(0, 4 - n));
-      const shapeRisk = TILE_IDS.map((_, i) => {
+      const shapeRisk = TILE_IDS4.map((_, i) => {
         const same = remaining[i];
-        let risk = 0.04 + 0.43 * same / 3 + 0.24 * same * (same - 1) / 6;
+        let risk3 = 0.04 + 0.43 * same / 3 + 0.24 * same * (same - 1) / 6;
         if (i < 27) {
           const suitStart = i - i % 9;
           for (let start = Math.max(suitStart, i - 2); start <= Math.min(i, suitStart + 6); start++) {
             const other = [start, start + 1, start + 2].filter((j) => j !== i);
-            risk += 0.24 * remaining[other[0]] * remaining[other[1]] / 16;
+            risk3 += 0.24 * remaining[other[0]] * remaining[other[1]] / 16;
           }
         }
-        return risk;
+        return risk3;
       });
-      const held = [...new Set(g.players[seat].hand)].map(tileIndex);
+      const held = [...new Set(g.players[seat].hand)].map(tileIndex5);
       const shapes = held.map((i) => tileShape(i, seen));
       const honorCosts = Array(34).fill(0);
       const fourthCosts = Array(34).fill(0);
@@ -1245,42 +1245,42 @@ var require_bot_defense = __commonJS({
       for (let other = 0; other < 4; other++) {
         if (other === seat) continue;
         const p = g.players[other];
-        const sets = p.melds.length;
+        const sets2 = p.melds.length;
         const exposed = p.melds.filter((m) => m.kind !== "concealedKan");
         addHonorCosts(honorCosts, p, exposed, remaining, g.wall.length);
-        if (!p.riichi && sets === 3 && exposed.length === 3) {
-          for (const i of held) fourthCosts[i] += fourthSetCost(exposed, TILE_IDS[i], remaining, g.wall.length, g.indicators);
+        if (!p.riichi && sets2 === 3 && exposed.length === 3) {
+          for (const i of held) fourthCosts[i] += fourthSetCost(exposed, TILE_IDS4[i], remaining, g.wall.length, g.indicators);
         }
         const suits = /* @__PURE__ */ new Set();
         let publicDora = 0;
         for (const m of exposed) {
-          const i = tileIndex(m.tile);
+          const i = tileIndex5(m.tile);
           if (i < 27) suits.add(Math.floor(i / 9));
           publicDora += dora[i] * (m.kind === "pon" ? 3 : 4);
         }
         const late = Math.max(0, 1 - g.wall.length / 60);
         const alert = p.riichi ? 1 : Math.min(
           0.8,
-          late * late * 0.16 + Math.max(0, sets - 1) * 0.06 + sets * late * 0.06
+          late * late * 0.16 + Math.max(0, sets2 - 1) * 0.06 + sets2 * late * 0.06
         );
         const stakes = 1 + Math.min(publicDora, 6) * 0.12;
         pressure += alert * stakes;
         if (g.discards > 0) {
-          const publicView = opponentView(p, g.wall.length);
+          const publicView2 = opponentView(p, g.wall.length);
           for (let k = 0; k < held.length; k++) {
             const i = held[k];
-            forecast[i] += ronChance(i, TILE_IDS[i], shapes[k], publicView, dora) * stakes * (p.riichi ? 0.4 : 1);
+            forecast[i] += ronChance(i, TILE_IDS4[i], shapes[k], publicView2, dora) * stakes * (p.riichi ? 0.4 : 1);
           }
         }
         if (!alert) continue;
         for (let i = 0; i < 34; i++) {
-          let risk = shapeRisk[i];
+          let risk3 = shapeRisk[i];
           if (suits.size === 1 && exposed.length >= 2) {
-            risk *= i >= 27 || suits.has(Math.floor(i / 9)) ? 1.45 : 0.48;
+            risk3 *= i >= 27 || suits.has(Math.floor(i / 9)) ? 1.45 : 0.48;
           }
-          if (p.river.includes(TILE_IDS[i])) risk *= 0.8;
-          if (p.passedDiscards?.includes(TILE_IDS[i])) risk *= 0.1;
-          const cost = alert * stakes * risk * (1 + 0.2 * dora[i]);
+          if (p.river.includes(TILE_IDS4[i])) risk3 *= 0.8;
+          if (p.passedDiscards?.includes(TILE_IDS4[i])) risk3 *= 0.1;
+          const cost = alert * stakes * risk3 * (1 + 0.2 * dora[i]);
           costs[i] += cost;
           if (p.riichi) declaredCosts[i] += cost;
         }
@@ -1300,13 +1300,13 @@ var require_bot_defense = __commonJS({
 var require_bot = __commonJS({
   "miniprogram/mahjong/engine/bot.js"(exports, module) {
     var {
-      TILE_IDS,
+      TILE_IDS: TILE_IDS4,
       TERMINAL_HONOR_INDICES,
-      countsFromTiles,
-      knownPhysicalCounts,
-      tileIndex,
-      nextDora,
-      isClosedHand,
+      countsFromTiles: countsFromTiles5,
+      knownPhysicalCounts: knownPhysicalCounts2,
+      tileIndex: tileIndex5,
+      nextDora: nextDora3,
+      isClosedHand: isClosedHand2,
       tilesFromCounts
     } = require_tiles();
     var { calculateShanten } = require_shanten();
@@ -1368,7 +1368,7 @@ var require_bot = __commonJS({
       return [...found.values()];
     }
     function visibility(g, seat) {
-      return knownPhysicalCounts({
+      return knownPhysicalCounts2({
         concealedTiles: g.players[seat].hand,
         melds: g.players[seat].melds,
         doraIndicators: g.indicators,
@@ -1378,10 +1378,10 @@ var require_bot = __commonJS({
         )
       });
     }
-    function shapeValue(counts, melds, shanten, dora) {
+    function shapeValue(counts, melds, shanten5, dora) {
       const pairs = counts.reduce((n, c) => n + Math.floor(c / 2), 0);
       const suits = [0, 0, 0];
-      let honors = 0, links = 0, treasure = 0, sets = 0;
+      let honors = 0, links = 0, treasure = 0, sets2 = 0;
       for (let i = 0; i < 34; i++) {
         const n = counts[i];
         if (!n) continue;
@@ -1391,11 +1391,11 @@ var require_bot = __commonJS({
           if (i % 9 < 7) links += 0.45 * Math.min(n, counts[i + 2]);
         } else honors += n;
         treasure += n * dora[i];
-        if (n >= 3) sets++;
+        if (n >= 3) sets2++;
       }
       const meldSuits = /* @__PURE__ */ new Set();
       for (const m of melds) {
-        const i = tileIndex(m.tile);
+        const i = tileIndex5(m.tile);
         if (i < 27) meldSuits.add(Math.floor(i / 9));
         treasure += (m.kind === "pon" ? 3 : 4) * dora[i];
       }
@@ -1406,8 +1406,8 @@ var require_bot = __commonJS({
       );
       const seven = melds.length ? 0 : Math.max(0, pairs - 2) * 13;
       const flush = Math.max(0, 5 - offSuit) * 9;
-      const triplets = (sets + melds.length) * 5 + Math.min(pairs, 4) * 2;
-      return -15 * shanten + Math.max(seven, flush, triplets) + Math.min(3, treasure) * 7 + 0.8 * pairs + 0.7 * links + (offSuit === 0 && !honors ? 2 : 0) + (isClosedHand(melds) ? 4 : 0);
+      const triplets = (sets2 + melds.length) * 5 + Math.min(pairs, 4) * 2;
+      return -15 * shanten5 + Math.max(seven, flush, triplets) + Math.min(3, treasure) * 7 + 0.8 * pairs + 0.7 * links + (offSuit === 0 && !honors ? 2 : 0) + (isClosedHand2(melds) ? 4 : 0);
     }
     function evaluator(g, seen, dora) {
       const fillCache = /* @__PURE__ */ new Map();
@@ -1420,11 +1420,11 @@ var require_bot = __commonJS({
       function forMelds(melds) {
         const scores = /* @__PURE__ */ new Map();
         const suits = melds.reduce((mask, m) => {
-          const i = tileIndex(m.tile);
+          const i = tileIndex5(m.tile);
           return i < 27 ? mask | 1 << Math.floor(i / 9) : mask;
         }, 0);
         const exposedDora = melds.reduce(
-          (n, m) => n + (m.kind === "pon" ? 3 : 4) * dora[tileIndex(m.tile)],
+          (n, m) => n + (m.kind === "pon" ? 3 : 4) * dora[tileIndex5(m.tile)],
           0
         );
         function unit(counts, win) {
@@ -1432,7 +1432,7 @@ var require_bot = __commonJS({
           if (scores.has(key)) return scores.get(key);
           const input = {
             concealedTiles: tilesFromCounts(counts),
-            winTile: TILE_IDS[win],
+            winTile: TILE_IDS4[win],
             melds,
             doraIndicators: g.indicators
           };
@@ -1484,10 +1484,10 @@ var require_bot = __commonJS({
           return best;
         }
         return function evaluate(hand, canDeclare = false) {
-          const counts = countsFromTiles(hand);
-          const shanten = calculateShanten(counts, melds.length);
-          const shape = shapeValue(counts, melds, shanten, dora);
-          if (shanten === 0) {
+          const counts = countsFromTiles5(hand);
+          const shanten5 = calculateShanten(counts, melds.length);
+          const shape = shapeValue(counts, melds, shanten5, dora);
+          if (shanten5 === 0) {
             const { copies, points } = waits(counts);
             if (copies) {
               let declare = canDeclare;
@@ -1510,7 +1510,7 @@ var require_bot = __commonJS({
               };
             }
           }
-          const future = shanten <= 1 ? nextWaits(counts).reduce(
+          const future = shanten5 <= 1 ? nextWaits(counts).reduce(
             (total, v, i) => total + (4 - seen[i]) * Math.sqrt(v),
             0
           ) : 0;
@@ -1521,8 +1521,8 @@ var require_bot = __commonJS({
               suits,
               seen,
               exposedDora + counts.reduce((n, c, i) => n + c * dora[i], 0),
-              shanten
-            ) - shanten),
+              shanten5
+            ) - shanten5),
             declare: false
           };
         };
@@ -1545,13 +1545,13 @@ var require_bot = __commonJS({
       return plans;
     }
     function liveProgress(plan, player, seen, dora) {
-      const counts = countsFromTiles(player.hand);
-      counts[tileIndex(plan.tile)]--;
+      const counts = countsFromTiles5(player.hand);
+      counts[tileIndex5(plan.tile)]--;
       const fixed = player.melds.length;
       const suitBit = (i) => i < 27 ? 1 << Math.floor(i / 9) : 0;
-      const mask = player.melds.reduce((m, x) => m | suitBit(tileIndex(x.tile)), 0);
+      const mask = player.melds.reduce((m, x) => m | suitBit(tileIndex5(x.tile)), 0);
       const held = player.melds.reduce(
-        (s, x) => s + (x.kind === "pon" ? 3 : 4) * dora[tileIndex(x.tile)],
+        (s, x) => s + (x.kind === "pon" ? 3 : 4) * dora[tileIndex5(x.tile)],
         0
       ) + counts.reduce((s, n, i) => s + n * dora[i], 0);
       const steps = (m, suits, treasure) => routeDistance(counts, m, suits, seen, treasure, calculateShanten(counts, m));
@@ -1583,8 +1583,8 @@ var require_bot = __commonJS({
       if (responding && !options.some((o) => o.kind === "pon" || o.kind === "openKan"))
         return { kind: "pass" };
       const seen = visibility(g, seat);
-      const dora = countsFromTiles(g.indicators.map(nextDora));
-      const danger = discardDanger(g, seat, seen, dora);
+      const dora = countsFromTiles5(g.indicators.map(nextDora3));
+      const danger3 = discardDanger(g, seat, seen, dora);
       const assess = evaluator(g, seen, dora);
       const current = assess(p.melds);
       let plans;
@@ -1629,17 +1629,17 @@ var require_bot = __commonJS({
       let best, bestNet = -Infinity;
       for (const plan of plans) {
         if (plan.kind === "riichi" && !g.wall.length) continue;
-        let risk = 0;
+        let risk3 = 0;
         if (plan.kind === "discard" || plan.kind === "riichi" || plan.kind === "pon") {
-          const i = tileIndex(plan.cut || plan.tile);
-          risk = danger.costs[i] + Math.max(danger.honorCosts[i], danger.fourthCosts[i]) + safetyPremium * danger.forecast[i];
+          const i = tileIndex5(plan.cut || plan.tile);
+          risk3 = danger3.costs[i] + Math.max(danger3.honorCosts[i], danger3.fourthCosts[i]) + safetyPremium * danger3.forecast[i];
         }
         if (plan.kind === "addedKan") {
-          const i = tileIndex(plan.tile);
-          risk = danger.costs[i] + safetyPremium * danger.forecast[i];
+          const i = tileIndex5(plan.tile);
+          risk3 = danger3.costs[i] + safetyPremium * danger3.forecast[i];
         }
-        const lock = plan.kind === "riichi" ? danger.pressure * Math.min(g.wall.length / 4, 5) / plan.copies : 0;
-        const net = horizon * plan.value - lossWeight * risk - lock;
+        const lock = plan.kind === "riichi" ? danger3.pressure * Math.min(g.wall.length / 4, 5) / plan.copies : 0;
+        const net = horizon * plan.value - lossWeight * risk3 - lock;
         plan.net = net;
         if (net > bestNet) {
           best = plan;
@@ -1657,7 +1657,7 @@ var require_bot = __commonJS({
             for (const candidate of close.slice(1)) {
               const next = liveProgress(candidate, p, seen, dora);
               if (!next || next.before !== leader.before) continue;
-              const value = candidate.net + 0.65 * (next.outs - leader.outs) / (1 + danger.pressure);
+              const value = candidate.net + 0.65 * (next.outs - leader.outs) / (1 + danger3.pressure);
               if (value > score) {
                 best = candidate;
                 score = value;
@@ -2021,7 +2021,7 @@ var require_sha256 = __commonJS({
 var require_protocol = __commonJS({
   "miniprogram/mahjong/fair/protocol.js"(exports, module) {
     var { sha256 } = require_sha256();
-    var { TILE_IDS } = require_tiles();
+    var { TILE_IDS: TILE_IDS4 } = require_tiles();
     var format = "985-wall-v1";
     function hash(fields) {
       const utf8 = unescape(encodeURIComponent(JSON.stringify(fields)));
@@ -2044,7 +2044,7 @@ var require_protocol = __commonJS({
       };
     }
     function wall(key, domain = "wall") {
-      const ids = domain === "sichuan" ? TILE_IDS.slice(0, 27) : TILE_IDS;
+      const ids = domain === "sichuan" ? TILE_IDS4.slice(0, 27) : TILE_IDS4;
       const next = integers(key, domain), deck = ids.flatMap((tile) => [tile, tile, tile, tile]);
       for (let i = deck.length - 1; i > 0; i--) {
         const j = next(i + 1);
@@ -2065,10 +2065,10 @@ var require_table = __commonJS({
   "miniprogram/mahjong/engine/table.js"(exports, module) {
     var { defaultMinDealerMa, legacyMinDealerMa } = require_match();
     var {
-      TILE_IDS,
-      tileIndex,
-      countsFromTiles,
-      isClosedHand,
+      TILE_IDS: TILE_IDS4,
+      tileIndex: tileIndex5,
+      countsFromTiles: countsFromTiles5,
+      isClosedHand: isClosedHand2,
       isTerminalOrHonorIndex,
       tileLabel
     } = require_tiles();
@@ -2083,7 +2083,7 @@ var require_table = __commonJS({
     var count = (hand, tile) => hand.filter((t) => t === tile).length;
     var fair2 = require_protocol();
     var die = () => 1 + Math.floor(Math.random() * 6);
-    var sorted = (hand) => hand.slice().sort((a, b) => tileIndex(a) - tileIndex(b));
+    var sorted = (hand) => hand.slice().sort((a, b) => tileIndex5(a) - tileIndex5(b));
     var unique = (hand) => Array.from(new Set(hand));
     function without(hand, tile, n = 1) {
       const copy = hand.slice();
@@ -2103,7 +2103,7 @@ var require_table = __commonJS({
       return eligible[0];
     }
     function shuffledWall() {
-      const wall = TILE_IDS.flatMap((t) => [t, t, t, t]);
+      const wall = TILE_IDS4.flatMap((t) => [t, t, t, t]);
       for (let i = wall.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [wall[i], wall[j]] = [wall[j], wall[i]];
@@ -2156,27 +2156,27 @@ var require_table = __commonJS({
         nextDealer: dealer
       };
     }
-    function validExchange(tiles) {
-      return tiles.length === 3 && (tiles.every((t) => isTerminalOrHonorIndex(tileIndex(t))) || ["m", "p", "s"].some(
-        (s) => tiles.every((t) => t.length === 2 && t[1] === s)
+    function validExchange(tiles9) {
+      return tiles9.length === 3 && (tiles9.every((t) => isTerminalOrHonorIndex(tileIndex5(t))) || ["m", "p", "s"].some(
+        (s) => tiles9.every((t) => t.length === 2 && t[1] === s)
       ));
     }
     function suggestExchange(hand) {
-      const tiles = sorted(hand);
-      const seen = countsFromTiles(tiles);
+      const tiles9 = sorted(hand);
+      const seen = countsFromTiles5(tiles9);
       const kept = seen.slice();
       let best, bestValue = -Infinity;
-      for (let a = 0; a < tiles.length - 2; a++) {
-        if (a && tiles[a] === tiles[a - 1]) continue;
-        for (let b = a + 1; b < tiles.length - 1; b++) {
-          if (b > a + 1 && tiles[b] === tiles[b - 1]) continue;
-          for (let c = b + 1; c < tiles.length; c++) {
-            if (c > b + 1 && tiles[c] === tiles[c - 1]) continue;
-            const picks = [tiles[a], tiles[b], tiles[c]];
+      for (let a = 0; a < tiles9.length - 2; a++) {
+        if (a && tiles9[a] === tiles9[a - 1]) continue;
+        for (let b = a + 1; b < tiles9.length - 1; b++) {
+          if (b > a + 1 && tiles9[b] === tiles9[b - 1]) continue;
+          for (let c = b + 1; c < tiles9.length; c++) {
+            if (c > b + 1 && tiles9[c] === tiles9[c - 1]) continue;
+            const picks = [tiles9[a], tiles9[b], tiles9[c]];
             if (!validExchange(picks)) continue;
-            for (const tile of picks) kept[tileIndex(tile)]--;
+            for (const tile of picks) kept[tileIndex5(tile)]--;
             const value = exchangeValue(kept, seen);
-            for (const tile of picks) kept[tileIndex(tile)]++;
+            for (const tile of picks) kept[tileIndex5(tile)]++;
             if (value > bestValue) {
               bestValue = value;
               best = picks;
@@ -2186,7 +2186,7 @@ var require_table = __commonJS({
       }
       return best;
     }
-    function exchange(g, picks) {
+    function exchange2(g, picks) {
       return exchangeAll(g, g.players.map((p, i) => i === 0 ? picks : suggestExchange(p.hand)));
     }
     function exchangeAll(g, chosen) {
@@ -2234,7 +2234,7 @@ var require_table = __commonJS({
     function shapes(hand, melds, win) {
       if (count(hand, win) + melds.filter((m) => m.tile === win).reduce((n, m) => n + (m.kind === "pon" ? 3 : 4), 0) >= 4)
         return [];
-      const counts = countsFromTiles(hand.concat(win));
+      const counts = countsFromTiles5(hand.concat(win));
       const ways = decomposeStandard(counts, melds);
       if (!melds.length && (isKokushi(counts) || isSevenPairs(counts)))
         ways.push({ melds: [] });
@@ -2245,13 +2245,13 @@ var require_table = __commonJS({
       const after = without(p.hand, tile, 4);
       const melds = p.melds.concat({ tile, kind: "concealedKan" });
       let ready = false;
-      for (const win of TILE_IDS) {
+      for (const win of TILE_IDS4) {
         const ways = shapes(before, p.melds, win);
         if (Boolean(ways.length) !== Boolean(shapes(after, melds, win).length))
           return false;
         if (ways.some(
           (d) => !d.melds.some(
-            (m) => m.type === "triplet" && m.tile === tileIndex(tile) && m.source === "hand"
+            (m) => m.type === "triplet" && m.tile === tileIndex5(tile) && m.source === "hand"
           )
         ))
           return false;
@@ -2262,8 +2262,8 @@ var require_table = __commonJS({
     function canRiichiAfter(g, tile) {
       const { hand, melds } = g.players[g.turn];
       const rest = without(hand, tile);
-      if (calculateShanten(countsFromTiles(rest), melds.length) !== 0) return false;
-      return TILE_IDS.some((winTile) => {
+      if (calculateShanten(countsFromTiles5(rest), melds.length) !== 0) return false;
+      return TILE_IDS4.some((winTile) => {
         if (!shapes(rest, melds, winTile).length) return false;
         const concealedTiles = rest.concat(winTile);
         return ["tsumo", "ron"].some((winMethod) => scoreWinningHand({
@@ -2289,7 +2289,7 @@ var require_table = __commonJS({
             opts.push({ kind: "addedKan", tile });
         }
       }
-      if (g.wall.length >= minWallForRiichiOrPon && !p.riichi && isClosedHand(p.melds)) {
+      if (g.wall.length >= minWallForRiichiOrPon && !p.riichi && isClosedHand2(p.melds)) {
         for (const tile of unique(p.hand))
           if (canRiichiAfter(g, tile)) opts.push({ kind: "riichi", tile });
       }
@@ -2323,7 +2323,7 @@ var require_table = __commonJS({
       const seats2 = source === null ? SEATS.filter((i) => i !== to) : [source];
       const payers = seats2.filter((seat) => {
         const { hand, melds } = g.players[seat];
-        return hand.length !== 13 || kokushiShanten(countsFromTiles(hand), melds.length) !== 0;
+        return hand.length !== 13 || kokushiShanten(countsFromTiles5(hand), melds.length) !== 0;
       });
       return { to, payers, amount };
     }
@@ -2364,7 +2364,7 @@ var require_table = __commonJS({
       }
       const hits = [0, 0, 0, 0];
       const cards = drawn.map((tile) => {
-        const index = tileIndex(tile);
+        const index = tileIndex5(tile);
         const offset = (index < 27 ? index % 9 : index - 27) % 4;
         const seat = (g.dealer + offset) % 4;
         hits[seat]++;
@@ -2414,7 +2414,7 @@ var require_table = __commonJS({
       for (const seat of winners) {
         const { hand, melds } = g.players[seat];
         const complete = source === null ? hand : hand.concat(tile);
-        if (!melds.length && isKokushi(countsFromTiles(complete))) rolls.push({ seat, dice: null });
+        if (!melds.length && isKokushi(countsFromTiles5(complete))) rolls.push({ seat, dice: null });
       }
       if (!rolls.length) return settle(g, winners, source, tile);
       g.kokushi = { winners, source, tile, winPhase: g.phase, rolls, index: 0 };
@@ -2561,9 +2561,9 @@ var require_table = __commonJS({
         p.missedFan = Math.max(p.missedFan, info.fan);
       if (options.includes("pon") && choice === "pass" && !p.missedPon.includes(q.tile))
         p.missedPon.push(q.tile);
-      const original = q.seats.find((entry) => entry.seat === seat);
-      if (!combined && choice === "pass" && options.includes("win") && original.options.length > 1) {
-        original.options = original.options.filter((kind) => kind !== "win");
+      const original2 = q.seats.find((entry) => entry.seat === seat);
+      if (!combined && choice === "pass" && options.includes("win") && original2.options.length > 1) {
+        original2.options = original2.options.filter((kind) => kind !== "win");
       } else {
         q.answers.push({ seat, choice });
       }
@@ -2669,7 +2669,7 @@ var require_table = __commonJS({
       qualifiesFourthSet,
       endDraw,
       newRound,
-      exchange,
+      exchange: exchange2,
       exchangeAll,
       validExchange,
       suggestExchange,
@@ -2692,8 +2692,8 @@ var require_table = __commonJS({
 var require_peak_rank = __commonJS({
   "miniprogram/mahjong/peak-rank.js"(exports, module) {
     module.exports = {
-      names: ["\u9752\u94DC", "\u767D\u94F6", "\u9EC4\u91D1", "\u94C2\u91D1", "\u94BB\u77F3", "\u738B\u8005"],
-      borders: [820, 940, 1060, 1180, 1300, 1420],
+      names: ["\u9752\u94DC", "\u767D\u94F6", "\u9EC4\u91D1", "\u94C2\u91D1", "\u94BB\u77F3", "\u738B\u8005", "\u6700\u5F3A\u738B\u8005"],
+      borders: [820, 940, 1060, 1180, 1300, 1420, 1540],
       protection: 30
     };
   }
@@ -2829,12 +2829,12 @@ var require_guide = __commonJS({
 // miniprogram/sichuan/engine.js
 var require_engine = __commonJS({
   "miniprogram/sichuan/engine.js"(exports, module) {
-    module.exports = function createRules2(tiles, shapes, fair2) {
-      const { TILE_IDS, tileIndex, tileLabel, countsFromTiles } = tiles;
-      const faces = TILE_IDS.slice(0, 27);
+    module.exports = function createRules2(tiles9, shapes, fair2) {
+      const { TILE_IDS: TILE_IDS4, tileIndex: tileIndex5, tileLabel, countsFromTiles: countsFromTiles5 } = tiles9;
+      const faces = TILE_IDS4.slice(0, 27);
       const suits = ["m", "p", "s"];
       const seats2 = [0, 1, 2, 3];
-      const sorted = (hand) => hand.slice().sort((a, b) => tileIndex(a) - tileIndex(b));
+      const sorted = (hand) => hand.slice().sort((a, b) => tileIndex5(a) - tileIndex5(b));
       const count = (hand, tile) => hand.filter((t) => t === tile).length;
       const active = (g) => seats2.filter((i) => !g.players[i].won);
       function remove(hand, tile, n = 1) {
@@ -2922,14 +2922,14 @@ var require_engine = __commonJS({
       function score(player, hand, cap, context = {}) {
         const { melds, missing } = player;
         if (!missing || hand.length + melds.length * 3 !== 14 || hand.some((t) => t[1] === missing)) return null;
-        const counts = countsFromTiles(hand);
+        const counts = countsFromTiles5(hand);
         const seven = !melds.length && shapes.isSevenPairs(counts);
         const parts = shapes.decomposeStandard(counts, melds);
         if (!seven && !parts.length) return null;
         const all = counts.slice();
-        for (const meld of melds) all[tileIndex(meld.tile)] += meld.kind === "pon" ? 3 : 4;
+        for (const meld of melds) all[tileIndex5(meld.tile)] += meld.kind === "pon" ? 3 : 4;
         if (all.some((n) => n > 4)) return null;
-        const pure = all.every((n, i) => !n || Math.floor(i / 9) === Math.floor(tileIndex(hand[0]) / 9));
+        const pure = all.every((n, i) => !n || Math.floor(i / 9) === Math.floor(tileIndex5(hand[0]) / 9));
         const allPongs = parts.find((part) => part.melds.every((m) => m.type !== "sequence"));
         const yao = parts.find((part) => terminal(part.pair) && part.melds.every((m) => m.type === "sequence" ? m.start % 9 === 0 || m.start % 9 === 6 : terminal(m.tile)));
         const jiang = all.every((n, i) => !n || [1, 4, 7].includes(i % 9));
@@ -3117,8 +3117,8 @@ var require_engine = __commonJS({
       function offer(g, tile, kind) {
         const source = g.turn, offers = [];
         const rob = kind === "addedKan";
-        for (let distance = 1; distance <= 3; distance++) {
-          const seat = (source + distance) % 4, p = g.players[seat];
+        for (let distance2 = 1; distance2 <= 3; distance2++) {
+          const seat = (source + distance2) % 4, p = g.players[seat];
           if (p.won || tile[1] === p.missing) continue;
           const options = [];
           const result = winScore(g, seat, source, tile, rob);
@@ -3182,9 +3182,9 @@ var require_engine = __commonJS({
         kong(g, g.turn, kind, tile);
       }
       function discard(player) {
-        const counts = countsFromTiles(player.hand);
+        const counts = countsFromTiles5(player.hand);
         function weight(t) {
-          const i = tileIndex(t);
+          const i = tileIndex5(t);
           let value = (counts[i] - 1) * 5;
           for (const d of [-2, -1, 1, 2]) {
             if (Math.floor((i + d) / 9) === Math.floor(i / 9) && counts[i + d]) value += 3 - Math.abs(d);
@@ -3252,9 +3252,9 @@ var require_wall_tree = __commonJS({
       siblings(start, length, (i) => path.push(tree.nodes[i]));
       return { start, tiles: tree.deck.slice(start, start + length), salts: tree.salts.slice(start, start + length), path };
     }
-    function check(root, start, tiles, proof, unordered = false, size = 136) {
-      if (!proof || proof.start !== start || !Number.isInteger(start) || start < 0 || !tiles.length || start + tiles.length > size || proof.tiles?.length !== tiles.length || proof.salts?.length !== tiles.length || !Array.isArray(proof.path) || proof.path.length > 16) return false;
-      const observed = unordered ? tiles.slice().sort() : tiles;
+    function check(root, start, tiles9, proof, unordered = false, size = 136) {
+      if (!proof || proof.start !== start || !Number.isInteger(start) || start < 0 || !tiles9.length || start + tiles9.length > size || proof.tiles?.length !== tiles9.length || proof.salts?.length !== tiles9.length || !Array.isArray(proof.path) || proof.path.length > 16) return false;
+      const observed = unordered ? tiles9.slice().sort() : tiles9;
       const supplied = unordered ? proof.tiles.slice().sort() : proof.tiles;
       if (observed.some((t, i) => t !== supplied[i])) return false;
       const nodes = [];
@@ -3262,7 +3262,7 @@ var require_wall_tree = __commonJS({
         nodes[256 + start + i] = hash([format, "leaf", start + i, t, proof.salts[i]]);
       });
       let used = 0;
-      siblings(start, tiles.length, (i) => {
+      siblings(start, tiles9.length, (i) => {
         nodes[i] = proof.path[used++];
       });
       if (used !== proof.path.length) return false;
@@ -3324,12 +3324,714 @@ function storedRows({ frames, archives }, db, room, round, person) {
 }
 
 // server/mahjong-peak.mjs
-var import_table = __toESM(require_table(), 1);
+var import_table2 = __toESM(require_table(), 1);
 var import_protocol = __toESM(require_protocol(), 1);
 var import_match = __toESM(require_match(), 1);
 var import_peak_rank = __toESM(require_peak_rank(), 1);
 import { randomBytes, randomUUID } from "node:crypto";
 import { Worker, parentPort, workerData } from "node:worker_threads";
+
+// server/peak-bots.mjs
+var import_table = __toESM(require_table(), 1);
+var import_bot2 = __toESM(require_bot(), 1);
+
+// tools/terminator/twelfth.mjs
+var import_tiles3 = __toESM(require_tiles(), 1);
+var import_bot = __toESM(require_bot(), 1);
+var import_routes2 = __toESM(require_routes(), 1);
+var import_shanten3 = __toESM(require_shanten(), 1);
+
+// tools/terminator/reconsider.mjs
+var import_tiles = __toESM(require_tiles(), 1);
+var import_shanten = __toESM(require_shanten(), 1);
+var import_routes = __toESM(require_routes(), 1);
+var import_bot_defense = __toESM(require_bot_defense(), 1);
+var import_risk_features = __toESM(require_risk_features(), 1);
+var import_scoring = __toESM(require_scoring(), 1);
+var import_ma_payments = __toESM(require_ma_payments(), 1);
+var { TILE_IDS, countsFromTiles, tileIndex, nextDora, knownPhysicalCounts } = import_tiles.default;
+function distance(player, seen, dora, tile) {
+  const counts = countsFromTiles(player.hand);
+  counts[tileIndex(tile)]--;
+  const fixed = player.melds.length;
+  const generic = import_shanten.default.calculateShanten(counts, fixed);
+  let treasure = counts.reduce((sum2, n, i) => sum2 + n * dora[i], 0), mask = 0;
+  for (const m of player.melds) {
+    const i = tileIndex(m.tile);
+    treasure += (m.kind === "pon" ? 3 : 4) * dora[i];
+    if (i < 27) mask |= 1 << Math.floor(i / 9);
+  }
+  return { generic, route: import_routes.default.routeDistance(counts, fixed, mask, seen, treasure, generic) };
+}
+
+// tools/terminator/tenth.mjs
+var import_tiles2 = __toESM(require_tiles(), 1);
+var import_shanten2 = __toESM(require_shanten(), 1);
+var import_scoring2 = __toESM(require_scoring(), 1);
+function projectPon(view, seat, source) {
+  const tile = view.pending.tile;
+  if (!Number.isInteger(source) || source === seat || view.players[source]?.river.at(-1) !== tile) return;
+  const hand = view.players[seat].hand.slice();
+  for (let i = 0; i < 2; i++) {
+    const j = hand.indexOf(tile);
+    if (j < 0) return;
+    hand.splice(j, 1);
+  }
+  const players = view.players.map((p, i) => {
+    if (i === seat) return { ...p, hand, melds: p.melds.concat({ kind: "pon", tile }), passedDiscards: [] };
+    if (i === source) return { ...p, river: p.river.slice(0, -1) };
+    const passed = p.passedDiscards || [];
+    return { ...p, passedDiscards: passed.includes(tile) ? passed : passed.concat(tile) };
+  });
+  return { ...view, players, options: [], drawn: null, pending: null };
+}
+function liveWaits(player, indicators, seen, cut) {
+  const { melds } = player, hand = player.hand.slice();
+  if (cut) hand.splice(hand.indexOf(cut), 1);
+  let copies = 0, maxFan = 0;
+  if (import_shanten2.default.calculateShanten(import_tiles2.default.countsFromTiles(hand), melds.length) === 0) {
+    for (const [i, winTile] of import_tiles2.default.TILE_IDS.entries()) {
+      const left = 4 - seen[i];
+      if (left <= 0) continue;
+      let fan = 0;
+      const cards = { concealedTiles: hand.concat(winTile), melds, winTile, doraIndicators: indicators };
+      for (const winMethod of ["ron", "tsumo"]) {
+        const result = import_scoring2.default.scoreWinningHand({ ...cards, context: { winMethod } });
+        if (result.legal) fan = Math.max(fan, result.totalFan);
+      }
+      if (fan > 0) {
+        copies += left;
+        maxFan = Math.max(maxFan, fan);
+      }
+    }
+  }
+  return { copies, maxFan };
+}
+
+// tools/terminator/twelfth.mjs
+function twelfthChoice(view, seat, source, classic2) {
+  const keep = { classic: classic2, selected: classic2 };
+  const self = view.players[seat];
+  if (!view.pending || self.melds.length || self.riichi || classic2.kind !== "pon" || view.options.some((o) => o.kind === "win")) return keep;
+  const tile = view.pending.tile;
+  const honor = import_tiles3.default.tileIndex(tile) >= 27;
+  const counts = import_tiles3.default.countsFromTiles(self.hand);
+  const pairs = counts.reduce((n, x) => n + (x >> 1), 0);
+  if (pairs > 2) return keep;
+  const seen = import_tiles3.default.knownPhysicalCounts({
+    concealedTiles: self.hand,
+    melds: self.melds,
+    doraIndicators: view.indicators,
+    publicTiles: view.players.flatMap((p) => p.river),
+    opponentMelds: view.players.flatMap((p, i) => i === seat ? [] : p.melds)
+  });
+  if (liveWaits(self, view.indicators, seen).copies) return keep;
+  if (!view.options.some((o) => o.kind === "pon")) return keep;
+  const next = projectPon(view, seat, source);
+  if (!next) return keep;
+  const cut = import_bot.default.chooseAction(next, seat, [], false).tile;
+  const after = liveWaits(next.players[seat], view.indicators, seen, cut);
+  const dora = import_tiles3.default.countsFromTiles(view.indicators.map(import_tiles3.default.nextDora));
+  const treasure = counts.reduce((n, c, i) => n + c * dora[i], 0);
+  const before = import_routes2.default.routeDistance(counts, 0, 0, seen, treasure, import_shanten3.default.calculateShanten(counts));
+  const projected = distance(next.players[seat], seen, dora, cut).route;
+  const review = { pairs, cut, after, before, projected };
+  if (after.copies) return keep;
+  const straight = !honor && import_routes2.default.straightCoverage(counts) >= 7;
+  if (projected < before && !straight) return keep;
+  return { classic: classic2, selected: { kind: "pass" }, review: { ...review, reason: projected >= before ? "stay-closed" : "keep-straight" } };
+}
+
+// tools/terminator/seven-wait.mjs
+var import_tiles4 = __toESM(require_tiles(), 1);
+var import_bot_defense2 = __toESM(require_bot_defense(), 1);
+var import_risk_features2 = __toESM(require_risk_features(), 1);
+var weights = [
+  0.397487,
+  1.001135,
+  0.158517,
+  0.500879,
+  0.152458,
+  -0.070945,
+  -0.362329,
+  -1.262467,
+  -0.809961,
+  0.386016,
+  0.706016,
+  -0.02369,
+  -0.702576,
+  0.023889,
+  0.467106,
+  9338e-6,
+  0.542772,
+  1.07834,
+  -0.404239,
+  -0.15668,
+  -0.776758,
+  1.17119,
+  0.224081,
+  1.841984,
+  -0.339132,
+  0.559243,
+  0.037047,
+  0.824601
+];
+var sum = (a) => a.reduce((x, y) => x + y, 0);
+var blendedWeights = Object.freeze([
+  0.515863,
+  0.363968,
+  0.224209,
+  -0.324139,
+  -0.259034,
+  0.563441,
+  -0.823762,
+  -0.990883,
+  -0.80421,
+  0.457824,
+  1.202193,
+  0.421592,
+  -0.571005,
+  0.651763,
+  0.867604,
+  0.114178,
+  0.926041,
+  0.125248,
+  0.058403,
+  -0.368431,
+  -0.746267,
+  1.156149,
+  0.423746,
+  2.326204,
+  -0.032818,
+  -0.202311,
+  0.519892,
+  0.140432
+]);
+function waitComparison(view, seat, options, classic2) {
+  const p = view.players[seat];
+  if (classic2.kind !== "riichi" || p.melds.length) return;
+  const held = import_tiles4.default.countsFromTiles(p.hand);
+  const odd = (tile) => held[import_tiles4.default.tileIndex(tile)] % 2;
+  if (sum(held.map((n) => n >> 1)) !== 6 || !odd(classic2.tile)) return;
+  const other = options.find((o) => o.kind === "riichi" && o.tile !== classic2.tile && odd(o.tile));
+  if (!other) return;
+  const opponents = view.players.filter((_, j) => j !== seat);
+  const seen = import_tiles4.default.knownPhysicalCounts({
+    concealedTiles: p.hand,
+    melds: p.melds,
+    doraIndicators: view.indicators,
+    publicTiles: view.players.flatMap((q) => q.river),
+    opponentMelds: opponents.flatMap((q) => q.melds)
+  });
+  if (seen[import_tiles4.default.tileIndex(classic2.tile)] >= 4) return;
+  const dora = import_tiles4.default.countsFromTiles(view.indicators.map(import_tiles4.default.nextDora));
+  const danger3 = import_bot_defense2.default.discardDanger(view, seat, seen, dora);
+  const ready = sum(opponents.map((q) => Number(q.riichi)));
+  const wall = view.wall.length;
+  const publicViews = opponents.map((q) => import_risk_features2.default.opponentView(q, wall));
+  function features2(tile) {
+    const i = import_tiles4.default.tileIndex(tile), rank = i % 9, suit = Math.floor(i / 9);
+    const honor = Number(i >= 27), edge = Number(!honor && (rank === 0 || rank === 8));
+    const center = Number(!honor && rank >= 2 && rank <= 6);
+    const shape = import_risk_features2.default.tileShape(i, seen);
+    const chance = sum(publicViews.map((v) => import_risk_features2.default.ronChance(i, tile, shape, v, dora)));
+    const available = (d) => !honor && rank + d >= 0 && rank + d < 9 ? 4 - seen[i + d] : 0;
+    const adjacent = available(-1) + available(1), wide = available(-2) + available(2);
+    const same = (t) => !honor && Math.floor(import_tiles4.default.tileIndex(t) / 9) === suit;
+    const suits = opponents.map((o) => o.river.filter(same).length);
+    const near = opponents.map((o) => o.river.filter((t) => same(t) && Math.abs(import_tiles4.default.tileIndex(t) - i) <= 2).length);
+    const colors = sum(opponents.map((o) => o.melds.filter((m) => same(m.tile)).length));
+    const passed = opponents.filter((q) => q.passedDiscards?.includes(tile)).length;
+    const rivers = opponents.filter((q) => q.river.includes(tile)).length;
+    const cost = danger3.costs[i] + Math.max(danger3.honorCosts[i], danger3.fourthCosts[i]);
+    const live = 4 - seen[i];
+    return [
+      live,
+      dora[i],
+      Number(held[i] === 3),
+      edge,
+      center,
+      honor,
+      shape.sequences,
+      adjacent / 4,
+      wide / 4,
+      Math.min(2, cost),
+      Math.min(0.3, chance) * 10,
+      passed,
+      rivers,
+      sum(suits) / 10,
+      Math.min(...suits) / 3,
+      Math.max(...suits) / 3,
+      sum(near) / 5,
+      Math.min(...near),
+      Math.max(...near) / 3,
+      colors,
+      honor * wall / 60,
+      honor * ready,
+      center * ready,
+      cost * Number(ready > 0),
+      chance * Number(!ready) * 10,
+      dora[i] * wall / 60,
+      live * wall / 60,
+      live * ready
+    ];
+  }
+  const from = features2(other.tile), to = features2(classic2.tile);
+  return { other, x: to.map((v, i) => v - from[i]), copies: [from[0], to[0]] };
+}
+function sevenWaitChoice(view, seat, classic2, blended = false) {
+  const choice = waitComparison(view, seat, view.options, classic2);
+  if (choice) {
+    const { x, other, copies } = choice;
+    const model = blended ? blendedWeights : weights;
+    const margin = sum(model.map((w, i) => w * x[i]));
+    if (margin > (blended ? 0.5 : 0)) return {
+      classic: classic2,
+      selected: { kind: "riichi", tile: other.tile },
+      previous: classic2,
+      review: { reason: "rank-seven-waits", copies, margin }
+    };
+  }
+  return { classic: classic2, selected: classic2 };
+}
+
+// tools/sparrow/player.mjs
+var import_scoring3 = __toESM(require_scoring(), 1);
+var import_shanten4 = __toESM(require_shanten(), 1);
+var import_tiles8 = __toESM(require_tiles(), 1);
+
+// tools/sparrow/view.mjs
+var import_tiles5 = __toESM(require_tiles(), 1);
+var { tileIndex: tileIndex2, countsFromTiles: countsFromTiles2, nextDora: nextDora2, TILE_IDS: TILE_IDS2 } = import_tiles5.default;
+function observe(g, seat) {
+  const me = g.players[seat];
+  const seen = countsFromTiles2([...me.hand, ...g.indicators]);
+  const dora = countsFromTiles2(g.indicators.map(nextDora2));
+  const rivals = [];
+  for (const [s, p] of g.players.entries()) {
+    const river = countsFromTiles2(p.river);
+    const suits = [0, 0, 0, 0], called = [0, 0, 0, 0];
+    let treasure = 0;
+    for (let i = 0; i < 34; i++) {
+      seen[i] += river[i];
+      suits[Math.floor(i / 9)] += river[i];
+    }
+    for (const m of p.melds) {
+      if (m.kind === "concealedKan" && s !== seat) continue;
+      const i = tileIndex2(m.tile), n = m.kind === "pon" ? 3 : 4;
+      seen[i] += n;
+      called[Math.floor(i / 9)]++;
+      treasure += dora[i] * n;
+    }
+    if (s !== seat)
+      rivals.push({
+        s,
+        river,
+        suits,
+        called,
+        treasure,
+        n: p.melds.length,
+        ready: +p.riichi,
+        passed: new Set(p.passedDiscards || []),
+        turns: p.river.length
+      });
+  }
+  return {
+    hand: me.hand.slice(),
+    melds: me.melds.map(({ kind, tile }) => ({ kind, tile })),
+    locked: me.riichi,
+    drawn: g.phase === "turn" ? g.drawn : null,
+    claim: g.pending?.kind === "discard" ? g.pending.tile : void 0,
+    indicators: g.indicators.slice(),
+    left: g.wall.length,
+    live: seen.map((n) => 4 - n),
+    dora,
+    rivals
+  };
+}
+function features({ left, live, dora }, p, i) {
+  const s = Math.floor(i / 9), r = i % 9, honor = s === 3;
+  const reach = (k) => !honor && r + k >= 0 && r + k < 9 ? live[i + k] : 0;
+  const a = reach(-2), b = reach(-1), c = reach(1), d = reach(2);
+  const colors = p.called[0] + p.called[1] + p.called[2];
+  return [
+    Math.min(1, left / 80),
+    p.ready,
+    p.n / 4,
+    p.treasure / 4,
+    +honor,
+    +(!honor && (r === 0 || r === 8)),
+    live[i] / 3,
+    Math.max(a * b, b * c, c * d) / 16,
+    (a * b + b * c + c * d) / 48,
+    +!!dora[i],
+    +p.passed.has(TILE_IDS2[i]),
+    +!!p.river[i],
+    p.called[s] / 4,
+    (colors - (honor ? 0 : p.called[s])) / 4,
+    p.suits[s] / (p.turns + 1),
+    p.suits[3] / (p.turns + 1),
+    +(!honor && (r >= 3 && p.river[i - 3] > 0 || r <= 5 && p.river[i + 3] > 0)),
+    +(!honor && (r >= 1 && p.river[i - 1] > 0 || r <= 7 && p.river[i + 1] > 0)),
+    +(!honor && p.called[s] > 0 && colors === p.called[s]),
+    +(!honor && colors > 0 && !p.called[s]),
+    +(!honor && r >= 2 && r <= 6),
+    p.turns / 20
+  ];
+}
+
+// tools/sparrow/attack.mjs
+var import_tiles6 = __toESM(require_tiles(), 1);
+var { tileIndex: tileIndex3, isClosedHand, countsFromTiles: countsFromTiles3, isTerminalOrHonorIndex: outside } = import_tiles6.default;
+var indices = Array.from({ length: 34 }, (_, i) => i);
+var ends = indices.filter(outside);
+var sets = indices.map((i) => [i, i, i]);
+for (let i = 0; i < 27; i++) if (i % 9 < 7) sets.push([i, i + 1, i + 2]);
+var straights = [];
+for (let s = 0; s < 27; s += 9) straights.push(indices.slice(s, s + 9));
+for (let i = 0; i < 7; i++) straights.push([0, 9, 18].flatMap((s) => [s + i, s + i + 1, s + i + 2]));
+function attack(v, hand, melds, cut) {
+  const h = countsFromTiles3(hand), held = indices.filter((i) => h[i]);
+  const { live, dora } = v;
+  const closed = isClosedHand(melds);
+  const routes3 = Array.from({ length: 35 }, () => new Float64Array(6));
+  const fixed = melds.map((m) => tileIndex3(m.tile));
+  let bonus = 0;
+  for (const m of melds) bonus += dora[tileIndex3(m.tile)] * (m.kind === "pon" ? 3 : 4);
+  const target = new Int8Array(34);
+  const limit = 5;
+  function credit(n, weight, fan) {
+    if (n < 1 || n > limit) return;
+    const value = weight * (fan + 1.5 + (closed ? 2.7 : 0));
+    if (!cut) routes3[34][n] += value;
+    else for (const i of held) if (h[i] > target[i]) routes3[i][n] += value;
+  }
+  function fill(group, n, w) {
+    for (const i of group) {
+      const need = ++target[i] - h[i];
+      if (need > 0) {
+        n++;
+        w *= Math.max(0, live[i] + 1 - need) / need;
+      }
+    }
+    if (group.length === 3 && group[0] === group[2] && target[group[0]] > h[group[0]]) w *= 1.9;
+    return [n, w];
+  }
+  function undo(group) {
+    for (const i of group) target[i]--;
+  }
+  const pairs = held.map((i) => [i, i]);
+  const available = sets.filter((g) => g.some((i) => h[i]));
+  function search(groups, eyes, k2, fan, n = 0, w = 1, treasure = bonus, first = 0) {
+    if (!k2) {
+      for (const pair of eyes) {
+        const i = pair[0];
+        if (target[i] >= h[i] && n + 2 > limit) continue;
+        const [m, p] = fill(pair, n, w);
+        const extra = treasure + 2 * dora[i];
+        if (p && (fan || extra >= 3)) credit(m, p, fan + extra);
+        undo(pair);
+      }
+      return;
+    }
+    for (let j = first; j < groups.length; j++) {
+      const g = groups[j];
+      const [a, b, c] = g;
+      if (target[a] >= h[a] && target[b] >= h[b] && target[c] >= h[c]) continue;
+      const [m, p] = fill(g, n, w);
+      if (p && m <= limit)
+        search(groups, eyes, k2 - 1, fan, m, p, treasure + dora[a] + dora[b] + dora[c], j);
+      undo(g);
+    }
+  }
+  const k = 4 - fixed.length;
+  for (let s = 0; s < 3; s++) {
+    const suit = (i) => i >= 27 || Math.floor(i / 9) === s;
+    if (fixed.every(suit) && hand.length - hand.filter((t) => suit(tileIndex3(t))).length <= limit) {
+      search(
+        available.filter((g) => suit(g[0])),
+        pairs.filter((g) => suit(g[0])),
+        k,
+        closed ? 5 : 3
+      );
+    }
+  }
+  if (fixed.every(outside)) {
+    search(
+      available.filter((g) => outside(g[0]) || outside(g[2])),
+      pairs.filter((g) => outside(g[0])),
+      k,
+      closed ? 5 : 3
+    );
+  }
+  search(
+    available.filter((g) => g[0] === g[2]),
+    pairs,
+    k,
+    3
+  );
+  if (k >= 3) {
+    for (const line of straights) {
+      const [n, w] = fill(line, 0, 1);
+      if (w && n <= limit)
+        search(
+          available,
+          pairs,
+          k - 3,
+          closed ? 5 : 3,
+          n,
+          w,
+          bonus + line.reduce((a, i) => a + dora[i], 0)
+        );
+      undo(line);
+    }
+  }
+  if (bonus + held.reduce((a, i) => a + dora[i] * h[i], 0) >= 2) search(available, pairs, k, 0);
+  if (!fixed.length) {
+    let seven = function(start, needed, p, value) {
+      if (!needed) return credit(7 - units, p, value);
+      for (let j = start; j <= odd.length - needed; j++) {
+        const i = odd[j];
+        target[i] += 2;
+        seven(j + 1, needed - 1, p * live[i], value + 2 * dora[i] + (target[i] === 4 ? 4 : 0));
+        target[i] -= 2;
+      }
+    };
+    const [n, w] = fill(ends, 0, 1);
+    if (w && n <= limit)
+      for (const i of ends) {
+        const [m, p] = fill([i], n, w);
+        credit(m, p, 18);
+        target[i]--;
+      }
+    undo(ends);
+    const odd = [];
+    let units = 0, fan = 5;
+    for (const i of held) {
+      target[i] = h[i] - h[i] % 2;
+      units += target[i] / 2;
+      fan += target[i] * dora[i] + (target[i] === 4 ? 4 : 0);
+      if (h[i] % 2 && live[i]) odd.push(i);
+    }
+    if (units >= 2) seven(0, 7 - units, 1, fan);
+  }
+  return routes3;
+}
+
+// tools/sparrow/risk.mjs
+var import_tiles7 = __toESM(require_tiles(), 1);
+
+// tools/sparrow/risk.json
+var risk_default = [[[0.913601, 0.38518, 1.138274, 0.390316, 0.202574, 0.017544, -1.581231, 0.08511, 0.218992, 0.635128, -0.110918, 0.063099, -0.545075, -1.176788, -0.366643, 0.15394, -0.090493, 0.121813, 0.072018, -0.173747, 0.080139, 0.20348], [-0.133146, -0.060496, 0.047721, -0.036009, -0.13492, -0.115476, 0.078551, -0.189225, -0.051429, -0.147937, -0.128628, -0.205549, -0.185299, -0.102399, -0.024777, -0.102026, 8185e-6, -0.211839, -0.141938, -0.145496, -0.064216, -0.217987], [0.821358, -0.060446, -0.029532, 0.444998, -0.242038, 0.244308, -0.55926, 0.187972, -0.165048, -0.231311, 0.146357, -0.61339, -1.269103, 0.512045, 0.75661, 0.713853, -0.023848, -0.094558, -0.909006, -341e-5, -0.088287, -0.200117], [0.305957, -0.070439, -0.075582, 0.315488, 0.669571, 2748e-6, -1.22617, -0.239414, -0.703007, 0.048566, 1.449834, 1.626365, -9265e-6, 0.723133, 0.612093, 1.276618, 0.240121, 0.269467, 0.031561, -1.765282, -0.283096, -0.418238], [0.037712, -0.932565, -1.190711, -1.064338, -0.202046, -0.251443, 0.503302, 0.128579, -0.570561, -2.334504, 1.899127, 1.881502, -1.915247, -1.249084, 0.60819, -0.212408, -0.121383, -0.101643, -1.690726, -1.405858, 0.182281, 0.203193], [0.984571, 0.488852, 1.953086, -0.173564, -0.504505, -0.033846, -0.791197, -0.135213, -0.228519, 0.228577, 0.471504, 1.249372, -0.871826, 0.023295, 1.001601, -2.58299, 0.028647, 0.163935, -0.430679, 0.161611, 7747e-6, -0.356917], [0.811296, -1.644956, -1.42113, -0.139806, 0.759114, -0.052153, -0.346856, 0.076103, -0.140826, 0.132114, 0.080249, -1.696932, 0.220214, -0.306026, -1.911261, -0.99515, 0.099313, -0.126477, 0.446731, -0.504347, -0.104764, 0.026677], [0.576207, 0.261943, 0.721216, -0.37194, -0.04345, -0.015863, -1.248329, 0.033979, -0.174751, -0.213277, 0.334439, -0.076526, -1.300924, -161e-5, 0.473725, 0.41436, 5808e-6, -0.319726, 0.287432, 0.459085, -0.120183, 0.213578], [0.578403, -0.328192, 0.970854, 0.011247, -0.13492, -0.074346, -1.214363, 0.068257, 0.663508, -0.65303, -0.268228, -0.881291, 0.058043, 0.298825, -0.202134, 0.028346, -0.089787, 0.518357, -0.169985, 0.158276, 0.05438, 0.191462], [-0.061711, -0.030183, -0.123842, -0.024215, -0.236252, -0.060206, 0.019942, -0.043304, -0.237, 0.102897, -0.198373, -0.118899, -0.175034, 0.017884, 0.067894, -0.08699, -0.241354, -0.193627, -7234e-6, -0.178299, -0.113646, -0.226242], [0.312682, -2.544063, -1.83246, -0.083096, -0.600399, -0.041478, 0.050091, -0.035295, -0.300404, -0.059536, 0.428468, -1.61522, -1.833435, -3.045186, 2.731436, 0.936031, 0.074036, 0.130812, 0.288773, -1.636914, 0.08057, -0.230285], [-0.030741, -0.081233, -0.013343, -6719e-6, 0.02754, -0.05316, -0.057752, -0.146679, -0.175729, 0.040842, -0.151761, -0.131369, -0.282248, -0.181352, -0.317416, -0.049829, 0.051272, -0.19567, -0.15403, -0.294719, -0.012831, -0.32384], [0.029289, 0.015778, -1863e-6, 0.120681, -0.036801, -0.208642, -0.502757, -0.856574, -3.562839, -0.950949, 1.376252, 0.084257, 0.470474, -0.411644, -0.198704, 0.242173, 0.07749, 0.51597, -0.013454, -0.261655, 0.03235, 0.454975], [0.957467, 1.156578, 0.056389, 0.174161, 0.439814, -0.034368, -0.304103, -0.212307, -0.520096, -1.085751, 0.189584, 0.278941, 0.098334, 0.298833, -0.27246, -0.147638, 9239e-6, 0.463907, 0.083892, 1.080429, -1199e-6, -1.142635], [0.125397, -2.018694, -5.827425, -0.986064, 0.201413, 0.05139, 0.600389, 0.167497, 0.269097, 0.09621, 0.331288, -0.070573, -0.519834, -2.715575, 0.856802, 0.338832, -0.165708, 0.073762, 0.16223, -0.425814, -5321e-6, -0.357526], [0.024593, -0.061816, -0.338273, 0.036814, -0.177865, -0.174787, -0.274206, -0.170662, -0.205809, -0.13845, -0.18691, -0.144734, -0.323421, -0.141963, -0.196138, -0.033562, -0.137144, 0.013238, -0.179145, 0.043136, -0.311802, 757e-6], [-0.106965, -0.179713, -0.016302, -0.246811, -0.02944, -0.204234, 0.017619, -389e-6, -0.097056, -0.064092, -0.223934, -0.201124, -0.342679, -0.290966, -0.159488, -0.206084, -0.07441, 0.037218, -0.08644, -0.110119, -0.062239, 0.058602], [0.434494, -0.721873, -0.298729, 0.140536, -0.367237, -0.01186, 0.428493, -0.015777, -0.040328, 0.017504, 2.715161, 1.166789, -0.200378, -0.419268, -5.775405, -1.374255, 0.127376, -0.044857, 0.141864, -0.713065, 0.113666, 0.294717], [0.387903, -0.469658, 0.873032, -1.853352, -0.812844, 0.03165, 0.103814, -0.245132, -0.138353, -0.265168, 1.066472, 1.595185, 0.636123, -0.041997, 0.981014, -0.338733, 0.093199, 0.076443, -1.067005, 1.123466, 0.097182, -0.778769], [0.65446, 2.080182, -0.559513, 0.105317, 0.162351, -0.051947, -2.953246, 0.027215, -0.02916, -0.062675, 0.066988, 0.139567, -0.078049, 0.037394, 0.03947, 0.194184, 0.021724, 0.031139, 0.040014, 3501e-6, -0.047308, 0.575392]], [0.763101, -0.11641, 0.859091, 2006e-6, 0.082152, 0.542259, 0.94392, 1.002344, 0.816536, -0.186308, 0.31256, -0.059014, 0.645312, 0.36938, 0.322228, -0.034536, -0.266694, 0.074339, 0.10306, 1.054065], [[-0.483684, -8287e-6, 0.028516, 0.105985, 0.016239, -0.124006, 0.425078, 0.225097, -307e-6, -0.081616, 0.602127, -0.055428, -0.208803, 0.249555, 0.772359, -0.07054, 0.168348, 0.760504, 0.564049, 0.080669], [0.167313, -0.217952, -0.708543, 1.832604, -1.162763, 0.760515, 0.707864, 0.289301, -0.66667, 8471e-6, -0.636744, -0.165101, 0.848504, -0.226988, -2.546693, 0.067274, -0.16328, 0.895811, 0.274487, 0.368414], [-0.191109, 0.170515, 0.52162, 0.205017, 0.708435, -0.119898, 0.983022, 0.399764, -0.222463, 2558e-6, 1.267402, 0.231587, 0.663975, 0.231182, 1.435339, 0.25099, 0.20431, 1.343355, 0.865598, -0.104481], [-0.061312, -0.212245, -0.168083, -0.313523, -0.319159, -0.247226, -0.093349, -0.122629, -0.357812, 0.145445, -0.222545, -0.214695, 0.069506, -0.45495, -0.177923, -0.213492, 3757e-6, -0.035671, 0.03293, -0.113982], [-0.130313, 0.118867, 0.033369, -0.137343, 0.208076, 0.049378, 0.126464, 0.25373, 0.094545, -0.20122, 0.48983, 0.351126, 0.051915, -0.179066, -1.509541, 0.066569, 0.085887, -0.311853, 0.21606, 3.851818], [0.624258, 0.032098, 0.42637, 0.506295, 0.021768, 0.437268, 0.451375, 0.064862, 0.494637, -0.066744, 0.373413, -2986e-6, -0.455879, 0.585772, 0.403663, -0.057718, -0.049933, 0.164075, 0.173711, 1.502172], [-0.980172, -0.145512, -0.222098, -0.565911, 0.062219, -0.063609, -0.025576, -0.274858, -0.039627, 0.07916, -0.160879, 0.139964, -0.120376, 0.072922, 0.109029, 0.045382, 0.089528, -0.135557, 0.017456, 0.027973], [-0.787638, -0.276434, -0.010985, -0.488147, 0.288423, 1.03271, 0.236652, -0.467713, 0.100853, -0.226847, 7779e-6, 0.065797, -0.2871, -0.731922, 0.154287, -0.257017, -0.03806, -0.882784, -0.558871, 1.047976], [-0.29558, 0.142024, -0.268751, -0.078361, 0.030134, -0.160137, -0.167897, -0.087495, 0.034196, -8193e-6, 0.06316, -6673e-6, -0.180977, -0.193045, 0.013893, 0.222863, -0.121763, 0.075, -0.230791, -0.053502], [1.066546, 0.038973, 6112e-6, 0.33076, -0.420046, 0.682475, 0.323322, 0.456194, 0.975102, 0.311355, 0.119636, 0.162816, -0.485275, 0.569872, -0.024545, 0.089067, -0.019222, -0.595129, 0.240215, 1.665266], [-0.21508, 0.084947, -0.075666, -0.147703, 0.02757, -0.075051, -0.104135, -0.279895, -0.134339, 0.1102, -0.032888, 0.100554, -0.074232, -0.108397, -0.081054, 0.022331, -0.048193, -0.033526, 549e-5, -0.04532], [-1.405324, -0.077912, -0.458249, -0.848408, -0.341953, -0.051172, 0.125479, -0.12124, -0.641762, -0.022881, -0.66987, 0.097083, 3786e-6, -0.530941, -0.098035, -0.090904, -0.193802, -0.14441, 0.121795, -0.050886]], [0.197152, -0.993601, 0.278236, -0.132643, -0.242536, 0.166911, -0.133215, 0.190355, -0.169013, 0.375834, -0.132385, -0.245388], [[-0.761288, -0.447483, -1.287411, -0.034785, 0.181088, -0.497016, -0.045469, -0.212601, -0.109269, 0.016316, -0.305357, 0.054616], [-0.062695, -0.358784, -0.039641, -0.010565, -2.478334, -0.365316, 0.138505, -0.260821, 0.143245, -0.606679, 0.205573, -0.143012]], [-0.31524, -0.216275]];
+
+// tools/sparrow/risk.mjs
+function predict(x) {
+  for (let k = 0; k < risk_default.length; k += 2) {
+    const w = risk_default[k], y = risk_default[k + 1].slice();
+    for (let i = 0; i < y.length; i++) {
+      const row = w[i];
+      for (let j = 0; j < row.length; j++) y[i] += row[j] * x[j];
+      y[i] = k === 4 ? 1 / (1 + Math.exp(-y[i])) : Math.max(0, y[i]);
+    }
+    x = y;
+  }
+  return x;
+}
+function danger2(v, i) {
+  let loss = 0, feed = 0;
+  for (const p of v.rivals) {
+    const [ron, pair] = predict(features(v, p, i));
+    if (!p.passed.has(import_tiles7.default.TILE_IDS[i])) loss += ron * (p.ready ? 20 : 11);
+    if (v.live[i] >= 2 && !p.ready && v.left >= 5) feed += pair * (p.n === 3 ? 2.5 : 0.8);
+  }
+  return { loss, feed };
+}
+
+// tools/sparrow/player.mjs
+var displayName = "\u5929\u964D";
+var { countsFromTiles: countsFromTiles4, tileIndex: tileIndex4, TILE_IDS: TILE_IDS3, isTerminalOrHonorIndex: outside2 } = import_tiles8.default;
+function potential(h) {
+  const colors = [0, 0, 0, 0];
+  let pairs = 0, ends2 = 0, distinct = 0, links = 0, triples = 0;
+  for (let i = 0; i < 34; i++)
+    if (h[i]) {
+      colors[Math.floor(i / 9)] += h[i];
+      pairs += h[i] >> 1;
+      triples += +(h[i] >= 3);
+      if (outside2(i)) {
+        ends2 += h[i];
+        distinct++;
+      }
+      if (i < 27) {
+        if (i % 9 < 8 && h[i + 1]) links += 1;
+        if (i % 9 < 7 && h[i + 2]) links += 0.65;
+      }
+    }
+  const mono = colors[3] + Math.max(...colors.slice(0, 3));
+  return 6.5 * pairs + 1.8 * triples + links + 0.53 * Math.max(0, mono - 4) ** 2 + 0.38 * Math.max(0, ends2 - 5) ** 2 + 0.8 * Math.max(0, distinct - 5) ** 2;
+}
+function exchange(hand) {
+  const h = countsFromTiles4(hand);
+  const view = { live: h.map((n) => 4 - n), dora: Array(34).fill(0) };
+  const tested = /* @__PURE__ */ new Set();
+  let best = -Infinity, picks;
+  for (const group of [0, 1, 2, 3]) {
+    const pool = hand.map(tileIndex4).filter((i) => group === 3 ? outside2(i) : Math.floor(i / 9) === group);
+    for (let a = 0; a < pool.length; a++)
+      for (let b = a + 1; b < pool.length; b++)
+        for (let c = b + 1; c < pool.length; c++) {
+          const send = [pool[a], pool[b], pool[c]];
+          const id = send.join();
+          if (tested.has(id)) continue;
+          tested.add(id);
+          for (const i of send) h[i]--;
+          const mass = attack(view, import_tiles8.default.tilesFromCounts(h), [], false)[34];
+          const near = mass[3] * 225 + mass[4] * 15 + mass[5];
+          const score = potential(h) + 2.5 * Math.log1p(near / 1500) - 1.2 * (+(send[0] === send[1]) + +(send[1] === send[2]));
+          for (const i of send) h[i]++;
+          if (score > best) {
+            best = score;
+            picks = send.map((i) => TILE_IDS3[i]);
+          }
+        }
+  }
+  return picks;
+}
+function choose(g, seat, options, responding) {
+  if (options.some((o) => o.kind === "win")) return { kind: "win" };
+  return decide(observe(g, seat), options, responding);
+}
+function decide(v, options, responding) {
+  const { hand, melds, left } = v;
+  if (v.locked)
+    return responding ? { kind: "pass" } : options.find((o) => o.kind === "concealedKan") || { kind: "discard", tile: v.drawn };
+  const risks = [];
+  const risk3 = (i) => risks[i] ??= danger2(v, i);
+  const q = 0.023 + 0.031 * Math.min(1, left / 42);
+  const pressure = v.rivals.reduce((z, p) => z + p.ready + 0.12 * p.n, 0);
+  function value(row) {
+    let mass = 0;
+    for (let n = 5; n > 0; n--) mass = q * (mass + row[n]);
+    return 5 * Math.log1p(mass * 3);
+  }
+  let best = -Infinity, action;
+  function offer(a, score) {
+    if (score > best) {
+      best = score;
+      action = a;
+    }
+  }
+  function discard(cards, groups, pon) {
+    const rows = attack(v, cards, groups, true);
+    const h = countsFromTiles4(cards);
+    for (const tile of new Set(cards)) {
+      const i = tileIndex4(tile), row = rows[i], { loss, feed } = risk3(i);
+      h[i]--;
+      let copies = 0, points = 0;
+      if (import_shanten4.default.calculateShanten(h, groups.length) === 0) {
+        const kept = import_tiles8.default.tilesFromCounts(h);
+        for (let j = 0; j < 34; j++)
+          if (v.live[j]) {
+            const t = TILE_IDS3[j];
+            const r = import_scoring3.default.scoreWinningHand({
+              concealedTiles: kept.concat(t),
+              melds: groups,
+              winTile: t,
+              doraIndicators: v.indicators,
+              context: { winMethod: "tsumo" }
+            });
+            if (r.legal) {
+              copies += v.live[j];
+              points += v.live[j] * r.totalFan;
+            }
+          }
+      }
+      const declare = copies > 0 && !pon && options.some((o) => o.kind === "riichi" && o.tile === tile) && (copies >= 2 || left < 20 && pressure < 1);
+      row[1] = points + copies * (declare ? 3.5 : 1);
+      const score = value(row) + 0.017 * potential(h) - (copies ? 1.3 : row[2] ? 1.55 : 2.25) * loss - 0.55 * feed + (copies ? 1.8 + Math.min(3, copies * 0.45) : 0);
+      h[i]++;
+      offer(pon ? { kind: "pon" } : { kind: declare ? "riichi" : "discard", tile }, score);
+    }
+  }
+  if (responding)
+    offer(
+      { kind: "pass" },
+      value(attack(v, hand, melds, false)[34]) + 0.017 * potential(countsFromTiles4(hand))
+    );
+  else discard(hand, melds, false);
+  for (const { kind, tile = v.claim } of options) {
+    const n = { pon: 2, openKan: 3, addedKan: 1, concealedKan: 4 }[kind];
+    if (!n) continue;
+    const cards = hand.slice();
+    for (let j = 0; j < n; j++) cards.splice(cards.indexOf(tile), 1);
+    const groups = kind === "addedKan" ? melds.map((m) => m.tile === tile ? { kind, tile } : m) : [...melds, { kind, tile }];
+    if (kind === "pon") discard(cards, groups, true);
+    else {
+      const gain = kind === "concealedKan" ? 6 : 3.5;
+      const rob = kind === "addedKan" ? risk3(tileIndex4(tile)).loss * 6 : 0;
+      offer({ kind, tile }, value(attack(v, cards, groups, false)[34]) + gain - rob);
+    }
+  }
+  return action;
+}
+
+// server/peak-bots.mjs
+var classic = "classic-v1";
+var terminator = "terminator-v14";
+var original = "tianjiang-v1";
+var upgraded = "tianjiang-v2";
+var currentTianjiang = upgraded;
+function versionFor(tier) {
+  if (tier === "\u6700\u5F3A\u738B\u8005" || tier === "\u738B\u8005") return currentTianjiang;
+  if (tier === "\u94C2\u91D1" || tier === "\u94BB\u77F3") return terminator;
+  return classic;
+}
+function botName(version = classic) {
+  if (version === original || version === upgraded) return displayName;
+  if (version === terminator) return "\u7EC8\u7ED3\u8005";
+  if (version === classic) return "\u521D\u4EE3";
+  throw Error("\u672A\u77E5\u5DC5\u5CF0\u673A\u5668\u4EBA\u7248\u672C");
+}
+function publicView(g, seat, options, responding) {
+  return {
+    players: g.players.map((p, i) => ({
+      ...i === seat ? { hand: p.hand.slice() } : {},
+      river: p.river.slice(),
+      melds: p.melds.map(({ kind, tile }) => ({ kind, tile })),
+      riichi: p.riichi,
+      passedDiscards: p.passedDiscards?.slice()
+    })),
+    discards: g.discards,
+    wall: { length: g.wall.length },
+    indicators: g.indicators.slice(),
+    drawn: responding ? null : g.drawn,
+    pending: responding ? { tile: g.pending.tile, kind: g.pending.kind } : null,
+    options
+  };
+}
+function chooseBot(version, g, seat, options, responding) {
+  if (version === classic) return import_bot2.default.chooseAction(g, seat, options, responding);
+  const view = publicView(g, seat, options, responding);
+  if (version === terminator) {
+    const base2 = import_bot2.default.chooseAction(view, seat, options, responding);
+    return base2.kind === "riichi" ? sevenWaitChoice(view, seat, base2, true).selected : twelfthChoice(view, seat, responding ? g.pending.source : null, base2).selected;
+  }
+  if (version !== original && version !== upgraded) throw Error("\u672A\u77E5\u5929\u964D\u7248\u672C");
+  const base = choose({ ...view, phase: g.phase }, seat, options, responding);
+  return version === upgraded && base.kind === "riichi" ? sevenWaitChoice(view, seat, base, true).selected : base;
+}
+function exchangeBot(version, hand) {
+  return version === original || version === upgraded ? exchange(hand) : import_table.default.suggestExchange(hand);
+}
+function playBot(engine3, g, seat, version) {
+  if (!version || version === classic || seat === null || g.phase === "kokushiRoll") return engine3.autoStep(g, seat);
+  const responding = g.phase !== "turn";
+  const options = responding ? engine3.responseOptions(g, seat).map((kind) => ({ kind })) : engine3.turnOptions(g);
+  const action = chooseBot(version, g, seat, options, responding);
+  return responding ? engine3.respond(g, action.kind, seat) : engine3.takeTurn(g, action);
+}
+
+// server/mahjong-peak.mjs
 var seasonLength = 28 * 864e5;
 var firstSeason = Date.UTC(2026, 11, 11, 16);
 var qualify = 10;
@@ -3404,40 +4106,43 @@ function protectPeakDelta(score, delta) {
 function peakDelta(score, reference, rating, played = 0) {
   return protectPeakDelta(score, peakBaseDelta(score - reference, rating, played));
 }
-function prepareDeal() {
+function prepareDeal(botVersion) {
   const ticket = randomUUID(), secret = randomBytes(32).toString("hex");
   const key = import_protocol.default.derive(ticket, secret, [null, null, null, null]);
-  const g = import_table.default.newRound(null, import_match.default.defaultMinDealerMa, { key });
-  import_table.default.exchangeAll(g, g.players.map((p) => import_table.default.suggestExchange(p.hand)));
+  const g = import_table2.default.newRound(null, import_match.default.defaultMinDealerMa, { key });
+  import_table2.default.exchangeAll(g, g.players.map((p, i) => exchangeBot(i === 0 ? classic : botVersion, p.hand)));
   for (let moves = 0; g.phase !== "ended"; moves++) {
     if (moves >= 600) throw Error("\u540C\u724C\u53C2\u8003\u672A\u5B8C\u6210");
-    import_table.default.autoStep(g);
+    const seat = import_table2.default.actor(g);
+    playBot(import_table2.default, g, seat, seat === 0 ? classic : botVersion);
   }
-  return { ticket, secret, reference: g.players[0].score };
+  return { ticket, secret, botVersion, reference: g.players[0].score };
 }
-if (workerData === "985-peak-deals") parentPort.postMessage(Array.from({ length: 4 }, prepareDeal));
-var stock = [];
-var refilling;
-function refill() {
-  if (!refilling) refilling = new Promise((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: "985-peak-deals", execArgv: [] });
+if (workerData?.job === "985-peak-deals") {
+  parentPort.postMessage(Array.from({ length: 4 }, () => prepareDeal(workerData.version)));
+}
+var queues = /* @__PURE__ */ new Map();
+function refill(queue, version) {
+  if (!queue.pending) queue.pending = new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { job: "985-peak-deals", version }, execArgv: [] });
     worker.once("message", (deals) => {
-      stock.push(...deals);
+      queue.stock.push(...deals);
       resolve();
     });
     worker.once("error", reject);
-    worker.once("exit", (code) => {
-      if (code) reject(Error("\u53C2\u8003\u724C\u5C40\u51C6\u5907\u5931\u8D25"));
-    });
+    worker.once("exit", (code) => reject(Error("\u53C2\u8003\u724C\u5C40\u51C6\u5907\u5931\u8D25 " + code)));
   }).finally(() => {
-    refilling = null;
+    queue.pending = null;
   });
-  return refilling;
+  return queue.pending;
 }
-async function takePeakDeal() {
-  while (!stock.length) await refill();
-  const deal = stock.pop();
-  if (!stock.length) refill().catch(() => {
+async function takePeakDeal(version = classic) {
+  botName(version);
+  if (!queues.has(version)) queues.set(version, { stock: [], pending: null });
+  const queue = queues.get(version);
+  while (!queue.stock.length) await refill(queue, version);
+  const deal = queue.stock.pop();
+  if (!queue.stock.length) refill(queue, version).catch(() => {
   });
   return deal;
 }
@@ -3484,15 +4189,17 @@ function peakContest({ db, one, all, run, fail }) {
     const entry = currentEntry(season, me.id);
     if (body.played !== (entry?.played || 0)) fail("\u5355\u6392\u8FDB\u5EA6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
     if (entry?.active) return entry.room;
-    if (!deal) return null;
+    const { tier, level, stars, nextTier } = entryRank(entry || { rating: 1e3, played: 0 });
+    const botVersion = versionFor(tier);
+    if (!deal) return { preparePeak: botVersion };
+    if (deal.botVersion !== botVersion) fail("\u6BB5\u4F4D\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
     const id = randomUUID();
     if (entry?.room) run("DELETE FROM mahjong_rooms WHERE id=?", entry.room);
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`, season, me.id, me.name, id);
-    const { tier, level, stars, nextTier } = entryRank(entry || { rating: 1e3, played: 0 });
     create(
       id,
-      { season, endsAt: season + seasonLength, number: body.played + 1, tier, stars: nextTier ? stars : null, rankVersion: 2 },
+      { season, endsAt: season + seasonLength, number: body.played + 1, tier, botVersion, stars: nextTier ? stars : null, rankVersion: 2 },
       deal,
       { rating: entry?.rating ?? 1e3, level }
     );
@@ -3775,10 +4482,10 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
     };
   }
   function snapshot(row, r, seat, now) {
-    const game3 = r.game ? board2(r, seat, true) : null;
-    if (game3) delete game3.wallProof;
-    if (game3 && game3.phase !== "ended") {
-      for (const player of game3.players.slice(1)) player.melds = player.melds.map((m) => m.kind === "concealedKan" ? { kind: m.kind } : m);
+    const game4 = r.game ? board2(r, seat, true) : null;
+    if (game4) delete game4.wallProof;
+    if (game4 && game4.phase !== "ended") {
+      for (const player of game4.players.slice(1)) player.melds = player.melds.map((m) => m.kind === "concealedKan" ? { kind: m.kind } : m);
     }
     return {
       ...r.variant ? { variant: r.variant, cap: r.cap } : {},
@@ -3787,7 +4494,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
       roundLimit: r.roundLimit,
       minDealerMa: r.minDealerMa,
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", self: i === seat, name: p?.name || "", ...publicSpeaker(p, i), ready: !!p?.ready, host: i === r.host })),
-      game: game3,
+      game: game4,
       exchangeAge: r.exchangedAt == null ? null : now - r.exchangedAt
     };
   }
@@ -3908,13 +4615,12 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 var import_history_window = __toESM(require_history_window(), 1);
 var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
-var import_table4 = __toESM(require_table(), 1);
-var import_bot = __toESM(require_bot(), 1);
+var import_table5 = __toESM(require_table(), 1);
 import { createHash as createHash2, randomUUID as randomUUID5 } from "node:crypto";
 
 // server/wall-proof.mjs
 var import_protocol2 = __toESM(require_protocol(), 1);
-var import_table2 = __toESM(require_table(), 1);
+var import_table3 = __toESM(require_table(), 1);
 var import_sichuan = __toESM(require_sichuan(), 1);
 var import_engine = __toESM(require_engine(), 1);
 var import_wall_tree = __toESM(require_wall_tree(), 1);
@@ -3961,7 +4667,7 @@ function wallOffers({ db, one, run, fail }) {
       const { ticket, secret, byPlayer = {} } = deal || get(scope, now);
       const shares = room.people.map((p) => p && byPlayer[p.id] || null);
       const key = import_protocol2.default.derive(ticket, secret, shares);
-      const g = room.variant === "sichuan" ? sichuan.newRound(room.game, room.cap, { key, bloodVersion: room.bloodVersion || 1 }) : import_table2.default.newRound(deal ? null : room.game, room.minDealerMa, { key });
+      const g = room.variant === "sichuan" ? sichuan.newRound(room.game, room.cap, { key, bloodVersion: room.bloodVersion || 1 }) : import_table3.default.newRound(deal ? null : room.game, room.minDealerMa, { key });
       if (deal && room.game) {
         g.round = room.game.round + 1;
         g.openingScores = room.game.players.map((p) => p.score);
@@ -4022,11 +4728,11 @@ function wallPublic(g, allowReveal) {
 }
 
 // server/mahjong.mjs
-var import_scoring = __toESM(require_scoring(), 1);
+var import_scoring4 = __toESM(require_scoring(), 1);
 var import_match2 = __toESM(require_match(), 1);
 
 // server/mahjong-responses.mjs
-var import_table3 = __toESM(require_table(), 1);
+var import_table4 = __toESM(require_table(), 1);
 function optionsBySeat(entries, includePass) {
   return [0, 1, 2, 3].map((seat) => {
     const entry = entries.find((item) => item.seat === seat);
@@ -4073,7 +4779,7 @@ function responseHistory(db, sichuan2) {
         source,
         kind: pending?.kind || "discard",
         tile: pending?.tile || g.players[source].river.at(-1),
-        offers: optionsBySeat((g.variant === "sichuan" ? sichuan2 : import_table3.default).activeResponses(g), true)
+        offers: optionsBySeat((g.variant === "sichuan" ? sichuan2 : import_table4.default).activeResponses(g), true)
       };
       if (opened || discarded) detail.candidates = optionsBySeat(g.pending?.seats || [], false);
       if (respondingSeat != null) {
@@ -4091,7 +4797,7 @@ function responseHistory(db, sichuan2) {
 }
 
 // server/mahjong.mjs
-var standard = auditEngine(import_table4.default);
+var standard = auditEngine(import_table5.default);
 var blood = auditEngine(sichuan);
 var rulesFor = (g) => g?.variant === "sichuan" ? blood : standard;
 var variantOf = (r) => r.variant === "sichuan" ? { variant: r.variant, cap: r.cap, bloodVersion: r.bloodVersion === 2 ? 2 : 1 } : {};
@@ -4101,15 +4807,15 @@ var botDelay = 600;
 var kokushiRevealMs = 5e3;
 var allReady = (people) => people.every((person) => !person || person.ready === true);
 function receivedIndices(hand, incoming) {
-  const wanted = incoming.slice(), indices = [];
+  const wanted = incoming.slice(), indices2 = [];
   for (let i = hand.length - 1; i >= 0; i--) {
     const hit = wanted.indexOf(hand[i]);
     if (hit >= 0) {
-      indices.push(i);
+      indices2.push(i);
       wanted.splice(hit, 1);
     }
   }
-  return indices;
+  return indices2;
 }
 function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
   if (hand === oldHand) return marks;
@@ -4125,16 +4831,16 @@ function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
 }
 function moveDelay(room) {
   const g = room.game;
-  const game3 = rulesFor(g);
+  const game4 = rulesFor(g);
   delete room.botReply;
-  if (game3 === blood) return g.phase === "turn" ? 450 : botDelay;
-  if (g.phase === "kokushiRoll" && game3.actor(g) === null) return kokushiRevealMs;
-  if (g.phase === "turn" && !room.people[g.turn] && !game3.turnOptions(g).length)
+  if (game4 === blood) return g.phase === "turn" ? 450 : botDelay;
+  if (g.phase === "kokushiRoll" && game4.actor(g) === null) return kokushiRevealMs;
+  if (g.phase === "turn" && !room.people[g.turn] && !game4.turnOptions(g).length)
     return room.practice ? 400 : 450;
-  const offer = game3.activeResponses(g)[0];
+  const offer = game4.activeResponses(g)[0];
   if (offer && !room.people[offer.seat] && !offer.options.includes("win")) {
     const options = offer.options.map((kind2) => ({ kind: kind2 }));
-    const { kind } = import_bot.default.chooseAction(g, offer.seat, options, true);
+    const { kind } = chooseBot(room.peak?.botVersion ?? classic, g, offer.seat, options, true);
     room.botReply = { seat: offer.seat, kind };
     if (kind === "pass") return 150;
   }
@@ -4176,10 +4882,10 @@ function missedVoices(room, body, self, now) {
 function finishExchange(room, now) {
   const g = room.game;
   if (room.people.some((person, i) => person && !room.picks[i])) return;
-  const game3 = rulesFor(g);
-  game3.exchangeAll(g, g.players.map((p, i) => room.picks[i] || game3.suggestExchange(p.hand)));
-  if (game3 === blood) g.players.forEach((p, i) => {
-    if (!room.people[i]) game3.chooseSuit(g, i, game3.suggestSuit(p.hand));
+  const game4 = rulesFor(g);
+  game4.exchangeAll(g, g.players.map((p, i) => room.picks[i] || (room.peak ? exchangeBot(room.peak.botVersion, p.hand) : game4.suggestExchange(p.hand))));
+  if (game4 === blood) g.players.forEach((p, i) => {
+    if (!room.people[i]) game4.chooseSuit(g, i, game4.suggestSuit(p.hand));
   });
   room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]));
   room.exchangedAt = now;
@@ -4203,7 +4909,7 @@ function ceremonyView(room, self, now) {
   if (age >= duration2 * awards.length) return;
   return { age, duration: duration2, awards: awards.map((a) => ({ ...a, seat: (a.seat + 4 - self) % 4 })) };
 }
-var seatName = (room, i) => room.people[i]?.name || "\u673A\u5668\u4EBA" + (i + 1);
+var seatName = (room, i) => room.people[i]?.name || (room.peak ? botName(room.peak.botVersion) : "\u673A\u5668\u4EBA") + (i + 1);
 function canRequestDraw(g) {
   return !!g && g.variant !== "sichuan" && ["exchange", "turn", "response", "rob"].includes(g.phase) && !g.pending?.answers.some((answer) => answer.choice === "win");
 }
@@ -4240,7 +4946,7 @@ function seatOptions(g, self, response) {
   return g.phase === "turn" && g.turn === self ? rulesFor(g).turnOptions(g) : [];
 }
 function board(room, self, recording = false) {
-  const g = room.game, game3 = rulesFor(g), acting = game3.actor(g);
+  const g = room.game, game4 = rulesFor(g), acting = game4.actor(g);
   const rel = (i) => i === null ? null : (i + 4 - self) % 4;
   const order = seats.map((i) => (self + i) % 4);
   let progress;
@@ -4250,7 +4956,7 @@ function board(room, self, recording = false) {
     progress = nextReadySeats(room).map((ready) => ready ? "ready" : "unready");
   }
   const roll = g.kokushi?.rolls[g.kokushi.index];
-  const response = game3.activeResponses(g).find((entry) => entry.seat === self);
+  const response = game4.activeResponses(g).find((entry) => entry.seat === self);
   const view = {
     ...variantOf(g),
     ...g.adjustments ? { adjustments: g.adjustments.map((b) => ({ ...b, to: rel(b.to), payers: b.payers.map(rel) })) } : {},
@@ -4287,12 +4993,12 @@ function board(room, self, recording = false) {
         ...progress ? { progress: progress[i] } : {},
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
-        ...game3 === blood ? { won: p.won, missing: g.phase === "dingque" && i !== self ? null : p.missing } : {},
+        ...game4 === blood ? { won: p.won, missing: g.phase === "dingque" && i !== self ? null : p.missing } : {},
         ...i === self && g.bloodVersion === 2 ? { draws: p.draws } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
         ...g.phase === "ended" && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer) ? { fourthSetReview: { source: rel(p.fourthSetSource ?? p.fourthSetPayer), waits: p.fourthSetWaits } } : {},
         ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
-        ...game3 === standard && p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
+        ...game4 === standard && p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
         ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
         score: p.score,
         river: p.river,
@@ -4314,7 +5020,7 @@ function board(room, self, recording = false) {
       ...r,
       seat: rel(r.seat),
       source: rel(r.source),
-      ...game3 === blood && g.phase !== "ended" ? { concealed: void 0, result: { ...r.result, decomposition: void 0 } } : {},
+      ...game4 === blood && g.phase !== "ended" ? { concealed: void 0, result: { ...r.result, decomposition: void 0 } } : {},
       ...r.liability ? { liability: { ...r.liability, payer: rel(r.liability.payer) } } : {},
       ...r.riichiPayment ? { riichiPayment: { ...r.riichiPayment, payers: r.riichiPayment.payers.map(rel) } } : {},
       ...r.payers ? { payers: r.payers.map(rel) } : {}
@@ -4334,7 +5040,7 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     if (caller?.fourthSetByWait && settled && !settled.fourthSetReview && previous?.melds.length === 3 && caller.melds.length === 4) {
       const meld = caller.melds[3], discard = before.event;
       if (["pon", "openKan"].includes(meld.kind) && discard.tile === meld.tile && discard.voice === meld.tile && discard.seat !== seat && event.tile === meld.tile && event.voice === (meld.kind === "pon" ? "pon" : "kong")) {
-        settled.fourthSetReview = { source: discard.seat, waits: import_scoring.default.qualifiedFourthSetWaits(caller.melds, before.indicators) };
+        settled.fourthSetReview = { source: discard.seat, waits: import_scoring4.default.qualifiedFourthSetWaits(caller.melds, before.indicators) };
       }
     }
     if (caller?.melds.length === 4 && caller.fourthSetPayer === void 0) {
@@ -4511,19 +5217,19 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   function automaticMove(r) {
     const g = r.game;
     if (!g || g.phase === "ended") return null;
-    const game3 = rulesFor(g), actor = game3.actor(g);
-    const response = game3.activeResponses(g).find((entry) => !r.people[entry.seat] || !entry.options.length);
+    const game4 = rulesFor(g), actor = game4.actor(g);
+    const response = game4.activeResponses(g).find((entry) => !r.people[entry.seat] || !entry.options.length);
     if (response && r.botReply?.seat === response.seat && !r.people[response.seat]) {
       const { kind, seat } = r.botReply;
-      return { respondingSeat: seat, apply: (now) => step(r, now, () => game3.respond(g, kind, seat)) };
+      return { respondingSeat: seat, apply: (now) => step(r, now, () => game4.respond(g, kind, seat)) };
     }
     const roll = g.phase === "kokushiRoll" && (actor === null || g.autoRollSeats?.includes(actor));
     const resolved = g.pending && actor === null && (g.phase === "response" || g.phase === "rob");
     if (response || roll || resolved || actor !== null && !r.people[actor]) {
-      return { respondingSeat: response?.seat, apply: (now) => step(r, now, () => game3.autoStep(g, response?.seat ?? actor)) };
+      return { respondingSeat: response?.seat, apply: (now) => step(r, now, () => playBot(game4, g, response?.seat ?? actor, r.peak?.botVersion)) };
     }
-    if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !game3.turnOptions(g).length) {
-      return { apply: (now) => step(r, now, () => game3.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, g.players[g.turn].hand.length - 1) };
+    if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !game4.turnOptions(g).length) {
+      return { apply: (now) => step(r, now, () => game4.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, g.players[g.turn].hand.length - 1) };
     }
     return null;
   }
@@ -4599,7 +5305,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         run("INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)", id3, now, 1, JSON.stringify(room));
         record(room, id3, 1, now);
       });
-      return id2 ? handle("mjstate", me, { id: id2 }, now) : { preparePeak: true };
+      return typeof id2 === "string" ? handle("mjstate", me, { id: id2 }, now) : id2;
     }
     if (action === "mjweekend" || action === "mjweekendstart") {
       if (!one("SELECT 1 FROM wechat_accounts WHERE person=?", me.id)) fail("\u8BF7\u4F7F\u7528\u5FAE\u4FE1\u5C0F\u7A0B\u5E8F\u53C2\u52A0\u5468\u672B\u8D5B", 403);
@@ -4753,7 +5459,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       changed = true;
     }
     if (self < 0) fail("\u8BF7\u5148\u52A0\u5165\u623F\u95F4", 403);
-    const g = r.game, game3 = rulesFor(g);
+    const g = r.game, game4 = rulesFor(g);
     const nextScope = id + "/" + (g ? g.round + 1 : 1), rematchScope = id + "/rematch";
     if (action === "mjwalloffer") {
       if (body.for === "mjnext" && body.round !== void 0 && body.round !== g?.round) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
@@ -4768,7 +5474,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       const { target, kind } = body;
       const menu = target === 0 ? [...import_emotes.default.expressions, ...import_emotes.default.quickPhrases] : import_emotes.default.interactions;
       if (!seats.includes(target) || !menu.some((item) => item.kind === kind)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u8868\u60C5");
-      const response = game3.activeResponses(g).find((entry) => entry.seat === self);
+      const response = game4.activeResponses(g).find((entry) => entry.seat === self);
       if (seatOptions(g, self, response).some((option) => option.kind === "win"))
         fail("\u8BF7\u5148\u5904\u7406\u80E1\u724C\uFF0C\u518D\u53D1\u4E92\u52A8", 409);
       const recent = (r.emotes || []).filter((event) => now - event.at < emoteCooldownMs);
@@ -4928,7 +5634,11 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (matchFinished(r)) fail("\u672C\u573A\u5DF2\u7ED3\u675F", 409);
       if (body.round === void 0 ? body.version !== row.version : body.round !== g.round) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const person = r.people[self];
-      if (r.peak && !preparedDeal) return { preparePeak: true };
+      if (r.peak) {
+        const version = versionFor(r.peak.tier);
+        if (!preparedDeal) return { preparePeak: version };
+        if (preparedDeal.botVersion !== version) fail("\u6BB5\u4F4D\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u4E0B\u4E00\u5C40", 409);
+      }
       if (!r.weekend && !r.peak) offers.contribute(nextScope, me.id, body.wallShare, now);
       if (person.nextReadyRound !== g.round) {
         person.nextReadyRound = g.round;
@@ -4936,6 +5646,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
           const deal = r.peak ? preparedDeal : r.weekend && weekend.deal(id, r.weekend.offset + g.round);
           if (r.peak) {
             r.peak.number++;
+            r.peak.botVersion = deal.botVersion;
             r.peakReference = deal.reference;
             delete r.peak.result;
           }
@@ -4945,32 +5656,32 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       }
     } else if (action === "mjexchange") {
       if (g?.round !== body.round || g.phase !== "exchange") fail("\u6362\u724C\u5DF2\u7ED3\u675F", 409);
-      const indices = body.indices, hand = g.players[self].hand;
-      if (!Array.isArray(indices) || indices.length !== 3 || new Set(indices).size !== 3 || !indices.every((i) => Number.isInteger(i) && i >= 0 && i < hand.length) || !game3.validExchange(indices.map((i) => hand[i]))) fail(game3 === blood ? "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20" : "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20\u6216\u4E09\u5F20\u5E7A\u4E5D\u5B57\u724C");
+      const indices2 = body.indices, hand = g.players[self].hand;
+      if (!Array.isArray(indices2) || indices2.length !== 3 || new Set(indices2).size !== 3 || !indices2.every((i) => Number.isInteger(i) && i >= 0 && i < hand.length) || !game4.validExchange(indices2.map((i) => hand[i]))) fail(game4 === blood ? "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20" : "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20\u6216\u4E09\u5F20\u5E7A\u4E5D\u5B57\u724C");
       if (!r.picks[self]) {
         if (!r.pickIndices) r.pickIndices = seats.map(() => null);
-        r.pickIndices[self] = indices.slice();
-        r.picks[self] = indices.map((i) => hand[i]);
+        r.pickIndices[self] = indices2.slice();
+        r.picks[self] = indices2.map((i) => hand[i]);
         finishExchange(r, now);
         changed = true;
       }
     } else if (action === "mjdingque") {
-      if (game3 !== blood || g.phase !== "dingque" || g.round !== body.round || g.players[self].missing)
+      if (game4 !== blood || g.phase !== "dingque" || g.round !== body.round || g.players[self].missing)
         fail("\u5B9A\u7F3A\u5DF2\u7ED3\u675F", 409);
       if (!["m", "p", "s"].includes(body.suit)) fail("\u8BF7\u9009\u62E9\u4E07\u3001\u7B52\u6216\u7D22");
-      step(r, now, () => game3.chooseSuit(g, self, body.suit));
+      step(r, now, () => game4.chooseSuit(g, self, body.suit));
       changed = true;
     } else if (action === "mjkokushiroll") {
       if (g?.phase !== "kokushiRoll" || body.round !== g.round || body.version !== row.version) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
-      if (game3.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
-      step(r, now, () => game3.rollKokushi(g));
+      if (game4.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
+      step(r, now, () => game4.rollKokushi(g));
       changed = true;
     } else if (action === "mjturn" || action === "mjrespond") {
       const responding = action === "mjrespond";
-      const response = responding && g && game3.activeResponses(g).find((entry) => entry.seat === self);
+      const response = responding && g && game4.activeResponses(g).find((entry) => entry.seat === self);
       const sameWinOffer = response && response.options.includes("win") && Number.isSafeInteger(body.version) && body.version >= g.pending.sinceVersion && body.version < row.version;
       if (!g || body.version !== row.version && !sameWinOffer) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
-      if (responding ? !response : game3.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
+      if (responding ? !response : game4.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
       if (action === "mjturn" && g.phase !== "turn" || action === "mjrespond" && !["response", "rob"].includes(g.phase)) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const kind = body.kind, index = body.index;
       let tile = body.tile;
@@ -4981,11 +5692,11 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       }
       const lateTurn = !responding && r.weekend?.timeouts != null && now > turnDeadline(r);
       try {
-        if (game3 === standard && kind === "win" && body.manualKokushiRoll !== true) {
+        if (game4 === standard && kind === "win" && body.manualKokushiRoll !== true) {
           g.autoRollSeats = [...g.autoRollSeats || [], self];
         }
         if (responding) respondingSeat = self;
-        step(r, now, () => action === "mjrespond" ? game3.respond(g, kind, self, body.passWin === true) : game3.takeTurn(g, { kind, tile }), self, index);
+        step(r, now, () => action === "mjrespond" ? game4.respond(g, kind, self, body.passWin === true) : game4.takeTurn(g, { kind, tile }), self, index);
       } catch (error) {
         fail(error.message);
       }

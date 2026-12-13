@@ -237,7 +237,8 @@ test('巅峰榜、单局和四局结算标明下段差距，保段与待晋升�
     assert.match(kept[0],/保段线 1030 分/)
     for (const text of kept) assert.match(text,/距铂金还差 150 分/)
     for(const text of render(1061,1).slice(0,2)) assert.match(text,/已达黄金晋升线，场末判定/)
-    for (const text of [...render(1420,5),...render(1000,-1,9)]) assert.doesNotMatch(text,/还差|晋升线/)
+    for (const text of render(1420,5)) assert.match(text,/距最强王者还差 120 分/)
+    for (const text of [...render(1540,6),...render(1000,-1,9)]) assert.doesNotMatch(text,/还差|晋升线/)
   })
 
 test('净赢保底加一、持平不扣、净输仍可超过同牌预期，定位前后均生效',()=>{
@@ -276,7 +277,7 @@ test('座位沿用段内星，旧房续打和结算与榜单一致，保段零�
   const {api,add,board,me,now,season,run}=fixture(t)
   add('me',1011,12)
   let room
-  api.enter(me,{season,played:12},now,{},(id,peak)=>{
+  api.enter(me,{season,played:12},now,{botVersion:'classic-v1'},(id,peak)=>{
     room={peak,roundLimit:4,game:{round:1,players:[{score:100}],openingScores:[0]},peakReference:0}
     run("UPDATE mahjong_peak_entries SET room='me' WHERE room=?",id)
   })
@@ -293,6 +294,6 @@ test('座位沿用段内星，旧房续打和结算与榜单一致，保段零�
   assert.equal(api.view('me',room).stars,0)
   run("UPDATE mahjong_peak_entries SET played=9,last=NULL WHERE person='me'")
   assert.equal(api.view('me',room).stars,null)
-  run("UPDATE mahjong_peak_entries SET played=15,rating=1420 WHERE person='me'")
+  run("UPDATE mahjong_peak_entries SET played=15,rating=1540 WHERE person='me'")
   assert.equal(api.view('me',room).stars,null)
 })

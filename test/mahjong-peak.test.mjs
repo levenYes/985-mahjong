@@ -157,7 +157,7 @@ test('既有玩家按当前分数定段，段内进度与历史完赛星无关',
   t.after(()=>db.close())
   const insert=db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,stars) VALUES(?,?,?,?,?,999)')
   const expected=new Map()
-  for(const [floor,below,above] of [[940,'青铜','白银'],[1060,'白银','黄金'],[1180,'黄金','铂金'],[1300,'铂金','钻石'],[1420,'钻石','王者']]){
+  for(const [floor,below,above] of [[940,'青铜','白银'],[1060,'白银','黄金'],[1180,'黄金','铂金'],[1300,'铂金','钻石'],[1420,'钻石','王者'],[1540,'王者','最强王者']]){
     for(const [rating,tier,stars] of [[floor-1,below,4],[floor,above,0]]){
       insert.run(season,String(rating),String(rating),10,rating)
       expected.set(rating,[tier,stars])

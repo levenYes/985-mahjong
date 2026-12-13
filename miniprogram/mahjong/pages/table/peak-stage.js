@@ -25,7 +25,7 @@ const gold = '#ffca6e',
   sans = '"PingFang SC",sans-serif'
 const xs = [425, 675, 925, 1175]
 const { borders, names, protection } = require('../../peak-rank')
-const colours = ['#ffa675', ice, gold, '#68ffca', '#b9afff', '#ffba42']
+const colours = ['#ffa675', ice, gold, '#68ffca', '#b9afff', '#ffba42', '#ffdf83']
 const signed = (n) => (n > 0 ? '+' + n : String(n))
 function drawFrame(c, width, height, show, images, seconds) {
   const { kind, before, level, delta, rating, previous } = show
@@ -384,7 +384,7 @@ function drawFrame(c, width, height, show, images, seconds) {
       text(index < 0 ? '？' : '雀', 0, 0, 125, '#162d45')
       return
     }
-    const h = index === 5 ? 418 : index === 0 ? 309 : 366,
+    const h = index === 6 ? 418 : index === 0 ? 309 : 366,
       w = (h * img.width) / img.height
     const paint = () => c.drawImage(img, -w / 2, -h / 2, w, h)
     if (fall > 0) {

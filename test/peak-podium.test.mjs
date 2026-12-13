@@ -61,7 +61,7 @@ test('个人段位、领奖台和榜单同时展示四个星位，零星、满�
   assert.deepEqual(icons(nodes(view,'peak-tier')[0]),[on,off,off,off])
   assert.deepEqual(icons(nodes(view,'plinth')[0]),[on,on,on,on])
   assert.deepEqual(icons(nodes(view,'peak-row')[1]),[off,off,off,off])
-  Object.assign(mine,{tier:'王者',level:5,nextTier:''})
+  Object.assign(mine,{tier:'最强王者',level:6,nextTier:''})
   assert.deepEqual(icons(nodes(ui.draw(),'peak-tier')[0]),[])
   assert.deepEqual(icons((await standings(t,[])).draw()),[])
 })

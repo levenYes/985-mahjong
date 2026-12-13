@@ -1,7 +1,7 @@
 const { drawFrame, tiers } = require('./peak-stage')
 const titles = {
   up: '段位晋升',
-  king: '登顶王者',
+  king: '荣耀登顶',
   down: '段位下降',
   place: '首次定段',
   gain: '巅峰分提升',
@@ -42,7 +42,7 @@ function record(page, peak, round) {
 function outcome(before, after, delta) {
   if (before !== after) {
     if (before < 0) return 'place'
-    if (after === 5) return 'king'
+    if (after === tiers.length - 1) return 'king'
     return before < after ? 'up' : 'down'
   }
   return delta > 0 ? 'gain' : delta < 0 ? 'loss' : 'even'
@@ -145,7 +145,7 @@ async function start(page, run, view) {
   const levels = [...new Set([show.before, show.level])].filter((n) => n >= 0)
   await Promise.all(
     levels.map(async (n) => {
-      images[n] = await load(canvas, assets + n + '.png')
+      images[n] = await load(canvas, assets + Math.min(n, 5) + '.png')
     }),
   )
   if (page.rankRun !== run) return

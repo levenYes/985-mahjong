@@ -518,15 +518,24 @@ button.display-setting { padding:6px 3px; }
 .meld-set, .record-meld { display: flex; align-items: center; }
 .meld-set { position: relative; flex: none; }
 .kong-source {
-  position:absolute; z-index:3; box-sizing:border-box; white-space:nowrap;
-  padding:1px 3px; border:1px solid #dfbd78; border-radius:4px;
-  color:#ffe6a7; background:#39291d; box-shadow:0 1px 2px #061c19aa;
-  font:650 clamp(10px,2.9vh,14px)/1.2 -apple-system,"PingFang SC",sans-serif;
+  --arrow-size:clamp(16px,4.6vh,24px);
+  position:absolute; z-index:3; width:var(--arrow-size); height:var(--arrow-size);
+  filter:drop-shadow(0 1px 1px #10231d) drop-shadow(0 0 1px #533209);
+  cursor:pointer;
 }
-.kong-source::after { content:""; position:absolute; inset:-5px; }
+.kong-source::before {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(#fff7b4,#ffcc59 56%,#ff9c28);
+  clip-path:polygon(50% 0,98% 47%,82% 63%,62% 43%,62% 96%,38% 96%,38% 43%,18% 63%,2% 47%);
+}
+.kong-source.arrow-right::before { transform:rotate(90deg); }
+.kong-source.arrow-down::before { transform:rotate(180deg); }
+.kong-source.arrow-left::before { transform:rotate(-90deg); }
+.kong-source::after { content:""; position:absolute; inset:-6px; }
+.kong-source:active::before { opacity:.72; }
 .melds-0 .kong-source,.melds-2 .kong-source { left:50%; transform:translateX(-50%); }
-.melds-0 .kong-source { bottom:126%; }
-.melds-2 .kong-source { top:126%; }
+.melds-0 .kong-source { bottom:calc(126% + 2px); }
+.melds-2 .kong-source { top:calc(126% + 2px); }
 .melds-1 .kong-source,.melds-3 .kong-source { top:50%; transform:translateY(-50%); }
 .melds-1 .kong-source { left:calc(100% + 2px); }
 .melds-3 .kong-source { right:calc(100% + 2px); }
@@ -2140,5 +2149,5 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   .felt:not(.table-ended) .next-to-kong.seat-2 { right:17vw; }
 }
 @media (max-width:800px) and (max-aspect-ratio:3/2) {
-  .kong-source { font-size:11px; padding:1px 2px; }
+  .kong-source { --arrow-size:clamp(14px,4.2vw,20px); }
 }

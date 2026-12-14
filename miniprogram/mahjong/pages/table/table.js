@@ -38,7 +38,7 @@ const progressLabels = {choosing:'未选好', chosen:'已选好', auto:'自动�
 const clock = require('../../exchange-clock')
 const {buildMotion} = require('./exchange-motion')
 const winds = ['东', '南', '西', '北']
-function openKanSource(g, seat, index, watching) {
+function openKanSource(g, seat, index) {
   const melds=g.players[seat].melds
   const meld=melds[index]
   let from=meld.from
@@ -53,7 +53,8 @@ function openKanSource(g, seat, index, watching) {
   }
   if (!Number.isInteger(from) || from<0 || from>3 || from===seat) return {}
   const wind=winds[(from-g.dealer+4)%4]
-  return {source:from,sourceTag:(from===0 && !watching?'我':wind)+'放',
+  // Seats are already relative to the viewer, independent of the dealer.
+  return {source:from,sourceDirection:['down','right','up','left'][from],
     label:'明杠 · '+g.names[from]+'（'+wind+'）放杠'}
 }
 function tableSpeaker(speaker, seat) {
@@ -1439,7 +1440,7 @@ Page({
       melds: player.melds.map((m, j) => ({
         key: j,
         label: labels[m.kind],
-        ...(m.kind==='openKan' ? openKanSource(g,i,j,this.watchMode) : {}),
+        ...(m.kind==='openKan' ? openKanSource(g,i,j) : {}),
         match: m.kind === 'pon' && m.tile === selectedRiverTile,
         pieces: m.kind === 'pon' ? [0, 1, 2] : [0, 1, 2, 3],
         tile: m.tile,

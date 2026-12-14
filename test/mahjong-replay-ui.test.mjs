@@ -1799,7 +1799,7 @@ test('点选与上滑只标出可能供第三种明刻的字牌，滑回恢复�
   assert.equal(warning(),undefined)
 })
 
-test('明杠按每副标出放杠人，免付也能看，公杠暗杠不标；旧帧不提前改分',{skip:!existsSync(compiler)},async t=>{
+test('明杠箭头按当前视角指向放杠人，免付也能看，公杠暗杠不标；旧帧不提前改分',{skip:!existsSync(compiler)},async t=>{
   const h=await localTable(t),me=h.device()
   await me.boot()
   const {room}=await me.page.call('mjsolo')
@@ -1820,15 +1820,24 @@ test('明杠按每副标出放杠人，免付也能看，公杠暗杠不标；�
   page.accept(room)
   const players=page.data.players
   assert.deepEqual(Array.from(players,p=>Number(p.score)),g.openingScores)
-  assert.deepEqual(Array.from(players[1].melds,m=>m.sourceTag),['我放','南放'])
-  assert.equal(players[0].melds[0].sourceTag,'南放')
-  assert.ok(players[2].melds.every(m=>!m.sourceTag))
-  assert.ok(!players[3].melds[0].sourceTag)
+  assert.deepEqual(Array.from(players[1].melds,m=>m.sourceDirection),['down','left'])
+  assert.equal(players[0].melds[0].sourceDirection,'left')
+  assert.ok(players[2].melds.every(m=>!m.sourceDirection))
+  assert.ok(!players[3].melds[0].sourceDirection)
   assert.match(players[1].melds[0].label,/甲.*放杠/)
-  assert.ok(ui.find(ui.draw(),'class','kong-source'))
+  const tree=ui.draw()
+  assert.ok(ui.find(tree,'class','kong-source arrow-down',{'data-source':0}))
+  assert.ok(ui.find(tree,'class','kong-source arrow-left',{'data-source':3}))
   await ui.use('showKongSource',{event:'catchtap',match:{'data-source':3}})
   assert.match(shown[0],/丁.*放杠/)
   page.watchMode=true
   page.render()
-  assert.equal(page.data.players[1].melds[0].sourceTag,'西放')
+  assert.equal(page.data.players[1].melds[0].sourceDirection,'down')
+  g.dealer=1
+  g.players[0].melds[0].from=1
+  g.players[3].melds[0].from=2
+  page.render()
+  const rotated=ui.draw()
+  assert.ok(ui.find(rotated,'class','kong-source arrow-right',{'data-source':1}))
+  assert.ok(ui.find(rotated,'class','kong-source arrow-up',{'data-source':2}))
 })

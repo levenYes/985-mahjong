@@ -1,0 +1,23 @@
+<view class="page">
+  <view class="sheet">
+    <view class="top">
+      <text class="route">新加坡　→　深圳</text>
+      <button class="refresh" bindtap="refresh" disabled="{{busy}}">刷新</button>
+    </view>
+    <block wx:if="{{state}}">
+      <view class="headline"><view class="dot {{state.phase}}"/>{{label}}</view>
+      <text class="hint">{{hint}}</text>
+      <view class="numbers" wx:if="{{state.phase!=='off'}}">
+        <view><text>加速在桌</text><text>{{state.players}} 人</text></view>
+        <view><text>已运行</text><text>{{elapsed}}</text></view>
+        <view><text>预计费用</text><text>¥ {{price}}</text></view>
+      </view>
+      <text class="detail" wx:if="{{state.phase!=='off'}}">新加坡线路流量 {{volume}} · 统计有延迟，费用以账单为准</text>
+      <text class="detail" wx:else>约 ¥0.14 / 小时 + ¥7.49 / GB。无人入桌 30 分钟或离桌 15 分钟后自动关闭。</text>
+      <text wx:if="{{state.alert}}" class="warning">{{state.alert}}</text>
+      <button wx:if="{{action}}" class="toggle {{action}}" bindtap="toggle" disabled="{{busy}}">{{action==='start'?'开启海外加速':'关闭加速'}}</button>
+    </block>
+    <text wx:elif="{{!error}}" class="detail">正在读取加速状态…</text>
+    <text wx:if="{{error}}" class="warning">{{error}}</text>
+  </view>
+</view>

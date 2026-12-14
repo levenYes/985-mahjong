@@ -3,7 +3,8 @@
   "entryPagePath": "mahjong/pages/lobby/lobby",
   "pages": [
     "pages/table/table",
-    "pages/profile/profile"
+    "pages/profile/profile",
+    "pages/accelerator/accelerator"
   ],
   "window": {
     "navigationBarTitleText": "985麻将馆",

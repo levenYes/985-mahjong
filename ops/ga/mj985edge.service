@@ -1,0 +1,27 @@
+[Unit]
+Description=985 authenticated local network controls
+After=score985.service mj985ga.service
+Wants=score985.service mj985ga.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=score985
+RuntimeDirectory=mj985edge
+RuntimeDirectoryMode=0755
+LoadCredential=owner:/etc/score985-ga/owner
+BindReadOnlyPaths=/var/lib/private/score985:/run/room-ro
+ExecStart=/usr/bin/python3 -Bu /opt/score985-ga/current/edge.py
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

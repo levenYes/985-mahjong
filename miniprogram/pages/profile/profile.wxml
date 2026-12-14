@@ -1,7 +1,9 @@
 <view class="page">
   <view wx:if="{{loaded}}" class="paper">
     <view class="photo">
-      <text class="label">头像</text>
+      <view class="photo-title"><text class="label">头像</text>
+        <navigator wx:if="{{manageGA}}" class="ga-link" url="/pages/accelerator/accelerator">海外加速 ›</navigator>
+      </view>
       <image wx:if="{{preview}}" class="portrait" src="{{preview}}" mode="aspectFill"/>
       <view wx:else class="portrait initial">{{initial}}</view>
       <view class="sources">

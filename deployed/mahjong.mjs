@@ -2141,6 +2141,7 @@ var require_table = __commonJS({
         dealerMaCount,
         minDealerMa,
         kongPayments: [],
+        deferKongs: true,
         turn: dealer,
         wall,
         phase: "exchange",
@@ -2297,7 +2298,7 @@ var require_table = __commonJS({
       return opts;
     }
     function endDraw(g, seat) {
-      for (const bill of g.kongPayments || []) {
+      if (!g.deferKongs) for (const bill of g.kongPayments || []) {
         pay(g, { ...bill, amount: -bill.amount });
       }
       g.kongPayments = [];
@@ -2339,7 +2340,19 @@ var require_table = __commonJS({
       if (!g.kongPayments) return;
       const bill = { kind, ...payment(g, to, source, kongPoints[kind]) };
       g.kongPayments.push(bill);
-      pay(g, bill);
+      if (!g.deferKongs) pay(g, bill);
+    }
+    function legacyScores(g) {
+      const scores = g.players.map((p) => p.score);
+      if (g.deferKongs && g.phase !== "ended") {
+        for (const { to, payers, amount } of g.kongPayments) {
+          for (const from of payers) {
+            scores[from] -= amount;
+            scores[to] += amount;
+          }
+        }
+      }
+      return scores;
     }
     function dealerMaDeltas(dealer, hits, payments) {
       const delta = [0, 0, 0, 0];
@@ -2473,6 +2486,7 @@ var require_table = __commonJS({
         const concealed = sorted(self ? p.hand : p.hand.concat(tile));
         g.results.push({ seat, source, tile, concealed, extra, result, ...dice ? { kokushiDice: dice } : {}, ...liability ? { liability } : {}, payers: bill.payers, ...riichiPayment ? { riichiPayment } : {} });
       }
+      if (g.deferKongs) for (const bill of g.kongPayments) pay(g, bill);
       settleDealerMa(g, winPayments);
       g.nextDealer = dealerAfterRound(g);
       g.event = { seat: winners[0], text: self ? "\u81EA\u6478" : "\u80E1\u724C", voice: "win", fromDiscard: !self && g.phase === "response" };
@@ -2597,7 +2611,7 @@ var require_table = __commonJS({
           const p = g.players[claim.seat], pon = claim.choice === "pon";
           const fourthSet = p.hand.length === 4 && p.melds.length === 3;
           p.hand = without(p.hand, tile, pon ? 2 : 3);
-          p.melds.push({ tile, kind: claim.choice });
+          p.melds.push(pon ? { tile, kind: claim.choice } : { tile, kind: claim.choice, from: source });
           recordHonorCall(p, tile, source);
           p.passedDiscards = [];
           g.players[source].river.pop();
@@ -2694,6 +2708,7 @@ var require_table = __commonJS({
     }
     module.exports = {
       qualifiesFourthSet,
+      legacyScores,
       endDraw,
       newRound,
       exchange: exchange2,
@@ -5183,7 +5198,7 @@ function seatOptions(g, self, response) {
   if (response) return [...response.options, "pass"].map((kind) => ({ kind }));
   return g.phase === "turn" && g.turn === self ? rulesFor(g).turnOptions(g) : [];
 }
-function board(room, self, recording = false) {
+function board(room, self, recording = false, deferKongs = recording) {
   const g = room.game, game4 = rulesFor(g), acting = game4.actor(g);
   const rel = (i) => i === null ? null : (i + 4 - self) % 4;
   const order = seats.map((i) => (self + i) % 4);
@@ -5195,8 +5210,10 @@ function board(room, self, recording = false) {
   }
   const roll = g.kokushi?.rolls[g.kokushi.index];
   const response = game4.activeResponses(g).find((entry) => entry.seat === self);
+  const legacy = !deferKongs && g.deferKongs && g.phase !== "ended" && g.kongPayments.length ? import_table5.default.legacyScores(g) : null;
   const view = {
     ...variantOf(g),
+    ...deferKongs && g.deferKongs ? { deferKongs: true } : {},
     ...g.adjustments ? { adjustments: g.adjustments.map((b) => ({ ...b, to: rel(b.to), payers: b.payers.map(rel) })) } : {},
     wallProof: wallPublic(g, !privateWeekendRecords(room.weekend)),
     roundLimit: room.roundLimit,
@@ -5239,11 +5256,11 @@ function board(room, self, recording = false) {
         ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
         ...game4 === standard && p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
         ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
-        score: p.score,
+        score: legacy ? legacy[i] : p.score,
         river: p.river,
         riichi: p.riichi,
         riichiRiverIndex: p.riichiRiverIndex ?? null,
-        melds: p.melds
+        melds: p.melds.map((m) => m.kind === "openKan" && Number.isInteger(m.from) ? { ...m, from: rel(m.from) } : m)
       };
     }),
     openingScores: order.map((i) => g.openingScores[i]),
@@ -6010,7 +6027,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", ...publicSpeaker(p, i), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
       turnRemainingMs: r.game?.phase === "turn" && Number.isFinite(r.due) ? Math.max(0, turnDeadline(r) - now) : null,
       ceremony: ceremonyView(r, self, now),
-      game: r.game ? board(r, self) : null,
+      game: r.game ? board(r, self, false, body.deferKongs === true) : null,
       exchangeAge: r.exchangedAt === null || !r.game ? null : now - r.exchangedAt
     } };
   }

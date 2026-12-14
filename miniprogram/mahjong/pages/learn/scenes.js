@@ -80,7 +80,7 @@ function chapters() {
     ]},
     {title:'杠与抢杠胡',intro:'三种杠的收付',steps:[
       {tiles:'7777p',caption:'四张七筒都由自己摸到',prompt:'选择暗杠，其他三家各付多少？',
-        options:['1 分','2 分','3 分'],answer:1,explain:'暗杠每家付 2 分。若手上有三张，别人打出第四张让你明杠，供牌人独付 3 分。流局退回杠分。',voice:'kong'},
+        options:['1 分','2 分','3 分'],answer:1,explain:'暗杠每家付 2 分。若手上有三张，别人打出第四张让你明杠，供牌人独付 3 分。胡牌时统一结算，流局不收杠分。',voice:'kong'},
       {tiles:'777p',incoming:'7p',caption:'已碰七筒，又摸到一张七筒',prompt:'把七筒补成公杠时，别人正好能胡它，会怎样？',
         options:['照常补牌','对方可抢杠胡'],answer:1,explain:'公杠成功每家付 1 分。被抢杠胡时，杠牌人包三份。暗杠只有国士无双能抢。',voice:'kong'}
     ]},

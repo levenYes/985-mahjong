@@ -1798,3 +1798,37 @@ test('点选与上滑只标出可能供第三种明刻的字牌，滑回恢复�
   p.render()
   assert.equal(warning(),undefined)
 })
+
+test('明杠按每副标出放杠人，免付也能看，公杠暗杠不标；旧帧不提前改分',{skip:!existsSync(compiler)},async t=>{
+  const h=await localTable(t),me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const shown=[]
+  const ui=mounted('table',{},{showToast:o=>shown.push(o.title)})
+  const page=ui.page
+  page.onLoad({id:room.id})
+  t.after(()=>page.onUnload())
+  const g=room.game
+  Object.assign(g,{phase:'turn',dealer:2,names:['甲','乙','丙','丁'],openingScores:[7,-7,0,0],
+    kongPayments:[{kind:'openKan',to:0,payers:[3],amount:3},{kind:'openKan',to:1,payers:[],amount:3},
+      {kind:'openKan',to:1,payers:[3],amount:3}]})
+  g.players[0].melds=[{kind:'openKan',tile:'3m'}]
+  g.players[1].melds=[{kind:'openKan',tile:'east',from:0},{kind:'openKan',tile:'4p',from:3}]
+  g.players[2].melds=[{kind:'addedKan',tile:'7s'},{kind:'concealedKan',tile:'8s'}]
+  g.players[3].melds=[{kind:'openKan',tile:'6m'}]
+  g.players.forEach((p,i)=>{p.score=[10,-4,0,-6][i]})
+  page.accept(room)
+  const players=page.data.players
+  assert.deepEqual(Array.from(players,p=>Number(p.score)),g.openingScores)
+  assert.deepEqual(Array.from(players[1].melds,m=>m.sourceTag),['我放','南放'])
+  assert.equal(players[0].melds[0].sourceTag,'南放')
+  assert.ok(players[2].melds.every(m=>!m.sourceTag))
+  assert.ok(!players[3].melds[0].sourceTag)
+  assert.match(players[1].melds[0].label,/甲.*放杠/)
+  assert.ok(ui.find(ui.draw(),'class','kong-source'))
+  await ui.use('showKongSource',{event:'catchtap',match:{'data-source':3}})
+  assert.match(shown[0],/丁.*放杠/)
+  page.watchMode=true
+  page.render()
+  assert.equal(page.data.players[1].melds[0].sourceTag,'西放')
+})

@@ -84,6 +84,7 @@ function newRound(previous, minDealerMa = previous ? previous.minDealerMa ?? leg
     dealerMaCount,
     minDealerMa,
     kongPayments: [],
+    deferKongs: true,
     turn: dealer,
     wall,
     phase: 'exchange',
@@ -271,7 +272,8 @@ function turnOptions(g) {
   return opts
 }
 function endDraw(g, seat) {
-  for (const bill of g.kongPayments || []) {
+  // Only hands started before deferred settlement actually paid their kongs.
+  if (!g.deferKongs) for (const bill of g.kongPayments || []) {
     pay(g, { ...bill, amount: -bill.amount })
   }
   g.kongPayments = []
@@ -316,7 +318,22 @@ function bookKong(g, kind, to, source) {
   if (!g.kongPayments) return
   const bill = { kind, ...payment(g, to, source, kongPoints[kind]) }
   g.kongPayments.push(bill)
-  pay(g, bill)
+  if (!g.deferKongs) pay(g, bill)
+}
+
+// v1 receipts and older clients include provisional kong points in live scores.
+// Keep this projection separate from the actual balances, including on reconnect.
+function legacyScores(g) {
+  const scores = g.players.map(p => p.score)
+  if (g.deferKongs && g.phase !== 'ended') {
+    for (const {to, payers, amount} of g.kongPayments) {
+      for (const from of payers) {
+        scores[from] -= amount
+        scores[to] += amount
+      }
+    }
+  }
+  return scores
 }
 
 function dealerMaDeltas(dealer, hits, payments) {
@@ -460,6 +477,7 @@ function settle(g, winners, source, tile, rolls = []) {
     const concealed = sorted(self ? p.hand : p.hand.concat(tile))
     g.results.push({ seat, source, tile, concealed, extra, result, ...(dice ? {kokushiDice:dice} : {}), ...(liability ? {liability} : {}), payers: bill.payers, ...(riichiPayment ? {riichiPayment} : {}) })
   }
+  if (g.deferKongs) for (const bill of g.kongPayments) pay(g, bill)
   settleDealerMa(g, winPayments)
   g.nextDealer = dealerAfterRound(g)
   g.event = { seat: winners[0], text: self ? '自摸' : '胡牌', voice: 'win', fromDiscard: !self && g.phase === 'response' }
@@ -613,7 +631,7 @@ function resolve(g) {
         pon = claim.choice === 'pon'
       const fourthSet = p.hand.length === 4 && p.melds.length === 3
       p.hand = without(p.hand, tile, pon ? 2 : 3)
-      p.melds.push({ tile, kind: claim.choice })
+      p.melds.push(pon ? { tile, kind: claim.choice } : { tile, kind: claim.choice, from: source })
       recordHonorCall(p, tile, source)
       p.passedDiscards = []
       g.players[source].river.pop()
@@ -710,6 +728,7 @@ function autoStep(g, seat = actor(g), recordChoice) {
 }
 module.exports = {
   qualifiesFourthSet,
+  legacyScores,
   endDraw,
   newRound,
   exchange,

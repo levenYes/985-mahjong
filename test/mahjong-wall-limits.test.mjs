@@ -76,7 +76,7 @@ test('剩两张可接弃牌明杠，补摸后正常打牌再流局',()=>{
   game.takeTurn(g,{kind:'discard',tile:'north'})
   assert.throws(()=>game.respond(g,'pon'))
   game.respond(g,'openKan')
-  assert.deepEqual(g.players[1].melds,[{tile:'north',kind:'openKan'}])
+  assert.deepEqual(g.players[1].melds,[{tile:'north',kind:'openKan',from:0}])
   assert.deepEqual(g.indicators,['south','west'])
   assert.equal(g.drawn,'east')
   assert.equal(game.actor(g),1)

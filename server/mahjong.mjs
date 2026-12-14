@@ -158,7 +158,7 @@ function seatOptions(g, self, response) {
   return g.phase==='turn' && g.turn===self ? rulesFor(g).turnOptions(g) : []
 }
 
-function board(room, self, recording = false) {
+function board(room, self, recording = false, deferKongs = recording) {
   const g = room.game, game=rulesFor(g), acting = game.actor(g)
   const rel = i => i === null ? null : (i + 4 - self) % 4
   const order = seats.map(i => (self + i) % 4)
@@ -170,8 +170,11 @@ function board(room, self, recording = false) {
   }
   const roll = g.kokushi?.rolls[g.kokushi.index]
   const response = game.activeResponses(g).find(entry => entry.seat === self)
+  const legacy = !deferKongs && g.deferKongs && g.phase!=='ended' && g.kongPayments.length
+    ? engine.legacyScores(g) : null
   const view = {
     ...variantOf(g),
+    ...(deferKongs && g.deferKongs ? {deferKongs:true} : {}),
     ...(g.adjustments ? {adjustments:g.adjustments.map(b=>({...b,to:rel(b.to),payers:b.payers.map(rel)}))} : {}),
     wallProof:wallPublic(g,!privateWeekendRecords(room.weekend)),
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
@@ -200,7 +203,8 @@ function board(room, self, recording = false) {
         ...(Array.isArray(p.fourthSetWaits) ? {fourthSetByWait:true} : {}),
         ...(game===standard && p.melds.length === 4 ? {fourthSetPayer:Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null} : {}),
         ...(p.honorLiability ? {honorLiability:{...p.honorLiability,payer:rel(p.honorLiability.payer)}} : {}),
-        score:p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null, melds:p.melds}
+        score:legacy ? legacy[i] : p.score, river:p.river, riichi:p.riichi, riichiRiverIndex:p.riichiRiverIndex ?? null,
+        melds:p.melds.map(m=>m.kind==='openKan' && Number.isInteger(m.from) ? {...m,from:rel(m.from)} : m)}
     }),
     openingScores:order.map(i => g.openingScores[i]),
     drawn:acting===self && g.phase==='turn' ? g.drawn : null,
@@ -918,7 +922,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
         ? Math.max(0,turnDeadline(r)-now) : null,
       ceremony:ceremonyView(r,self,now),
-      game:r.game ? board(r,self) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
+      game:r.game ? board(r,self,false,body.deferKongs===true) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
   }
   return {expire,handle,transferSpeaker,nextDue,tick,peakActivity:peak.sweep}
 }

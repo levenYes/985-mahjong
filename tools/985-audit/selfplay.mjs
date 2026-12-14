@@ -182,7 +182,7 @@ export function audit(first,count) {
         checkTable(g)
         if (g.phase==='ended') finish(g,before,base,kongs)
         else {
-          assert.deepEqual(scores(g),base)
+          assert.deepEqual(scores(g),g.openingScores)
           assert.equal(g.kongPayments.length,kongs.length)
         }
       }

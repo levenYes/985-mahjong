@@ -77,3 +77,41 @@ test('先均分茶水补至零，再按整场封顶，尾差按余数和座次�
     assert.equal(settled.reduce((a,b)=>a+b),0)
   }
 })
+
+test('成杠仅记账，重连后四席都能定位放杠者，旧版验牌摘要保持一致',async t=>{
+  const {default:engine}=await import('../miniprogram/mahjong/engine/table.js')
+  const {default:audit}=await import('../miniprogram/mahjong/fair/verify.js')
+  let file
+  const h=await localTable(t,path=>{file=path}),users=await h.four()
+  const call=(i,op,body={})=>users[i].page.call(op,body)
+  const {room:{id,number}}=await call(0,'mjcreate')
+  for(const i of [1,2,3])await call(i,'mjjoin',{number})
+  for(const i of seats)await call(i,'mjready',{id})
+  const {room}=await call(0,'mjstate',{id})
+  await call(0,'mjstart',{id,version:room.version})
+  const db=new DatabaseSync(file)
+  const data=JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(id).data)
+  const g=data.game=threeWay(false)
+  g.openingScores=[5,0,10,-15]
+  g.players.forEach((p,i)=>{p.score=g.openingScores[i]})
+  engine.takeTurn(g,{kind:'discard',tile:'3m'})
+  while(g.pending){
+    const i=engine.actor(g)
+    engine.respond(g,engine.responseOptions(g,i).includes('openKan')?'openKan':'pass',i)
+  }
+  assert.equal(g.kongPayments.length,1)
+  db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(data),id)
+  db.close()
+  await h.restart()
+  for(const i of seats){
+    const rel=n=>(n+4-i)%4
+    const {room:{game:view}}=await call(i,'mjstate',{id,deferKongs:true})
+    assert.deepEqual(view.players.map(p=>p.score),view.openingScores)
+    assert.equal(view.players[rel(1)].melds.at(-1).from,rel(0))
+    const {room:{game:old}}=await call(i,'mjstate',{id})
+    assert.equal(old.players[rel(0)].score,2)
+    assert.equal(old.players[rel(1)].score,3)
+    assert.equal(audit.stateDigest(view,i,false),audit.stateDigest(old,i,false))
+    assert.equal(audit.stateDigest(view,i,false),audit.stateDigest(g,i,true))
+  }
+})

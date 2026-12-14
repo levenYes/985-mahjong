@@ -172,9 +172,9 @@ for (const [kind,base,extra] of [
   ['openKan',[-3,3,0,0],[-3,6,0,-3]],
   ['addedKan',[-1,3,-1,-1],[-1,5,-1,-3]],
   ['concealedKan',[-2,6,-2,-2],[-2,10,-2,-6]],
-]) test(kind+' 成杠即时结算，翻码同时跟收款人和每个付款人',()=>{
+]) test(kind+' 成杠只记账，胡牌统一结算，翻码同时跟收款人和每个付款人',()=>{
   const g=kongRound(kind)
-  assert.deepEqual(g.players.map(p=>p.score),base)
+  assert.deepEqual(g.players.map(p=>p.score),g.openingScores)
   assert.equal(g.kongPayments.length,1)
   assert.equal(g.kongPayments[0].kind,kind)
   g.turn=0
@@ -216,12 +216,12 @@ test('同一笔明杠在一炮双响时只跟一次',()=>{
   assert.deepEqual(g.dealerMa.kongDelta,[-3,6,0,-3])
 })
 
-for (const kind of ['openKan','addedKan','concealedKan']) test(kind+' 流局撤销杠分，下一局继承开局前的分数',()=>{
+for (const kind of ['openKan','addedKan','concealedKan']) test(kind+' 流局不收杠分，下一局继承开局前的分数',()=>{
   const g=kongRound(kind)
   const opening=[12,-6,9,-15]
   g.openingScores=opening.slice()
   g.players.forEach((player,seat)=>{player.score+=opening[seat]})
-  assert.notDeepEqual(g.players.map(p=>p.score),opening)
+  assert.deepEqual(g.players.map(p=>p.score),opening)
   g.wall=[]
   g.players[g.turn].hand=['white']
   game.takeTurn(g,{kind:'discard',tile:'white'})

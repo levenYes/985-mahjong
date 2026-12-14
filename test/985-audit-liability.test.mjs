@@ -42,7 +42,8 @@ for (const [family, pons, hand, tile, fourth, fan, totals] of [
     assert.equal(g.openKanPayer,2)
     assert.equal(g.players[1].fourthSetPayer,2)
     assert.ok(g.players[1].fourthSetWaits.includes('6p'))
-    assert.deepEqual(scores(g),exempt===2 ? [0,0,0,0] : [0,3,-3,0])
+    assert.deepEqual(scores(g),[0,0,0,0])
+    assert.deepEqual(g.kongPayments[0].payers,exempt===2 ? [] : [2])
     game.takeTurn(g,{kind:'win'})
     const w = g.results[0]
     assert.equal(w.result.totalFan,fan)
@@ -55,7 +56,7 @@ for (const [family, pons, hand, tile, fourth, fan, totals] of [
   }
 })
 
-test('第三种风牌明杠补摸小四喜，余两张可杠，余一张不可杠，流局退回已记杠分', () => {
+test('第三种风牌明杠补摸小四喜，余两张可杠，余一张不可杠，流局不收杠分', () => {
   for (const left of [1,2]) {
     const g = position({
       hands:['234789m 4578p 268s W','WWW NN 45p','13468m 137p 23489s','2479m 2589p 13568s'],

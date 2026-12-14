@@ -38,6 +38,24 @@ const progressLabels = {choosing:'未选好', chosen:'已选好', auto:'自动�
 const clock = require('../../exchange-clock')
 const {buildMotion} = require('./exchange-motion')
 const winds = ['东', '南', '西', '北']
+function openKanSource(g, seat, index, watching) {
+  const melds=g.players[seat].melds
+  const meld=melds[index]
+  let from=meld.from
+  // Old replays have bills in call order. Count even exempt calls so a
+  // missing payer cannot shift the next badge onto the wrong set.
+  if (from==null) {
+    const calls=melds.filter(m=>m.kind==='openKan')
+    const bills=(g.kongPayments || []).filter(b=>b.kind==='openKan' && b.to===seat)
+    if (calls.length!==bills.length) return {}
+    const payers=bills[calls.indexOf(meld)].payers
+    if (payers?.length===1) from=payers[0]
+  }
+  if (!Number.isInteger(from) || from<0 || from>3 || from===seat) return {}
+  const wind=winds[(from-g.dealer+4)%4]
+  return {source:from,sourceTag:(from===0 && !watching?'我':wind)+'放',
+    label:'明杠 · '+g.names[from]+'（'+wind+'）放杠'}
+}
 function tableSpeaker(speaker, seat) {
   if (speaker === 'ye') return 'dylan'
   return speaker || (seat % 2 ? 'dylan' : 'serena')
@@ -719,7 +737,7 @@ Page({
   requestDraw() {
     const consent=this.data.drawConsent
     if (!consent || consent.proposal || this.watchMode || this.replayRound) return
-    this.openChoice({title:'申请本局流局？',content:'你申请即表示同意，补位机器人自动同意。全桌同意后本局立即流局，已记杠分退回。',confirmText:'申请流局'}, () => {
+    this.openChoice({title:'申请本局流局？',content:'你申请即表示同意，补位机器人自动同意。全桌同意后本局立即流局，本局不收杠分。',confirmText:'申请流局'}, () => {
         if (!this.active || !this.data.drawConsent ||
             this.g?.round!==consent.round || this.data.drawConsent.revision!==consent.revision) return
         this.setData({sheet:''})
@@ -1372,6 +1390,8 @@ Page({
     const reveals = g.players.map(finalTiles)
     const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / riverLineSize)))
     const wideRivers=riverGroups.some(groups=>groups>3)
+    // Older frames carried provisional kong points before settlement.
+    const scores = !blood && phase!=='ended' ? g.openingScores : g.players.map(p=>p.score)
     const players = g.players.map((player, i) => ({
       photo:avatarUrl(player.avatar,i),
       stars:player.stars || 0,
@@ -1390,20 +1410,21 @@ Page({
       name: g.names[i],
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
-      score: signedScore(player.score),
-      scoreTone: scoreTone(player.score),
-      roundChange: signedScore(player.score - g.openingScores[i]),
+      score: signedScore(scores[i]),
+      scoreTone: scoreTone(scores[i]),
+      roundChange: signedScore(scores[i] - g.openingScores[i]),
       active: publicSeat === i,
       riichi: player.riichi,
       ...(player.openHand ? {openRiichi:true} : {}),
       winner: wins.has(i),
       dora: seatDora[i],
       hasMelds: player.melds.length > 0,
+      hasOpenKan: player.melds.some(m=>m.kind==='openKan'),
       reveal: reveals[i],
       showReveal: reveals[i].length > 0,
       resultRole: wins.has(i) ? (wins.get(i).source === null ? '自摸' : '胡') :
         blood ? (g.results.some(w=>w.source===i)?'点炮':'') : firstWin && firstWin.source === i ? summary.sourceAction : '',
-      roundTone: scoreTone(player.score - g.openingScores[i]),
+      roundTone: scoreTone(scores[i] - g.openingScores[i]),
       backs: Array.from({ length: player.handCount }, (_, i) => i),
       river: tiles(player.river).map((card, index, river) => ({
         ...card,
@@ -1418,6 +1439,7 @@ Page({
       melds: player.melds.map((m, j) => ({
         key: j,
         label: labels[m.kind],
+        ...(m.kind==='openKan' ? openKanSource(g,i,j,this.watchMode) : {}),
         match: m.kind === 'pon' && m.tile === selectedRiverTile,
         pieces: m.kind === 'pon' ? [0, 1, 2] : [0, 1, 2, 3],
         tile: m.tile,
@@ -2302,6 +2324,11 @@ Page({
     if (!player?.warning && !player?.honorPayer && !player?.fourthPayer) return
     if (this.replayRound) this.pauseReplay()
     this.setData({sheet:'meldRisk', riskSeat:seat})
+  },
+  showKongSource(e) {
+    const seat=Number(e.currentTarget.dataset.source)
+    const player=this.data.players[seat]
+    if (player) wx.showToast({title:player.name+'（'+player.wind+'）放杠',icon:'none'})
   },
   showRevealedHand(e) {
     if (this.g?.phase==='ended') this.showSheet(e)

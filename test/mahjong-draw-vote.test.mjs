@@ -59,10 +59,13 @@ test('单人练习确认申请即流局，补位机器人全数同意',async t=>
   assert.equal(room.game.event.text,'流局')
 })
 
-test('协商流局退回已记的杠分并清空待响应动作',()=>{
+for(const legacy of [false,true]) test('协商流局清空待响应动作，'+(legacy?'旧局退杠分':'新局取消待结杠分'),()=>{
   const g=game.newRound()
   g.kongPayments=[{kind:'concealedKan',to:1,payers:[0,2,3],amount:2}]
-  g.players.forEach((p,i)=>{p.score=i===1?6:-2})
+  if(legacy){
+    delete g.deferKongs
+    g.players.forEach((p,i)=>{p.score=i===1?6:-2})
+  }
   g.phase='rob'
   g.pending={answers:[]}
   game.endDraw(g,1)

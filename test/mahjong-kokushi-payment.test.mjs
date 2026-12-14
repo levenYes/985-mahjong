@@ -32,6 +32,7 @@ test('国士单听放炮仍能胡，零人付款，胡分与跟胡的码分均�
   g.players[0].hand=sevenPairs.slice(0,-1)
   g.players[1].hand=required.slice(1).concat('east','8s')
   g.kongPayments=[{kind:'openKan',to:2,payers:[1],amount:3}]
+  delete g.deferKongs // 旧局已记过这笔，胡牌时不得再扣。
   g.players[2].score=3;g.players[1].score=-3
   game.takeTurn(g,{kind:'discard',tile:'8s'})
   while(g.pending) game.respond(g,game.actor(g)===0?'win':'pass')
@@ -117,6 +118,7 @@ test('点明杠后听国士：免三分、跟杠码和随后的杠爆包付', ()
   g.wall.push('east', '8m')
   game.takeTurn(g, {kind:'discard', tile:'4m'})
   while (g.pending) game.respond(g, game.actor(g) === 0 ? 'openKan' : 'pass')
+  assert.equal(g.players[0].melds[0].from,1)
   assert.deepEqual(g.kongPayments[0], {kind:'openKan', to:0, payers:[], amount:3})
   assert.deepEqual(g.players.map(p => p.score), [0,0,0,0])
   game.takeTurn(g, {kind:'win'})
@@ -139,7 +141,8 @@ for (const kind of ['concealedKan', 'addedKan']) {
     while (g.pending) game.respond(g, 'pass')
     const amount = kind === 'addedKan' ? 1 : 2
     assert.deepEqual(g.kongPayments[0].payers, [3])
-    assert.deepEqual(g.players.map(p => p.score), [amount,0,0,-amount])
+    assert.equal(g.kongPayments[0].amount, amount)
+    assert.deepEqual(g.players.map(p => p.score), [0,0,0,0])
     game.takeTurn(g, {kind:'win'})
     assert.equal(g.results[0].payers.includes(1), false)
     assert.equal(g.results[0].payers.includes(2), false)

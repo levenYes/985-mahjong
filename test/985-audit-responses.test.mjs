@@ -36,7 +36,8 @@ test('三家同时接三万，六种答序 × 八种胡过组合，过胡并碰�
         assert.equal(g.phase,'turn')
         assert.equal(g.turn,1)
         assert.equal(g.players[1].melds[0]?.kind,fallback==='pass' ? undefined : fallback)
-        assert.deepEqual(scores(g),fallback==='openKan' ? [-3,3,0,0] : zero)
+        assert.deepEqual(scores(g),zero)
+        assert.equal(g.kongPayments.length,Number(fallback==='openKan'))
         assert.equal(g.dealerMa,undefined)
         continue
       }

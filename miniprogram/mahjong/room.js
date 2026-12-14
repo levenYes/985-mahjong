@@ -9,7 +9,7 @@ async function call(action,data={},prefetch) {
   }
   if (action==='mjjoin') data={...data,supportsSichuan:true,supportsHighCaps:true}
   if (action==='mjjoin' || data.variant==='sichuan') data={...data,bloodVersion:2}
-  const result=await request(action,data)
+  const result=await request(action,{...data,deferKongs:true})
   const first=result.room || result.frames?.[0]
   if (first?.variant==='sichuan' || first?.game?.variant==='sichuan') await require('./sichuan').load()
   if (action==='mjdissolve' || action==='mjleave') {

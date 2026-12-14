@@ -56,11 +56,11 @@ function advice(g,players,ready,issue,muted) {
       const win=g.results.find(w=>w.seat===0) || g.results[0]
       const result=win.result
       tips.push({id:'bill',title:'读懂结算',text:result.totalFan+' 番 × 2 = 每份 '+result.pointsPerPayer+' 分。胡分、杠分和庄码分别结算，点头像可查每家账单。'})
-    } else tips.push({id:'draw',title:'流局',text:'这把没人胡牌，已记的杠分退回。庄家继续坐庄。'})
+    } else tips.push({id:'draw',title:'流局',text:'这把没人胡牌，本局不收杠分。庄家继续坐庄。'})
   } else if (g.phase==='turn' || g.phase==='response' || g.phase==='rob') {
     if (can('win')) tips.push({id:'win',title:'可以胡牌',text:g.phase==='turn'?'点「胡」即可自摸。普通自摸由其他三家各付一份。':'点「胡」即可胡牌。过胡后，自己下次摸牌前，只能吃胡更高番的牌。'})
     if (issue) tips.push({id:'qualification',title:'牌形已齐',text:issue.title+'还缺胡牌资格。点「为什么不能胡」查看明细。'})
-    if (can('openKan')) tips.push({id:'openKan',title:'明杠',text:'明杠由供牌人付 3 分。杠后翻指示牌，再补摸一张。'})
+    if (can('openKan')) tips.push({id:'openKan',title:'明杠',text:'有人胡牌时，放杠人付 3 分。杠后翻指示牌，再补摸一张。'})
     if (can('pon')) tips.push({id:'pon',title:'可以碰牌',text:isClosedHand(me.melds)?
       '碰牌会失去门清和立直机会。想保留门清就点「过」。':'碰后要打出一张牌。碰出的刻子也可组成对对胡。'})
     if (can('concealedKan')) tips.push({id:'concealedKan',title:'暗杠',text:'自己凑齐四张可以暗杠，保留门清，其他三家各付 2 分。'})

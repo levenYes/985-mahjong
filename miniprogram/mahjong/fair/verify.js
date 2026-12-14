@@ -7,12 +7,13 @@ const {hash,format,commitment,derive} = require('./protocol')
 function fingerprint(h) {
   return hash([format,h.id,h.round,h.ticket,h.commit,h.shares,h.dealer,h.minimum,h.ma,h.scores,h.wallHash,...(h.variant?[h.variant,h.cap]:[]),...(h.bloodVersion?[h.bloodVersion]:[])])
 }
-function face(p,ended) {
-  return [p.handCount??p.hand.length,p.score,!!p.riichi,p.river,
+function face(p,ended,score) {
+  return [p.handCount??p.hand.length,score,!!p.riichi,p.river,
     p.melds.map(m=>[m.kind,m.tile??null]),ended ? p.revealedHand||p.hand : null,
     ...(p.openHand ? [p.openHand] : [])]
 }
 function stateDigest(g,seat,fromEngine) {
+  const scores=standard.legacyScores(g)
   const abs=i=>fromEngine || i==null ? i : (i+seat)%4
   const players=fromEngine ? [0,1,2,3].map(i=>g.players[(seat+i)%4]) : g.players
   const drawn=fromEngine ? (g.phase==='turn' && g.turn===seat ? g.drawn : null) : g.drawn
@@ -24,7 +25,7 @@ function stateDigest(g,seat,fromEngine) {
   return hash([format,'view',seat,g.round,g.phase,abs(g.turn),abs(g.dealer),
     fromEngine?g.wall.length:g.wallCount,players[0].hand,drawn,g.dice,g.indicators,
     fromEngine?g.receivedBySeat?.[seat]||[]:g.received||[],
-    players.map(p=>face(p,g.phase==='ended')),
+    players.map((p,i)=>face(p,g.phase==='ended',scores[fromEngine?(seat+i)%4:i])),
     [abs(g.event.seat),g.event.text,g.event.tile??null],
     g.results.map(w=>[abs(w.seat),abs(w.source),w.tile,w.extra]),
     g.dealerMa?.cards.map(c=>[c.tile,abs(c.seat)])||[],...blood])

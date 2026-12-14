@@ -62,12 +62,45 @@ async function restore(m){
   })
 }
 
-export async function exercise({automator,port,shots,test}){
+// Attach only. Never let the automator open a project or switch to a phone.
+async function muteSimulator(m,appid){
+  const previous=await m.evaluate(expected=>{
+    if(wx.getSystemInfoSync().platform!=='devtools')throw Error('仅允许开发者工具模拟器')
+    if(!expected || wx.getAccountInfoSync().miniProgram.appId!==expected)throw Error('模拟器 AppID 不匹配')
+    if(getApp().trialFixture)throw Error('已有验收在运行')
+    return wx.getStorageSync('practice-sound')
+  },appid)
+  try {
+    await m.evaluate(()=>{wx.setStorageSync('practice-sound',false)})
+    await checkMute(m)
+    return previous
+  } catch(error){
+    await restoreSound(m,previous)
+    throw error
+  }
+}
+
+async function checkMute(m){
+  assert.equal(await m.evaluate(()=>wx.getStorageSync('practice-sound')),false,'模拟器静音未生效')
+}
+
+async function restoreSound(m,value){
+  await m.evaluate(old=>{
+    if(old==='')wx.removeStorageSync('practice-sound')
+    else wx.setStorageSync('practice-sound',old)
+  },value)
+}
+
+export async function exercise({automator,port,shots,test,appid}){
   const cleanup=[]
-  const m=await automator.connect({wsEndpoint:'ws://127.0.0.1:'+port})
+  let m
+  try {m=await automator.connect({wsEndpoint:'ws://127.0.0.1:'+port})}
+  catch(error){throw Error('未连上已运行的验收模拟器，不会自动打开窗口。',{cause:error})}
   const shot=name=>m.screenshot({path:join(shots,name+'.png')})
   const current=path=>until(async()=>{const p=await m.currentPage();return p?.path===path && p},path)
+  let previous
   try {
+    previous=await muteSimulator(m,appid)
     const local=await localTable({after:fn=>cleanup.push(fn)})
     local.advance(Date.now()-Date.UTC(2026,0,1,10))
     const device=local.device()
@@ -84,8 +117,12 @@ export async function exercise({automator,port,shots,test}){
       throw e
     } finally {await restore(m)}
   } finally {
-    try {await m.disconnect()}
-    finally {for(const done of cleanup)await done()}
+    try {
+      if(previous!==undefined)await restoreSound(m,previous)
+    } finally {
+      try {await m.disconnect()}
+      finally {for(const done of cleanup)await done()}
+    }
   }
 }
 
@@ -103,9 +140,11 @@ async function practice(m,shot,current){
   const options=await countButtons(lobby)
   assert.deepEqual(await Promise.all(options.map(b=>b.text())),['4 局','8 局','16 局','32 局'])
 
+  await checkMute(m)
   await options[0].tap()
   const p=await current('mahjong/pages/table/table')
   await until(async()=> (await p.data()).phase==='exchange','练习桌换牌')
+  assert.equal((await p.data()).sound,false,'牌桌未静音')
   assert.equal((await p.data()).roundLimit,4)
   await wait(360)
   const hand=(await p.data()).hand.map(c=>c.tile)

@@ -434,7 +434,7 @@ node --test test/*.test.mjs
 正式验收沿用 [AGENTS.md](AGENTS.md) 的回归、人工看图和源码同步要求。在通过回归的仓库根目录使用 Node.js 24。设置 `TRIAL` 为仓库外尚不存在的目录，`VERSION` 为本次版本号。`miniprogram-automator` 0.13.0 可安装在仓库外并通过 `NODE_PATH` 加载。
 
 - 预览和上传默认通过已运行的[开发者工具本机 HTTP 服务](https://developers.weixin.qq.com/miniprogram/dev/devtools/http.html)执行。macOS 自动读取已启用的服务端口，也可用 `WECHAT_IDE_PORT` 指定。二维码只写入文件。
-- 模拟器验收默认只连接本次 `$TRIAL/project` 的独立后台自动化会话，端口由 `WECHAT_AUTO_PORT` 指定，默认 18985。先确认会话对应本次工程，同一 AppID 的不同目录无法仅靠 AppID 区分。脚本拒绝真机及其他 AppID，首次导航前关闭模拟器声音，进桌前复查，结束时恢复原设置。
+- 模拟器验收默认只连接本次 `$TRIAL/project` 的独立后台自动化会话，端口由 `WECHAT_AUTO_PORT` 指定，默认 18985。先确认会话对应本次工程，同一 AppID 的不同目录无法仅靠 AppID 区分。脚本拒绝真机及其他 AppID，首次导航前关闭牌桌声音并将背景音乐与音效音量归零，进桌前复查，结束时恢复原设置。
 - 连接失败时停止，不自动启动开发工具。只有明确获准本次开窗时，才可在阶段名前加 `--allow-window` 使用原微信 CLI（路径可用 `WECHAT_CLI` 指定）。该选项只对本次调用生效。`--allow-window exercise` 会为本次工程启动自动化，仍执行静音检查。不能保证后台静音时先询问用户。
 
 ```sh

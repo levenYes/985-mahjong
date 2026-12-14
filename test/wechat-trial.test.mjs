@@ -6,6 +6,7 @@ import {once} from 'node:events'
 import {readFileSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {compiler,mounted} from './wechat-page.mjs'
 import {exercise} from '../tools/wechat_smoke.mjs'
 import {backgroundRequest,localPort} from '../tools/wechat_background.mjs'
 
@@ -25,7 +26,7 @@ function simulator({sound,platform='devtools',ignoreMute=false,other=false}={}){
     async evaluate(fn,...args){return vm.runInNewContext('('+fn+')',{wx,getApp:()=>app,getCurrentPages:()=>[]})(...args)},
     async exposeFunction(){},async screenshot(){},
     async reLaunch(){
-      seen.push(wx.getStorageSync('practice-sound'))
+      seen.push(['practice-sound','practice-music-volume','practice-effects-volume'].map(k=>wx.getStorageSync(k)))
       if(seen.length===2)throw Error('模拟练习入口失败')
     },
     async disconnect(){this.closed=true}
@@ -37,7 +38,8 @@ test('第一次导航前静音，练习失败也还原模拟器原来的声音�
   for(const sound of [undefined,true,false]){
     const {run,m,app,seen,store}=simulator({sound})
     await assert.rejects(run,/模拟练习入口失败/)
-    assert.deepEqual(seen,[false,false])
+    assert.deepEqual(seen,[[false,0,0],[false,0,0]])
+    assert.equal(store.size,sound===undefined?0:1)
     assert.equal(store.get('practice-sound'),sound)
     assert.equal(app.trialFixture,undefined)
     assert.equal(m.closed,true)
@@ -99,4 +101,31 @@ test('后台连接仅接受本机有效端口，连接失败不启动开发工�
   }
   await assert.rejects(exercise({automator,port:'18985',appid}),/不会自动打开窗口/)
   assert.deepEqual(calls,['ws://127.0.0.1:18985'])
+})
+
+test('验收期间直接触发牌桌语音也只有零音量，退出后恢复双通道', {skip:!existsSync(compiler)},async()=>{
+  const {run,store,m}=simulator({sound:true})
+  store.set('practice-music-volume',25)
+  store.set('practice-effects-volume',82)
+  const volumes=[]
+  const wx={
+    getStorageSync:k=>store.get(k)??'',
+    createInnerAudioContext:()=>({
+      onEnded(){},onError(){},onStop(){},destroy(){},stop(){},play(){volumes.push(this.volume)}
+    })
+  }
+  m.reLaunch=async()=>{
+    const {page}=mounted('table',{},wx)
+    page.onLoad({id:'quiet-test'})
+    page.active=true
+    page.syncMusic()
+    page.play('draw')
+    page.stopVoice()
+    throw Error('模拟验收结束')
+  }
+  await assert.rejects(run,/模拟验收结束/)
+  assert.deepEqual(volumes,[0])
+  assert.equal(store.get('practice-music-volume'),25)
+  assert.equal(store.get('practice-effects-volume'),82)
+  assert.equal(store.get('practice-sound'),true)
 })

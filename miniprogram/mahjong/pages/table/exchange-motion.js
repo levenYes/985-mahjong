@@ -3,8 +3,8 @@ const racks = [[50,80],[87,41],[50,4],[13,41]]
 const angles = [0,-90,180,90]
 
 // Match .felt --standing-height and .stone in table.wxss.
-function standingHeight(screenHeight) {
-  return Math.min(119, Math.max(46, screenHeight * .191))
+function standingHeight({windowWidth,windowHeight}) {
+  return Math.min(windowWidth*.096,119,Math.max(46,windowHeight*.191))
 }
 
 function handLayout(count, drawn, screen) {
@@ -13,8 +13,8 @@ function handLayout(count, drawn, screen) {
   const left = Math.max(w*.06,safe.left)
   const right = Math.max(w*.06,w-safe.right)
   const gap = drawn ? .01*w : 0
-  const width = Math.min(w*.0585,h*.141,(w-left-right-w*.01)/14)
-  const height = standingHeight(h)
+  const width = Math.min(w*.0585,h*.141,88,(w-left-right-w*.01)/14)
+  const height = standingHeight(screen)
   const bottom = h-safe.bottom
   const start = (w+left-right-count*width-gap)/2
   return Array.from({length:count},(_,i)=>[
@@ -102,7 +102,7 @@ function buildMotion(g, previousHand, picks, screen) {
   const oldPositions=handLayout(hand.length,false,screen)
   const newPositions=handLayout(hand.length,g.turn===0 && !!g.drawn,screen)
   const offset=Math.ceil(g.dice[0]/2)
-  const handScale = standingHeight(screen.windowHeight)/(screen.windowHeight*.075)
+  const handScale = standingHeight(screen)/(screen.windowHeight*.075)
   const packets=[], arrivals=[]
   for(let from=0;from<4;from++) {
     const to=(from+4-offset)%4

@@ -14,7 +14,7 @@ page {
   --dial-y:44%;
   --controls-foot: max(35px, 9.6vh, env(safe-area-inset-bottom));
   --foot: var(--controls-foot);
-  --standing-height: clamp(46px, 19.1vh, 119px);
+  --standing-height: min(9.6vw, clamp(46px, 19.1vh, 119px));
   --hand-zone: calc(var(--foot) + var(--standing-height));
   --far-meld-width: min(2.25vw,4.6vh);
   --menu-top: max(6px, 1.8vh, env(safe-area-inset-top));
@@ -278,7 +278,7 @@ button.display-setting { padding:6px 3px; }
 }
 .far-melds:not(.table-ended) .wall-row-2 { top: var(--meld-wall-top); }
 .far-melds:not(.table-ended) .wall-row-2 .wall-stack { height: var(--meld-wall-height); }
-.hub, .deposit-tray, .river { font-size: 1vh; }
+.hub, .deposit-tray, .river { font-size: min(1vh,.66vw); }
 .hub, .deposit-tray { position: absolute; left:calc(50% + .9em); top:var(--dial-y,40.4%); transform:translate(-50%,-50%); width:26.5em; height:21.6em; }
 .hub { filter: drop-shadow(0 3px 2px #033a36); }
 /* The slot points outward from its owner's edge of the compass. Travel is local
@@ -504,7 +504,7 @@ button.display-setting { padding:6px 3px; }
 .pair-river { display:block; font-size:.83em; font-weight:normal; color:#e6e8db; }
 .last-discard::after {
   content:""; position:absolute; left:50%; bottom:92%;
-  width:4.2vh; height:3.9vh; transform:translateX(-50%);
+  width:min(4.2vh,3.2vw); height:min(3.9vh,3vw); transform:translateX(-50%);
   clip-path:polygon(50% 100%,8% 44%,0 27%,7% 11%,32% 1%,67% 0,94% 12%,100% 29%,91% 48%);
   background:linear-gradient(105deg,#ffdc68,#ffa320 42%,#e97708 92%);
   box-shadow:inset .12vh .12vh .24vh #fff19c,0 .24vh .34vh #6b391c80;
@@ -570,7 +570,7 @@ button.display-setting { padding:6px 3px; }
 .hand { position: absolute; bottom: var(--foot); left: max(6vw,env(safe-area-inset-left)); right: max(6vw,env(safe-area-inset-right)); display: flex; align-items: flex-end; justify-content: center; height: var(--standing-height); }
 .stone {
   position: relative;
-  flex: 0 0 min(5.85vw,14.1vh,calc((100% - 1vw) / 14));
+  flex: 0 0 min(5.85vw,14.1vh,88px,calc((100% - 1vw) / 14));
   height: 100%;
   min-width: 0;
 }
@@ -792,7 +792,7 @@ button.move-pressed { transform: translateY(2px) scale(.96); }
   margin-top: 8px;
 }
 
-/* Only the confirmation button captures taps over the felt. */
+/* Leave the felt interactive except for the confirmation and removable tiles. */
 .swap-anchor {
   position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
   z-index:4; pointer-events:none;
@@ -819,7 +819,7 @@ button.swap-confirm[disabled] { background:#344d42; color:#bac4b5; border-color:
   box-shadow:inset 0 2px 4px #0e291f99; overflow:hidden;
 }
 .swap-slot.swap-filled { border-color:#e0c48b; background:#fff4d5; box-shadow:0 2px 0 #78694d; }
-.swap-tile { width:100%; height:100%; display:block; animation:swap-place 180ms ease-out both; }
+.swap-tile { pointer-events:auto; width:100%; height:100%; display:block; animation:swap-place 180ms ease-out both; }
 .swap-copy { min-width:13.5em; font-size:clamp(11px,3.1vh,17px); display:flex; flex-direction:column; gap:3px; white-space:nowrap; }
 .swap-title { color:#ffe7a8; font:bold clamp(20px,6.2vh,35px)/1.1 "Songti SC","STSong",serif; letter-spacing:1px; }
 .swap-detail { color:#f0ead3; font-size:clamp(11px,3.1vh,17px); line-height:1.35; }
@@ -1191,7 +1191,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   --field-bottom: calc(var(--near-wall-bottom) + var(--near-wall) * (var(--end-wall-height) + 5px));
   --upper-depth: max(28, calc(16 + 6.4 * var(--far-rows)));
   --lower-depth: max(23, calc(13 + 7.5 * var(--near-rows)));
-  --field-unit: min(1vh, calc((100vh - var(--field-top) - var(--field-bottom)) / (var(--upper-depth) + var(--lower-depth))));
+  --field-unit: min(1vh, .66vw, calc((100vh - var(--field-top) - var(--field-bottom)) / (var(--upper-depth) + var(--lower-depth))));
   --dial-y: calc(var(--field-top) + var(--upper-depth) * var(--field-unit));
 }
 .table-ended .river, .table-ended .hub { font-size: var(--field-unit); }
@@ -2062,3 +2062,54 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .open-marker { background:linear-gradient(135deg,#a66918,#64330d); border-color:#ffe39a; }
 .open-marker .riichi-label { font-size:clamp(12px,3.4vh,19px); }
 .riichi-word.open-word { font-size:clamp(19px,3.25vw,36px); white-space:nowrap; }
+
+/* Resizable desktop windows can be square or tall. Keep the four rivers
+   inside the walls and reserve space for the controls above the hand. */
+@media (max-aspect-ratio:6/5) {
+  .felt:not(.table-ended) { --dial-y:49%; }
+  .wide-rivers:not(.table-ended) { --center-height:49vh; }
+}
+@media (max-aspect-ratio:3/2) {
+  .turn-number { font-size:clamp(13px,3.7vw,36px); }
+  .hub-foot { font-size:max(5px,1.05vw); }
+  .dial-wind { font-size:clamp(9px,2.2vw,24px); }
+  .rack-1 .back,.rack-3 .back { width:3.6vw; height:2.35vw; }
+  .rack-2 .back { width:2.65vw; height:4.4vw; }
+  .melds-1,.melds-3 { --meld-w:3.5vw; --meld-h:2.25vw; }
+  .rack-1.with-melds:not(.revealed-rack) { right:13.5%; }
+  .rack-3.with-melds:not(.revealed-rack) { left:14.5%; }
+  .wall-row-0 .wall-stack,.wall-row-2 .wall-stack { height:3.7vw; }
+  .wall-row-1 .wall-stack,.wall-row-3 .wall-stack { height:2.15vw; }
+  .felt:not(.table-ended) .seat-2 { left:auto; right:4vw; }
+  .avatar { width:min(9vw,62px); height:min(9vw,62px); }
+  .actions.tactical { --move-size:min(15vw,90px); }
+  .actions.tactical.many-moves { --move-size:min(11.5vw,90px); }
+}
+/* Stack the near and far rivers above and below the side rivers on tall windows. */
+@media (max-aspect-ratio:9/10) {
+  .felt:not(.table-ended):not(.wide-rivers) .river-0,
+  .felt:not(.table-ended):not(.wide-rivers) .river-2 {
+    font-size:.96vw; left:50%; right:auto; transform:translateX(-50%);
+  }
+  .felt:not(.table-ended):not(.wide-rivers) .river-0 { top:calc(var(--dial-y) + 17vw); }
+  .felt:not(.table-ended):not(.wide-rivers) .river-2 { bottom:calc(100% - var(--dial-y) + 17vw); }
+  .felt:not(.table-ended):not(.wide-rivers) .river-1 { bottom:calc(100% - var(--dial-y) - 17.5em); }
+  .felt:not(.table-ended):not(.wide-rivers) .river-3 { top:calc(var(--dial-y) - 17.5em); }
+  .felt:not(.table-ended) .seat-3 .seat-id { max-width:13vw; }
+  .felt:not(.table-ended) .seat-1 .seat-id { max-width:13vw; }
+}
+@media (max-width:600px) {
+  .swap-anchor { width:90vw; max-width:390px; }
+  .swap-notice { flex-wrap:wrap; gap:12px; padding:14px; justify-content:center; }
+  .swap-copy { order:-1; width:100%; min-width:0; text-align:center; white-space:normal; }
+  .swap-title { font-size:22px; }
+  .swap-detail { font-size:14px; }
+  .swap-slot { width:30px; height:42px; }
+  button.swap-confirm { font-size:16px; line-height:40px; }
+  .felt { --menu-size:36px; --safe-left:3vw; }
+  .round-label { font-size:14px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .stone:not(.dim),.swap-tile,button:not([disabled]) { cursor:pointer; }
+  .stone:not(.dim):hover .tile-body { filter:brightness(1.08) drop-shadow(0 0 3px #ffda83); }
+}

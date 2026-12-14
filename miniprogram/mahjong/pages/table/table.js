@@ -419,7 +419,12 @@ Page({
     })
   },
   onReady() { this.measureTable() },
-  onResize() { this.nextLanding=null; this.measureTable() },
+  onResize() {
+    this.cancelSwipe()
+    this.nextLanding=null
+    this.tableSize=null
+    this.measureTable()
+  },
   onHide() {
     this.cancelFinalShare()
     this.nextLanding=null
@@ -943,8 +948,12 @@ Page({
       const fresh = g.eventNumber===1 && ['turn','dingque'].includes(g.phase)
       if (fresh && age<clock.landed) {
         const old = previous && previous.round===g.round && previous.phase==='exchange' ? previous.players[0].hand : []
-        const window = typeof wx.getWindowInfo==='function' ? wx.getWindowInfo() : {windowWidth:844,windowHeight:390}
-        const screen = this.tableSize || {windowWidth:Math.max(window.windowWidth,window.windowHeight),windowHeight:Math.min(window.windowWidth,window.windowHeight)}
+        let screen = this.tableSize
+        if (!screen) {
+          // The device safeArea is in screen coordinates. Only use in-table bounds after measurement.
+          const {windowWidth,windowHeight} = typeof wx.getWindowInfo==='function' ? wx.getWindowInfo() : {windowWidth:844,windowHeight:390}
+          screen = {windowWidth,windowHeight}
+        }
         this.motion = buildMotion(g,old,this.picks,screen)
         this.setData({flightTiles:this.motion.packets,arrivals:this.motion.arrivals})
       }

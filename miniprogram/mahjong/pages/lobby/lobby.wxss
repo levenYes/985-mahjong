@@ -75,3 +75,16 @@
   .lobby .pg-card { padding-block:9px; }
   .lobby .pg-bar { margin-bottom:4px; }
 }
+
+@media (max-width:700px) and (max-aspect-ratio:3/2), (max-width:540px) {
+  .lobby .pg-hero { align-items:center; }
+  .lobby .tile-still { display:none; }
+  .lobby-brand { margin:0; }
+  .brand-digits { font-size:54px; }
+  .lobby .brand-name { font-size:28px; }
+  .contest-links { margin-top:12px; width:100%; max-width:none; }
+  .contest-links navigator { align-items:center; font-size:17px; min-height:58px; }
+  .lobby button.friends-cta { min-height:52px; font-size:21px; }
+  .lobby .pg-card { padding:16px; }
+  .lobby .join-buttons button { font-size:14px; }
+}

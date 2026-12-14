@@ -188,3 +188,25 @@
 .idle-log { height:43vh; }
 .idle-entry { padding:2.2vh 0; border-top:1px solid #07373330; font-size:clamp(12px,3.7vh,17px); font-variant-numeric:tabular-nums; }
 .idle-entry text:last-child { color:#a23c27; font-weight:bold; }
+
+@media (max-width:700px) and (max-aspect-ratio:3/2), (max-width:540px) {
+  .peak .pg-title { font-size:24px; }
+  .peak .peak-emblem { position:absolute; top:6px; left:0; width:21%; height:16vw; max-height:82px; }
+  .peak .peak-rating text:first-child { font-size:32px; }
+  .peak .peak-tier { margin:4px 0; }
+  .peak-tier .rank-stars { font-size:18px; }
+  .peak .pg-lead,.peak-tier,.peak-goal,.peak-personal { font-size:13px; margin-top:2px; }
+  .peak button.pg-primary.peak-enter { margin-top:10px; min-height:42px; font-size:17px; }
+  .peak .peak-board { height:clamp(340px,56vh,480px); }
+  .peak-heading { font-size:21px; gap:6px; }
+  .peak-heading::before,.peak-heading::after { width:5%; }
+  .peak button.stats-toggle { font-size:12px; padding:7px; }
+  .seat .medal,.rank-1 .medal { height:54px; }
+  .player,.peak-row,.stats-row { font-size:14px; }
+  .result { font-size:12px; gap:3px; }
+  .score,.peak-row .score { font-size:16px; }
+  .plinth .rank-stars { font-size:14px; }
+  .peak-row { min-height:36px; grid-template-columns:10% 37% 35% 18%; }
+  .peak-standing { flex-wrap:wrap; gap:2px 5px; font-size:11px; }
+  .stats-row { min-height:42px; font-size:12px; }
+}

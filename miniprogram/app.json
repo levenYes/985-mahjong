@@ -1,4 +1,5 @@
 {
+  "resizable": true,
   "entryPagePath": "mahjong/pages/lobby/lobby",
   "pages": [
     "pages/table/table",

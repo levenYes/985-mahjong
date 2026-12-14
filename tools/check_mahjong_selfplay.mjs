@@ -18,7 +18,7 @@ function checkTable(g) {
   function transfer(to,payers,unit) {
     for (const seat of payers) { ledger[seat]-=unit; ledger[to]+=unit }
   }
-  for (const bill of g.kongPayments) transfer(bill.to,bill.payers,bill.amount)
+  if (g.results.length) for (const bill of g.kongPayments) transfer(bill.to,bill.payers,bill.amount)
   for (const win of g.results) {
     const unit=win.result.pointsPerPayer*(win.liability?3:1)
     const declared=win.source===null ? win.payers.filter(seat=>g.players[seat].riichi) : []

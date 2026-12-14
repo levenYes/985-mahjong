@@ -53,7 +53,9 @@ export function settle(initial,kind) {
   const baseCost = w.result.totalIncome
   const kongMa = g.dealerMa?.kongDelta[0] ?? 0
   const maCost = kongMa - (g.dealerMa?.delta[0] ?? 0)
-  const otherCost = g.openingScores[0]-initial.players[0].score-kongMa
+  const kongCost = initial.kongPayments.reduce((cost,{to,payers,amount}) =>
+    cost + amount * (Number(payers.includes(0)) - (to===0 ? payers.length : 0)),0)
+  const otherCost = kongCost-kongMa
   const net = g.players[0].score-g.openingScores[0]
   const actual = shares(view,kind,hits)
   assert.equal(baseCost,unit*actual.base)

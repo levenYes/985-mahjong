@@ -1419,7 +1419,7 @@ Page({
       winner: wins.has(i),
       dora: seatDora[i],
       hasMelds: player.melds.length > 0,
-      hasOpenKan: player.melds.some(m=>m.kind==='openKan'),
+      ...(player.melds.some(m=>m.kind==='openKan') ? {hasOpenKan:true} : {}),
       reveal: reveals[i],
       showReveal: reveals[i].length > 0,
       resultRole: wins.has(i) ? (wins.get(i).source === null ? '自摸' : '胡') :

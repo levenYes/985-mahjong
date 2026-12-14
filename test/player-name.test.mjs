@@ -91,6 +91,8 @@ test('个人资料页编译后能完整保留长旧名，超长新名立即提�
   const account={
     call:async(action,body)=>{
       if(action==='myprofile') return {...profile,name:oldName}
+      if(action==='gacontrol' && body.action==='access')return {allowed:false}
+      assert.equal(action,'saveprofile')
       sent.push(body)
       return body
     },

@@ -28,6 +28,8 @@ Page({
   async onLoad() {
     this.account=getApp().account
     await this.load()
+  },
+  async loadCapability() {
     if (this.data.loaded) {
       try {
         const result=await this.account.call('gacontrol',{action:'access'})
@@ -41,6 +43,7 @@ Page({
       const {name,gender,avatar}=await this.account.call('myprofile')
       this.originalName=name
       this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
+      await this.loadCapability()
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
   },
   nameInput(e) {

@@ -63,15 +63,17 @@ async function restore(m){
 }
 
 // Attach only. Never let the automator open a project or switch to a phone.
+const quietSettings={'practice-sound':false,'practice-music-volume':0,'practice-effects-volume':0}
+
 async function muteSimulator(m,appid){
-  const previous=await m.evaluate(expected=>{
+  const previous=await m.evaluate((expected,keys)=>{
     if(wx.getSystemInfoSync().platform!=='devtools')throw Error('仅允许开发者工具模拟器')
     if(!expected || wx.getAccountInfoSync().miniProgram.appId!==expected)throw Error('模拟器 AppID 不匹配')
     if(getApp().trialFixture)throw Error('已有验收在运行')
-    return wx.getStorageSync('practice-sound')
-  },appid)
+    return keys.map(k=>[k,wx.getStorageSync(k)])
+  },appid,Object.keys(quietSettings))
   try {
-    await m.evaluate(()=>{wx.setStorageSync('practice-sound',false)})
+    await m.evaluate(settings=>{for(const k of Object.keys(settings))wx.setStorageSync(k,settings[k])},quietSettings)
     await checkMute(m)
     return previous
   } catch(error){
@@ -81,13 +83,16 @@ async function muteSimulator(m,appid){
 }
 
 async function checkMute(m){
-  assert.equal(await m.evaluate(()=>wx.getStorageSync('practice-sound')),false,'模拟器静音未生效')
+  const muted=await m.evaluate(settings=>Object.keys(settings).every(k=>wx.getStorageSync(k)===settings[k]),quietSettings)
+  assert.equal(muted,true,'模拟器静音未生效')
 }
 
 async function restoreSound(m,value){
   await m.evaluate(old=>{
-    if(old==='')wx.removeStorageSync('practice-sound')
-    else wx.setStorageSync('practice-sound',old)
+    for(const [k,v] of old){
+      if(v==='')wx.removeStorageSync(k)
+      else wx.setStorageSync(k,v)
+    }
   },value)
 }
 
@@ -144,8 +149,9 @@ async function practice(m,shot,current){
   await options[0].tap()
   const p=await current('mahjong/pages/table/table')
   await until(async()=> (await p.data()).phase==='exchange','练习桌换牌')
-  assert.equal((await p.data()).sound,false,'牌桌未静音')
-  assert.equal((await p.data()).roundLimit,4)
+  const {sound,musicVolume,effectsVolume,roundLimit}=await p.data()
+  assert.deepEqual([sound,musicVolume,effectsVolume],[false,0,0],'牌桌未静音')
+  assert.equal(roundLimit,4)
   await wait(360)
   const hand=(await p.data()).hand.map(c=>c.tile)
   assert.equal((await p.$$('.stone')).length,hand.length)

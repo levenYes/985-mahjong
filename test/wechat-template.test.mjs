@@ -42,6 +42,13 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const devices=Array.from({length:4},()=>table.device())
   await Promise.all(devices.map(d=>d.boot()))
   const [host,...guests]=devices.map(d=>screen(render,d))
+  for(const resume of ['', '28']){
+    const home=flatten(render({...devices[0].page.data,resume}))
+    const joinRoom=home.find(n=>n.attr?.['data-sheet']==='join')
+    assert.match(joinRoom.attr.class || '',/\bprimary\b/,'加入记分房应为首页主按钮')
+    assert.ok(home.indexOf(joinRoom)<home.findIndex(n=>n.attr?.bindtap==='create'))
+    assert.ok(flatten(joinRoom).some(n=>n.children?.includes('加入记分房')))
+  }
   await host.use('bindtap','create')
   assert.ok(host.all().some(n=>n.tag==='wx-image' && n.attr.src.startsWith('data:image/png;')))
   await host.use('bindtap','closeSheet')
@@ -55,7 +62,8 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const code=room.code
   for(const guest of guests){
     await guest.use('bindtap','openSheet',{'data-sheet':'join'})
-    await guest.use('bindinput','input',{'data-field':'codeInput'},code)
+    assert.ok(guest.all().some(n=>n.attr?.bindtap==='scan'))
+    await guest.use('bindinput','input',{'data-field':'codeInput'},guest===guests[0] ? room.number : code)
     await guest.use('bindtap','join')
   }
   await devices[0].page.refresh()

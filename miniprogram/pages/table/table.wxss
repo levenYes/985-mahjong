@@ -7,7 +7,7 @@ button::after {border:0}
 .large {width:140rpx;height:140rpx;font-size:62rpx;background:#f5d9c5;color:#70402e}.nickname {font-weight:650;font-size:34rpx}
 .summary {display:flex;align-items:center;justify-content:center;gap:17rpx;margin:34rpx auto 38rpx;font-size:25rpx}
 .tag,.badge {font-weight:500;border-radius:7rpx}.tag {background:#f9e5d2;color:#864813;padding:4rpx 10rpx}
-.primary {background:#dc5745;color:white;border-radius:80rpx;font-weight:600}.open {width:100%;line-height:90rpx;font-size:30rpx}
+.primary {background:#dc5745;color:white;border-radius:80rpx;font-weight:600}
 /* Native offline scorekeeper */
 .home-wechat {box-sizing:border-box;height:100vh;min-height:0;overflow-y:auto;justify-content:flex-start;flex-direction:column;padding:clamp(28px,8vh,80px) 7vw max(28px,env(safe-area-inset-bottom));background:linear-gradient(155deg,#faf6eb,#efefdf);color:#264639}
 .home-wechat .profile {width:100%;max-width:500px;text-align:left}
@@ -16,11 +16,13 @@ button::after {border:0}
 .home-wechat .nickname {max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:21px}
 .home-wechat .summary {justify-content:flex-start;flex-wrap:wrap;gap:8px;margin:16px 0 24px;font-size:13px;color:#566951}
 .home-wechat .tag {border-radius:4px;background:#e3e6d5;color:#3d5847}
-.home-wechat .open {line-height:46px;border-radius:10px;border:1px solid #254e3e;color:#fff8e9;background:#285741;font-size:16px}
-.home.home-wechat .homeFoot {position:static;box-sizing:border-box;width:100%;max-width:500px;margin-top:18px;padding:0;background:transparent;justify-content:space-between}
-.home.home-wechat .homeFoot button {color:#47644e;font-size:14px}
-.homeFoot,.bar {position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;background:white;padding:16rpx 18rpx calc(16rpx + env(safe-area-inset-bottom))}
-.homeFoot button {padding:16rpx 34rpx;font-size:25rpx}.textBtn {color:#a64535;padding:16rpx}
+.home-wechat .joinRoom,.home-wechat .open {box-sizing:border-box;width:100%;border-radius:12px;font-weight:600}
+.home-wechat .joinRoom {padding:13px 0;background:#285741;color:#fff8e9;font-size:19px}
+.joinHint {display:block;margin-top:3px;font-size:13px;font-weight:400;color:#dcebdd}
+.home-wechat .open {margin-top:12px;border:1px solid #527660;background:#fffdf6;color:#285741;line-height:48px;font-size:16px}
+.homeHelp {margin-top:12px;padding:12px 24px;color:#47644e;font-size:14px}
+.bar {position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;background:white;padding:16rpx 18rpx calc(16rpx + env(safe-area-inset-bottom))}
+.textBtn {color:#a64535;padding:16rpx}
 .hallBack {margin-bottom:16px;padding:6px 0;color:#345646;font-size:15px;text-align:left}
 .room {--tools-inset:16rpx;box-sizing:border-box;min-height:100vh;background:#f7f6f3;padding:0 24rpx calc(146rpx + env(safe-area-inset-bottom))}
 .roomTop,.tea,.switchLine,.inputRow,.actions,.seat,.bar,.past {display:flex;align-items:center}

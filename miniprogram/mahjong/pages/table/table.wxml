@@ -173,6 +173,11 @@
                   <text class="drawer-value">{{showUnseenCopies?'显示':'隐藏'}}</text>
                 </button>
               </block>
+              <button class="drawer-row display-setting exchange-order-setting" bindtap="toggleExchangeOrder" aria-label="始终显示本局换牌顺序，{{showExchangeOrder?'已开启':'已关闭'}}">
+                <text class="drawer-icon" aria-hidden="true">⇄</text>
+                <view>始终显示<text>本局换牌顺序</text></view>
+                <text class="drawer-value">{{showExchangeOrder?'开启':'关闭'}}</text>
+              </button>
               <button wx:if="{{practice && hasMutedTips}}" class="drawer-row" bindtap="resetTips">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/reset.png"/>
                 <text>恢复已掌握的提示</text>
@@ -334,10 +339,9 @@
           <scroll-view scroll-y class="coach-body">{{coachTip.text}}</scroll-view>
         </view>
       </block>
-      <view class="table-counters">
+      <view class="table-counters {{!blood && showExchangeOrder && exchangeOrder && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}">
         <text wx:if="{{wallCount!=null}}" class="wall-count" aria-label="牌墙剩余 {{wallCount}} 张">{{wallCount}}</text>
-        <view wx:if="{{blood}}" class="sc-label" data-sheet="rules" bindtap="showSheet">血战 · {{cap}}番封顶</view>
-        <view wx:else class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">
+        <view wx:if="{{!blood}}" class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">
           <view wx:if="{{awaitingIndicator}}" class="back single"></view>
           <view wx:for="{{indicators}}" wx:key="key" class="tiny" aria-label="指示牌{{item.label}}，宝牌{{item.dora}}">
             <template is="standing-face" data="{{tile:item.tile}}"/>
@@ -350,6 +354,11 @@
             </block>
           </block>
         </view>
+        <view wx:if="{{showExchangeOrder && exchangeOrder && motionStage!=='dice'}}" class="order-tag" data-sheet="{{blood?'rules':'record'}}" bindtap="showSheet">
+          <text class="order-title">{{blood?'血战 · '+cap+'番封顶':'换牌'}}</text>
+          <text class="exchange-order">{{exchangeOrder}}</text>
+        </view>
+        <view wx:elif="{{blood}}" class="sc-label" data-sheet="rules" bindtap="showSheet">血战 · {{cap}}番封顶</view>
       </view>
       <view class="table-plane {{pendingDiscard && pendingDiscard.target?'landing-self':discardFlight.length?'landing-peer':(pendingDiscard && pendingDiscard.confirmed || flashTile)?'landing-wait':''}}">
         <view class="wall-row wall-row-{{wallRow.seat}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">

@@ -1901,3 +1901,66 @@ test('上帝模式只在本人已结算回放开放，旧录像或记录不符�
   await ui.use('toggleReplayHands')
   assert.ok(ui.page.data.players.slice(1).every(p=>p.showReveal))
 })
+
+test('始终显示本局换牌顺序默认关闭，开启后按本局红骰显示收发方向，重进桌保留', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  t.mock.timers.enable({apis:['setTimeout']})
+  const storage=new Map()
+  const wx={getStorageSync:k=>storage.get(k)??'',setStorageSync:(k,v)=>storage.set(k,v)}
+  function enter(){
+    const ui=mounted('table',{},wx)
+    ui.page.onLoad({id:room.id})
+    ui.page.g=structuredClone(room.game)
+    ui.page.render()
+    return ui
+  }
+  const badge=ui=>ui.find(ui.draw(),'class','exchange-order')
+  async function toggle(ui){
+    await ui.use('toggleMenu')
+    await ui.use('openSettings')
+    await ui.use('toggleExchangeOrder')
+    await ui.use('toggleMenu')
+  }
+  function dealt(ui,red){
+    Object.assign(ui.page.g,{phase:'turn',dice:[red,7-red],eventNumber:1,actor:1})
+    ui.page.render()
+  }
+  const ui=enter()
+  dealt(ui,1)
+  assert.equal(ui.page.data.showExchangeOrder,false)
+  assert.ok(!badge(ui))
+  await toggle(ui)
+  for(const [i,label] of ['下家→我→上家','下家→我→上家','我⇄对家','我⇄对家','上家→我→下家','上家→我→下家'].entries()){
+    dealt(ui,i+1)
+    assert.equal(badge(ui).children.join(''),label)
+  }
+  ui.page.setData({motionStage:'dice'})
+  assert.ok(!badge(ui))
+  ui.page.setData({motionStage:''})
+  ui.page.g=structuredClone(room.game)
+  ui.page.g.round++
+  ui.page.render()
+  assert.ok(!badge(ui))
+  const next=enter()
+  assert.ok(!badge(next))
+  dealt(next,3)
+  assert.equal(badge(next).children.join(''),'我⇄对家')
+  const sc=await createRequire(import.meta.url)('../miniprogram/mahjong/sichuan.js').load()
+  const guest=h.device()
+  await guest.boot()
+  const solo=(await guest.page.call('mjsolo',{variant:'sichuan',cap:6})).room
+  const hand=solo.game.players[0].hand, indices=[]
+  for(const tile of sc.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile&&!indices.includes(i)))
+  const {room:changed}=await guest.page.call('mjexchange',{id:solo.id,round:1,indices})
+  next.page.g=changed.game
+  next.page.render()
+  assert.equal(next.page.data.phase,'dingque')
+  assert.equal(badge(next).children.join(''),['下家→我→上家','我⇄对家','上家→我→下家'][Math.floor((changed.game.dice[0]-1)/2)])
+  assert.equal(next.find(next.draw(),'class','order-title').children.join(''),'血战 · 6番封顶')
+  await toggle(next)
+  assert.ok(!badge(next))
+  assert.ok(next.find(next.draw(),'class','sc-label'))
+  assert.equal(enter().page.data.showExchangeOrder,false)
+})

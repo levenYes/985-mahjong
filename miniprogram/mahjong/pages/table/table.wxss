@@ -104,6 +104,8 @@ button.drawer-row, navigator.drawer-row {
 .drawer-icon { flex:none; width:22px; height:22px; }
 .drawer-value { margin-left:auto; color:#e5c885; font-size:13px; }
 button.display-setting { padding:6px 3px; }
+.exchange-order-setting .drawer-icon { color:#e5c885; font:22px/22px sans-serif; text-align:center; }
+.exchange-order-setting view text { display:block; }
 .setting-hint { display:block; color:#cfccbd; font-size:11px; }
 .drawer-volume { padding:9px 3px 0; border-bottom:1px solid #b6b39b30; }
 .music-credit { display:block; margin:0 0 6px; color:#cfccbd; font-size:11px; line-height:1.3; }
@@ -115,6 +117,24 @@ button.display-setting { padding:6px 3px; }
   font-size: 11px; line-height: 17px;
 }
 .cloth { filter: hue-rotate(9deg) saturate(.92); }
+.order-tag {
+  flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  height:var(--counter-height); padding:0 .6vw; box-sizing:border-box; pointer-events:auto;
+  white-space:nowrap; border-radius:5px; background:#0a312bea; box-shadow:inset 0 0 0 1px #dabd7e73;
+  color:#e9c787; font-size:clamp(9px,1.2vw,13px); line-height:1.22;
+}
+.exchange-order { color:#fff4d7; font-size:clamp(10px,1.4vw,16px); font-weight:600; }
+/* Stack the order above the indicators when they would squeeze each other. */
+.with-order.many-indicators { --tag-position:absolute; --tag-title:none; --tag-height:40%; --tile-height:.62; }
+@media (max-width:760px) {
+  .with-order { --tag-position:absolute; --tag-title:none; --tag-height:40%; --tile-height:.62; }
+}
+.with-order .order-tag {
+  position:var(--tag-position,static); left:calc(var(--counter-height) * .83 + var(--counter-gap)); top:-2px;
+  height:var(--tag-height,var(--counter-height));
+}
+.with-order .order-title { display:var(--tag-title,block); }
+.with-order .indicator { align-self:flex-end; --counter-height:calc(var(--menu-size) * .83 * var(--tile-height,1)); }
 .indicator { display: flex; flex-wrap: wrap; gap: 5px 3px; min-width: 0; pointer-events: auto; }
 .indicator .tiny, .indicator .single {
   width: calc(var(--counter-height) * .72); height: var(--counter-height); box-sizing: border-box;

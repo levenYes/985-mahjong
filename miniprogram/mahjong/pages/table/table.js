@@ -408,6 +408,7 @@ Page({
       vibration:readSetting('mahjong-turn-vibration',true),
       showNoPonButton:readSetting('mahjong-show-no-pon',true)!==false,
       showAutoDiscardButton:readSetting('mahjong-show-auto-discard',true)!==false,
+      showExchangeOrder:readSetting('mahjong-show-exchange-order',false)===true,
       showUnseenCopies:readSetting('mahjong-show-unseen-copies',false)===true,
       musicVolume:readSetting('practice-music-volume',30),
       effectsVolume:readSetting('practice-effects-volume',100),
@@ -1482,6 +1483,7 @@ Page({
     const oldHand = this.motion && (stage==='dice' || stage==='flight')
     const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks,rules) : null
     const shownHand = oldHand && this.motion.before.every(Boolean) ? this.motion.before : p.hand
+    const exchangeFrom = g.dice.length ? Math.ceil(g.dice[0] / 2) : 0
     const received = g.received ? g.received.map(tileLabel).join('、') : ''
     const showWaits = !this.watchMode && !this.replayRound && !stage
     if (showWaits && (this.waitBoard !== g || this.waitRiichi !== this.choosingRiichi)) {
@@ -1633,9 +1635,9 @@ Page({
       ),
       dice: g.dice.join(' · '),
       received,
-      direction: g.dice.length
-        ? ['', '下家', '对家', '上家'][Math.ceil(g.dice[0] / 2)]
-        : '',
+      direction: exchangeFrom ? seatPositions[exchangeFrom] : '',
+      exchangeOrder: !exchangeFrom ? '' : exchangeFrom===2 ? '我⇄对家'
+        : seatPositions[exchangeFrom]+'→我→'+seatPositions[4-exchangeFrom],
       burst: ['碰', '明杠', '加杠', '暗杠'].includes(
         g.event.text,
       )
@@ -2096,6 +2098,11 @@ Page({
   remainingCounts(show) {
     if (!show || !this.g || this.watchMode || this.replayRound || this.g.phase==='ended') return null
     return unseenCopies(this.g)
+  },
+  toggleExchangeOrder() {
+    const showExchangeOrder=!this.data.showExchangeOrder
+    this.setData({showExchangeOrder})
+    try { wx.setStorageSync('mahjong-show-exchange-order',showExchangeOrder) } catch (_) {}
   },
   toggleRemainingSetting() {
     const showUnseenCopies=!this.data.showUnseenCopies

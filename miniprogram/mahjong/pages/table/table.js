@@ -279,6 +279,7 @@ Page({
   ...require('../choice/cards'),
   data: {
     minDealerMa:defaultMinDealerMa,
+    exchangeOrders:{下家:'下家→我→上家',对家:'我⇄对家',上家:'上家→我→下家'},
     round: 1,
     billSeat: 0,
     passWinDialog: null,
@@ -1483,7 +1484,6 @@ Page({
     const oldHand = this.motion && (stage==='dice' || stage==='flight')
     const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks,rules) : null
     const shownHand = oldHand && this.motion.before.every(Boolean) ? this.motion.before : p.hand
-    const exchangeFrom = g.dice.length ? Math.ceil(g.dice[0] / 2) : 0
     const received = g.received ? g.received.map(tileLabel).join('、') : ''
     const showWaits = !this.watchMode && !this.replayRound && !stage
     if (showWaits && (this.waitBoard !== g || this.waitRiichi !== this.choosingRiichi)) {
@@ -1635,9 +1635,9 @@ Page({
       ),
       dice: g.dice.join(' · '),
       received,
-      direction: exchangeFrom ? seatPositions[exchangeFrom] : '',
-      exchangeOrder: !exchangeFrom ? '' : exchangeFrom===2 ? '我⇄对家'
-        : seatPositions[exchangeFrom]+'→我→'+seatPositions[4-exchangeFrom],
+      direction: g.dice.length
+        ? ['', '下家', '对家', '上家'][Math.ceil(g.dice[0] / 2)]
+        : '',
       burst: ['碰', '明杠', '加杠', '暗杠'].includes(
         g.event.text,
       )

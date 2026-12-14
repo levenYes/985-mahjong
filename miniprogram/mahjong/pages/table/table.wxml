@@ -339,7 +339,7 @@
           <scroll-view scroll-y class="coach-body">{{coachTip.text}}</scroll-view>
         </view>
       </block>
-      <view class="table-counters {{!blood && showExchangeOrder && exchangeOrder && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}">
+      <view class="table-counters {{!blood && showExchangeOrder && direction && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}">
         <text wx:if="{{wallCount!=null}}" class="wall-count" aria-label="牌墙剩余 {{wallCount}} 张">{{wallCount}}</text>
         <view wx:if="{{!blood}}" class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">
           <view wx:if="{{awaitingIndicator}}" class="back single"></view>
@@ -354,9 +354,9 @@
             </block>
           </block>
         </view>
-        <view wx:if="{{showExchangeOrder && exchangeOrder && motionStage!=='dice'}}" class="order-tag" data-sheet="{{blood?'rules':'record'}}" bindtap="showSheet">
+        <view wx:if="{{showExchangeOrder && direction && motionStage!=='dice'}}" class="order-tag" data-sheet="{{blood?'rules':'record'}}" bindtap="showSheet">
           <text class="order-title">{{blood?'血战 · '+cap+'番封顶':'换牌'}}</text>
-          <text class="exchange-order">{{exchangeOrder}}</text>
+          <text class="exchange-order">{{exchangeOrders[direction]}}</text>
         </view>
         <view wx:elif="{{blood}}" class="sc-label" data-sheet="rules" bindtap="showSheet">血战 · {{cap}}番封顶</view>
       </view>

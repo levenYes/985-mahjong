@@ -14,6 +14,11 @@ function nameLimit(value,current) {
   const prefix=nameTooLong?'名字过长，':units>14?'原名可保留，改名时':''
   return {nameTooLong,nameHint:prefix+'最多 7 个汉字或 14 个半角字符'}
 }
+function connectionError(action,start,error,message) {
+  const failure=sample(action,start,error)
+  module.exports.lastFailure=failure
+  return Object.assign(new Error(message),{connection:failure.kind})
+}
 function request(action, body, token) {
   const start=Date.now()
   return new Promise((resolve,reject)=>wx.request({
@@ -26,8 +31,7 @@ function request(action, body, token) {
       reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode}))
     },
     fail(error) {
-      module.exports.lastFailure=sample(action,start,error)
-      reject(new Error('暂时连不上服务，请检查网络后重试。'))
+      reject(connectionError(action,start,error,'暂时连不上服务，请检查网络后重试。'))
     }
   }))
 }
@@ -35,8 +39,7 @@ function wechatLogin(previous, useExisting = false) {
   const start=Date.now()
   return new Promise((resolve,reject)=>{
     const failed=error=>{
-      module.exports.lastFailure=sample('wx.login',start,error)
-      reject(new Error('微信登录未完成，请重试'))
+      reject(connectionError('wx.login',start,error,'微信登录未完成，请重试'))
     }
     wx.login({
       timeout:5000,

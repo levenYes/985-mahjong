@@ -1,13 +1,24 @@
 const api = require('../../room')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
+const transient=new Set(['timeout','dns','proxy','reset','refused','unknown'])
 Page({
   ...require('../choice/cards'),
   data:{room:null, numbers:Array.from('123456789'), number:'', tables:{}, loaded:false, busy:false, error:''},
   onShow() {
     this.showProfile()
     this.showDiagnostic()
-    this.active = true; this.refresh() },
+    this.active=true
+    if (!this.networkListener && wx.onNetworkStatusChange && wx.offNetworkStatusChange) {
+      this.networkListener=({isConnected})=>{
+        if (!isConnected || !this.awaitingNetwork || !this.active || this.reading || this.data.busy) return
+        this.awaitingNetwork=false
+        this.refresh()
+      }
+      wx.onNetworkStatusChange(this.networkListener)
+    }
+    this.refresh()
+  },
   showDiagnostic() {
     if (getApp().account.lastFailure && !this.data.hasFailure) this.setData({hasFailure:true})
   },
@@ -15,7 +26,14 @@ Page({
     const profile=getApp().account.profile
     this.setData({profileName:profile?.name || '',profilePhoto:avatarUrl(profile?.avatar)})
   },
-  onHide() { this.active = false; this.closeChoice(); clearTimeout(this.timer) },
+  onHide() {
+    this.active=false
+    this.closeChoice()
+    clearTimeout(this.timer)
+    this.timer=null
+    if (this.networkListener) wx.offNetworkStatusChange(this.networkListener)
+    this.networkListener=null
+  },
   onUnload() { this.onHide() },
   selectRoom(e) {
     const number=String(e.currentTarget.dataset.number)
@@ -26,30 +44,51 @@ Page({
     const keep=number && tables[number] && tables[number].key===previous[number]?.key
     this.setData({tables,number:keep ? number : '',loaded:true,room:null,error:''})
   },
-  async refresh() {
+  scheduleRefresh(delay) {
     clearTimeout(this.timer)
+    this.timer=setTimeout(()=>{
+      this.timer=null
+      return this.refresh()
+    },delay)
+  },
+  async refresh() {
     if (!this.active || this.reading || this.data.busy) return
+    clearTimeout(this.timer)
+    this.timer=null
     this.reading = true
-    const previous = this.data.room
+    let fastRetry=false
+    const previous = this.data.room, generation=this.sendGeneration
     try {
       const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version}) : await api.call('mjcurrent',{includeTables:true})
-      if (!this.active || this.data.busy || previous!==this.data.room) return
+      if (!this.active || this.data.busy || generation!==this.sendGeneration || previous!==this.data.room) return
+      this.awaitingNetwork=false
+      this.retried=false
       if (!previous && !result.room) this.updateTables(result.tables || {})
       else this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
       this.showProfile()
     } catch (e) {
-      if (this.active && !this.data.busy && previous===this.data.room) {
+      if (this.active && !this.data.busy && generation===this.sendGeneration && previous===this.data.room) {
         this.showDiagnostic()
+        // Only accelerate this existing lobby poll. Never replay send() or reuse a login code.
+        const temporary=transient.has(e.connection)
+        this.awaitingNetwork=temporary || e.connection==='offline'
+        fastRetry=temporary && !this.retried
+        if (fastRetry) this.retried=true
         const gone=previous && [403,404].includes(e.status)
-        this.setData({loaded:true,error:e.message,tables:{},number:'',...(gone ? {room:null} : {})})
+        this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},number:'',...(gone ? {room:null} : {})})
       }
     } finally {
       this.reading = false
-      if (this.active) this.timer = setTimeout(()=>this.refresh(),this.data.room ? 1300 : 4500)
+      if (this.active && !this.data.busy && this.timer==null) {
+        const delay=fastRetry ? 500+Math.floor(Math.random()*250) : this.data.room ? 1300 : 4500
+        this.scheduleRefresh(delay)
+      }
     }
   },
   async send(action, body) {
     if (this.data.busy) return
+    // A delayed read must not replace a newer join result or start a second poll.
+    this.sendGeneration=(this.sendGeneration || 0)+1
     this.setData({busy:true,error:''})
     clearTimeout(this.timer)
     try {
@@ -61,7 +100,7 @@ Page({
     } catch (e) { if (this.active) { this.showDiagnostic(); this.setData({error:e.message}) } }
     finally {
       this.setData({busy:false})
-      if (this.active) this.timer = setTimeout(()=>this.refresh(),action==='mjleave' ? 0 : 1500)
+      if (this.active) this.scheduleRefresh(action==='mjleave' ? 0 : 1500)
     }
   },
   openPractice() {

@@ -96,3 +96,117 @@ test('断网、域名校验、代理、系统代码和未知错误不混淆，�
     assert.doesNotMatch(JSON.stringify(row),/private/)
   }
 })
+
+function lobbyHarness(t,wx) {
+  const src=new URL('mahjong/pages/lobby/lobby.js',mini)
+  const account=accountWith(wx),timers=new Map(),listeners=new Set()
+  wx.onNetworkStatusChange=fn=>listeners.add(fn)
+  wx.offNetworkStatusChange=fn=>listeners.delete(fn)
+  let page
+  vm.runInNewContext(readFileSync(src,'utf8'),{
+    Page:p=>{page=p},getApp:()=>({account}),wx,
+    require:path=>path==='../../room'?account:createRequire(src)(path),
+    setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout:fn=>timers.delete(fn)
+  })
+  page.setData=data=>Object.assign(page.data,data)
+  t.after(()=>page.onUnload())
+  const delay=()=>{assert.equal(timers.size,1);return [...timers.values()][0]}
+  const tick=async()=>{delay();const fn=[...timers.keys()][0];timers.delete(fn);await fn()}
+  const network=async isConnected=>{
+    for(const fn of listeners)fn({isConnected})
+    await new Promise(resolve=>setImmediate(resolve))
+  }
+  return {account,page,timers,delay,tick,network,listeners}
+}
+test('大厅首次登录丢包只快速重试一次，用新凭证恢复并保留诊断，恢复后重新计次',async t=>{
+  const calls=[]
+  let serial=0
+  const wx={getStorageSync(){},setStorageSync(){},login:o=>o.success({code:'code'+(++serial)}),
+    request(o){
+      const action=o.url.split('/').pop()
+      calls.push(o.data.code || action)
+      if(calls.length<=2 || calls.length===5)return o.fail({errMsg:'request:fail timeout'})
+      o.success({statusCode:200,data:action==='login'?{id:'test',token:'local'}:{tables:{}}})
+    }}
+  const h=lobbyHarness(t,wx)
+  h.page.active=true
+  await h.page.refresh()
+  assert.ok(h.delay()>=400 && h.delay()<=900)
+  assert.match(h.page.data.error,/正在重试/)
+  await h.tick()
+  assert.equal(h.delay(),4500)
+  assert.match(h.page.data.error,/暂时连不上/)
+  await h.tick()
+  assert.deepEqual(calls,['code1','code2','code3','mjcurrent'])
+  assert.equal(h.page.data.error,'')
+  assert.equal(h.page.data.hasFailure,true)
+  assert.equal(h.account.lastFailure.action,'login')
+  await h.tick()
+  assert.ok(h.delay()<1000)
+})
+test('大厅复网立刻同步，去重、隐藏和卸载清理，不加速正常轮询',async t=>{
+  let count=0,release
+  const h=lobbyHarness(t,{request(o){
+    count++
+    if(count===1)return o.fail({errMsg:'request:fail net::ERR_INTERNET_DISCONNECTED'})
+    release=()=>o.success({statusCode:200,data:{unchanged:true}})
+  }})
+  h.account.profile={id:'p'}
+  h.page.data.room={id:'r',version:7}
+  h.page.onShow()
+  await h.network(false)
+  assert.equal(count,1)
+  assert.equal(h.delay(),1300)
+  await h.network(true)
+  await h.network(true)
+  assert.equal(count,2)
+  assert.equal(h.timers.size,0)
+  release()
+  await h.network(true)
+  assert.equal(h.delay(),1300)
+  assert.equal(count,2)
+  h.page.onHide()
+  assert.equal(h.listeners.size,0)
+  assert.equal(h.timers.size,0)
+  await h.network(true)
+  assert.equal(count,2)
+})
+test('大厅证书、域名、取消、HTTP 拒绝和业务错误不抢重试，加入失败不重复入桌',async t=>{
+  const calls=[]
+  let fault
+  const h=lobbyHarness(t,{request(o){
+    calls.push(o.url.split('/').pop())
+    if(typeof fault==='number')o.success({statusCode:fault,data:{error:'拒绝'}})
+    else o.fail({errMsg:fault})
+  }})
+  h.account.profile={id:'p'}
+  h.page.active=true
+  for(fault of ['request:fail ssl handshake failed','url not in domain list','abort',429,403,409]){
+    await h.page.refresh()
+    assert.equal(h.delay(),4500)
+  }
+  fault='request:fail timeout'
+  await h.page.send('mjjoin',{number:'3'})
+  assert.equal(h.delay(),1500)
+  await h.tick()
+  assert.deepEqual(calls.slice(-2),['mjjoin','mjcurrent'])
+  assert.ok(h.delay()<1000)
+  h.page.onHide()
+  assert.equal(h.timers.size,0)
+})
+test('大厅读取和入桌交错返回，仍只保留一个刷新定时器',async t=>{
+  let pending
+  const h=lobbyHarness(t,{request(o){
+    if(o.url.endsWith('/mjcurrent'))pending=o
+    else o.success({statusCode:409,data:{error:'房间已满'}})
+  }})
+  h.account.profile={id:'p'}
+  h.page.active=true
+  const reading=h.page.refresh()
+  await new Promise(resolve=>setImmediate(resolve))
+  await h.page.send('mjjoin',{number:'3'})
+  pending.fail({errMsg:'request:fail timeout'})
+  await reading
+  assert.equal(h.timers.size,1)
+  assert.equal(h.page.data.error,'房间已满')
+})

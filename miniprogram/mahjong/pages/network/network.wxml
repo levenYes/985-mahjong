@@ -1,0 +1,31 @@
+<view class="pg network">
+  <view class="pg-inner">
+    <view class="pg-bar">
+      <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
+      <text class="pg-bar-title">网络诊断</text>
+    </view>
+    <view class="pg-surface pg-list">
+      <view class="headline" aria-live="polite">{{summary}}</view>
+      <view wx:if="{{last}}" class="failure">
+        <text class="tag">最近异常</text>
+        <view class="result">
+          <text>{{last.action}} · {{last.detail}} · {{last.ms}} ms</text>
+          <text class="pg-note">{{last.time}} {{last.timings}}</text>
+        </view>
+      </view>
+      <view wx:for="{{rows}}" wx:key="action" class="probe {{item.ok?'':'bad'}}">
+        <text class="tag">{{item.action}}</text>
+        <view class="result">
+          <text>{{item.detail}} · {{item.ms}} ms</text>
+          <text wx:if="{{item.timings}}" class="pg-note">{{item.timings}}</text>
+        </view>
+      </view>
+      <text class="pg-note">{{env}}</text>
+      <view class="actions">
+        <text class="pg-note">仅本次运行保留，不自动上传</text>
+        <button class="pg-outline" bindtap="retry" disabled="{{running}}">重新检测</button>
+        <button class="pg-primary" bindtap="copy" disabled="{{running}}">复制结果</button>
+      </view>
+    </view>
+  </view>
+</view>

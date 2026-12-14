@@ -105,3 +105,5 @@
   .lobby .pg-bar { gap:0 8px; }
   .lobby .score-tool .ledger-icon,.letter-icon { display:none; }
 }
+.network-link { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:36px; margin-bottom:8px; padding:3px 10px; border-radius:8px; font-size:13px; color:#823726; background:#f6e3cc; }
+.network-link text+text { flex:none; font-weight:650; }

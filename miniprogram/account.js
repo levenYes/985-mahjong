@@ -1,4 +1,5 @@
 const {api}=require('./config')
+const {sample,timeout}=require('./network-diagnostic')
 const local = {
   profile: 'score985-cloud-profile-v1', room: 'score985-cloud-code-v1',
   create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1',
@@ -14,22 +15,35 @@ function nameLimit(value,current) {
   return {nameTooLong,nameHint:prefix+'最多 7 个汉字或 14 个半角字符'}
 }
 function request(action, body, token) {
+  const start=Date.now()
   return new Promise((resolve,reject)=>wx.request({
-    url: api + action, method: 'POST', data: body, timeout: 6500,
+    url: api + action, method: 'POST', data: body, timeout,
     header: { 'Content-Type': 'application/json', 'X-Demo-Session': token || '' },
     success(res) {
       if(res.statusCode===200) return resolve(res.data)
+      if (res.statusCode>=500 || [408,429].includes(res.statusCode) || (res.statusCode===403 && !res.data?.error))
+        module.exports.lastFailure=sample(action,start,res,'HTTP '+res.statusCode)
       reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode}))
     },
-    fail() { reject(new Error('暂时连不上服务，请检查网络后重试。')) }
+    fail(error) {
+      module.exports.lastFailure=sample(action,start,error)
+      reject(new Error('暂时连不上服务，请检查网络后重试。'))
+    }
   }))
 }
 function wechatLogin(previous, useExisting = false) {
-  return new Promise((resolve,reject)=>wx.login({
-    timeout:5000,
-    success: result => result.code ? resolve(result.code) : reject(new Error('微信登录未完成，请重试')),
-    fail: () => reject(new Error('微信登录未完成，请重试'))
-  })).then(code=>request('login',{code,useExisting},previous?.token))
+  const start=Date.now()
+  return new Promise((resolve,reject)=>{
+    const failed=error=>{
+      module.exports.lastFailure=sample('wx.login',start,error)
+      reject(new Error('微信登录未完成，请重试'))
+    }
+    wx.login({
+      timeout:5000,
+      success: result => result.code ? resolve(result.code) : failed(result),
+      fail: failed
+    })
+  }).then(code=>request('login',{code,useExisting},previous?.token))
 }
 function confirmAccountSwitch() {
   return new Promise(resolve=>wx.showModal({

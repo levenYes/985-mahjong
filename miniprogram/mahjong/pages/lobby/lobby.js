@@ -6,7 +6,11 @@ Page({
   data:{room:null, numbers:Array.from('123456789'), number:'', tables:{}, loaded:false, busy:false, error:''},
   onShow() {
     this.showProfile()
+    this.showDiagnostic()
     this.active = true; this.refresh() },
+  showDiagnostic() {
+    if (getApp().account.lastFailure && !this.data.hasFailure) this.setData({hasFailure:true})
+  },
   showProfile() {
     const profile=getApp().account.profile
     this.setData({profileName:profile?.name || '',profilePhoto:avatarUrl(profile?.avatar)})
@@ -35,6 +39,7 @@ Page({
       this.showProfile()
     } catch (e) {
       if (this.active && !this.data.busy && previous===this.data.room) {
+        this.showDiagnostic()
         const gone=previous && [403,404].includes(e.status)
         this.setData({loaded:true,error:e.message,tables:{},number:'',...(gone ? {room:null} : {})})
       }
@@ -53,7 +58,7 @@ Page({
         this.setData({room:result.room,number:'',tables:{}})
         if (result.room && (action==='mjjoin' || action==='mjsolo')) this.enter()
       }
-    } catch (e) { if (this.active) this.setData({error:e.message}) }
+    } catch (e) { if (this.active) { this.showDiagnostic(); this.setData({error:e.message}) } }
     finally {
       this.setData({busy:false})
       if (this.active) this.timer = setTimeout(()=>this.refresh(),action==='mjleave' ? 0 : 1500)

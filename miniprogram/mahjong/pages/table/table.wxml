@@ -122,7 +122,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{replayMode && godMode?'replay-open':''}} {{wideRivers?'wide-rivers':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
       <image class="cloth table-plane" src="/assets/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{medalTarget}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
         style="--offset:-{{medalTarget.age}}ms;--landing-x:{{medalTarget.x}}px;--landing-y:{{medalTarget.y}}px;">
@@ -629,6 +629,7 @@
         <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>
           <view class="replay-progress"><slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="12" activeColor="#e8ca87" backgroundColor="#547263" aria-label="回放进度"/><text>{{replayIndex+1}} / {{replayLast+1}}</text></view>
         </view>
+        <button class="replay-vision {{godMode?'vision-on':''}}" bindtap="toggleReplayHands" aria-label="{{godMode?'关闭上帝模式，恢复本人视角':'开启上帝模式，查看四家手牌'}}"><view class="vision-dot"></view>上帝模式</button>
         <button class="replay-key" bindtap="jumpReplay" data-delta="-1" disabled="{{!canJumpBack}}" aria-label="上一个关键动作">‹ 关键</button>
         <button class="replay-step" bindtap="stepReplay" data-delta="-1" disabled="{{replayIndex===0}}" aria-label="上一步">上一步</button>
         <button class="replay-play" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>

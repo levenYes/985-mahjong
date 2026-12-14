@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {setTimeout as delay} from 'node:timers/promises'
 import {localTable} from './local-room.mjs'
+import audit from '../miniprogram/mahjong/fair/verify.js'
 import {archiveBatch,archiveView,replayRows} from '../server/replay-storage.mjs'
 
 async function finishedGame(t) {
@@ -30,7 +31,13 @@ test('后台归档保留逐帧内容和战绩，重启后仍按本人身份读�
   assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE finished IS NULL').get().n,0)
   assert.deepEqual(archiveBatch(db,Date.now()),[])
   await table.restart()
-  assert.deepEqual(await read(),before)
+  const after=await read()
+  assert.deepEqual(after,before)
+  const {frames}=after[0]
+  assert.deepEqual(audit.replayHands(frames,id,1)[0],frames.at(-1).players.map(p=>p.revealedHand))
+  assert.throws(()=>audit.replayHands(frames,'other',1))
+  assert.throws(()=>audit.replayHands(frames,id,2))
+  assert.throws(()=>audit.replayHands(frames.slice(0,-1),id,1))
   const stranger = table.device()
   await stranger.boot()
   await assert.rejects(stranger.page.call('mjreplay',{id,round:1}),e=>e.status===404)

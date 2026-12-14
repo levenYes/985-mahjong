@@ -217,6 +217,9 @@ test('两种房间共存，四人独立定缺、重连、逐张验牌、结算�
           const {frames}=await call(i,'mjreplay',{id,round})
           assert.ok(frames.some(f=>f.phase==='dingque'))
           assert.equal(frames.at(-1).viewSeat,i)
+          const hands=verify.replayHands(frames,id,round)
+          assert.deepEqual(hands.at(-1),g.players.map(p=>p.revealedHand))
+          for(const [n,frame] of frames.entries())assert.deepEqual(hands[n][0],frame.players[0].hand)
           const history=(await call(i,'mjmatches',{byRound:true})).items[0]
           assert.equal(history.variant,variant)
           assert.equal(history.bloodVersion,2)

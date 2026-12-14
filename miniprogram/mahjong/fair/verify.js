@@ -51,6 +51,17 @@ function verify(record,final) {
   if (!record || !record.opened || !record.observed[0]) throw Error('本机缺少开局凭证')
   const proof=final.wallProof,h=proof?.header
   if (record.conflict || !h || fingerprint(h)!==record.lock || h.format!==format) throw Error('开局凭证不一致')
+  if (record.high>proof.index) throw Error('终局记录不完整')
+  replayDeal(final,record.seat,(g,i)=>{
+    const digest=record.observed[i]
+    if (digest && digest!==stateDigest(g,record.seat,true)) throw Error('第 '+i+' 步与本机收到的牌面不符')
+  })
+  return Object.keys(record.observed).length
+}
+
+// Replay reconstruction is independent of this device's saved verification receipt.
+function replayDeal(final,seat,visit) {
+  const proof=final.wallProof,h=proof.header
   if (!hex(proof.secret) || commitment(h.ticket,proof.secret)!==h.commit) throw Error('洗牌随机数封条不一致')
   if (!Array.isArray(h.shares) || h.shares.length!==4 || !h.shares.every(s=>s===null || hex(s))) throw Error('随机数清单异常')
   // Earlier tables keep their sealed 3/4/5-fan limit across client updates.
@@ -62,7 +73,7 @@ function verify(record,final) {
   const key=derive(h.ticket,proof.secret,h.shares)
   if (require('./wall-tree').build(key,undefined,h.variant).nodes[1]!==h.wallHash) throw Error('牌墙与开局承诺不一致')
   if (final.phase!=='ended' || !Array.isArray(proof.moves) || proof.moves.length!==proof.index ||
-      proof.index>1024 || record.high>proof.index) throw Error('终局记录不完整')
+      proof.index>1024) throw Error('终局记录不完整')
   const options=h.round===1?{key}:{key,dealer:h.dealer}
   if(h.variant==='sichuan')options.bloodVersion=h.bloodVersion||1
   const g=rules.newRound(null,h.cap??h.minimum,options)
@@ -70,15 +81,35 @@ function verify(record,final) {
   Object.assign(g,{round:h.round,dealerMaCount:h.ma,openingScores:h.scores.slice()})
   g.players.forEach((p,i)=>{p.score=h.scores[i]})
   for (let i=0;i<=proof.index;i++) {
-    const digest=record.observed[i]
-    if (digest && digest!==stateDigest(g,record.seat,true)) throw Error('第 '+i+' 步与本机收到的牌面不符')
+    visit(g,i)
     if (i<proof.index) {
       if (g.phase==='ended') throw Error('结算后仍有操作')
       replayMove(g,proof.moves[i],rules)
     }
   }
-  if (g.phase!=='ended' || stateDigest(g,record.seat,true)!==stateDigest(final,record.seat,false))
+  if (g.phase!=='ended' || stateDigest(g,seat,true)!==stateDigest(final,seat,false))
     throw Error('重算终局与牌面不符')
-  return Object.keys(record.observed).length
 }
-module.exports={fingerprint,stateDigest,verify}
+
+// A frame is not a move: multiple players can confirm the exchange at the
+// same proof index. Keep a separate hand snapshot in the viewer's seat order.
+function replayHands(frames,id,round) {
+  const final=frames[frames.length-1],h=final?.wallProof?.header,seat=final?.viewSeat
+  if (!h || h.format!==format || h.id!==id || h.round!==round || final.phase!=='ended' ||
+      !Number.isInteger(seat) || seat<0 || seat>3 || frames[0].wallProof?.index!==0)
+    throw Error('回放缺少完整牌局记录')
+  const lock=fingerprint(h),hands=[]
+  replayDeal(final,seat,(g,i)=>{
+    let snapshot
+    while (hands.length<frames.length && frames[hands.length].wallProof?.index===i) {
+      const frame=frames[hands.length]
+      if (frame.viewSeat!==seat || frame.round!==round || fingerprint(frame.wallProof.header)!==lock ||
+          stateDigest(g,seat,true)!==stateDigest(frame,seat,false)) throw Error('回放牌面与操作记录不符')
+      if (!snapshot) snapshot=[0,1,2,3].map(n=>g.players[(seat+n)%4].hand.slice())
+      hands.push(snapshot)
+    }
+  })
+  if (hands.length!==frames.length) throw Error('回放与操作记录未对齐')
+  return hands
+}
+module.exports={fingerprint,stateDigest,verify,replayHands}

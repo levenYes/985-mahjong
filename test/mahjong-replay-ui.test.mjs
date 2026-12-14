@@ -63,9 +63,31 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   table.page.active=true
   await table.page.loadReplay()
   assert.deepEqual(Array.from(table.page.data.hand,c=>c.tile),hand)
+  const racks=()=>table.page.data.players.slice(1).map(p=>p.reveal.map(t=>t.tile))
+  assert.ok(racks().every(row=>!row.length))
+  const original=JSON.stringify(table.page.frames)
+  await table.use('toggleReplayHands')
+  assert.equal(table.page.data.godMode,true)
+  assert.ok(racks().every(row=>row.length>=13))
+  const firstHands=structuredClone(racks())
+  await table.use('stepReplay',{match:{'data-delta':'1'}})
+  assert.equal(table.page.data.replayIndex,1)
+  assert.deepEqual(structuredClone(racks()),table.page.replayHands[1].slice(1))
+  await table.use('toggleReplayHands')
+  assert.equal(table.page.data.replayIndex,1)
+  assert.ok(racks().every(row=>!row.length))
+  await table.use('toggleReplayHands')
+  await table.use('seekReplay',{event:'bindchange',value:0})
+  assert.deepEqual(structuredClone(racks()),firstHands)
+  await table.use('toggleReplayHands')
+  assert.equal(JSON.stringify(table.page.frames),original)
   const counter = () => table.find(table.draw(), 'class', 'wall-count')?.children.join('')
   assert.equal(counter(), String(table.page.g.wallCount))
   await table.use('togglePlayback');assert.equal(table.page.data.playing,true)
+  await table.use('toggleReplayHands')
+  assert.equal(table.page.data.playing,true)
+  assert.equal(table.page.data.replayIndex,0)
+  await table.use('toggleReplayHands')
   await table.use('togglePlayback');assert.equal(table.page.data.playing,false)
   assert.equal(table.page.data.canJumpBack,false)
   const marks=table.page.landmarks
@@ -1843,4 +1865,39 @@ test('明杠箭头按当前视角指向放杠人，免付也能看，公杠暗�
   g.players[2].melds.push({kind:'openKan',tile:'8m',from:0})
   page.render()
   assert.equal(page.data.players[2].hasOpenKan,true)
+})
+
+test('上帝模式只在本人已结算回放开放，旧录像或记录不符时保留原视角',{skip:!existsSync(compiler)},async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room:{id}}=await me.page.call('mjsolo')
+  await me.page.call('mjdrawrequest',{id,round:1,revision:0})
+  const {frames}=await me.page.call('mjreplay',{id,round:1})
+  const messages=[]
+  const wx={getStorageSync:()=>'',showToast:({title})=>messages.push(title)}
+  const api={call:async()=>({frames})}
+  for(const query of [{id},{id,watch:'1',replay:'1'}]){
+    const ui=mounted('table',api,wx)
+    ui.page.onLoad(query)
+    assert.ok(!ui.find(ui.draw(),'bindtap','toggleReplayHands'))
+    ui.page.toggleReplayHands()
+    assert.equal(ui.page.data.godMode,false)
+  }
+  const ui=mounted('table',api,wx)
+  ui.page.onLoad({id,replay:'1'})
+  await ui.page.loadReplay()
+  const proof=frames.at(-1).wallProof
+  delete frames.at(-1).wallProof
+  await ui.use('toggleReplayHands')
+  assert.match(messages.pop(),/缺少完整记录/)
+  frames.at(-1).wallProof=proof
+  frames[0].players[1].handCount++
+  await ui.use('toggleReplayHands')
+  assert.match(messages.pop(),/校验未通过/)
+  assert.equal(ui.page.data.godMode,false)
+  assert.ok(ui.page.data.players.slice(1).every(p=>!p.showReveal))
+  assert.equal(ui.page.data.replayIndex,0)
+  frames[0].players[1].handCount--
+  await ui.use('toggleReplayHands')
+  assert.ok(ui.page.data.players.slice(1).every(p=>p.showReveal))
 })

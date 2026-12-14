@@ -394,7 +394,7 @@ Page({
     this.watchGeneration=0
     this.setData({watchMode:this.watchMode,watchVisible:false,watchCounts:[],watchPending:[],watchViewers:[]})
     this.replayRound = this.watchMode ? 0 : Number(query.replay)
-    this.setData({replayMode:!!this.replayRound})
+    this.setData({replayMode:!!this.replayRound,godMode:false})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
     const muted=readSetting('985-coach-muted',[])
@@ -1344,7 +1344,7 @@ Page({
     }
     return {autoDiscardAvailable:available,autoDiscardOn:enabled}
   },
-  render() {
+  render(perspectiveOnly=false) {
     const g = this.g,
       p = g.players[0],
       actor = g.actor,
@@ -1376,8 +1376,13 @@ Page({
     const summary = winSummary(g)
     const discarded = g.event.tile && g.event.voice === g.event.tile
     const discardSeat = discarded ? g.event.seat : -1
+    const allHands=this.replayRound && !this.watchMode && this.data.godMode &&
+      this.frames?.[this.data.replayIndex]===g && this.replayHands?.[this.data.replayIndex]
     const finalTiles = (player, seat) => {
-      if (phase !== 'ended') return seat && player.openHand ? tiles(player.openHand) : []
+      if (phase !== 'ended') {
+        const visible=seat && (allHands?.[seat] || player.openHand)
+        return visible ? tiles(visible) : []
+      }
       const win = wins.get(seat)
       if (!win) return tiles(player.revealedHand || (seat === 0 && player.hand) || [])
       const rest = win.concealed.slice()
@@ -1447,6 +1452,7 @@ Page({
         concealed: m.kind === 'concealedKan',
       })),
     }))
+    if (perspectiveOnly && this.replayRound) return this.setData({players})
     if (selectedRiverTile) {
       for (const player of players) {
         for (const card of player.river) if (card.tile === selectedRiverTile) riverMatchCount++
@@ -2226,14 +2232,31 @@ Page({
     try {
       const {frames} = await api.call('mjreplay',{id:this.id,round:this.replayRound})
       this.frames = frames
+      this.replayHands = null
       this.landmarks = replayLandmarks(frames)
-      this.setData({replayReady:true, replayLast:frames.length-1})
+      this.setData({replayReady:true, godMode:false, replayLast:frames.length-1})
       const frame=Number.isInteger(this.reviewSeat) ? this.fourthFrame(this.reviewSeat) : 0
       this.showReplayFrame(Math.max(0,frame))
       if (frame<0) wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
     } catch (error) {
       if (this.active) this.setData({syncError:error.message})
     } finally { this.reading=false }
+  },
+  toggleReplayHands() {
+    if (!this.replayRound || this.watchMode || !this.data.replayReady || !this.frames?.length) return
+    if (!this.replayHands) {
+      const final=this.frames[this.frames.length-1]
+      if (final.phase!=='ended' || !final.wallProof?.moves)
+        return wx.showToast({title:'这局缺少完整记录，无法还原手牌',icon:'none'})
+      try {
+        this.replayHands=require('../../fair/verify').replayHands(this.frames,this.id,this.replayRound)
+      } catch (_) {
+        return wx.showToast({title:'牌谱校验未通过，保留本人视角',icon:'none'})
+      }
+    }
+    this.setData({godMode:!this.data.godMode})
+    // Keep the current step, timers and sound untouched when changing views.
+    this.render(true)
   },
   showReplayFrame(index, upcoming) {
     clearTimeout(this.maRevealTimer)

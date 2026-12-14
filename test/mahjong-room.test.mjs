@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import game from '../miniprogram/mahjong/engine/table.js'
+import audit from '../miniprogram/mahjong/fair/verify.js'
 import {localTable} from './local-room.mjs'
 
 function indices(hand) {
@@ -108,10 +109,21 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按一位房�
         }))
         assert.deepEqual(match.participants.map(p=>p.score),[0,1,2,3].map(i=>g.players[(viewer+i)%4].score))
       }
+      const hands=audit.replayHands(items,id,1)
+      assert.equal(hands.length,items.length)
+      for(const [i,frame] of items.entries()){
+        assert.deepEqual(hands[i].map(h=>h.length),frame.players.map(p=>p.handCount))
+        assert.deepEqual(hands[i][0],frame.players[0].hand)
+      }
       if(humans===4){
         const other=(await call(2,'mjreplay',{id,round:1})).frames
         assert.equal(other.length,items.length)
         assert.ok(other.every(frame=>frame.viewSeat===2))
+        const rotated=audit.replayHands(other,id,1)
+        for(const [i,frame] of other.entries()){
+          assert.deepEqual(hands[i][2],frame.players[0].hand)
+          assert.deepEqual(rotated[i],[hands[i][2],hands[i][3],hands[i][0],hands[i][1]])
+        }
         assert.deepEqual(other.at(-1).kongPayments,g.kongPayments.map(b=>({...b,to:(b.to+2)%4,payers:b.payers.map(i=>(i+2)%4)})))
         if(g.dealerMa){
           assert.deepEqual(other.at(-1).dealerMa.kongDelta,[2,3,0,1].map(i=>g.dealerMa.kongDelta[i]))

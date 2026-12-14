@@ -1,0 +1,41 @@
+@import "../tiles/face.wxss";
+@import "../pregame/base.wxss";
+.promise { padding-top:max(5px,env(safe-area-inset-top)); padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+.promise .pg-inner { max-width:1060px; }
+.promise .pg-back { min-height:38px; }
+.letter { display:flex; gap:4%; align-items:center; justify-content:space-between; min-height:calc(100vh - 68px); }
+.cover { width:28%; display:flex; flex-direction:column; align-items:center; gap:4vh; }
+.heading { color:#fff0ca; font:700 clamp(21px,3.5vw,40px)/1.25 "Songti SC","STSong",serif; letter-spacing:.04em; }
+.cover .tile-still { height:clamp(72px,13vw,148px); margin:0; width:94%; }
+.check-deals { display:flex; align-items:center; gap:9px; min-height:40px; font-size:clamp(14px,1.6vw,18px); color:#ffdd98; }
+.check-deals text { font-size:1.35em; }
+.paper {
+  box-sizing:border-box; width:68%; padding:clamp(14px,2.2vw,36px) clamp(18px,3vw,44px);
+  color:#243f37; background:linear-gradient(115deg,#fff9ea,#f7efdc);
+  border-radius:5px; box-shadow:0 8px 22px #041e1a66;
+  font-size:clamp(15px,1.62vw,19px); line-height:1.68;
+}
+.greeting,.signature { font-family:"Kaiti SC","STKaiti","Songti SC",serif; font-weight:600; }
+.greeting { font-size:1.18em; }
+.paragraph { display:block; margin-top:.68em; }
+.pledge { color:#893321; font-weight:650; }
+.signature { margin-top:1em; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+.seal { color:#a23b29; font:bold 15px/24px Georgia,serif; padding:0 3px; border:2px solid; border-radius:3px; transform:rotate(-6deg); }
+@media (min-width:701px) and (max-height:500px) {
+  .paper { font-size:14px; line-height:1.48; padding:12px 20px; }
+  .paragraph { margin-top:.48em; }
+  .signature { margin-top:.6em; }
+}
+@media (max-width:700px) {
+  .promise { padding-left:max(4vw,env(safe-area-inset-left)); padding-right:max(4vw,env(safe-area-inset-right)); }
+  .letter { display:block; min-height:0; }
+  .cover { width:auto; flex-direction:row; justify-content:space-between; gap:6px; margin:5px 0 12px; }
+  .cover .tile-still { display:none; }
+  .paper { width:100%; padding:17px; line-height:1.6; }
+}
+@media (min-width:541px) and (max-width:700px) and (max-height:420px) {
+  .cover { position:absolute; top:0; left:22%; right:90px; margin:0; }
+  .heading { font-size:18px; }
+  .paper { line-height:1.45; font-size:14px; padding:10px 15px; }
+  .paragraph,.signature { margin-top:.4em; }
+}

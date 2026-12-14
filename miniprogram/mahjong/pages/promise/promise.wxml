@@ -1,0 +1,28 @@
+<import src="../tiles/face.wxml"/>
+<view class="pg promise">
+  <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
+  <view class="pg-inner">
+    <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
+    <view class="letter">
+      <view class="cover">
+        <text class="heading">给牌友的承诺</text>
+        <view class="tile-still" aria-hidden="true">
+          <view class="tile-orbit"></view>
+          <view class="display-tile tile-nine"><template is="tile-face" data="{{tile:'9m'}}"/></view>
+          <view class="display-tile tile-eight"><template is="tile-face" data="{{tile:'8s'}}"/></view>
+          <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
+        </view>
+        <navigator class="check-deals" url="/mahjong/pages/proofs/proofs" open-type="redirect">查看验牌记录<text aria-hidden="true"> ›</text></navigator>
+      </view>
+      <view class="paper">
+        <text class="greeting">牌友们好，</text>
+        <text class="paragraph">985 麻将是我写给朋友们玩的。大家隔得再远，也能随时凑一桌，痛痛快快打几圈。我从没想过靠它赚钱。</text>
+        <view class="paragraph"><text class="pledge">我向大家承诺，985 麻将没有操控牌局的后台。</text>我不会给自己或任何人安排好牌，不指定谁赢，也不偷偷改分。</view>
+        <text class="paragraph">联机需要服务器保存完整牌局。作为维护者，我有权限接触这些数据。我绝不会利用这份权限偷看或透露任何人的暗牌。</text>
+        <text class="paragraph">我自己也爱打牌。摸到一张生张，猜朋友在等什么牌，琢磨这张到底敢不敢打，这就是乐趣。提前知道答案，还有什么意思？</text>
+        <text class="paragraph">我是个工程师。要靠作弊赚那点不光彩的钱，光算写代码的时间就不划算，更何况还得赔上打牌的乐趣和朋友的信任。</text>
+        <view class="signature"><text>一个爱打麻将的工程师</text><text class="seal" aria-hidden="true">985</text></view>
+      </view>
+    </view>
+  </view>
+</view>

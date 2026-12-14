@@ -2110,6 +2110,9 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   .round-label { font-size:14px; }
 }
 @media (hover:hover) and (pointer:fine) {
+  /* Let the tile keep mouse drags instead of starting a native image drag. */
+  .stone { user-select:none; }
+  .stone image { pointer-events:none; }
   .stone:not(.dim),.swap-tile,button:not([disabled]) { cursor:pointer; }
   .stone:not(.dim):hover .tile-body { filter:brightness(1.08) drop-shadow(0 0 3px #ffda83); }
 }

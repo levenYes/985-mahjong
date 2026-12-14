@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import vm from 'node:vm'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {exercise} from '../tools/wechat_smoke.mjs'
+import {backgroundRequest,localPort} from '../tools/wechat_background.mjs'
+
+const appid=JSON.parse(readFileSync(new URL('../project.config.json',import.meta.url))).appid
+const lobby='mahjong/pages/lobby/lobby'
+function simulator({sound,platform='devtools',ignoreMute=false,other=false}={}){
+  const store=new Map(sound===undefined?[]:[['practice-sound',sound]])
+  const app={account:{local:{profile:'p',room:'r',create:'c',transfer:'t',showSettlement:'s',opponentsOnly:'o'}}}
+  const wx={
+    getSystemInfoSync:()=>({platform}),getAccountInfoSync:()=>({miniProgram:{appId:other?'other':appid}}),
+    getStorageSync:k=>store.get(k)??'',removeStorageSync:k=>store.delete(k),
+    setStorageSync(k,v){if(k!=='practice-sound'||!ignoreMute)store.set(k,v)},
+    getLaunchOptionsSync:()=>({path:lobby})
+  }
+  const seen=[]
+  const m={
+    async evaluate(fn,...args){return vm.runInNewContext('('+fn+')',{wx,getApp:()=>app,getCurrentPages:()=>[]})(...args)},
+    async exposeFunction(){},async screenshot(){},
+    async reLaunch(){
+      seen.push(wx.getStorageSync('practice-sound'))
+      if(seen.length===2)throw Error('模拟练习入口失败')
+    },
+    async disconnect(){this.closed=true}
+  }
+  return {run:()=>exercise({automator:{connect:async()=>m},port:18985,shots:tmpdir(),appid}),m,app,seen,store}
+}
+
+test('第一次导航前静音，练习失败也还原模拟器原来的声音设置并断开',async()=>{
+  for(const sound of [undefined,true,false]){
+    const {run,m,app,seen,store}=simulator({sound})
+    await assert.rejects(run,/模拟练习入口失败/)
+    assert.deepEqual(seen,[false,false])
+    assert.equal(store.get('practice-sound'),sound)
+    assert.equal(app.trialFixture,undefined)
+    assert.equal(m.closed,true)
+  }
+})
+
+test('真机、错误项目、静音写入未生效时都不进入练习',async()=>{
+  for(const options of [{platform:'ios'},{other:true},{ignoreMute:true}]){
+    const {run,m,seen,store}=simulator({...options,sound:true})
+    await assert.rejects(run,/模拟器|静音|AppID/)
+    assert.deepEqual(seen,[])
+    assert.equal(store.get('practice-sound'),true)
+    assert.equal(m.closed,true)
+  }
+})
+
+test('后台预览和上传只访问本机已有服务，拒绝跳转、缺失回执和断线',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'985 trial-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const requests=[]
+  let mode='ok'
+  const server=createServer((req,res)=>{
+    const url=new URL(req.url,'http://localhost')
+    requests.push(url)
+    if(mode==='redirect')return res.writeHead(302,{Location:'/open'}).end()
+    if(mode==='error')return res.writeHead(403).end()
+    if(mode==='ok'){
+      writeFileSync(url.searchParams.get('info-output'),JSON.stringify({size:{total:42}}))
+      if(url.pathname==='/v2/preview')writeFileSync(url.searchParams.get('qr-output'),Buffer.from('89504e470d0a1a0a','hex'))
+    }
+    res.end()
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>{if(server.listening)server.close()})
+  const port=server.address().port
+  const request=action=>backgroundRequest({action,port,directory:dir,version:'1.2',desc:'换三张 & +'})
+  await request('preview')
+  await request('upload')
+  assert.deepEqual(requests.map(r=>r.pathname),['/v2/preview','/v2/upload'])
+  assert.equal(requests[0].searchParams.get('project'),join(dir,'project'))
+  assert.equal(requests[0].searchParams.get('qr-format'),'image')
+  assert.equal(requests[1].searchParams.get('desc'),'换三张 & +')
+  assert.ok(existsSync(join(dir,'qr.png')))
+  await assert.rejects(()=>request('auto'))
+  for(mode of ['redirect','error','missing'])await assert.rejects(()=>request('preview'))
+  assert.equal(requests.length,5)
+  await new Promise(resolve=>server.close(resolve))
+  await assert.rejects(()=>request('preview'),/后台/)
+})
+
+test('后台连接仅接受本机有效端口，连接失败不启动开发工具',async()=>{
+  for(const value of ['0','70000','18985/other','1234@example.org','1.2'])assert.throws(()=>localPort(value))
+  assert.equal(localPort('18985'),18985)
+  const calls=[]
+  const automator={
+    async connect({wsEndpoint}){calls.push(wsEndpoint);throw Error('未运行')},
+    async launch(){calls.push('launch')}
+  }
+  await assert.rejects(exercise({automator,port:'18985',appid}),/不会自动打开窗口/)
+  assert.deepEqual(calls,['ws://127.0.0.1:18985'])
+})

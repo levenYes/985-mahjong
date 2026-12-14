@@ -1840,4 +1840,7 @@ test('明杠箭头按当前视角指向放杠人，免付也能看，公杠暗�
   const rotated=ui.draw()
   assert.ok(ui.find(rotated,'class','kong-source arrow-right',{'data-source':1}))
   assert.ok(ui.find(rotated,'class','kong-source arrow-up',{'data-source':2}))
+  g.players[2].melds.push({kind:'openKan',tile:'8m',from:0})
+  page.render()
+  assert.equal(page.data.players[2].hasOpenKan,true)
 })

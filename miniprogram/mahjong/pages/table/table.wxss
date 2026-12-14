@@ -16,6 +16,7 @@ page {
   --foot: var(--controls-foot);
   --standing-height: min(9.6vw, clamp(46px, 19.1vh, 119px));
   --hand-zone: calc(var(--foot) + var(--standing-height));
+  --arrow-size:clamp(16px,4.6vh,24px);
   --far-meld-width: min(2.25vw,4.6vh);
   --menu-top: max(6px, 1.8vh, env(safe-area-inset-top));
   --menu-size: clamp(36px, 10vh, 48px);
@@ -273,9 +274,10 @@ button.display-setting { padding:6px 3px; }
 .felt:not(.table-ended):not(.far-melds) .wall-row-2 { top:8.2%; }
 /* A kong extends a quarter tile below the far meld. Keep the wall below its raised edge. */
 .far-melds:not(.table-ended) {
-  --meld-wall-top: calc(.6vh + var(--far-meld-width) * 1.27 * 1.25 + 6px);
+  --meld-wall-top: calc(.6vh + var(--far-meld-width) * 1.27 * 1.25 + 6px + var(--arrow-gap,0px));
   --meld-wall-height: 3.2vh;
 }
+.far-kong { --arrow-gap:var(--arrow-size); }
 .far-melds:not(.table-ended) .wall-row-2 { top: var(--meld-wall-top); }
 .far-melds:not(.table-ended) .wall-row-2 .wall-stack { height: var(--meld-wall-height); }
 .hub, .deposit-tray, .river { font-size: min(1vh,.66vw); }
@@ -518,7 +520,6 @@ button.display-setting { padding:6px 3px; }
 .meld-set, .record-meld { display: flex; align-items: center; }
 .meld-set { position: relative; flex: none; }
 .kong-source {
-  --arrow-size:clamp(16px,4.6vh,24px);
   position:absolute; z-index:3; width:var(--arrow-size); height:var(--arrow-size);
   filter:drop-shadow(0 1px 1px #10231d) drop-shadow(0 0 1px #533209);
   cursor:pointer;
@@ -2149,5 +2150,5 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
   .felt:not(.table-ended) .next-to-kong.seat-2 { right:17vw; }
 }
 @media (max-width:800px) and (max-aspect-ratio:3/2) {
-  .kong-source { --arrow-size:clamp(14px,4.2vw,20px); }
+  .felt { --arrow-size:clamp(14px,4.2vw,20px); }
 }

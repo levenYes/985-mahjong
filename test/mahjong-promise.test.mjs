@@ -25,5 +25,5 @@ test('给牌友的承诺可返回大厅或直接转到本机验牌，不要求�
   assert.ok(page.find(view,'openType','navigateBack'))
   assert.ok(page.find(view,'url','/mahjong/pages/proofs/proofs',{'openType':'redirect'}))
   const content=JSON.stringify(view)
-  for(const phrase of ['朋友','赚钱','操控牌局的后台','服务器','暗牌','乐趣','工程师','时间','不划算']) assert.ok(content.includes(phrase),phrase)
+  for(const phrase of ['朋友','赚钱','操控牌局的后台','服务器','暗牌','乐趣','工程师','时间','不划算','成了朋友','一起进步','还愿意凑一桌']) assert.ok(content.includes(phrase),phrase)
 })

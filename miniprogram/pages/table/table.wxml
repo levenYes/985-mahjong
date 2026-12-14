@@ -74,14 +74,40 @@
       </view>
     </view>
   </scroll-view>
-  <view class="bar" wx:if="{{!room.closed}}">
-    <button wx:if="{{!room.spectator}}" class="{{room.multiPlayer ? 'outline' : 'primary'}}" data-sheet="invite" bindtap="openSheet">邀请好友</button>
-    <button class="leaveRoom" bindtap="home">退出房间</button>
-    <button wx:if="{{!room.multiPlayer && !room.spectator}}" class="endRoom" bindtap="end">结束本场</button>
+  <view class="bar">
+    <text wx:if="{{room.closed}}">房间已结束</text>
+    <button wx:elif="{{!room.spectator}}" class="{{room.multiPlayer ? 'outline' : 'primary'}}" data-sheet="invite" bindtap="openSheet">邀请好友</button>
+    <button wx:if="{{room.handCount}}" class="trendEntry" bindtap="openTrend">得分曲线</button>
+    <button wx:if="{{room.closed}}" class="outline" bindtap="home">回首页</button>
+    <button wx:else class="leaveRoom" bindtap="home">退出房间</button>
+    <button wx:if="{{!room.closed && !room.multiPlayer && !room.spectator}}" class="endRoom" bindtap="end">结束本场</button>
   </view>
-  <view class="bar" wx:else><text>房间已结束</text><button class="outline" bindtap="home">回首页</button></view>
 </view>
-<view wx:if="{{sheet}}" class="mask {{sheet==='invite' ? 'center' : ''}}">
+<view wx:if="{{sheet==='trend'}}" class="mask trendMask">
+  <view class="trendSheet">
+    <view class="trendHead"><text>得分曲线</text><text class="trendCount">共 {{trend.last}} 把</text><button class="trendClose" bindtap="closeTrend" aria-label="关闭得分曲线">×</button></view>
+    <view class="trendModes">
+      <button data-mode="raw" class="{{trend.mode==='raw' ? 'chosen' : ''}}" bindtap="trendMode">原始分</button>
+      <button data-mode="settled" class="{{trend.mode==='settled' ? 'chosen' : ''}}" bindtap="trendMode">结算分</button>
+    </view>
+    <canvas wx:if="{{!trendError}}" id="scoreTrend" type="2d" bindtouchstart="trendTouch" catchtouchmove="trendTouch" aria-label="按把累计得分，左右滑动查看"></canvas>
+    <text wx:else class="muted">图表暂时无法显示，可逐把查看分数</text>
+    <view class="trendStep">
+      <button class="trendPrev" disabled="{{!trend.index}}" bindtap="trendStep" data-step="-1" aria-label="上一把">‹</button>
+      <text>{{trend.index ? '第 '+trend.index+' 把' : '开局'}}{{trend.index===trend.last ? (room.closed ? ' · 终局' : ' · 最新') : ''}}</text>
+      <button class="trendNext" disabled="{{trend.index===trend.last}}" bindtap="trendStep" data-step="1" aria-label="下一把">›</button>
+    </view>
+    <scroll-view class="trendList" scroll-y>
+      <view class="trendGrid">
+        <button wx:for="{{trend.players}}" wx:key="id" class="trendPlayer {{trend.focus===item.id ? 'focused' : ''}}" bindtap="trendFocus" data-id="{{item.id}}">
+          <view class="trendDot" style="background:{{item.color}}"></view><text class="trendName">{{item.name}}</text><text class="trendValue">{{item.score}}</text>
+        </button>
+      </view>
+    </scroll-view>
+    <text class="trendNote">滑动查分 · 点昵称突出曲线</text>
+  </view>
+</view>
+<view wx:elif="{{sheet}}" class="mask {{sheet==='invite' ? 'center' : ''}}">
   <view class="modal">
     <block wx:if="{{sheet==='invite'}}"><view class="invite">
       <text class="heading">邀请好友加入房间</text><text class="muted">好友在小程序「加入记分房」中扫码</text>

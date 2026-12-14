@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
+import {createRequire} from 'node:module'
 import { setTimeout as delay } from 'node:timers/promises'
 import { roomServer } from '../server/rooms.mjs'
 
@@ -73,7 +74,7 @@ export async function localTable(t,seed) {
     const accountModule={exports:{}}
     vm.runInNewContext(accountSource,{wx,module:accountModule,require:()=>({api:base})})
     const account=accountModule.exports
-    vm.runInNewContext(pageSource, {wx, getApp:()=>({account}), Page: definition => { page=definition }, require: path => path==='../../account' ? account : {api:base}, setInterval, clearInterval}, {filename:pageFile.pathname})
+    vm.runInNewContext(pageSource, {wx, getApp:()=>({account}), Page: definition => { page=definition }, require: path => path==='../../account' ? account : path==='./score-trend' ? createRequire(pageFile)(path) : {api:base}, setInterval, clearInterval}, {filename:pageFile.pathname})
     page.setData = patch => Object.assign(page.data, patch)
     driver.page = page
     driver.fail = (action,phase) => driver.faults.push({action,phase})

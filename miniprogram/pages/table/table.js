@@ -1,4 +1,5 @@
 const {local}=require('../../account')
+const chart=require('./score-trend')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
@@ -82,20 +83,14 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,teaExempt,shortfall:missingCents/100,summaries}
 }
 function buildHands(entries, accounts, expandedSources, myId, teaDue) {
-  const hands = []
-  let current
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const entry = entries[i]
-    if (!current || entry.handId !== current.id) {
-      current = {id: entry.id, number: hands.length + 1, start: timestamp(entry.stamp), entries: []}
-      hands.push(current)
-    }
-    current.entries.push(entry)
-    current.lastStamp = entry.stamp
-  }
-  return hands.reverse().map(hand=>summarizeHand(hand,accounts,expandedSources,myId,teaDue?.[hand.id] || {}))
+  return chart.orderedHands(entries).reverse().map(hand=>{
+    hand.start=timestamp(hand.entries[0].stamp)
+    return summarizeHand(hand,accounts,expandedSources,myId,teaDue?.[hand.id] || {})
+  })
 }
 Page({
+  ...chart.actions,
+  onResize(){if(this.data.sheet==='trend') chart.mount(this)},
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
@@ -236,7 +231,8 @@ Page({
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
       multiPlayer:seats.length>1,seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}
-    if(this.lastSnapshot!==raw) this.serverClockOffset=raw.serverTime-Date.now()
+    const previous=this.lastSnapshot
+    if(previous!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
     const seconds=raw.handGapMs/1000
     const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
@@ -252,13 +248,18 @@ Page({
         Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick',topup:pending.mode==='topup'} : null,...(pending.handId ? {scorePlayer:null} : {})})
       }
     }
-    if(room.closed && this.data.sheet!=='history' || room.spectator ||
+    if(this.data.sheet==='trend' && !pending){
+      const changed=previous.entries.length!==raw.entries.length || previous.seats.length!==raw.seats.length ||
+        raw.seats.some((p,i)=>p.id!==previous.seats[i].id || p.name!==previous.seats[i].name || p.spectator!==previous.seats[i].spectator)
+      if(changed)patch.trend=chart.refreshTrend(this,raw,this.data.trend.mode,this.data.trend)
+    } else if(room.closed && this.data.sheet!=='history' || room.spectator ||
         this.data.sheet==='score' && accounts.get(this.data.selected)?.spectator ||
         this.data.sheet==='spectate' && !seats.some(p=>p.id===this.data.spectateId)) patch.sheet=''
     const targetId = patch.selected || this.data.selected
     patch.scorePlayer = seats.find(seat => seat.id === targetId) || null
     this.updateRoomTitle(room.number)
     this.setData(patch)
+    if(patch.trend) chart.draw(this)
     if(!room.closed) {this.resumeNumber=room.number;wx.setStorageSync(local.room,room.code)}
   },
   async refresh() {

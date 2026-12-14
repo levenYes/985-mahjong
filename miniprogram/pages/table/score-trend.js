@@ -1,0 +1,191 @@
+const {settlementScores}=require('./settlement')
+const colors=['#2062c7','#d35425','#00826b','#8c47b8','#b72e64','#926419','#347886','#63752e','#5643bc','#a34238']
+const score=n=>(n>0?'+':'')+String(n/100)
+
+// The server places supplements in their original hand and returns newest first.
+function orderedHands(entries) {
+  const hands=[]
+  let current
+  for(let i=entries.length-1;i>=0;i--){
+    const e=entries[i]
+    if(!current || current.id!==e.handId){
+      current={id:e.handId,number:hands.length+1,entries:[]}
+      hands.push(current)
+    }
+    current.entries.push(e)
+    current.lastStamp=e.stamp
+  }
+  return hands
+}
+
+function series(raw,mode) {
+  const index=new Map(raw.seats.map((p,i)=>[p.id,i]))
+  const balances=raw.seats.map(()=>({points:0}))
+  const rows=[balances.map(()=>0)]
+  let tea=0
+  for(const hand of orderedHands(raw.entries)){
+    for(const e of hand.entries){
+      if(e.sender==='tea') tea-=e.value
+      else balances[index.get(e.sender)].points-=e.value
+      if(e.recipient==='tea') tea+=e.value
+      else balances[index.get(e.recipient)].points+=e.value
+    }
+    rows.push(mode==='settled' ? settlementScores(balances,tea) : balances.map(p=>p.points))
+  }
+  return rows
+}
+
+function createTrend(raw,myId,mode,previous) {
+  const rows=series(raw,mode)
+  const last=rows.length-1
+  const index=previous && previous.index<previous.last ? previous.index : last
+  const names=new Map()
+  for(const p of raw.seats)names.set(p.name,(names.get(p.name)||0)+1)
+  const players=raw.seats.map((p,i)=>{
+    const label=p.id===myId?'我':names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
+    return {id:p.id,name:label,color:colors[i] || 'hsl('+Math.round(i*137.508%360)+',60%,40%)',
+      score:score(rows[index][i])}
+  })
+  return {rows, view:{players,mode,index,last,focus:previous?.focus || ''}}
+}
+
+// Limit data sent across the WeChat view bridge to a single selected row.
+function selectHand(page,index) {
+  const state=page.data.trend
+  index=Math.max(0,Math.min(index,state.last))
+  if(index===state.index)return
+  const row=page.trendRows[index]
+  const players=state.players.map((p,i)=>({...p,score:score(row[i])}))
+  page.setData({trend:{...state,index,players}})
+  draw(page)
+}
+
+function bounds(rows) {
+  let min=0,max=0
+  for(const row of rows)for(const value of row){
+    min=Math.min(min,value)
+    max=Math.max(max,value)
+  }
+  const rough=Math.max(1,(max-min)/4)
+  const order=10**Math.floor(Math.log10(rough))
+  const step=[1,2,2.5,5,10].map(n=>Math.ceil(n*order)).find(n=>n>=rough)
+  return min===max ? {low:-100,high:100,step:50}
+    : {low:Math.floor(min/step)*step,high:Math.ceil(max/step)*step,step}
+}
+
+function draw(page) {
+  const plot=page.trendPlot
+  if(!plot || page.data.sheet!=='trend')return
+  const {ctx,width,height}=plot
+  const {players,index,last,focus}=page.data.trend
+  const rows=page.trendRows
+  const {low,high,step}=plot.range
+  const top=12,bottom=height-27
+  ctx.clearRect(0,0,width,height)
+  ctx.font='11px sans-serif'
+  ctx.textBaseline='middle'
+  const label=v=>String(v/100)
+  let widest=0
+  for(let v=low;v<=high;v+=step)widest=Math.max(widest,ctx.measureText(label(v)).width)
+  const left=plot.left=Math.ceil(widest)+10
+  const right=plot.right=width-9
+  const x=i=>left+i*(right-left)/last
+  const y=v=>bottom-(v-low)*(bottom-top)/(high-low)
+  const line=(x1,y1,x2,y2,color)=>{
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke()
+  }
+  ctx.textAlign='right'
+  for(let v=low;v<=high;v+=step){
+    ctx.fillStyle=v===0?'#464f4b':'#727b76'
+    ctx.fillText(label(v),left-8,y(v))
+    line(left,y(v),right,y(v),v===0?'#adbab3':'#e6ebe8')
+  }
+  ctx.fillStyle='#707973'
+  const ticks=Math.min(last,Math.max(1,Math.floor((right-left)/58)))
+  for(let k=0;k<=ticks;k++){
+    const i=Math.round(k*last/ticks)
+    ctx.textAlign=k===0?'left':k===ticks?'right':'center'
+    ctx.fillText(i===0?'开局':i+'把',x(i),height-10)
+  }
+  ctx.setLineDash([3,3])
+  line(x(index),top,x(index),bottom,'#84978b')
+  ctx.setLineDash([])
+  ctx.lineJoin='round'
+  ctx.lineCap='round'
+  const drawPlayer=(p,i)=>{
+    const active=!focus || focus===p.id
+    ctx.globalAlpha=active?1:0.14
+    ctx.strokeStyle=p.color
+    ctx.lineWidth=active?(focus?3:2.2):1.4
+    ctx.beginPath()
+    rows.forEach((row,n)=>n?ctx.lineTo(x(n),y(row[i])):ctx.moveTo(x(n),y(row[i])))
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(x(index),y(rows[index][i]),4,0,Math.PI*2)
+    ctx.fillStyle=p.color;ctx.fill()
+    ctx.lineWidth=1.6;ctx.strokeStyle='#fff';ctx.stroke()
+    ctx.globalAlpha=1
+  }
+  players.forEach((p,i)=>{if(p.id!==focus)drawPlayer(p,i)})
+  const selected=players.findIndex(p=>p.id===focus)
+  if(selected>=0)drawPlayer(players[selected],selected)
+}
+
+function mount(page) {
+  const ticket=page.trendTicket={}
+  wx.createSelectorQuery().in(page).select('#scoreTrend').fields({node:true,size:true,rect:true},r=>{
+    if(page.trendTicket!==ticket || page.data.sheet!=='trend')return
+    if(!r?.node || !r.width || !r.height){
+      page.setData({trendError:true})
+      return
+    }
+    const dpr=wx.getWindowInfo().pixelRatio || 1
+    const canvas=r.node
+    canvas.width=Math.round(r.width*dpr)
+    canvas.height=Math.round(r.height*dpr)
+    const ctx=canvas.getContext('2d')
+    ctx.scale(dpr,dpr)
+    page.trendPlot={ctx,width:r.width,height:r.height,offset:r.left,range:bounds(page.trendRows)}
+    draw(page)
+  }).exec()
+}
+
+function refreshTrend(page,raw,mode,previous) {
+  const {rows,view}=createTrend(raw,page.profile.id,mode,previous)
+  page.trendRows=rows
+  if(page.trendPlot)page.trendPlot.range=bounds(rows)
+  return view
+}
+
+const actions={
+  openTrend(){
+    if(!this.data.room?.handCount || this.data.pending || this.data.busy)return
+    const trend=refreshTrend(this,this.lastSnapshot,this.data.showSettlement?'settled':'raw')
+    this.setData({sheet:'trend',trend,trendError:false},()=>mount(this))
+  },
+  closeTrend(){
+    this.trendTicket=this.trendPlot=this.trendRows=null
+    this.setData({sheet:'',trend:null})
+  },
+  trendMode(e){
+    const mode=e.currentTarget.dataset.mode
+    if(this.data.trend.mode===mode)return
+    this.setData({trend:refreshTrend(this,this.lastSnapshot,mode,this.data.trend)})
+    draw(this)
+  },
+  trendStep(e){selectHand(this,this.data.trend.index+Number(e.currentTarget.dataset.step))},
+  trendTouch(e){
+    const plot=this.trendPlot,touch=e.touches[0]
+    if(!plot || !touch || this.data.sheet!=='trend')return
+    const x=touch.clientX==null ? touch.x : touch.clientX-plot.offset
+    if(!Number.isFinite(x))return
+    selectHand(this,Math.round((x-plot.left)*this.data.trend.last/(plot.right-plot.left)))
+  },
+  trendFocus(e){
+    const id=e.currentTarget.dataset.id,trend=this.data.trend
+    this.setData({trend:{...trend,focus:trend.focus===id?'':id}})
+    draw(this)
+  }
+}
+
+module.exports={orderedHands,series,bounds,actions,refreshTrend,draw,mount}

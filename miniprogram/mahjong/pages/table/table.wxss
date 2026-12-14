@@ -2134,7 +2134,7 @@ button.coach-on,button.why-link {color:#40260c;background:#ffdb8b;border-color:#
 .felt:not(.table-ended) .seat-with-kong.seat-3,
 .felt:not(.table-ended) .seat-with-kong.seat-1 { top:54%; transform:none; }
 @media (min-aspect-ratio:1/1) {
-  .felt:not(.table-ended) .next-to-kong.seat-0 { left:max(14vw,var(--safe-left)); }
+  .felt:not(.table-ended) .next-to-kong.seat-0 { left:max(10vw,calc(var(--side-edge) + 68px),var(--safe-left)); }
 }
 @media (max-aspect-ratio:3/2) {
   .felt:not(.table-ended) .next-to-kong.seat-2 { right:17vw; }

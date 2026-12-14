@@ -90,9 +90,11 @@ function buildHands(entries, accounts, expandedSources, myId, teaDue) {
 }
 Page({
   ...chart.actions,
+  ...require('./history').actions,
   onResize(){if(this.data.sheet==='trend') chart.mount(this)},
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
+    historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
     amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
     selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
   },
@@ -117,7 +119,7 @@ Page({
     this.refresh()
   },
   onHide() { clearInterval(this.poll) },
-  onUnload() { clearInterval(this.poll) },
+  onUnload() { clearInterval(this.poll);this.previewTicket=null },
   async ensureProfile() {
     await getApp().account.ensureProfile()
     this.syncProfile()
@@ -149,8 +151,9 @@ Page({
     if (error.status === 401) {
       this.profile = null
       this.lastSnapshot = null
+      this.previewTicket=this.historyCache=null
       this.updateRoomTitle()
-      this.setData({screen:'home',room:null,sheet:'',pending:false,resume:'',history:[],wins:0,total:'0',
+      this.setData({screen:'home',room:null,sheet:'',pending:false,resume:'',history:[],historyRows:[],historyTabs:[],recentResults:[],fromHistory:false,wins:0,total:'0',
         syncError:'',error:'微信登录状态已失效，请重新打开小程序。'})
       return
     }
@@ -202,14 +205,6 @@ Page({
     return true
   },
   showName(name) {this.setData({name,initial:Array.from(name)[0]})},
-  async loadHistory() {
-    this.showHistory(await this.call('history'))
-  },
-  showHistory({list,version}) {
-    this.historyVersion=version
-    this.setData({managingHistory:this.data.managingHistory && list.length>0,history:list.map(r=>({...r,label:timestamp(r.stamp),score:points(r.points)})),
-      wins:list.filter(r=>r.points>0).length,total:points(list.reduce((n,r)=>n+r.points,0))})
-  },
   showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly, opponentsOnly = this.data.opponentsOnly) {
     const members = raw.seats.map((seat, index) => ({
        ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
@@ -322,7 +317,8 @@ Page({
     const saved=wx.getStorageSync(local.room)
     const resume=saved && (saved===this.data.room?.code ? this.data.room.number : this.resumeNumber || saved)
     this.updateRoomTitle()
-    this.setData({screen:'home',room:null,sheet:'',error:'',syncError:'',resume})
+    this.historyCache=this.previewTicket=null
+    this.setData({screen:'home',room:null,sheet:'',error:'',syncError:'',resume,fromHistory:false,historyRows:[]})
     await this.act(()=>this.loadHistory())
     this.openInvite()
   },
@@ -334,13 +330,24 @@ Page({
     if(sheet==='profile') return wx.navigateTo({url:'/pages/profile/profile'})
     if(sheet==='invite') return this.act(()=>this.invitation())
     const patch={sheet,error:''}
-    if(sheet==='history') patch.managingHistory=false
+    if(sheet==='history'){
+      this.historyCache=new Map()
+      this.historyOffset=0
+      Object.assign(patch,{managingHistory:false,historyFilter:'all',historyRows:[],historyTop:0})
+    }
     if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
     if(sheet==='settings') Object.assign(patch,{limit:this.data.room.capacity,locked:this.data.room.locked})
     this.setData(patch)
     if(sheet==='history') return this.act(()=>this.loadHistory())
   },
-  closeSheet() {if(!this.data.busy && !this.data.pending)this.setData({sheet:'',error:''})},
+  closeSheet() {
+    if(this.data.busy || this.data.pending)return
+    if(this.data.sheet==='history'){
+      this.historyCache=this.previewTicket=null
+      this.setData({historyRows:[],managingHistory:false})
+    }
+    this.setData({sheet:'',error:''})
+  },
   input(e) {
     const {field}=e.currentTarget.dataset
     const {value}=e.detail
@@ -434,9 +441,6 @@ Page({
     wx.showModal({title:'结束本房间？',content:'所有成员将停止记分。有记分的房间会保留在战绩里。',confirmText:'结束房间',
       success:r=>{if(r.confirm)this.act(async()=>{this.showRoom(await this.call('end',{code:this.data.room.code}));this.setData({sheet:''})})}})
   },
-  toggleHistoryManagement() {
-    if(!this.data.busy) this.setData({managingHistory:!this.data.managingHistory,error:''})
-  },
   removeHistory(e) {
     const code=e.currentTarget.dataset.code
     const {history,managingHistory,sheet}=this.data
@@ -463,7 +467,6 @@ Page({
       }
     })
   },
-  past(e) {return this.act(async()=>{this.setData({sheet:''});this.showRoom(await this.call('state',{code:e.currentTarget.dataset.code}))})},
   onShareAppMessage() {
     const code=this.data.room && !this.data.room.spectator && this.data.room.code
     return {title:code?'来我的记分房间 · '+this.data.room.number:'985记分',path:'/pages/table/table'+(code?this.inviteQuery():'')}

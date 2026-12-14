@@ -200,3 +200,62 @@ test('得分曲线从零逐把累加，原分和结算分独立，筛选、隐�
   assert.equal(a.page.data.trend.focus,'')
   assert.ok(ui.all().some(n=>n.attr?.id==='scoreTrend'))
 })
+
+test('线下战绩按天列出同桌、把数和结算，筛选后从详情回原位，管理始终针对本人全部战绩',{
+  skip:existsSync(join(tools,'wcc')) ? false : '未安装微信开发者工具编译器'
+},async t=>{
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(join(tools,'wcc'),[template],options),context)
+  const table=await localTable(t),[a,b,c,d]=await table.four()
+  const ui=screen(context.$gwx(template),a)
+  const tap=(name,match)=>ui.use('bindtap',name,match)
+  const count=cls=>ui.all().filter(n=>n.attr?.class===cls).length
+  const code=a.page.data.room.code
+  await a.pay(b.page.profile.id,'1200')
+  table.advance(140001)
+  await b.pay('tea','80')
+  await a.page.call('end',{code})
+  for(const [i,value] of ['30.25','0'].entries()){
+    table.advance(i===0?86400000:180000)
+    const room=await a.page.call('create',{key:'history-preview-case-'+i})
+    await b.join(room.code)
+    if(i===0)await b.pay(a.page.profile.id,value)
+    else await b.pay('tea','1')
+    await b.page.call('end',{code:room.code})
+  }
+  await a.page.refresh()
+  await tap('home')
+  const states=a.requests.filter(r=>r==='state').length
+  await tap('openSheet',{'data-sheet':'history'})
+  await a.page.historyLoading
+  assert.equal(count('historyDay'),2)
+  assert.equal(count('past'),3)
+  assert.equal(a.page.data.total,'-889.75')
+  assert.deepEqual(Array.from(a.page.data.historyTabs,r=>r.count),[3,1,1,1])
+  assert.equal(a.requests.filter(r=>r==='state').length-states,3)
+  const oldest=a.page.data.historyRows.at(-1)
+  assert.equal(oldest.score,'-920')
+  assert.equal(oldest.handCount,2)
+  for(const other of [b,c,d])assert.ok(oldest.peers.includes(other.page.profile.name))
+  await tap('filterHistory',{'data-filter':'loss'})
+  assert.equal(count('past'),1)
+  a.page.historyScroll({detail:{scrollTop:128}})
+  await tap('past',{'data-code':code})
+  await tap('openTrend')
+  assert.equal(a.page.data.trend.last,2)
+  await tap('closeTrend')
+  await tap('backToHistory')
+  assert.equal(a.page.data.historyFilter,'loss')
+  assert.equal(a.page.data.historyTop,128)
+  assert.equal(count('past'),1)
+  await tap('toggleHistoryManagement')
+  assert.equal(count('deleteRecord'),3)
+  assert.equal(count('past'),0)
+  await tap('removeHistory',{'data-code':code})
+  assert.equal(a.page.data.total,'+30.25')
+  assert.equal(count('deleteRecord'),2)
+  await tap('removeHistory',{class:'clearHistory'})
+  assert.equal(count('historyEmpty'),1)
+  assert.equal(count('clearHistory'),0)
+  assert.equal((await b.page.call('history')).list.length,3)
+})

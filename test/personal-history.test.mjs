@@ -60,3 +60,39 @@ test('自动结束与重启后的旧场次按结算分汇总，舍入到零也�
     assert.equal(player.page.data.wins,wins)
   }
 })
+
+test('战绩分批补充同桌，慢请求不阻塞查分，关闭后迟到数据不会回填',async t=>{
+  const table=await localTable(t),[a]=await table.four()
+  const page=a.page
+  const list=Array.from({length:14},(_,i)=>({code:String(100000+i),number:'28',stamp:Date.UTC(2026,11,13,12)-i*60000,points:i%2?100:-200}))
+  const requests=[]
+  let release
+  const hold=new Promise(resolve=>{release=resolve})
+  page.call=async(action,{code}={})=>{
+    if(action==='history')return {list,version:'v1'}
+    assert.equal(action,'state')
+    requests.push(code)
+    if(code==='100000')throw Error('离线')
+    if(code==='100006')await hold
+    return {code,closed:true,seats:[{id:page.profile.id},{id:'b',name:'牌友'+code}],entries:[{handId:1},{handId:1}]}
+  }
+  await page.home()
+  assert.equal(requests.length,0)
+  await page.openSheet({currentTarget:{dataset:{sheet:'history'}}})
+  await page.historyLoading
+  assert.equal(requests.length,6)
+  assert.equal(page.data.historyRows[0].score,'-2')
+  assert.equal(page.data.historyRows[1].peers,'牌友100001')
+  assert.equal(page.data.historyRows[1].handCount,1)
+  assert.equal(page.data.historyRows[0].dayTotal,'-7')
+  assert.equal(page.data.recentResults.length,12)
+  page.moreRecords()
+  assert.equal(page.data.historyRows.length,12)
+  assert.equal(page.data.busy,false)
+  page.closeSheet()
+  release()
+  await page.historyLoading
+  assert.equal(page.data.historyRows.length,0)
+  assert.equal(page.data.sheet,'')
+  assert.ok(requests.length<=8)
+})

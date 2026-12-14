@@ -6,6 +6,24 @@ function scoreTone(value) {
   return 'scoreZero'
 }
 const key = () => 'room-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+// 结算以 0.01 分为单位。未到输分上限的输家，结算分和原分之差就是分到的茶水。
+// 其余输家全程参与均分，最后不足均分的尾数按原座次分配（见 server/settlement.mjs）。
+function setUncapTargets(members, tea) {
+  const limit = 920 * 100
+  const capped = []
+  for (const seat of members) {
+    if (seat.settledPoints === -limit) capped.push(seat)
+    else if (seat.points < 0) tea -= seat.settledPoints - seat.points
+  }
+  if (!capped.length) return
+  const share = Math.floor(tea / capped.length)
+  const remainder = tea % capped.length
+  capped.forEach((seat, i) => {
+    const credit = share + (i < remainder ? 1 : 0)
+    // 按整分提示，刚好回到 -920 时还要再净赢 1 分。
+    seat.uncapWin = Math.floor((-seat.points - credit - limit) / 100) + 1
+  })
+}
 function timestamp(value) {
   const date = new Date(value)
   return (date.getMonth()+1) + '/' + date.getDate() + ' ' + [date.getHours(), date.getMinutes()].map(n => ('0'+n).slice(-2)).join(':')
@@ -201,8 +219,9 @@ Page({
     const members = raw.seats.map((seat, index) => ({
        ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
-      settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints)
+      settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints), uncapWin: 0
     }))
+    if (!raw.closed) setUncapTargets(members, raw.tea)
     const seats = members.filter(seat=>!seat.spectator)
     const self = members.find(seat=>seat.isMe)
     const accounts = new Map(members.map(seat => [seat.id, seat]))
@@ -213,7 +232,7 @@ Page({
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      ownScores:self && {score:self.score,scoreTone:self.scoreTone,settlementScore:self.settlementScore,settlementTone:self.settlementTone},
+      ownScores:self && {score:self.score,scoreTone:self.scoreTone,settlementScore:self.settlementScore,settlementTone:self.settlementTone,uncapWin:self.uncapWin},
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
       multiPlayer:seats.length>1,seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}

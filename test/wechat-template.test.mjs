@@ -123,3 +123,32 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   await guests[0].use('bindtap','removeHistory',{class:'clearHistory'})
   assert.equal(devices[1].page.data.wins,0)
 })
+
+test('解封提示跟随显示结算分，隐藏本人时移到顶部，正 920 和已结束场次不提示',{
+  skip:existsSync(join(tools,'wcc')) ? false : '未安装微信开发者工具编译器'
+},async t=>{
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(join(tools,'wcc'),[template],options),context)
+  const table=await localTable(t),[a,b]=await table.four()
+  const ui=screen(context.$gwx(template),a)
+  const hints=()=>ui.all().filter(n=>n.attr?.class==='capHint')
+  await a.pay(b.page.profile.id,'1200')
+  await b.pay('tea','80')
+  await a.page.refresh()
+  assert.equal(hints().length,0)
+  await ui.use('bindchange','toggleSettlement',{},true)
+  assert.equal(hints().length,1)
+  const inArea=cls=>flatten(ui.all().find(n=>n.attr?.class===cls)).find(n=>n.attr?.class==='capHint')
+  const label=n=>typeof n==='string' ? n : (n.children || []).map(label).join('')
+  assert.equal(label(inArea('seatScores')),'再净赢 201 分可解除封顶')
+  await ui.use('bindchange','toggleOpponents',{},true)
+  assert.equal(hints().length,1)
+  assert.equal(label(inArea('tableTools')),'再净赢 201 分可解除封顶')
+  await ui.use('bindchange','toggleSettlement',{},false)
+  assert.equal(hints().length,0)
+  await ui.use('bindchange','toggleSettlement',{},true)
+  await a.page.end()
+  await idle(a.page)
+  assert.equal(a.page.data.room.closed,true)
+  assert.equal(hints().length,0)
+})

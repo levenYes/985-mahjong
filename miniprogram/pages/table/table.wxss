@@ -37,7 +37,7 @@ button::after {border:0}
 .ownScores view {max-width:100%;overflow-wrap:anywhere}
 .ownScores text {font-size:26rpx;font-weight:650}
 .muted {color:#787879}
-.tableTools {--tea-row-height:115.76rpx;margin-bottom:12rpx;padding:0 var(--tools-inset);background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
+.tableTools {--tea-row-height:115.76rpx;margin-bottom:12rpx;padding:0 var(--tools-inset);background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;flex-wrap:wrap;gap:0 12rpx}
 .tea {flex:1;min-width:0;min-height:var(--tea-row-height);gap:12rpx;text-align:left;color:#664126;font-size:32rpx}
 .teaName {flex:none}
 .teaTotal {min-width:0;font-size:40rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
@@ -56,6 +56,9 @@ button::after {border:0}
 .who {display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:4rpx;line-height:1.35;word-break:break-all}
 .badge {font-size:18rpx;background:#f5eee6;color:#755636;padding:2rpx 8rpx}
 .seatScores {max-width:56%;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;text-align:right;word-break:break-all;font-variant-numeric:tabular-nums}
+.capHint {flex:0 0 100%;min-width:0;font-size:22rpx;line-height:1.4;font-weight:400;color:#a64a0d;word-break:normal;overflow-wrap:anywhere}
+.capHint text {font-weight:700;font-size:25rpx}
+.tableTools .capHint {text-align:center;padding-bottom:10rpx}
 .score {font-weight:650;font-size:38rpx}
 .edit {display:flex;align-items:center;justify-content:center;width:74rpx;font-size:32rpx;color:#655e56}
 .c1 {background:#dce6f2;color:#425e7e}.c2 {background:#e4e7d6;color:#556237}.c3 {background:#ecdeec;color:#765479}.c4 {background:#f1e5cf;color:#6c552b}

@@ -4217,6 +4217,11 @@ function chooseBot(version, g, seat, options, responding) {
   const base = choose({ ...view, phase: g.phase }, seat, options, responding);
   return version === upgraded && base.kind === "riichi" ? sevenWaitChoice(view, seat, base, true).selected : base;
 }
+function practiceDiscard(g, seat, options) {
+  const view = publicView(g, seat, options, false);
+  const action = import_table.default.avoidOpenWait(view, seat, chooseBot(classic, view, seat, options, false));
+  if (action.kind === "discard" || action.kind === "riichi") return action.tile;
+}
 function exchangeBot(version, hand) {
   return version === original || version === upgraded ? exchange(hand) : import_table.default.suggestExchange(hand);
 }
@@ -5282,6 +5287,10 @@ function board(room, self, recording = false, deferKongs = recording) {
       ...r.payers ? { payers: r.payers.map(rel) } : {}
     }))
   };
+  if (!recording && room.practice && !room.peak && !room.weekend && game4 === standard && g.phase === "turn" && acting === self && !g.players[self].riichi && room.people.filter(Boolean).length === 1) {
+    const tile = practiceDiscard(g, self, view.options);
+    if (tile) view.botDiscard = tile;
+  }
   if (!recording && view.wallProof) view.wallWitness = wallWitness(g, view);
   return view;
 }

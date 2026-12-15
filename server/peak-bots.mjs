@@ -50,6 +50,12 @@ export function chooseBot(version,g,seat,options,responding){
   const base=tianjiang.choose({...view,phase:g.phase},seat,options,responding)
   return version===upgraded && base.kind==='riichi' ? sevenWaitChoice(view,seat,base,true).selected : base
 }
+// Match autoStep's choice without advancing the game. A win or kong has no discard.
+export function practiceDiscard(g,seat,options){
+  const view=publicView(g,seat,options,false)
+  const action=game.avoidOpenWait(view,seat,chooseBot(classic,view,seat,options,false))
+  if(action.kind==='discard'||action.kind==='riichi')return action.tile
+}
 export function exchangeBot(version,hand){
   return version===original||version===upgraded?tianjiang.exchange(hand):game.suggestExchange(hand)
 }

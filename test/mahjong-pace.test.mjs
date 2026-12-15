@@ -136,8 +136,9 @@ test('机器人过碰在150毫秒后执行，碰牌仍等600毫秒，验牌动�
     g.players[1].hand=parseCompactTiles('11223456789p 66s')
     for(const i of [2,3])g.players[i].hand=parseCompactTiles('11223456789m 78p')
     db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(r),room.id)
-    choose.mock.mockImplementationOnce(()=>({kind}))
     const current=(await me.page.call('mjcurrent',{})).room
+    // The practice snapshot also asks the bot about seat 0. Stub only seat 1's response.
+    choose.mock.mockImplementationOnce(()=>({kind}))
     const {room:after}=await me.page.call('mjturn',{id:room.id,version:current.version,round:g.round,kind:'discard',index:13})
     assert.equal(after.game.phase,'response')
     const moves=read().game.wallAudit.moves.length
@@ -151,5 +152,6 @@ test('机器人过碰在150毫秒后执行，碰牌仍等600毫秒，验牌动�
     assert.equal(saved.game.wallAudit.moves.length,moves+1)
     assert.deepEqual(saved.game.wallAudit.moves.at(-1),['respond',kind,1])
   }
-  assert.equal(choose.mock.callCount(),2)
+  assert.deepEqual(choose.mock.calls.map(call=>[call.arguments[1],call.arguments[3]]),
+    [[0,false],[1,true],[0,false],[1,true]])
 })

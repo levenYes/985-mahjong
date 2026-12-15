@@ -36,6 +36,11 @@ const labels = {
   pass: '过',
 }
 const progressLabels = {choosing:'未选好', chosen:'已选好', auto:'自动换牌'}
+const botModes = [
+  {mode:'follow',label:'跟打'},
+  {mode:'compare',label:'对照'},
+  {mode:'off',label:'关闭'},
+]
 const clock = require('../../exchange-clock')
 const {buildMotion} = require('./exchange-motion')
 const winds = ['东', '南', '西', '北']
@@ -312,6 +317,8 @@ Page({
     noPon: false,
     sevenPairsMode: false,
     pendingDiscard: null,
+    botModes,
+    botArrow:-1,
     autoDiscardOn: false,
     autoDiscardAvailable: false,
     foldDiscardOn: false,
@@ -424,6 +431,7 @@ Page({
     this.setData({replayMode:!!this.replayRound,godMode:false})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
+    const botMode=readSetting('985-bot-mode','compare')
     const muted=readSetting('985-coach-muted',[])
     this.mutedTips=Array.isArray(muted) ? muted : []
     this.picks = []
@@ -431,6 +439,7 @@ Page({
     this.inspectedIndex = -1
     this.version = 0
     this.setData({
+      botMode:botModes.some(item=>item.mode===botMode) ? botMode : 'compare',
       sound:readSetting('practice-sound',true),
       vibration:readSetting('mahjong-turn-vibration',true),
       showNoPonButton:readSetting('mahjong-show-no-pon',true)!==false,
@@ -898,7 +907,7 @@ Page({
       return
     }
     const previous = this.g, g = room.game
-    this.practice=g.variant!=='sichuan' && !this.replayRound && !this.watchMode && !!room.practice
+    this.practice=g.variant!=='sichuan' && !room.peak && !room.weekend && !this.replayRound && !this.watchMode && !!room.practice
     if (!previous || g.round!==previous.round) {
       this.cancelWinShow()
       this.stopVoice()
@@ -1219,6 +1228,23 @@ Page({
     clearTimeout(this.autoDiscardTimer)
     this.autoDiscardTimer = null
   },
+  setBotMode(e) {
+    const mode=e.currentTarget.dataset.mode
+    if (!this.practice || !botModes.some(item=>item.mode===mode)) return
+    this.cancelSwipe()
+    this.setData({botMode:mode,sheet:''})
+    try { wx.setStorageSync('985-bot-mode',mode) } catch (_) {}
+    this.render()
+  },
+  botArrowIndex(selected=this.highlight) {
+    const g=this.g, mode=this.data.botMode
+    if (!this.practice || mode==='off' || (mode==='compare' && selected<0) ||
+        g?.phase!=='turn' || g.actor!==0 || !g.botDiscard || g.players[0].riichi) return -1
+    const hand=g.players[0].hand, tile=g.botDiscard
+    if (this.choosingRiichi && !g.options.some(o=>o.kind==='riichi' && o.tile===tile)) return -1
+    // Honour the player's own copy first, then prefer the draw over an identical held tile.
+    return hand[selected]===tile ? selected : hand.lastIndexOf(tile)
+  },
   toggleCoach() {
     if (!this.practice || this.watchMode || this.replayRound) return
     this.coachEnabled=!this.coachEnabled
@@ -1422,6 +1448,7 @@ Page({
   selectionState(tile,risk,sevenPairsMode,showWaits) {
     const g=this.g
     const discardIndex=g.phase==='turn' && g.actor===0 ? this.highlight : -1
+    const botArrow=this.botArrowIndex(this.data.swipeArmed ? this.data.swipeIndex : discardIndex)
     const ready=showWaits && discardIndex>=0 && this.discardWaits.length
       ? this.discardWaits[discardIndex] : showWaits && this.defaultWait
     let river=0,pon=0
@@ -1431,6 +1458,7 @@ Page({
     }
     return {
       discardIndex, selectedRiverTile:tile, selectedRisk:risk || '',
+      ...(botArrow!==this.data.botArrow ? {botArrow} : {}),
       riverMatchLabel:tile ? (sevenPairsMode?'':tileLabel(tile)+' · ')+'牌河 '+river+' 张 · 碰牌 '+pon+' 张' : '',
       pairHint:sevenPairsMode ? sevenPairsDiscardHint(g.players[0].hand,tile) : null,
       readyHint:ready || null, selectedWait:discardIndex>=0 && !!ready?.discard,
@@ -2124,7 +2152,7 @@ Page({
   },
   clearSwipe() {
     this.handSwipe=null
-    if (this.data.swipeArmed) this.setData({swipeArmed:false,swipeWait:null})
+    if (this.data.swipeArmed) this.setData({swipeArmed:false,swipeWait:null,botArrow:this.botArrowIndex()})
   },
   startSwipe(e) {
     if (e.touches?.length!==1) return this.cancelSwipe()
@@ -2154,6 +2182,7 @@ Page({
     if (!!this.data.swipeArmed!==armed) {
       const hand=this.g.players[0].hand
       this.setData({swipeArmed:armed,swipeIndex:s.index,
+        botArrow:this.botArrowIndex(armed ? s.index : this.highlight),
         swipeWait:armed ? this.discardWaits?.[s.index] || null : null,
         swipePairHint:armed && this.data.sevenPairsMode ? sevenPairsDiscardHint(hand,hand[s.index]) : null})
     }

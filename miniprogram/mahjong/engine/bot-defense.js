@@ -137,4 +137,4 @@ function discardDanger(g, seat, seen, dora) {
   return { costs, pressure, forecast, honorCosts, fourthCosts }
 }
 
-module.exports = { discardDanger }
+module.exports = { discardDanger, fourthSetCost }

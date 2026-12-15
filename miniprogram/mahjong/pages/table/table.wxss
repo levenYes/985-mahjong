@@ -24,6 +24,10 @@ page {
   --side-inset-trim:min(3.5vh,14px);
   --safe-left: max(4.5vw, env(safe-area-inset-left));
   --safe-right: max(2vw, env(safe-area-inset-right));
+  --right-edge:max(var(--side-edge),calc(env(safe-area-inset-right) - var(--side-inset-trim)));
+  --avatar-size:clamp(29px,10vh,62px);
+  --right-portrait:min(5.5vw,var(--avatar-size));
+  --marked-rack-right:max(13.5vw,calc(var(--right-edge) + var(--right-portrait) + clamp(18px,5.2vh,28px) + 17px + 2.5vw));
   background: #211916;
 }
 /* Some landscape WebViews report zero safe insets on notched phones. */
@@ -148,9 +152,9 @@ button.display-setting { padding:6px 3px; }
 .seat-0 { bottom: calc(var(--hand-zone) + 4px); }
 .seat-2 { top: 2vh; left: 74%; }
 .seat-1, .seat-3 { top: 43%; transform: translateY(-50%); }
-.seat-1 { right:max(var(--side-edge),calc(env(safe-area-inset-right) - var(--side-inset-trim))); align-items:flex-end; }
+.seat-1 { right:var(--right-edge); align-items:flex-end; }
 .avatar {
-  position: relative; box-sizing: border-box; width: clamp(29px,10vh,62px); height: clamp(29px,10vh,62px);
+  position: relative; box-sizing: border-box; width: var(--avatar-size); height: var(--avatar-size);
   background: #253e38; border-radius: 4px;
   border: 1px solid #af9561; box-shadow: 0 2px 5px #072b2c;
 }
@@ -263,7 +267,8 @@ button.display-setting { padding:6px 3px; }
 .rack-1 { right: 13.5%; }
 .rack-3 { left: 14.5%; }
 .rack-3.rack-with-marker { left:max(16%,calc(var(--safe-left) + clamp(29px,10vh,62px) + clamp(18px,5.2vh,28px) + 15px + 2vw)); }
-.rack-1.rack-with-marker { right:max(12%,calc(var(--safe-right) + clamp(29px,10vh,62px) + clamp(18px,5.2vh,28px) + 15px)); }
+.rack-1.rack-with-marker { right:var(--marked-rack-right); }
+.clear-right-rack:not(.table-ended) .seat-1 { --avatar-size:var(--right-portrait); }
 .rack-1, .rack-3 { filter: drop-shadow(1px 2px 1px #123e3799); }
 .rack-1 .back, .rack-3 .back {
   position: relative;
@@ -1430,8 +1435,12 @@ button.ma-summary {
 .table-ended .seat-net { flex:0 0 100%;text-align:center; }
 
 /* Settlement places the portraits higher, leaving more room toward the edge. */
-.table-ended .seat-1,.table-ended .seat-3 { top:31%; --side-inset-trim:min(7vh,28px); }
-.table-ended .seat-2 { left:auto; right:calc(var(--rack-right) + 5.5vh + .75vw); width:min(var(--score-width),8vw); }
+.table-ended { --side-inset-trim:min(7vh,28px); }
+.table-ended .seat-1,.table-ended .seat-3 { top:31%; }
+.table-ended .seat-2 { --avatar-size:min(7vh,4vw); left:67vw; right:calc(var(--rack-right) + 5.5vh + 2vw); }
+.table-ended .seat-2 .seat-id { box-sizing:border-box; max-width:100%; padding:1px 2px; }
+.table-ended .seat-2 .seat-net { font-size:min(4.2vh,2.6vw); }
+.table-ended .wall-row-2 { left:46%; }
 .table-ended .rack-2.revealed-rack { left:48%; }
 /* Side melds and names stay in separate lanes, including on short landscape screens. */
 .rack-1.with-melds:not(.revealed-rack), .rack-3.with-melds:not(.revealed-rack) {
@@ -2123,7 +2132,7 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .wall-row-0 .wall-stack,.wall-row-2 .wall-stack { height:3.7vw; }
   .wall-row-1 .wall-stack,.wall-row-3 .wall-stack { height:2.15vw; }
   .felt:not(.table-ended) .seat-2 { left:auto; right:4vw; }
-  .avatar { width:min(9vw,62px); height:min(9vw,62px); }
+  .felt { --avatar-size:min(9vw,62px); }
   .actions.tactical { --move-size:min(15vw,90px); }
   .actions.tactical.many-moves { --move-size:min(11.5vw,90px); }
 }
@@ -2172,16 +2181,37 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 .felt.replay-table:not(.table-ended) .seat-3 { top:31%; transform:translateY(-50%); }
 .felt.replay-table:not(.table-ended) .seat-0 { left:max(var(--side-edge),calc(env(safe-area-inset-left) - var(--side-inset-trim))); align-items:flex-start; }
 .replay-table:not(.table-ended) .seat-0 .seat-id { max-width:clamp(36px,calc(10vw - var(--side-edge)),80px); }
-@media (min-aspect-ratio:3/2) {
-  .replay-table:not(.table-ended) .seat-2 { left:auto; right:20vw; }
-  .replay-table:not(.table-ended) .seat-2 .seat-id { max-width:10vw; justify-content:center; }
+/* The far profile stays in screen space. The right rack leans outward on
+   the projected table, so reserve its full width plus clearance at the top. */
+@media (min-aspect-ratio:1/1) {
+  .clear-right-rack:not(.table-ended) .wall-row-1 {
+    --wall-top:max(35vh,125px);
+    right:max(19vw,calc(var(--marked-rack-right) + 5.5vh + 1.6vw));
+    top:var(--wall-top); transform:none;
+  }
+  .clear-right-rack:not(.table-ended) .wall-row-1 .wall-stack {
+    height:min(2.3vh,calc((100vh - var(--hand-zone) - var(--wall-top) - 8px) / 17));
+  }
+  .clear-right-rack:not(.table-ended) .seat-2 {
+    --avatar-size:min(5vw,10vh,62px);
+    left:70.5vw; right:max(18.5vw,calc(var(--marked-rack-right) + 5.5vh + 2vw));
+  }
+  .clear-right-rack:not(.table-ended) .seat-2 .seat-id {
+    max-width:100%; justify-content:center; padding:1px 3px; line-height:13px;
+  }
+  .clear-right-rack .seat-2 .seat-identity { gap:2px; }
+  .clear-right-rack .seat-2 .riichi-stick { width:12px; }
+  .clear-right-rack .seat-2 .riichi-label { width:1em; word-break:break-all; text-align:center; font-size:12px; }
+  .clear-right-rack .seat-2 .riichi-marker { padding:1px; gap:1px; }
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:19/10) {
+  .clear-right-rack:not(.table-ended) .seat-2 { left:73.2vw; --avatar-size:4vw; }
+  .clear-right-rack:not(.table-ended) .seat-2 .seat-id { padding:1px; line-height:12px; gap:0 2px; }
+  .clear-right-rack:not(.table-ended) .seat-2 .points { font-size:10px; }
+  .table-ended .seat-2 { left:68vw; top:.6vh; }
 }
 .replay-table:not(.table-ended) .seat-identity .seat-progress {
   top:auto; bottom:0; left:50%; right:auto; transform:translateX(-50%); padding:0 3px;
-}
-@media (max-aspect-ratio:2/1) {
-  .replay-table:not(.table-ended) .seat-2 .riichi-label { width:1em; word-break:break-all; text-align:center; font-size:12px; }
-  .replay-table:not(.table-ended) .seat-2 .riichi-marker { padding:1px; gap:1px; }
 }
 .replay-table:not(.table-ended) .rack-2 .rack-face { width:clamp(14px,2.65vw,34px); height:min(6.8vh,4.2vw,45px); }
 @media (max-width:800px) and (max-aspect-ratio:3/2) {

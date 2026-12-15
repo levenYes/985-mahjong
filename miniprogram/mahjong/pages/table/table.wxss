@@ -1199,12 +1199,13 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   left:max(var(--side-edge),calc(var(--safe-left) - var(--side-inset-trim))); align-items:flex-start;
   --avatar-size:var(--bot-avatar);
 }
+.bot-lane:not(.has-wait-markers) .seat-0 { bottom:calc(var(--hand-zone) + 4px); }
 .bot-lane.has-wait-markers .seat-0:not(.next-to-kong) { flex-direction:row; align-items:flex-end; gap:3px; }
 .bot-lane.has-wait-markers .seat-0:not(.next-to-kong) .seat-id { max-width:16vw; flex-wrap:nowrap; }
 .bot-lane.has-wait-markers .wait-toggle { left:calc(var(--safe-left) + var(--bot-avatar) + 16vw); }
 .bot-arrow {
   position:absolute; z-index:5; bottom:calc(100% + 8px); left:50%; pointer-events:none;
-  transform:translateX(-50%); transition:transform .13s;
+  transform:translateX(-50%); transition:transform 85ms ease-out;
   filter:drop-shadow(0 1px 1px #002521) drop-shadow(0 0 2px #002521);
 }
 .bot-arrow .bot-symbol {

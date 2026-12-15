@@ -1448,6 +1448,7 @@ Page({
   selectionState(tile,risk,sevenPairsMode,showWaits) {
     const g=this.g
     const discardIndex=g.phase==='turn' && g.actor===0 ? this.highlight : -1
+    const botArrow=this.botArrowIndex(this.data.swipeArmed ? this.data.swipeIndex : discardIndex)
     const ready=showWaits && discardIndex>=0 && this.discardWaits.length
       ? this.discardWaits[discardIndex] : showWaits && this.defaultWait
     let river=0,pon=0
@@ -1457,7 +1458,7 @@ Page({
     }
     return {
       discardIndex, selectedRiverTile:tile, selectedRisk:risk || '',
-      botArrow:this.botArrowIndex(this.data.swipeArmed ? this.data.swipeIndex : discardIndex),
+      ...(botArrow!==this.data.botArrow ? {botArrow} : {}),
       riverMatchLabel:tile ? (sevenPairsMode?'':tileLabel(tile)+' · ')+'牌河 '+river+' 张 · 碰牌 '+pon+' 张' : '',
       pairHint:sevenPairsMode ? sevenPairsDiscardHint(g.players[0].hand,tile) : null,
       readyHint:ready || null, selectedWait:discardIndex>=0 && !!ready?.discard,

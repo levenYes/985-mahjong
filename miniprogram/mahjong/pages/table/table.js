@@ -170,6 +170,15 @@ function canAutoPlayTurn(g, folding) {
     g.options.every(o=>['riichi','concealedKan','addedKan'].includes(o.kind))
 }
 
+const discardLabels={manual:'手动出牌',fold:'弃胡自动舍牌',autoDraw:'自动摸打',riichiAuto:'立直后自动摸打'}
+function ownDiscardCaption(g) {
+  const {source,tile}=g.ownDiscard
+  let label=discardLabels[source]
+  if (typeof label!=='string' || !tile) return ''
+  if (source==='manual' && (g.event.text==='立直' || g.event.text==='明牌立直')) label='手动'+g.event.text
+  return '我 · '+label+' · '+tileLabel(tile)
+}
+
 function replayLandmarks(frames) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
@@ -1402,7 +1411,7 @@ Page({
         }
         if (index < 0) return
         this.manualDraw = event
-        this.send('mjturn',{kind:'discard',index})
+        this.send('mjturn',{kind:'discard',index,discardSource:folding?'fold':'autoDraw'})
       }, 850 + Math.floor(Math.random() * 650))
     }
     return {autoDiscardAvailable:folding || available,autoDiscardOn:enabled,
@@ -2200,8 +2209,8 @@ Page({
       const open=this.choosingRiichi==='open'
       const submit=() => {
         this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null
-        return this.send('mjturn',open ? {kind:'openRiichi',index:i,confirmOpenRiichi:true}
-          : {kind:this.choosingRiichi?'riichi':'discard',index:i})
+        return this.send('mjturn',{kind:open?'openRiichi':this.choosingRiichi?'riichi':'discard',
+          index:i,discardSource:'manual',...(open ? {confirmOpenRiichi:true} : {})})
       }
       if (open) return this.confirmOpenRiichi(i,submit)
       return this.confirmPassWin(submit, (this.choosingRiichi ? '立直打' : '打出') + tileLabel(t))
@@ -2345,6 +2354,9 @@ Page({
     else if (previous && previous.wallCount>g.wallCount && previous.eventNumber===g.eventNumber) caption = g.names[g.turn]+'摸牌'
     else if (previous && previous.eventNumber===g.eventNumber && (g.phase==='response' || g.phase==='rob')) caption = '等待响应'
     else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(declaration?e.text+'，':'')+'打出'+tileLabel(e.tile)
+    // The last discard can share a frame with an exhausted wall.
+    const own=g.ownDiscard && ownDiscardCaption(g)
+    if (own) caption=own+(g.phase==='ended' ? ' · '+caption : '')
     const marks = this.landmarks || []
     this.g = g
     if (!this.data.playing || !i) this.kokushiCalls=null

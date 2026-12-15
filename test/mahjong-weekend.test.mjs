@@ -113,7 +113,7 @@ async function play(h,call,room) {
     const g=room.game, version=room.version
     if(g.actor!==0) room=(await call('mjstate',{id})).room
     else if(g.phase==='turn')
-      room=(await call('mjturn',{id,version,kind:'discard',index:g.players[0].hand.length-1})).room
+      room=(await call('mjturn',{id,version,kind:'discard',index:g.players[0].hand.length-1,discardSource:'fold'})).room
     else room=(await call('mjrespond',{id,version,kind:'pass',passWin:true})).room
   }
   assert.equal(room.game.phase,'ended')
@@ -254,6 +254,12 @@ test('下期周末赛只允许服务端留存牌谱，房间清理后仍可复�
   assert.deepEqual([record.event,record.person,record.played,record.net],[startsAt,entry.person,1,entry.score])
   const saved=JSON.parse(record.game)
   assert.deepEqual(saved.wallAudit.header,header)
+  assert.equal(final.game.ownDiscards,undefined)
+  assert.ok(saved.ownDiscards.length>0)
+  for(const {source,tile,moveIndex} of saved.ownDiscards){
+    assert.equal(source,'fold')
+    assert.deepEqual(saved.wallAudit.moves[moveIndex],['takeTurn',{kind:'discard',tile}])
+  }
   const proof={...saved.wallAudit,index}
   const seen={seat:0,opened:true,high:index,lock:audit.fingerprint(header),
     observed:{0:audit.stateDigest(first.game,0,false),[index]:audit.stateDigest(final.game,0,false)}}

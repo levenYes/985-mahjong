@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {setTimeout as delay} from 'node:timers/promises'
 import {localTable} from './local-room.mjs'
+import game from '../miniprogram/mahjong/engine/table.js'
 import audit from '../miniprogram/mahjong/fair/verify.js'
 import {archiveBatch,archiveView,replayRows} from '../server/replay-storage.mjs'
 
@@ -18,6 +19,51 @@ async function finishedGame(t) {
   t.after(()=>db.close())
   return {db,call,table,id}
 }
+
+test('同样打出摸牌也能区分来源，旧端和无效标记不猜测，归档后仍能复盘',async t=>{
+  let file
+  const h=await localTable(t,path=>{file=path}), me=h.device()
+  await me.boot()
+  const call=(action,body)=>me.page.call(action,body)
+  await call('mjwalloffer',{for:'mjsolo'})
+  const db=new DatabaseSync(file)
+  t.after(()=>db.close())
+  const fixture={ticket:'fold-discard-fixture',secret:(261216).toString(16).padStart(64,'0'),byPlayer:{}}
+  db.prepare("UPDATE mahjong_wall_offers SET data=? WHERE scope LIKE 'solo/%'").run(JSON.stringify(fixture))
+  const {room:first}=await call('mjsolo',{})
+  const {id}=first,hand=first.game.players[0].hand,indices=[]
+  for (const tile of game.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile && !indices.includes(i)))
+  let {room}=await call('mjexchange',{id,round:1,indices})
+  const sources=['manual','fold','autoDraw',undefined,'riichiAuto','unknown']
+  const expected=[]
+  for(let i=0;i<100 && sources.length;i++){
+    h.advance(10000)
+    const g=room.game, args={id,round:1,version:room.version}
+    assert.notEqual(g.phase,'ended')
+    if(g.actor!==0) room=(await call('mjstate',{id,discardSource:'fold'})).room
+    else if(g.phase!=='turn') room=(await call('mjrespond',{...args,kind:'pass',passWin:true,discardSource:'fold'})).room
+    else {
+      const discardSource=sources.shift()
+      const index=g.players[0].hand.length-1,tile=g.players[0].hand[index]
+      if(discardSource==='autoDraw') assert.equal(tile,g.drawn)
+      if(['manual','fold','autoDraw'].includes(discardSource)) expected.push({source:discardSource,tile})
+      room=(await call('mjturn',{...args,kind:'discard',index,discardSource})).room
+      assert.equal(room.game.ownDiscard,undefined)
+      assert.equal(room.game.event.discardSource,undefined)
+    }
+  }
+  assert.equal(sources.length,0)
+  await call('mjdrawrequest',{id,round:1,revision:0})
+  const {frames}=await call('mjreplay',{id,round:1})
+  assert.deepEqual(frames.flatMap(f=>f.ownDiscard || []),expected)
+  assert.ok(frames.every(f=>!f.ownDiscard || f.event.seat===0 && f.event.tile===f.ownDiscard.tile))
+  assert.ok(!JSON.stringify(frames.at(-1).wallProof).includes('discardSource'))
+  const now=Date.now(),[entry]=archiveBatch(db,now)
+  if(entry) assert.ok(archiveView(db,entry,now))
+  assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_replay_archives').get().n,1)
+  assert.deepEqual((await call('mjreplay',{id,round:1})).frames,frames)
+  assert.equal(audit.replayHands(frames,id,1).length,frames.length)
+})
 
 test('后台归档保留逐帧内容和战绩，重启后仍按本人身份读取',async t=>{
   const {db,call,table,id} = await finishedGame(t)

@@ -1407,6 +1407,29 @@ test('四个视角都从相邻桌角续摸，杠从尾取，第八张弃牌不�
   }
 })
 
+test('回放只给实际出牌的那一步标来源，旧帧保留原文，末张流局也能复盘', {skip:!existsSync(compiler)}, async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const {page}=mounted('table',{}, {})
+  page.onLoad({id:room.id,replay:'1'})
+  const event={seat:0,tile:'1s',voice:'1s',text:'1索'}
+  const g={...room.game,phase:'response',actor:null,turn:0,eventNumber:8,event}
+  const caption=(source,extra={})=>{
+    page.frames=[{...g,eventNumber:7},{...g,...extra,...(source?{ownDiscard:{source,tile:'1s'}}:{})},g]
+    page.showReplayFrame(1)
+    return page.data.replayCaption
+  }
+  assert.equal(caption(),g.names[0]+'打出1索')
+  for (const [source,label] of [['manual','手动出牌'],['fold','弃胡自动舍牌'],['autoDraw','自动摸打'],['riichiAuto','立直后自动摸打']]) {
+    assert.equal(caption(source),'我 · '+label+' · 1索')
+    page.showReplayFrame(2)
+    assert.equal(page.data.replayCaption,'等待响应')
+  }
+  assert.equal(caption('manual',{event:{...event,text:'明牌立直'}}),'我 · 手动明牌立直 · 1索')
+  assert.equal(caption('fold',{phase:'ended',wallCount:0,event:{seat:1,text:'流局'}}),'我 · 弃胡自动舍牌 · 1索 · 流局')
+})
+
 test('回放双响响应帧只在真正出牌时播一次小鸡，倒回可重播', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), me=h.device()
   await me.boot()
@@ -1691,7 +1714,7 @@ test('选牌即展开全部听张，可收起、换选、立直和二次确认�
   pick(13)
   assert.equal(sent.length,0)
   pick(13)
-  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [['mjturn',{kind:'discard',index:13}]])
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [['mjturn',{kind:'discard',discardSource:'manual',index:13}]])
   g.options=['east','west'].map(tile=>({kind:'riichi',tile}))
   page.active=true
   page.render()

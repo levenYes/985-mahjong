@@ -46,14 +46,14 @@ test('明牌立直点选、上滑都须确认，返回不出牌，过期和重�
   const id=page.data.passWinDialog.id
   await use('submitPassWin')
   page.submitPassWin({currentTarget:{dataset:{id}}})
-  assert.deepEqual(sent,[{name:'mjturn',kind:'openRiichi',index:13,confirmOpenRiichi:true}])
+  assert.deepEqual(sent,[{name:'mjturn',kind:'openRiichi',discardSource:'manual',index:13,confirmOpenRiichi:true}])
 })
 
 test('普通立直不加确认，明牌对手才显示锁定手牌，点击不能提前打开结算',async t=>{
   const {page,draw,find,g,sent,pick,choose}=await fixture(t)
   await choose('riichi')
   pick(13,true)
-  assert.deepEqual(sent,[{name:'mjturn',kind:'riichi',index:13}])
+  assert.deepEqual(sent,[{name:'mjturn',kind:'riichi',discardSource:'manual',index:13}])
   g.players[1].riichi=true
   g.players[2].riichi=true
   g.players[2].openHand=g.players[0].hand.slice(0,13)

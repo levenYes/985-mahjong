@@ -130,7 +130,7 @@ test('固定练习牌墙从换三张、明牌立直到自摸，回放只在宣�
   room=(await call('mjexchange',{id,round:1,indices})).room
   observe(room.game)
   assert.equal(room.game.players[0].hand[5],'9p')
-  room=(await call('mjturn',{id,round:1,index:5,version:room.version,kind:'openRiichi',confirmOpenRiichi:true})).room
+  room=(await call('mjturn',{id,round:1,index:5,version:room.version,kind:'openRiichi',discardSource:'manual',confirmOpenRiichi:true})).room
   observe(room.game)
   for(let i=0;i<200 && room.game.phase!=='ended';i++){
     table.advance(10000)
@@ -150,6 +150,11 @@ test('固定练习牌墙从换三张、明牌立直到自摸，回放只在宣�
   const firstOpen=frames.findIndex(f=>f.players[0].openHand)
   assert.ok(firstOpen>0)
   assert.equal(frames[firstOpen].event.text,'明牌立直')
+  assert.deepEqual(frames[firstOpen].ownDiscard,{source:'manual',tile:'9p'})
+  const auto=frames.filter(f=>f.ownDiscard?.source==='riichiAuto')
+  assert.ok(auto.length>0)
+  assert.ok(auto.every(f=>f.event.seat===0 && f.ownDiscard.tile===f.event.tile))
+  assert.ok(!JSON.stringify(room.game).includes('riichiAuto'))
   assert.ok(frames.slice(firstOpen).every(f=>f.players[0].openHand.length===13))
   assert.ok(frames.every(f=>f.players.slice(1).every(p=>!p.hand && !p.openHand)))
 })

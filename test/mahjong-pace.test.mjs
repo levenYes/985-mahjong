@@ -43,7 +43,7 @@ test('上滑松手只出一张，拉回、触摸取消、跨版本和长按均�
   p.startSwipe(event(100));p.cancelSwipe();p.endSwipe(event(35,true));p.pick(event(35));assert.equal(sent.length,0)
   p.startSwipe(event(100));p.version++;p.endSwipe(event(35,true));assert.equal(sent.length,0)
   p.startSwipe(event(100));p.toggleUnseenCopies();p.endSwipe(event(35,true));p.pick(event(35));assert.equal(sent.length,0)
-  p.startSwipe(event(100));p.endSwipe(event(35,true));p.pick(event(35));assert.deepEqual(sent,[['mjturn',{kind:'discard',index:0}]])
+  p.startSwipe(event(100));p.endSwipe(event(35,true));p.pick(event(35));assert.deepEqual(sent,[['mjturn',{kind:'discard',discardSource:'manual',index:0}]])
   p.g.options=[{kind:'win'}];p.startSwipe(event(100));p.endSwipe(event(35,true))
   assert.ok(p.data.passWinDialog);assert.equal(sent.length,1)
 })

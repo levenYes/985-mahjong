@@ -5454,12 +5454,13 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     return speaker === "ye" ? { speaker: "dylan", voicePack: "ye" } : { speaker };
   }
   const savePeakFrame = db.prepare("INSERT INTO mahjong_peak_frames VALUES(?,?,?,?,?,?)");
-  function record(room, id, version, now) {
+  function record(room, id, version, now, discard) {
     const ended = room.game.phase === "ended";
     for (const seat of seats) {
       const person = room.people[seat]?.id;
       if (!person) continue;
       const frame = board(room, seat, true);
+      if (discard?.seat === seat) frame.ownDiscard = { source: discard.source, tile: discard.tile };
       frame.seatSpeakers = room.people.map((p, i) => publicSpeaker(p, i).speaker);
       if (room.people.some((p) => p?.speaker === "ye")) frame.seatVoicePacks = room.people.map(seatSpeaker);
       if (room.peak) {
@@ -5495,7 +5496,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       return { respondingSeat: response?.seat, apply: (now) => step(r, now, () => playBot(game4, g, response?.seat ?? actor, r.peak?.botVersion)) };
     }
     if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !game4.turnOptions(g).length) {
-      return { apply: (now) => step(r, now, () => game4.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, g.players[g.turn].hand.length - 1) };
+      return {
+        discard: { seat: g.turn, tile: g.drawn, source: "riichiAuto" },
+        apply: (now) => step(r, now, () => game4.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, g.players[g.turn].hand.length - 1)
+      };
     }
     return null;
   }
@@ -5518,23 +5522,27 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     const before = { phase: g.phase, pending: g.pending, round: g.round, turn: g.turn, discards: g.discards };
     if (g.pending) g.pending.sinceVersion ??= row.version;
     move.apply(now);
-    saveChange(row, r, now, before, move.respondingSeat, "mjstate", null, {});
+    saveChange(row, r, now, before, { action: "mjstate", self: null, respondingSeat: move.respondingSeat, discard: move.discard });
   }
-  function saveChange(row, r, now, before, respondingSeat, action, self, body) {
+  function saveChange(row, r, now, before, { respondingSeat, action, self, kind, discard }) {
     const g = r.game;
     row.version++;
     if (g?.pending) g.pending.sinceVersion ??= row.version;
     if (r.peak) {
       if (g.phase === "ended" && before.phase !== "ended") peak.settle(row.id, r, now);
     } else if (r.weekend) {
+      if (discard && privateWeekendRecords(r.weekend) && g.wallAudit) {
+        g.ownDiscards ??= [];
+        g.ownDiscards.push({ moveIndex: g.wallAudit.moves.length - 1, source: discard.source, tile: discard.tile });
+      }
       if (g.phase === "ended" && before.phase !== "ended") weekend.settle(row.id, r, now);
     } else {
       responses.record(row, r, now, before, respondingSeat, action);
-      watch.record(row, r, now, self, action === "mjrespond" || action === "mjturn" ? body.kind : action === "mjexchange" ? "exchange" : null);
+      watch.record(row, r, now, self, action === "mjrespond" || action === "mjturn" ? kind : action === "mjexchange" ? "exchange" : null);
     }
-    if (r.peak && !["mjvoice", "mjemote"].includes(action)) record(r, row.id, row.version, now);
+    if (r.peak && !["mjvoice", "mjemote"].includes(action)) record(r, row.id, row.version, now, discard);
     else if (r.recordReplay && r.game && action !== "mjvoice" && !(["mjleave", "mjnext"].includes(action) && r.game.phase === "ended"))
-      record(r, row.id, row.version, now);
+      record(r, row.id, row.version, now, discard);
     run("UPDATE mahjong_rooms SET data=?,updated=?,version=? WHERE id=?", JSON.stringify(r), now, row.version, row.id);
   }
   function multiplayerMatch(room) {
@@ -5769,7 +5777,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     if (["mjexchange", "mjprivatedraw", "mjdrawrequest", "mjdrawvote"].includes(action) && ceremonyView(r, self, now))
       fail("\u6B63\u5728\u9881\u5956\uFF0C\u8BF7\u7A0D\u540E\u6362\u724C", 409);
     const before = { phase: g?.phase, pending: g?.pending, round: g?.round, turn: g?.turn, discards: g?.discards };
-    let respondingSeat;
+    let respondingSeat, discard;
     if (action === "mjprivatedraw") {
       if (!canRequestDraw(g) || body.round !== g.round) fail("\u8FD9\u4E00\u5C40\u5DF2\u7ED3\u675F\u6216\u5DF2\u6709\u73A9\u5BB6\u786E\u8BA4\u80E1\u724C", 409);
       if (typeof body.enabled !== "boolean") fail("\u8BF7\u9009\u62E9\u5F00\u542F\u6216\u5173\u95ED");
@@ -5960,6 +5968,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         const p = g.players[self];
         if (!Number.isInteger(index) || index < 0 || index >= p.hand.length || p.riichi && index !== p.hand.length - 1) fail("\u8BF7\u9009\u62E9\u53EF\u6253\u51FA\u7684\u624B\u724C");
         tile = p.hand[index];
+        const source = body.discardSource;
+        const autoDraw = source === "autoDraw" && g.drawn === tile && index === p.hand.length - 1;
+        const automatic = kind === "discard" && !p.riichi && (source === "fold" || autoDraw);
+        if (!responding && (source === "manual" || automatic)) discard = { seat: self, tile, source };
       }
       const lateTurn = !responding && r.weekend?.timeouts != null && now > turnDeadline(r);
       try {
@@ -5978,12 +5990,13 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       const move = automaticMove(r);
       if (move) {
         respondingSeat = move.respondingSeat;
+        discard = move.discard;
         move.apply(now);
         changed = true;
       }
     }
     if (changed) {
-      saveChange(row, r, now, before, respondingSeat, action, self, body);
+      saveChange(row, r, now, before, { respondingSeat, action, self, kind: body.kind, discard });
     } else if (action === "mjstate" || action === "mjcurrent") {
       const lastSeenMinute = Math.ceil(now / 6e4) * 6e4;
       if (row.updated < lastSeenMinute)

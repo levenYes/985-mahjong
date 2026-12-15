@@ -75,6 +75,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按一位房�
   assert.equal(own.game.marks.length,3)
   assert.equal(own.game.received.length,3)
   assert.ok(!own.game.names.some(n=>!n))
+  const discards=clients.map(()=>[])
   let played=0
   for(let i=0;i<350;i++){
     h.advance(3000)
@@ -85,6 +86,8 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按一位房�
       const history=await call(0,'mjreplays',{})
       assert.equal(history.items[0].id,id)
       const items=(await call(0,'mjreplay',{id,round:1})).frames
+      assert.deepEqual(items.flatMap(f=>f.ownDiscard || []),discards[0])
+      assert.ok(!JSON.stringify(g.wallProof).includes('discardSource'))
       assert.ok(items.every(frame=>frame.dealerMaCount===20))
       assert.equal(items[0].phase,'exchange')
       assert.equal(items.at(-1).phase,'ended')
@@ -119,6 +122,7 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按一位房�
         const other=(await call(2,'mjreplay',{id,round:1})).frames
         assert.equal(other.length,items.length)
         assert.ok(other.every(frame=>frame.viewSeat===2))
+        assert.deepEqual(other.flatMap(f=>f.ownDiscard || []),discards[2])
         const rotated=audit.replayHands(other,id,1)
         for(const [i,frame] of other.entries()){
           assert.deepEqual(hands[i][2],frame.players[0].hand)
@@ -177,7 +181,13 @@ for (const humans of [1,2,3,4]) test(humans+' 个独立微信身份按一位房�
     const win=r.game.options.find(o=>o.kind==='win')
     const command={id,version:r.version,kind:win?'win':responding?'pass':'discard',index:r.game.players[0].hand.length-1}
     if(humans>1 && !played) await assert.rejects(call((seat+1)%humans,action,command),e=>e.status===403)
-    await call(seat,action,command)
+    if(command.kind==='discard') {
+      const source=seat===0?'fold':'manual'
+      command.discardSource=source
+      discards[seat].push({source,tile:r.game.players[0].hand[command.index]})
+    }
+    const result=await call(seat,action,command)
+    assert.equal(result.room.game.ownDiscard,undefined)
     await assert.rejects(call(seat,action,command),e=>e.status===409)
     played++
     if(humans!==1 && humans!==4 && played>=6) break

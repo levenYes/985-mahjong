@@ -73,7 +73,7 @@
 <template name="seat-melds">
   <view wx:if="{{player.hasMelds}}" class="melds melds-{{player.seat}}" data-sheet="record" catchtap="{{player.seat===0 ? 'noop' : 'showSheet'}}">
     <view class="meld-set meld-{{set.tile}}" wx:for="{{player.melds}}" wx:key="key" wx:for-item="set" aria-label="{{set.label}}">
-      <view class="table-piece {{set.match?'river-match':''}} {{set.tile && (!set.concealed || item===3)?'':'covered'}} {{item===3?'stacked-piece':''}}" wx:for="{{set.pieces}}" wx:key="*this"><template wx:if="{{set.tile && (!set.concealed || item===3)}}" is="tile-face" data="{{tile:set.tile}}"/><text wx:if="{{set.tile && (!set.concealed || item===3) && player.dora[set.tile]}}" class="dora-badge">宝</text></view>
+      <view class="table-piece {{set.pon && set.tile===selectedRiverTile?'river-match':''}} {{set.tile && (!set.concealed || item===3)?'':'covered'}} {{item===3?'stacked-piece':''}}" wx:for="{{set.pieces}}" wx:key="*this"><template wx:if="{{set.tile && (!set.concealed || item===3)}}" is="tile-face" data="{{tile:set.tile}}"/><text wx:if="{{set.tile && (!set.concealed || item===3) && player.dora[set.tile]}}" class="dora-badge">宝</text></view>
       <view wx:if="{{set.sourceDirection}}" class="kong-source arrow-{{set.sourceDirection}}" data-source="{{set.source}}" catchtap="showKongSource" aria-role="button" aria-label="{{set.label}}"></view>
     </view>
   </view>
@@ -380,10 +380,10 @@
         <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
           <view wx:if="{{player.seat!==0 && player.showReveal}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} revealed-rack {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}" data-sheet="result" bindtap="showRevealedHand">
             <view class="face rack-face {{item.winning?'winning-piece':''}}" wx:for="{{player.reveal}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile}}"/><text wx:if="{{player.dora[item.tile]}}" class="dora-badge">宝</text></view>
-            <template is="seat-melds" data="{{player}}"/>
+            <template is="seat-melds" data="{{player,selectedRiverTile}}"/>
           </view>
           <view wx:elif="{{player.seat!==0}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}"><view class="back {{motionStage==='flight' && item>=5 && item<=7?'exchange-ghost':''}}" wx:for="{{player.backs}}" wx:key="*this"><image src="/mahjong/assets/table/{{player.seat===2?'opposite':'side-hand'}}.png" mode="scaleToFill"/></view>
-            <template is="seat-melds" data="{{player}}"/>
+            <template is="seat-melds" data="{{player,selectedRiverTile}}"/>
           </view>
           <view class="river river-{{player.seat}}{{player.river.length>2*riverLineSize?' river-deep':''}}" style="--river-groups:{{player.riverGroups}};">
             <view wx:if="{{player.landing}}" class="river-landing" style="grid-row:{{player.landing.row}};grid-column:{{player.landing.column}};"/>
@@ -591,7 +591,8 @@
       <view wx:if="{{returnNotice && !sheet && !motionStage}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
         <view wx:for="{{hand}}" wx:key="key" style="order:{{sevenPairsMode ? item.slot : 0}}"
-          class="stone {{item.risk && !pendingDiscard && (swipeArmed?swipeIndex===index*1:item.picked)?'risk-stone':''}} {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{item.waitBadge && !item.dim?(item.waitBadge==='live'?'，打出后听牌':'，打出后听牌，听张已耗尽'):''}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
+          hover-class="{{item.dim || pendingDiscard || replayMode || watchMode?'none':'stone-press'}}" hover-start-time="{{0}}" hover-stay-time="{{40}}"
+          class="stone {{item.slot===0?'leftmost':''}} {{item.risk && !pendingDiscard && (swipeArmed?swipeIndex===index*1:discardIndex===index*1)?'risk-stone':''}} {{pendingDiscard && !pendingDiscard.confirmed && pendingDiscard.index===index*1?'pending-stone':''}} {{swipeArmed && swipeIndex===index*1?'swipe-ready':''}} {{item.winning?'winning-piece':''}} {{item.ghost?'exchange-ghost':''}} {{exchangeGlow && item.received?'received':''}} {{item.picked || discardIndex===index*1?'picked':''}} {{item.dim?'dim':''}} {{item.drawn?(sevenPairsMode?'grouped-draw':'drawn'):''}} {{item.drawn && watchDraw?'watch-draw':''}}" data-index="{{index}}" bindtap="pick" bindtouchstart="startSwipe" bindtouchmove="moveSwipe" bindtouchend="endSwipe" bindtouchcancel="cancelSwipe" bindlongpress="toggleUnseenCopies" aria-disabled="{{item.dim}}" aria-label="{{item.label}}{{item.waitBadge && !item.dim?(item.waitBadge==='live'?'，打出后听牌':'，打出后听牌，听张已耗尽'):''}}{{remainingByTile && !motionStage && !exchangeFaces?'，未见'+remainingByTile[item.tile]+'张':''}}{{phase==='exchange' && item.dim?'，不可选':''}}">
           <image class="foot-shadow" src="/mahjong/assets/table/standing-shadow.png" mode="scaleToFill"/>
           <view class="tile-body">
             <template is="standing-face" data="{{tile:item.tile}}"/>
@@ -600,7 +601,7 @@
           </view>
           <view wx:if="{{item.waitBadge && !item.dim && !pendingDiscard}}" class="discard-wait {{item.waitBadge}}" aria-hidden="true">听</view>
         </view>
-        <template is="seat-melds" data="{{player:players[0]}}"/>
+        <template is="seat-melds" data="{{player:players[0],selectedRiverTile}}"/>
       </view>
       <button wx:if="{{!replayMode && !peak && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
       <view wx:if="{{kokushiRoll}}" class="kokushi-backdrop" aria-hidden="true"></view>

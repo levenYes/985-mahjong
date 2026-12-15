@@ -146,3 +146,57 @@ test('他家首次出牌给花色图片留出首帧，飞行结束仍与牌河�
   assert.match(css,/\.discard-flight\s*\{[^}]*animation:to-river \.32s [^;]* both;/)
   assert.match(css,/\.landing-peer \.last-discard\s*\{ animation:river-arrive \.32s linear both;/)
 })
+
+test('点选左边手牌时容许拇指轻移，按下的牌只选一次，确认仍需明确点击',async()=>{
+  await deal(before=>{
+    const room=before.find(r=>r.game.actor===0)
+    const {page:p,measure}=tableHarness({geometry:true,premeasure:true})
+    measure(()=>p.accept(room))
+    const sent=[]
+    p.send=(a,b)=>sent.push([a,b.index])
+    const gesture=(i,dx,dy=0,end=false)=>{
+      const finger={identifier:1,clientX:90+48*i+dx,clientY:330+dy}
+      return {currentTarget:{dataset:{index:i}},touches:end?[]:[finger],changedTouches:[finger]}
+    }
+    const touch=(i,dx,dy=0)=>measure(()=>{
+      p.startSwipe(gesture(i,0))
+      p.moveSwipe(gesture(i,dx,dy))
+      p.endSwipe(gesture(i,dx,dy,true))
+    })
+    const tap=i=>measure(()=>p.pick(gesture(i,0)))
+    tap(1)
+    const moved=touch(0,13,-6)
+    assert.equal(p.highlight,0)
+    assert.equal(moved.renders,0)
+    assert.ok(moved.bytes<1500)
+    assert.deepEqual(moved.boardBytes,[])
+    tap(0)
+    touch(0,13);tap(0)
+    assert.equal(sent.length,0)
+    touch(1,28);tap(1)
+    assert.equal(p.highlight,0)
+    touch(1,-12);tap(1)
+    assert.equal(p.highlight,1)
+    assert.equal(sent.length,0)
+    touch(1,1);tap(1)
+    assert.deepEqual(sent,[['mjturn',1]])
+  })
+})
+
+test('换选手牌不重发整桌，选中反馈与整桌渲染一致',async()=>{
+  await deal(before=>{
+    const room=before.find(r=>r.game.actor===0)
+    const {page:p,measure}=tableHarness()
+    measure(()=>p.accept(room))
+    for(const i of [0,1,2,13,0]){
+      const update=measure(()=>p.pick({currentTarget:{dataset:{index:i}}}))
+      assert.equal(p.highlight,i)
+      assert.equal(update.renders,0)
+      assert.equal(update.calls,1)
+      assert.deepEqual(update.boardBytes,[])
+      const selected=JSON.parse(JSON.stringify(p.data))
+      measure(()=>p.render())
+      assert.deepEqual(JSON.parse(JSON.stringify(p.data)),selected)
+    }
+  })
+})

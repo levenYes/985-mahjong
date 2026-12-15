@@ -150,6 +150,8 @@ button.display-setting { padding:6px 3px; }
 .seat-0 { left:var(--safe-left); }
 .seat-3 { left:max(var(--side-edge),calc(env(safe-area-inset-left) - var(--side-inset-trim))); align-items:flex-start; }
 .seat-0 { bottom: calc(var(--hand-zone) + 4px); }
+/* A selected tile rises 8px. Keep the local score off its second-tap area. */
+.live-rack:not(.has-wait-markers) .seat-0 { bottom:calc(var(--hand-zone) + 12px); }
 .seat-2 { top: 2vh; left: 74%; }
 .seat-1, .seat-3 { top: 43%; transform: translateY(-50%); }
 .seat-1 { right:var(--right-edge); align-items:flex-end; }
@@ -622,6 +624,12 @@ button.display-setting { padding:6px 3px; }
   height: 100%;
   min-width: 0;
 }
+/* Keep the hit area on the tile slot while the face lifts and overlaps its
+   neighbour. Only the outside edge gets extra horizontal room. */
+.stone::before { content:""; position:absolute; inset:-4px 0 0; }
+.stone.picked::before { top:-9px; }
+.stone.leftmost::before { left:-10px; }
+.stone.stone-press:not(.picked):not(.swipe-ready) .tile-body { transform:translateY(-4px); transition-duration:45ms; }
 .foot-shadow {
   position: absolute;
   z-index: 0;
@@ -630,7 +638,7 @@ button.display-setting { padding:6px 3px; }
   width: 145%;
   height: 30%;
   pointer-events: none;
-  transition: transform .13s;
+  transition:transform 85ms ease-out;
 }
 .tile-body {
   position: absolute;
@@ -639,7 +647,8 @@ button.display-setting { padding:6px 3px; }
   bottom: 0;
   width: 107%;
   height: 100%;
-  transition: transform .13s;
+  pointer-events:none;
+  transition:transform 85ms ease-out;
 }
 .unseen-count {
   position:absolute; left:46%; top:0; transform:translate(-50%,-28%); z-index:3;
@@ -1146,7 +1155,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   position:absolute; z-index:4; left:50%; bottom:calc(100% + 10px);
   width:var(--wait-size); height:var(--wait-size); box-sizing:border-box;
   display:flex; align-items:center; justify-content:center; pointer-events:none;
-  transform:translateX(-50%); transition:transform .13s;
+  transform:translateX(-50%); transition:transform 85ms ease-out;
   border:2px solid var(--rim); border-radius:50%; background:linear-gradient(#f0462a,#a30d13);
   box-shadow:0 0 0 1px #622911,0 2px 4px #002d29ab,inset 0 1px 2px #ffad71;
   color:#fff9de; font:800 calc(var(--wait-size) * .62)/1 sans-serif; text-shadow:0 1px 1px #64120e;

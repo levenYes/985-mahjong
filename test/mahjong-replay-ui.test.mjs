@@ -580,7 +580,14 @@ test('轮内轮外点手牌均可查弃牌和碰牌，轮外查牌不会触发�
   for(const [index,count,pon,visible] of [[0,3,0,3],[1,1,0,1],[2,2,0,2],[3,0,3,3]]){
     pick(index)
     assert.ok(page.data.riverMatchLabel.endsWith('牌河 '+count+' 张 · 碰牌 '+pon+' 张'))
-    assert.equal(marked(table.draw()),visible)
+    const drawn=table.draw()
+    assert.equal(marked(drawn),visible)
+    for(let i=0;i<4;i++){
+      const stone=table.find(drawn,'bindtap','pick',{'data-index':i})
+      const classes=stone.attr.class.split(' ')
+      assert.equal(classes.includes('picked'),i===index)
+      assert.equal(classes.includes('leftmost'),i===0)
+    }
   }
   pick(0)
   page.showSheet({currentTarget:{dataset:{sheet:'record'}}})

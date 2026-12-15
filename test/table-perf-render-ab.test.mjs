@@ -11,7 +11,8 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
   assert.notEqual(report.baselineSha256,report.pageSha256)
   // Each join includes a single-digit room number. Each board includes a landing coordinate.
   const landingBytes=Buffer.byteLength(',"landing":{"row":2,"column":6}')
-  const boardBytes=12883+landingBytes
+  // A scalar changes the raised tile without retransmitting the whole hand.
+  const boardBytes=12883+landingBytes+Buffer.byteLength(',"discardIndex":-1')
   const joinBytes=869
   assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[joinBytes+2*boardBytes,joinBytes+boardBytes])
   assert.equal(report.afterGlow.savedBytes,boardBytes)

@@ -16,14 +16,16 @@ async function until(fn,msg,ms=20000) {
 }
 
 async function isolate(m,device,local) {
-  let last=Date.now()
+  let last=Date.now(), active=true
   await m.exposeFunction('trialApi',async(n,action,body)=>{
+    if(!active)return
     const now=Date.now()
     local.advance(now-last)
     last=now
     let result,error
     try {result=await device.page.call(action,body)}
     catch(e){error=e.message}
+    if(!active)return // A long poll can finish after the simulator has disconnected.
     await m.evaluate((n,r,e)=>{
       const pending=getApp().trialFixture?.pending
       const cb=pending?.[n]
@@ -45,6 +47,7 @@ async function isolate(m,device,local) {
       trialApi(serial,a,b||{})
     })
   },{id:device.page.profile.id,name:'测试牌友'})
+  return ()=>{active=false}
 }
 
 async function restore(m){
@@ -113,14 +116,14 @@ export async function exercise({automator,port,shots,test,appid}){
     await device.page.call('saveprofile',{name:'测试牌友',gender:'private',avatar:''})
     await m.reLaunch('/hall/pages/lobby/lobby')
     assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'hall/pages/lobby/lobby')
-    await isolate(m,device,local)
+    const stopReplies=await isolate(m,device,local)
     try {
       const table=await practice(m,shot,current)
       if(test) await test({m,table,local,device,until,wait,shot,current})
     } catch(e) {
       await shot('error').catch(()=>{})
       throw e
-    } finally {await restore(m)}
+    } finally {stopReplies(); await restore(m)}
   } finally {
     try {
       if(previous!==undefined)await restoreSound(m,previous)

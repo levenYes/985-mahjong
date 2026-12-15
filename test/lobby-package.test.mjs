@@ -24,7 +24,7 @@ test('启动包只包含大厅和公共资源，保留分享入口，闲置时�
   const startup=files.filter(f=>owner(f)==='main')
   assert.deepEqual(startup.filter(f=>/\.(mp3|wav|m4a|gif)$|\/engine\//.test(f)),[])
   const bytes=startup.reduce((n,f)=>n+statSync(new URL(f,mini)).size,0)
-  assert.ok(bytes>0 && bytes<390*1024,'主包源文件 '+bytes+' 字节')
+  assert.ok(bytes>0 && bytes<360*1024,'主包源文件 '+bytes+' 字节')
 })
 
 test('分包之间不静态引用对方的脚本、模板、样式及图片',()=>{
@@ -87,4 +87,21 @@ test('分包下载期间离开大厅，下载完成也不再创建牌局',async(
   resolve({call:()=>++started})
   await opening
   assert.equal(started,0)
+})
+
+test('牌桌特效与巅峰徽章由各自分包的组件加载，组件、占位与素材都齐全',()=>{
+  for(const [page,tag,folder,asset] of [
+    ['table','effect-image','effects','win-grip.png'],
+    ['peak','rank-badge','assets/peak','2.png']
+  ]) {
+    const name='mahjong/pages/'+page+'/'+page
+    const config=JSON.parse(read(name+'.json'))
+    const path=config.usingComponents[tag].slice(1)
+    assert.equal(owner(path),folder)
+    assert.equal(config.componentPlaceholder[tag],'view')
+    assert.ok(JSON.parse(read(path+'.json')).component)
+    assert.ok(files.includes(path+'.js') && files.includes(path+'.wxml'))
+    assert.ok(files.includes(folder+'/'+asset))
+    assert.ok(read(name+'.wxml').includes('<'+tag+' '))
+  }
 })

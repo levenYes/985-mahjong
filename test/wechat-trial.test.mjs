@@ -129,3 +129,14 @@ test('验收期间直接触发牌桌语音也只有零音量，退出后恢复�
   assert.equal(store.get('practice-effects-volume'),82)
   assert.equal(store.get('practice-sound'),true)
 })
+
+test('模拟器结束后，临时房间的迟到响应不再访问已关闭的连接',async()=>{
+  const {m,run}=simulator()
+  let respond,late=0
+  m.exposeFunction=async(name,fn)=>{respond=fn}
+  const evaluate=m.evaluate
+  m.evaluate=(...args)=>{if(m.closed)late++; return evaluate(...args)}
+  await assert.rejects(run,/模拟练习入口失败/)
+  await respond(1,'mjcurrent',{})
+  assert.equal(late,0)
+})

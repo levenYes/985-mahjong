@@ -1,4 +1,5 @@
-const {api}=require('./config')
+const config=require('./config')
+const route=require('./route')(config,()=>wx,()=>Date.now())
 const {sample,timeout}=require('./network-diagnostic')
 const local = {
   profile: 'score985-cloud-profile-v1', room: 'score985-cloud-code-v1',
@@ -20,18 +21,21 @@ function connectionError(action,start,error,message) {
   return Object.assign(new Error(message),{connection:failure.kind})
 }
 function request(action, body, token) {
-  const start=Date.now()
+  const start=Date.now(),path=route.begin(action)
   return new Promise((resolve,reject)=>wx.request({
-    url: api + action, method: 'POST', data: body, timeout,
+    url: path.base + action, method: 'POST', data: body, timeout,
     header: { 'Content-Type': 'application/json', 'X-Demo-Session': token || '' },
     success(res) {
+      path.finish(res.statusCode)
       if(res.statusCode===200) return resolve(res.data)
       if (res.statusCode>=500 || [408,429].includes(res.statusCode) || (res.statusCode===403 && !res.data?.error))
         module.exports.lastFailure=sample(action,start,res,'HTTP '+res.statusCode)
       reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode}))
     },
     fail(error) {
-      reject(connectionError(action,start,error,'暂时连不上服务，请检查网络后重试。'))
+      const failure=connectionError(action,start,error,'暂时连不上服务，请检查网络后重试。')
+      path.finish(0,failure.connection)
+      reject(failure)
     }
   }))
 }
@@ -57,7 +61,7 @@ function confirmAccountSwitch() {
   }))
 }
 module.exports = {
-  local, nameLimit,
+  local, nameLimit, routeName:route.name, resetRoute:route.reset,
   async ensureProfile() {
     if (this.profile) return
     if (!this.signingIn) this.signingIn = this.loginProfile()

@@ -110,7 +110,7 @@ class Fake(Provider):
     def health(self,s):return self.up
     def add(self,ip):
         rid='record-'+ip
-        self.rows.append(dict(RecordId=rid,RR='www',Type='A',Line=SG,Value=ip,TTL=600,Status='ENABLE'))
+        self.rows.append(dict(RecordId=rid,RR='sg985',Type='A',Line=SG,Value=ip,TTL=600,Status='ENABLE'))
         self.log.append('add')
         self.lose('add')
         return rid
@@ -137,7 +137,7 @@ class Flow(unittest.TestCase):
         tmp=TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.cfg=dict(trial=dict(name='trial',id='trial-id',until=900,dnsEnd=800,created=1,
-                     group='g',listener='l',set='i'),baseline='base',rr='www',domain='example.test',
+                     group='g',listener='l',set='i'),baseline='base',rr='sg985',domain='example.test',
                      public='2.2.2.2',trialIps=['8.8.8.8'],trialRecords=['old'])
         self.path=Path(tmp.name)/'state'
         self.p=Fake(self.cfg)
@@ -170,6 +170,7 @@ class Flow(unittest.TestCase):
                 self.assertEqual(self.p.log.count('add'),2)
                 self.assertNotIn('trial-id',str(self.p.template))
                 self.assertNotIn('base',str(self.p.template))
+                self.assertIn('example.test:sg985:os_asia_sg:A:',str(self.p.template))
                 self.c.command('stop',self.c.report(self.t)['revision'],self.t)
                 for _ in range(50):self.tick()
                 self.assertFalse(self.p.rows)
@@ -200,3 +201,22 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.c.s['phase'],'on')
         self.until('off',180)
         self.assertEqual(self.c.s['why'],'idle')
+
+class Dedicated(unittest.TestCase):
+    def test_never_modify_www_or_default_line(self):
+        from provider import guard_record
+        cfg=dict(rr='sg985',domain='example.test',baseline='base',trialRecords=['old'])
+        d=dict(RecordId='owned',RR='sg985',Type='A',Line=SG,Value='1.1.1.1',TTL=600,Status='ENABLE')
+        guard_record(d,cfg,d['Value'])
+        for change in [dict(RR='www'),dict(Line='default'),dict(RecordId='base')]:
+            with self.assertRaises(Drift):guard_record({**d,**change},cfg,d['Value'])
+        with self.assertRaises(Drift):
+            Provider(SimpleNamespace(call=lambda *a,**kw:self.fail('cloud write')),dict(cfg,rr='www')).add(d['Value'])
+
+    def test_only_sg_line_of_dedicated_host(self):
+        calls=[]
+        p=Provider(SimpleNamespace(call=lambda *a,**kw:calls.append((a,kw)) or {'RecordId':'new'}),
+                   dict(rr='sg985',domain='example.test'))
+        p.add('1.1.1.1')
+        self.assertEqual(calls,[(('dns','AddDomainRecord'),dict(DomainName='example.test',RR='sg985',
+                              Type='A',Value='1.1.1.1',Line='os_asia_sg',TTL=600))])

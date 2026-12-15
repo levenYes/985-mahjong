@@ -18,11 +18,13 @@ def nonce(s,key):
 def iso(stamp):
     return time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(stamp))
 def guard_record(d,cfg,address):
+    require(cfg['rr']=='sg985')
     require(d['RR']==cfg['rr'] and d['Type']=='A' and d['Line']==SG and d['Value']==address
         and d['RecordId']!=cfg['baseline'] and d.get('DomainName',cfg['domain'])==cfg['domain']
         and d['TTL']==TTL and d['Status']=='ENABLE')
 def expiry(s,cfg):
     """Independent OOS fallback, fixed IDs only. Started again with DNS guards at cutover."""
+    require(cfg['rr']=='sg985')
     a=s['id']
     require(a!=cfg['trial']['id'] and re.fullmatch(r'mj985-sg-[0-9a-f]{20}',s['name']))
     tasks=[]
@@ -54,6 +56,7 @@ def expiry(s,cfg):
 
 class Provider:
     def __init__(self,cloud,cfg):
+        require(cfg['rr']=='sg985')
         self.call=cloud.call
         self.cfg=cfg
     def ga(self,method,**kw):return self.call('ga',method,**kw)
@@ -128,8 +131,8 @@ class Provider:
         host=self.cfg['rr']+'.'+self.cfg['domain']
         for method in ('GET','POST'):
             r=subprocess.run(['/usr/bin/curl','-q','--noproxy','*','--max-time','6.5','--resolve',host+':443:'+ip,
-                '-fs','-X',method,'https://'+host+'/985-score/api/health','-w','%{http_code}'],capture_output=True)
-            if r.returncode or r.stdout.strip()!=b'{"ok":true}200':return False
+                '-fs','-X',method,'https://'+host+'/985-score/api/health','-w','%{http_code}:%header{x-985-path}'],capture_output=True)
+            if r.returncode or r.stdout.strip()!=b'{"ok":true}200:sg':return False
         return True
     def add(self,ip):
         return self.call('dns','AddDomainRecord',DomainName=self.cfg['domain'],RR=self.cfg['rr'],

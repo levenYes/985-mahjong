@@ -124,6 +124,7 @@ test('大厅首次登录丢包只快速重试一次，用新凭证恢复并保�
   const wx={getStorageSync(){},setStorageSync(){},login:o=>o.success({code:'code'+(++serial)}),
     request(o){
       const action=o.url.split('/').pop()
+      if(action==='health')return o.fail({errMsg:'request:fail timeout'})
       calls.push(o.data.code || action)
       if(calls.length<=2 || calls.length===5)return o.fail({errMsg:'request:fail timeout'})
       o.success({statusCode:200,data:action==='login'?{id:'test',token:'local'}:{tables:{}}})

@@ -17,7 +17,7 @@ function view(s){
   if(s.phase==='on'){
     if(s.until*1000-Date.now()<=900000)hint='即将达到 8 小时上限，线路会切回直连。'
     else if(s.players)hint='牌友正在桌上。连续 15 分钟无人使用后自动回收。'
-    else hint=(s.used?'暂无牌友在桌，':'等待首位牌友，')+left+'后自动回收。'
+    else hint=(s.used?'暂无牌友在桌，':'等待加速牌友，')+left+'后自动回收。'
   }
   if(s.phase==='closing' && s.remaining)hint='已恢复直连，约 '+left+'后释放实例。'
   const action=s.canStart?'start':s.canStop?'stop':''
@@ -52,7 +52,7 @@ Page({
     try {
       const agreed=await new Promise(resolve=>wx.showModal({
         title:start?'开启新加坡加速？':'关闭新加坡加速？',
-        content:start?'新加坡的 www 访问将一起加速。每小时约 0.14 元，流量约 7.49 元/GB。首次等候 30 分钟，最长 8 小时。':
+        content:start?'直连连续失败时，牌友可自动尝试新加坡线路。每小时约 0.14 元，流量约 7.49 元/GB。首次等候 30 分钟，最长 8 小时。':
           (state.players?'仍有 '+state.players+' 位牌友在桌，切换可能短暂断线。':'')+'将恢复直连，缓存过期后释放实例，其间仍计费。',
         confirmText:start?'确认开启':'确认关闭',success:r=>resolve(r.confirm),fail:()=>resolve(false)
       }))

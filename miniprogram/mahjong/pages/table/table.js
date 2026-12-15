@@ -1238,8 +1238,8 @@ Page({
   },
   botArrowIndex(selected=this.highlight) {
     const g=this.g, mode=this.data.botMode
-    if (!this.practice || mode==='off' || (mode==='compare' && !(selected>=0)) ||
-        g.phase!=='turn' || g.actor!==0 || !g.botDiscard || g.players[0].riichi) return -1
+    if (!this.practice || mode==='off' || (mode==='compare' && selected<0) ||
+        g?.phase!=='turn' || g.actor!==0 || !g.botDiscard || g.players[0].riichi) return -1
     const hand=g.players[0].hand, tile=g.botDiscard
     if (this.choosingRiichi && !g.options.some(o=>o.kind==='riichi' && o.tile===tile)) return -1
     // Honour the player's own copy first, then prefer the draw over an identical held tile.
@@ -1457,6 +1457,7 @@ Page({
     }
     return {
       discardIndex, selectedRiverTile:tile, selectedRisk:risk || '',
+      botArrow:this.botArrowIndex(this.data.swipeArmed ? this.data.swipeIndex : discardIndex),
       riverMatchLabel:tile ? (sevenPairsMode?'':tileLabel(tile)+' · ')+'牌河 '+river+' 张 · 碰牌 '+pon+' 张' : '',
       pairHint:sevenPairsMode ? sevenPairsDiscardHint(g.players[0].hand,tile) : null,
       readyHint:ready || null, selectedWait:discardIndex>=0 && !!ready?.discard,
@@ -1632,7 +1633,6 @@ Page({
       }:{}),
       wallSummary:wallSettlement(g),
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
-      botArrow:this.botArrowIndex(this.data.swipeArmed ? this.data.swipeIndex : this.highlight),
       hasMutedTips:!!this.mutedTips?.length,
       canToggleNoPon,
       noPon,

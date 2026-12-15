@@ -156,6 +156,10 @@ function drawLabel(g) {
   return g.event.drawReason === 'consent' || g.wallCount > 0 ? '协商流局' : '流局'
 }
 
+function riichiVoice(g, seat) {
+  return g.players[seat].openHand ? 'open-riichi' : 'riichi'
+}
+
 function replayLandmarks(frames) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
@@ -167,7 +171,7 @@ function replayLandmarks(frames) {
       label=after.results.slice(before.results.length).map(w=>after.names[w.seat]+(w.source===null?'自摸':'胡牌')).join('、')
     else if (before.phase !== 'ended' && after.phase === 'ended') label = after.variant==='sichuan'?'血战结算':winSummary(after)?.headline || drawLabel(after)
     else if (before.eventNumber !== after.eventNumber &&
-      ['碰','明杠','加杠','暗杠','立直'].includes(after.event.text)) {
+      ['碰','明杠','加杠','暗杠','立直','明牌立直'].includes(after.event.text)) {
       label = after.names[after.event.seat] + after.event.text
     }
     if (label) marks.push({index:i-1,label})
@@ -924,7 +928,7 @@ Page({
       const latestMissed = missed[missed.length-1]
       for (const e of missed) {
         if (e.riichi) {
-          this.play('riichi', e.seat)
+          this.play(riichiVoice(g, e.seat), e.seat)
           spokenRiichi.add(e.seat)
         }
         if (!isTileId(e.voice) || (!g.event?.voice && e === latestMissed)) this.play(e.voice, e.seat)
@@ -1090,7 +1094,7 @@ Page({
       lastSeat = seat
       riichiThrows[seat] = true
       names.push(g.names[seat])
-      if (this.data.sound && !spokenRiichi?.has(seat)) this.play('riichi', seat)
+      if (this.data.sound && !spokenRiichi?.has(seat)) this.play(riichiVoice(g, seat), seat)
     })
     if (!names.length) return
     const callers = [this.data.riichiNotice, ...names].filter(Boolean)
@@ -2261,6 +2265,7 @@ Page({
     this.cancelWinShow()
     if (this.g?.phase==='ended' && i!==this.data.replayIndex) this.stopVoice()
     const exchanged = previous && previous.phase==='exchange' && ['turn','dingque'].includes(g.phase)
+    const declaration = e.text==='立直' || e.text==='明牌立直'
     let caption = g.names[e.seat] + e.text
     if (g.phase==='exchange') caption = g.submitted ? '已确认换牌' : '开局换三张'
     else if (g.phase==='dingque' && !exchanged) caption=g.players[0].missing?'定缺 · 缺'+suitName[g.players[0].missing]:'等待定缺'
@@ -2268,7 +2273,7 @@ Page({
     else if (g.phase==='ended') caption = g.variant==='sichuan'?'血战结算':winSummary(g)?.headline || drawLabel(g)
     else if (previous && previous.wallCount>g.wallCount && previous.eventNumber===g.eventNumber) caption = g.names[g.turn]+'摸牌'
     else if (previous && previous.eventNumber===g.eventNumber && (g.phase==='response' || g.phase==='rob')) caption = '等待响应'
-    else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(e.text==='立直'?'立直，打出':'打出')+tileLabel(e.tile)
+    else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(declaration?e.text+'，':'')+'打出'+tileLabel(e.tile)
     const marks = this.landmarks || []
     this.g = g
     if (!this.data.playing || !i) this.kokushiCalls=null
@@ -2277,8 +2282,10 @@ Page({
       canJumpForward: marks.some(mark => mark.index > i),
       discardFlight:[],sheet:g.phase==='ended' && g.variant==='sichuan'?'result':g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
     this.render()
-    if (this.data.playing && this.data.sound && previous && previous.eventNumber!==g.eventNumber && e.voice && e.voice!=='win')
+    if (this.data.playing && this.data.sound && previous && previous.eventNumber!==g.eventNumber && e.voice && e.voice!=='win') {
+      if (declaration) this.play(riichiVoice(g, e.seat), e.seat)
       this.play(e.voice,e.seat)
+    }
     if (this.data.playing && g.variant==='sichuan' && previous && g.results.length>previous.results.length)
       this.showBloodWin(g,g.results.slice(previous.results.length))
     if (this.data.playing && this.data.winReveal && previous?.phase!=='ended') {

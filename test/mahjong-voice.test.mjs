@@ -14,7 +14,7 @@ test('四个视角在同一房间座位听到相同音色，所有可报告的�
   for (let viewer=0;viewer<4;viewer++) {
     for (let seat=0;seat<4;seat++) {
       const speaker=['serena','dylan','serena','dylan'][(viewer+seat)%4]
-      for (const cue of [...TILE_IDS,'pon','kong','win','discard-win','self-draw','draw','riichi','count-3','count-2','count-1']) {
+      for (const cue of [...TILE_IDS,'pon','kong','win','discard-win','self-draw','draw','riichi','open-riichi','count-3','count-2','count-1']) {
         let clip
         page.play.call({...page,g:{viewSeat:viewer},playClip:value=>{clip=value}},cue,seat)
         if (TILE_IDS.includes(cue)) assert.ok(clip.startsWith('/table-audio/tile-voice/'))
@@ -29,6 +29,10 @@ test('语音包移除专属录音，保留男女声对应的全部片段',()=>{
     const root=new URL('../miniprogram/'+folder+'/',import.meta.url)
     assert.ok(!existsSync(new URL('ye/',root)),folder)
     assert.deepEqual(readdirSync(new URL('dylan/',root)).sort(),readdirSync(new URL('serena/',root)).sort(),folder)
+  }
+  for (const speaker of ['dylan','serena']) {
+    const clip=cue=>readFileSync(new URL('../miniprogram/mahjong/assets/voice/'+speaker+'/'+cue+'.mp3',import.meta.url))
+    assert.ok(!clip('open-riichi').equals(clip('riichi')),speaker+' 的两种立直应分别报音')
   }
 })
 
@@ -298,12 +302,13 @@ test('相邻快照即使跳过立直弃牌仍按座位宣告，同一状态只�
   const p={...page,data:{sound:true},play:(cue,seat)=>calls.push([cue,seat]),setData(update){Object.assign(this.data,update)}}
   const board=(flags)=>({round:2,phase:'turn',names:['阿业','小周','阿鹏','小林'],players:flags.map(riichi=>({riichi}))})
   const before=board([false,false,false,false]),after=board([false,true,false,true])
+  after.players[3].openHand=['1p']
   t.after(()=>clearTimeout(p.riichiTimer))
   t.mock.timers.enable({apis:['setTimeout']})
   p.announceRiichi(null,before)
   p.announceRiichi(before,after)
   p.announceRiichi(after,after)
-  assert.deepEqual(calls,[['riichi',1],['riichi',3]])
+  assert.deepEqual(calls,[['riichi',1],['open-riichi',3]])
   assert.equal(p.data.riichiNotice,'小周、小林')
   assert.deepEqual(p.data.riichiThrows,{1:true,3:true})
   const later=board([true,true,false,true])
@@ -315,6 +320,43 @@ test('相邻快照即使跳过立直弃牌仍按座位宣告，同一状态只�
   p.announceRiichi(later,later)
   assert.deepEqual(p.data.riichiThrows,{})
   assert.equal(calls.length,3)
+})
+
+test('漏报的明牌立直和当前普通立直各按自己的座位播一次，最后报当前牌名',t=>{
+  const calls=[]
+  const seats=['serena','dylan','serena','dylan'].map((speaker,i)=>({speaker,self:i===0}))
+  const before={round:1,phase:'turn',eventNumber:1,players:seats.map(()=>({riichi:false}))}
+  const game={...before,names:['甲','乙','丙','丁'],received:[],eventNumber:3,event:{seat:1,voice:'3p',tile:'3p',text:'立直'},
+    players:[{riichi:true,openHand:['1p']},{riichi:true},{},{}]}
+  const room={seats,game,missedVoices:[{number:2,seat:0,voice:'9p',riichi:true}]}
+  const p={...page,active:true,g:before,data:{sound:true},watchMode:true,
+    setData(update){Object.assign(this.data,update)},render(){},playClip:src=>calls.push(src)}
+  t.after(()=>clearTimeout(p.riichiTimer))
+  p.accept(room)
+  p.accept(room)
+  assert.deepEqual(calls,['/mahjong/assets/voice/serena/open-riichi.mp3',
+    '/mahjong/assets/voice/dylan/riichi.mp3','/table-audio/tile-voice/dylan/3p.mp3'])
+})
+
+test('回放先报立直种类再报弃牌，后续摸牌、暂停和静音时不重报',()=>{
+  for (const [text,cue] of [['明牌立直','open-riichi'],['立直','riichi']]) {
+    const calls=[]
+    const frame={phase:'turn',wallCount:36,names:['甲','乙'],viewSeat:1,seatSpeakers:['dylan','dylan','serena','dylan'],
+      players:[{},{riichi:true,openHand:cue==='open-riichi'?['1p']:undefined}],
+      eventNumber:2,event:{seat:1,text,tile:'9p',voice:'9p'}}
+    const p={...page,replayRound:1,data:{playing:true,sound:true},
+      frames:[{...frame,eventNumber:1},frame,{...frame,wallCount:35}],
+      setData(update){Object.assign(this.data,update)},render(){},cancelWinShow(){},scheduleMaReveal(){},
+      playClip:src=>calls.push(src)}
+    p.showReplayFrame(1)
+    assert.ok(p.data.replayCaption.startsWith('乙'+text+'，打出'))
+    p.showReplayFrame(2)
+    p.data.playing=false
+    p.showReplayFrame(1)
+    Object.assign(p.data,{playing:true,sound:false})
+    p.showReplayFrame(1)
+    assert.deepEqual(calls,['/mahjong/assets/voice/serena/'+cue+'.mp3','/table-audio/tile-voice/serena/9p.mp3'])
+  }
 })
 
 test('桌心只在出牌阶段走十秒，多次同步不重报，背景回来跳过错过的秒数',t=>{

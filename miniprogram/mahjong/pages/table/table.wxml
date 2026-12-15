@@ -157,6 +157,12 @@
                 <text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
               </button>
               <block wx:if="{{!watchMode && !replayMode}}">
+                <button wx:if="{{!waiting && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi && !players[0].winner && (!choosingRiichi || foldDiscardOn)}}"
+                  class="drawer-row display-setting fold-discard-setting" bindtap="toggleFoldDiscard" aria-label="弃胡自动舍牌，{{foldDiscardOn?'已开启':'已关闭'}}">
+                  <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/auto-discard.png"/>
+                  <view>弃胡自动舍牌<text class="setting-hint">优先避铳，胡自选</text></view>
+                  <text class="drawer-value">{{foldDiscardOn?'开启':'关闭'}}</text>
+                </button>
                 <button class="drawer-row display-setting" bindtap="toggleNoPonButton">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/no-pon.png"/>
                   <view>本局不碰按钮<text class="setting-hint">手牌满四对且本局未碰杠时可用</text></view>
@@ -564,7 +570,10 @@
       <template wx:elif="{{!replayMode && !watchMode && !motionStage && (!sheet || sheet==='waits' && (sevenPairsMode || selectedRisk || swipeArmed))}}" is="rack-feedback"
         data="{{error:syncError, risk:!pendingDiscard && (swipeArmed?hand[swipeIndex].risk:selectedRisk), hint:sevenPairsMode && !pendingDiscard && (swipeArmed?swipePairHint:pairHint), river:!sheet && !swipeArmed && riverMatchLabel, above:!sheet && (canToggleNoPon || autoDiscardAvailable), actions:!sheet && hasChoices}}"/>
       <view wx:if="{{!sheet && !motionStage && !exchangeFaces && (canToggleNoPon || autoDiscardAvailable)}}" class="auto-controls">
-        <button wx:if="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
+        <button wx:if="{{foldDiscardOn}}" class="auto-discard auto-on fold-discard" bindtap="toggleFoldDiscard" aria-label="关闭弃胡自动舍牌">
+          <view class="auto-track"><view class="auto-thumb"/></view><text>自动舍牌中</text>
+        </button>
+        <button wx:elif="{{autoDiscardAvailable}}" class="auto-discard {{autoDiscardOn?'auto-on':''}}" bindtap="toggleAutoDiscard" aria-label="{{autoDiscardOn?'关闭自动摸打':'开启自动摸打'}}">
           <view class="auto-track"><view class="auto-thumb"/></view><text>{{autoDiscardOn?'自动摸打中':'自动摸打'}}</text>
         </button>
         <button wx:if="{{noPon}}" class="auto-discard seven-pairs {{sevenPairsMode?'auto-on':''}}" bindtap="toggleSevenPairs" aria-label="{{sevenPairsMode?'关闭七对模式':'开启七对模式，按刻子、对子、单张排牌'}}">

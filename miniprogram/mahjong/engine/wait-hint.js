@@ -81,4 +81,4 @@ function discardHints(g, declaringRiichi) {
   })
 }
 
-module.exports = {waitHint, discardHints, unseenCopies}
+module.exports = {waitHint, discardHints, unseenCopies, visibleCounts}

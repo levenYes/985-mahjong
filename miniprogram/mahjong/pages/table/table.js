@@ -10,6 +10,7 @@ const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
 const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
+const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
@@ -295,6 +296,7 @@ Page({
     pendingDiscard: null,
     autoDiscardOn: false,
     autoDiscardAvailable: false,
+    foldDiscardOn: false,
     players: [],
     hand: [],
     actions: [],
@@ -471,7 +473,7 @@ Page({
     clearTimeout(this.tipTimer)
     this.setData({coachTip:null})
     this.cancelAutoDiscard()
-    this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
+    this.setData({autoDiscardOn:false,autoDiscardAvailable:false,foldDiscardOn:false})
     this.cancelWinShow()
     this.closePassWin()
     this.closeChoice()
@@ -849,7 +851,7 @@ Page({
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
     if (!room.game || nextWait) {
       this.cancelAutoDiscard()
-      this.setData({autoDiscardOn:false,autoDiscardAvailable:false})
+      this.setData({autoDiscardOn:false,autoDiscardAvailable:false,foldDiscardOn:false})
       const waitSeats=room.seats.map((_,position)=>{
         const seat=(self+position)%4
         const person=room.seats[seat]
@@ -1291,35 +1293,50 @@ Page({
     try { wx.setStorageSync('mahjong-show-auto-discard',showAutoDiscardButton) } catch (_) {}
   },
   toggleAutoDiscard() {
-    if (!this.active || this.watchMode || this.replayRound || !this.data.autoDiscardAvailable) return
+    if (!this.active || this.watchMode || this.replayRound || this.data.foldDiscardOn || !this.data.autoDiscardAvailable) return
     this.cancelAutoDiscard()
     // Enabling on a draw never plays the tile already in front of the player.
     this.manualDraw = this.g.phase === 'turn' && this.g.actor === 0 ? this.g.eventNumber : null
     this.setData({autoDiscardOn:!this.data.autoDiscardOn})
     this.render()
   },
+  canAutoDiscard() {
+    const g=this.g
+    return !this.watchMode && !this.replayRound && !this.data.waiting &&
+      ['turn','response','rob'].includes(g?.phase) && !g.players[0].won && !g.players[0].riichi
+  },
+  toggleFoldDiscard() {
+    const enable=!this.data.foldDiscardOn
+    if (enable && (this.data.sheet!=='settings' || !this.active || this.leftRoom || !this.canAutoDiscard() ||
+        this.sending || this.winPrompt || this.choosingRiichi || this.data.syncError)) return
+    this.cancelAutoDiscard()
+    this.setData({foldDiscardOn:enable,autoDiscardOn:false,sheet:''})
+    this.render()
+  },
   syncAutoDiscard(ready) {
     const g = this.g
-    const playing = this.data.showAutoDiscardButton && !this.watchMode && !this.replayRound && !g.players[0].won && !g.players[0].riichi &&
-      ['turn','response','rob'].includes(g.phase)
+    const playing = this.canAutoDiscard()
+    const folding = this.data.foldDiscardOn && this.autoRound === g.round && playing
+    const normal = !folding && this.data.showAutoDiscardButton && playing
     const ownTurn = g.phase === 'turn' && g.actor === 0
     const afterCall = ownTurn && (!g.drawn || (g.event.seat === 0 && g.event.voice === 'kong'))
     const openingDealer = ownTurn && g.event.text === '换牌完成'
     // Count all waits on the unchanged hand, even when a different discard is highlighted.
     const exhausted = g.variant !== 'sichuan' && ready?.total === 0
-    const available = playing && !!ready && !exhausted && !this.choosingRiichi && !afterCall && !openingDealer
+    const available = normal && !!ready && !exhausted && !this.choosingRiichi && !afterCall && !openingDealer
     // After a call the player must discard first, then check the resulting hand.
     const manualDecision = afterCall || this.choosingRiichi || g.phase === 'rob'
     const enabled = this.data.autoDiscardOn && this.autoRound === g.round &&
-      playing && (available || manualDecision)
-    if (exhausted && playing && this.active && this.autoRound === g.round && this.data.autoDiscardOn &&
+      normal && (available || manualDecision)
+    if (exhausted && normal && this.active && this.autoRound === g.round && this.data.autoDiscardOn &&
         !manualDecision && !g.options.some(o => o.kind === 'win')) {
       wx.showToast({title:'听口已尽，自动摸打已关闭',icon:'none'})
     }
     if (this.autoRound !== g.round) this.manualDraw = null
     this.autoRound = g.round
 
-    const ordinaryDraw = available && enabled && ownTurn && g.drawn &&
+    const ordinaryDraw = (folding || (available && enabled)) && ownTurn && g.drawn &&
+      !manualDecision && !openingDealer && !this.data.motionStage && !this.data.exchangeFaces &&
       g.options.every(o => o.kind === 'riichi') && this.manualDraw !== g.eventNumber
     if (!ordinaryDraw || this.autoDrawEvent !== g.eventNumber) this.cancelAutoDiscard()
     this.autoDrawEvent = g.eventNumber
@@ -1328,18 +1345,26 @@ Page({
       this.autoDiscardTimer = setTimeout(() => {
         this.autoDiscardTimer = null
         const current = this.g
-        if (!this.active || this.leftRoom || !this.data.autoDiscardOn || this.sending ||
+        if (!this.active || this.leftRoom || !this.canAutoDiscard() || this.sending ||
+            !(folding ? this.data.foldDiscardOn : this.data.autoDiscardOn) ||
             this.data.sheet || this.data.syncError || this.winPrompt || this.highlight >= 0 ||
+            this.manualDraw === event || this.choosingRiichi || this.data.pendingDiscard ||
             current.round !== g.round || current.eventNumber !== event || current.actor !== 0 ||
             current.phase !== 'turn' || current.drawn !== g.drawn ||
             current.options.some(o => o.kind !== 'riichi')) return
-        const index = current.players[0].hand.lastIndexOf(current.drawn)
+        const index = folding ? foldDiscardIndex(current,this.data.hand) : current.players[0].hand.lastIndexOf(current.drawn)
+        if (folding && index < 0) {
+          this.toggleFoldDiscard()
+          wx.showToast({title:'都在明牌听口，请手动出牌',icon:'none'})
+          return
+        }
         if (index < 0) return
         this.manualDraw = event
         this.send('mjturn',{kind:'discard',index})
       }, 850 + Math.floor(Math.random() * 650))
     }
-    return {autoDiscardAvailable:available,autoDiscardOn:enabled}
+    return {autoDiscardAvailable:folding || available,autoDiscardOn:enabled,
+      ...(this.data.foldDiscardOn && !folding ? {foldDiscardOn:false} : {})}
   },
   render(perspectiveOnly=false) {
     const g = this.g,
@@ -2449,7 +2474,7 @@ Page({
     this.cancelFinalShare()
     this.cancelWinShow()
     this.setData({ sheet: '', winnerAnchor: '' },()=>rankCeremony.present(this))
-    if (this.data.autoDiscardOn) this.render()
+    if (this.data.autoDiscardOn || this.data.foldDiscardOn) this.render()
     this.schedule()
   },
 

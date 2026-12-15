@@ -221,10 +221,6 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/coach.png"/>
                 <text>教学助手</text><text class="drawer-value">{{coachEnabled?'开启':'关闭'}}</text>
               </button>
-              <button wx:if="{{hasIssue}}" class="drawer-row" bindtap="showWhy">
-                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/why.png"/>
-                <text>为什么不能胡</text>
-              </button>
               <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/watch.png"/>
                 <text>观战管理</text>
@@ -330,7 +326,6 @@
       </view>
       <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal}}">
         <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}">教学助手 {{coachEnabled?'开':'关'}}</button>
-        <button wx:if="{{issueNow && !drawConsent.privateDraw.enabled}}" class="coach-switch why-link" bindtap="showWhy">为什么不能胡</button>
         <view wx:if="{{coachTip && !flashTile && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
           <view class="coach-bar">
             <text>{{coachTip.title}}</text>
@@ -827,16 +822,6 @@
       <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
       <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak}}"/>
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
-    </view>
-  </view>
-  <view wx:elif="{{sheet==='why' && why}}" class="shade" bindtap="closeSheet">
-    <view class="why-card" catchtap="noop">
-      <view class="sheet-head"><text>为什么不能胡</text><view bindtap="closeSheet">关闭</view></view>
-      <view class="why-title"><view class="why-tile"><template is="tile-face" data="{{tile:why.tile}}"/></view>
-        <view><text>本局最近一次 · {{why.title}}</text><view>牌形完整 · 缺少胡牌资格</view></view>
-      </view>
-      <view>{{why.detail}}</view>
-      <view class="why-hint">{{why.hint}}</view>
     </view>
   </view>
   <view wx:elif="{{sheet==='rules' || sheet==='record'}}" class="shade" bindtap="closeSheet"><view class="sheet" catchtap="noop">

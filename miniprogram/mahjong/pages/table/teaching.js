@@ -1,39 +1,4 @@
-const {scoreWinningHand} = require('../../engine/scoring')
 const {tileLabel,nextDora,isClosedHand,physicalTilesForMeld} = require('../../engine/tiles')
-
-function missingQualification(g,hand,tile,method) {
-  const self=g.players[0]
-  const score=scoreWinningHand({
-    concealedTiles:hand, melds:self.melds, winTile:tile, doraIndicators:g.indicators,
-    context:{winMethod:method==='自摸'?'tsumo':'ron',riichi:!!self.riichi,openRiichi:!!self.openHand}
-  })
-  if (score.legal || score.shape==='none') return null
-  const bonuses=score.bonuses.map(b=>b.label+' '+b.fan+' 番').join('、')
-  return {
-    tile,method,title:(method==='自摸'?'自己摸到':'他家打出')+tileLabel(tile),
-    detail:bonuses ? '这手有'+bonuses+'。这些只能加番，还缺胡牌资格。' : '这手已经成形，但没有取得胡牌资格。',
-    hint:score.doraCount===2 ? '当前有两张宝牌。保留完整牌形并凑到三张宝牌，也能取得资格。' :
-      '可以做三色同顺、一条龙、对对胡等牌型，或在成牌时凑足三张宝牌。'
-  }
-}
-
-// Only diagnose the visible completed shape. An actual win offer always takes
-// precedence, including special wins that the public view cannot reconstruct.
-function diagnosis(g) {
-  if (!['turn','response'].includes(g.phase) || g.options?.some(o=>o.kind==='win')) return null
-  const self=g.players[0], hand=self.hand
-  const drawn=g.phase==='turn' && g.actor===0 && g.drawn
-  if (drawn) {
-    const issue=missingQualification(g,hand,drawn,'自摸')
-    if (issue) return issue
-  }
-  const event=g.event
-  if (!event?.tile || event.voice!==event.tile || event.seat===0) return null
-  // A single snapshot can contain both the preceding discard and our draw.
-  const before=drawn ? hand.slice(0,-1) : hand
-  if (before.length!==13-3*self.melds.length) return null
-  return missingQualification(g,before.concat(event.tile),event.tile,'吃胡')
-}
 
 function treasureTip(g) {
   const self=g.players[0]
@@ -45,7 +10,7 @@ function treasureTip(g) {
   return {id:'treasure',title:'宝牌',text:tileLabel(g.indicators[last])+' 指向 '+tileLabel(treasures[last])+'。你有 '+count+' 张宝牌，'+suffix}
 }
 
-function advice(g,players,ready,issue,muted) {
+function advice(g,players,ready,muted) {
   const me=g.players[0]
   const can=kind=>g.options.some(o=>o.kind===kind)
   const tips=[]
@@ -59,7 +24,6 @@ function advice(g,players,ready,issue,muted) {
     } else tips.push({id:'draw',title:'流局',text:'这把没人胡牌，本局不收杠分。庄家继续坐庄。'})
   } else if (g.phase==='turn' || g.phase==='response' || g.phase==='rob') {
     if (can('win')) tips.push({id:'win',title:'可以胡牌',text:g.phase==='turn'?'点「胡」即可自摸。普通自摸由其他三家各付一份。':'点「胡」即可胡牌。过胡后，自己下次摸牌前，只能吃胡更高番的牌。'})
-    if (issue) tips.push({id:'qualification',title:'牌形已齐',text:issue.title+'还缺胡牌资格。点「为什么不能胡」查看明细。'})
     if (can('openKan')) tips.push({id:'openKan',title:'明杠',text:'有人胡牌时，放杠人付 3 分。杠后翻指示牌，再补摸一张。'})
     if (can('pon')) tips.push({id:'pon',title:'可以碰牌',text:isClosedHand(me.melds)?
       '碰牌会失去门清和立直机会。想保留门清就点「过」。':'碰后要打出一张牌。碰出的刻子也可组成对对胡。'})
@@ -74,4 +38,4 @@ function advice(g,players,ready,issue,muted) {
   }
   return tips.find(t=>!muted.includes(t.id)) || null
 }
-module.exports={diagnosis,advice}
+module.exports={advice}

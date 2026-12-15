@@ -11,11 +11,13 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
   assert.notEqual(report.baselineSha256,report.pageSha256)
   // Each join includes a single-digit room number. Each board includes a landing coordinate.
   const landingBytes=Buffer.byteLength(',"landing":{"row":2,"column":6}')
-  assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[26714+2*landingBytes,13797+landingBytes])
-  assert.equal(report.afterGlow.savedBytes,12917+landingBytes)
+  const boardBytes=12883+landingBytes
+  const joinBytes=869
+  assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[joinBytes+2*boardBytes,joinBytes+boardBytes])
+  assert.equal(report.afterGlow.savedBytes,boardBytes)
   for (const run of report.discards) {
     assert.deepEqual([run.join.a.renders,run.join.b.renders],[2,1])
-    assert.equal(run.join.savedBytes,12917+landingBytes)
+    assert.equal(run.join.savedBytes,boardBytes)
     assert.equal(run.join.a.calls-run.join.b.calls,1)
     assert.equal(run.join.a.boardBytes.at(-1),run.join.savedBytes)
     assert.ok(run.preferenceChanged && run.returnNotice)

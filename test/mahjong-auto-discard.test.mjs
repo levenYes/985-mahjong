@@ -67,20 +67,23 @@ async function foldTable(t) {
   p.onLoad({id:room.id})
   p.active=true
   p.schedule=()=>{}
+  p.syncTurnClock=()=>{}
   p.setData({sound:false,drawConsent:room.drawConsent})
   p.send=(action,body)=>calls.push([action,{...body}])
   const held=tiles.parseCompactTiles('12478m 1359p 36s ES')
   let serial=2
   function show({drawn=null, hand=held, actor=drawn?0:1, phase='turn', options=[], round=1,
-    event={}, riichi=false, missing, won=false, opponents=[], melds=[]}={}) {
+    event={}, riichi=false, openHand, missing, won=false, opponents=[], melds=[], meldsAfterWin}={}) {
     const g=structuredClone(room.game)
-    Object.assign(g,{round,phase,actor,turn:actor,drawn,event,eventNumber:++serial,
-      options:options.map(kind=>({kind})),pending:phase==='response'||phase==='rob'?{source:1,tile:'east'}:null})
+    Object.assign(g,{round,phase,actor,turn:actor,drawn,event,eventNumber:++serial,meldsAfterWin,
+      options:options.map(kind=>({kind})),pending:phase==='response'||phase==='rob'?{source:1,tile:'east',sinceVersion:serial}:null})
     if (missing) Object.assign(g,{variant:'sichuan',bloodVersion:2})
-    Object.assign(g.players[0],{hand:drawn?hand.concat(drawn):hand.slice(),riichi,missing,won,melds})
+    Object.assign(g.players[0],{hand:drawn?hand.concat(drawn):hand.slice(),riichi,openHand,missing,won,melds})
     opponents.forEach((player,i)=>Object.assign(g.players[i+1],player))
-    p.g=g
-    p.render()
+    delete g.wallProof
+    const snapshot={...room,game:g,version:serial}
+    p.accept(snapshot)
+    return snapshot
   }
   async function settings(){
     await ui.use('toggleMenu')
@@ -140,25 +143,76 @@ test('防守舍牌避开明牌立直听口和三元包牌，不读取他家暗�
   assert.notEqual(calls[1][1].index,12)
 })
 
-test('弃胡自动舍牌保留胡碰杠、起手、补牌和手动操作，下一局和切后台停止', {skip:!existsSync(compiler)}, async t=>{
+test('弃胡自动过碰、明杠和碰杠并列的机会，关闭后恢复手动选择，迟到的过牌无效', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,has,tick}=await foldTable(t)
+  const offer={phase:'response',actor:0,options:['pon','openKan','pass']}
+  show(offer)
+  assert.ok(has('action'))
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  assert.ok(!has('action'))
+  tick()
+  for(const kind of ['pon','openKan']){
+    show({...offer,options:[kind,'pass']})
+    assert.ok(!has('action'))
+    tick()
+  }
+  assert.deepEqual(calls,Array.from({length:3},()=>['mjrespond',{kind:'pass'}]))
+  show(offer)
+  await ui.use('toggleFoldDiscard')
+  tick()
+  assert.ok(has('action'))
+  assert.deepEqual(Array.from(p.data.actions,o=>o.kind),offer.options)
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  show({...offer,options:['win','pass'],meldsAfterWin:['pon','openKan']})
+  tick()
+  assert.equal(calls.length,3)
+  assert.deepEqual(Array.from(p.data.actions,o=>o.kind),['win','pass'])
+  p.action({currentTarget:{dataset:{index:1}}})
+  assert.ok(p.data.passWinDialog)
+  assert.equal(calls.length,3)
+  await ui.use('submitPassWin')
+  assert.deepEqual(calls.at(-1),['mjrespond',{kind:'pass',passWin:true}])
+  show(offer)
+  p.onHide()
+  tick()
+  assert.equal(calls.length,4)
+})
+
+test('弃胡不做暗杠或加杠，继续择牌防守；摸到能胡的牌才停下', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,tick}=await foldTable(t)
+  show()
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  for(const kind of ['addedKan','concealedKan']){
+    show({drawn:'5m',options:[kind],opponents:[{river:['east','east','east']}]})
+    assert.equal(p.data.actions.length,0)
+    tick()
+    assert.deepEqual(calls.at(-1),['mjturn',{kind:'discard',index:11}])
+  }
+  show({drawn:'east',options:['win','concealedKan','riichi']})
+  tick()
+  assert.equal(calls.length,2)
+  assert.deepEqual(Array.from(p.data.actions,o=>o.kind),['win'])
+  await ui.use('action')
+  assert.equal(calls[2][1].kind,'win')
+})
+
+test('弃胡自动舍牌保留自摸、吃胡、抢杠胡和手动操作，下一局和切后台停止', {skip:!existsSync(compiler)}, async t=>{
   const {p,ui,calls,show,settings,has,tick}=await foldTable(t)
   p.setData({showAutoDiscardButton:false})
   show()
   await settings()
   await ui.use('toggleFoldDiscard')
-  for(const kind of ['win','addedKan','concealedKan']) {
-    show({drawn:'east', options:[kind]})
+  show({drawn:'east', options:['win']})
+  tick()
+  assert.ok(has('action'))
+  for(const phase of ['response','rob']) {
+    show({phase,actor:0,options:['win','pass']})
     tick()
     assert.ok(has('action'))
   }
-  for(const [phase,kind] of [['response','win'],['rob','win'],['response','pon'],['response','openKan']]) {
-    show({phase,actor:0,options:[kind,'pass']})
-    tick()
-    assert.ok(has('action'))
-  }
-  show({drawn:'1m',event:{text:'换牌完成'}});tick()
-  show({drawn:'1m',event:{seat:0,voice:'kong'}});tick()
-  show({actor:0});tick()
   show({drawn:'4p'})
   p.pick({currentTarget:{dataset:{index:0}}})
   tick()
@@ -175,6 +229,69 @@ test('弃胡自动舍牌保留胡碰杠、起手、补牌和手动操作，下�
   p.onHide();tick()
   assert.equal(p.data.foldDiscardOn,false)
   assert.equal(calls.length,1)
+})
+
+for (const open of [false,true]) test((open?'明牌立直':'普通立直')+'后可开有胡必胡，自摸、吃胡、抢杠胡按机会只报一次', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,has,tick}=await foldTable(t)
+  const hand=tiles.parseCompactTiles('111555999m NNN E')
+  const locked={riichi:true,hand,openHand:open?hand:undefined}
+  const claim={...locked,phase:'response',actor:0,options:['win','pass']}
+  show()
+  assert.ok(!has('toggleAutoWin'))
+  show(claim)
+  assert.ok(has('toggleAutoWin') && has('action'))
+  tick()
+  assert.deepEqual(calls,[])
+  await ui.use('toggleAutoWin')
+  assert.equal(p.data.autoWinOn,true)
+  tick()
+  assert.deepEqual(calls,[['mjrespond',{kind:'win'}]])
+  const next=show({...claim,phase:'rob'})
+  p.accept({...next,game:structuredClone(next.game)})
+  tick()
+  p.accept({...next,game:structuredClone(next.game)})
+  tick()
+  assert.equal(calls.length,2)
+  assert.deepEqual(calls[1],['mjrespond',{kind:'win'}])
+  show({...locked,drawn:'1s',options:['concealedKan']});tick()
+  assert.ok(has('action'))
+  assert.equal(calls.length,2)
+  show({...locked,drawn:'east',options:['win','concealedKan']})
+  tick()
+  assert.deepEqual(calls[2],['mjturn',{kind:'win'}])
+  show({...locked,round:2,drawn:'east',options:['win']})
+  tick()
+  assert.equal(p.data.autoWinOn,false)
+  assert.equal(calls.length,3)
+})
+
+test('有胡必胡仅限本人立直后，关闭、换牌局、后台均取消待发的胡牌', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,has,tick}=await foldTable(t)
+  const win={riichi:true,phase:'response',actor:0,options:['win','pass']}
+  for(const mode of ['watchMode','replayRound']){
+    p[mode]=true
+    show(win)
+    assert.ok(!has('toggleAutoWin'))
+    p.toggleAutoWin()
+    assert.equal(p.data.autoWinOn,false)
+    p[mode]=false
+  }
+  show({riichi:true})
+  await ui.use('toggleAutoWin')
+  show(win)
+  await ui.use('toggleAutoWin')
+  tick()
+  assert.ok(has('action'))
+  await ui.use('toggleAutoWin')
+  show({round:2})
+  tick()
+  assert.ok(!has('toggleAutoWin') && !p.data.autoWinOn)
+  show({...win,round:2})
+  await ui.use('toggleAutoWin')
+  p.onHide()
+  tick()
+  assert.equal(p.data.autoWinOn,false)
+  assert.deepEqual(calls,[])
 })
 
 test('两家明牌听口覆盖所有可打牌时停止自动舍牌，留给本人决定', {skip:!existsSync(compiler)}, async t=>{

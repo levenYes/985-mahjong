@@ -6,7 +6,8 @@ from PIL import Image
 
 OUT = Path(__file__).resolve().parents[1] / 'miniprogram/mahjong/assets/dice'
 SIZE, FRAMES, AA = 84, 31, 2
-front_top_right = [(1,2,3), (2,6,3), (3,2,6), (4,2,1), (5,1,3), (6,2,4)]
+# Resting orientation on the table. Opposite faces sum to seven.
+front_top_right = [(5,1,3), (1,2,3), (5,3,6), (5,4,1), (6,5,3), (5,6,4)]
 spots = [[], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]]
 axis = (np.arange(SIZE * AA) + .5) / (SIZE * AA) * 1.78 - .89
 xx, yy = np.meshgrid(axis, axis)
@@ -36,7 +37,8 @@ def geometry(R):
     face = np.argmax(np.abs(normal),axis=-1)
     x,y,z = pos.transpose(2,0,1)
     faces = [(2, z>0, x,y),(2,z<0,-x,y),(1,y<0,x,z),(1,y>0,x,-z),(0,x>0,-z,y),(0,x<0,z,y)]
-    return body,alpha,[( (face==ax)&sgn,u,v) for ax,sgn,u,v in faces],diffuse
+    # At this resolution grazing faces show only the shaded ivory rim.
+    return body,alpha,[((face==ax)&sgn&(abs(R[2,ax])>.25),u,v) for ax,sgn,u,v in faces],diffuse
 
 def paint(geo, result, red):
     base,alpha,faces,diffuse = geo
@@ -61,7 +63,8 @@ def paint(geo, result, red):
 
 def attitude(t,red):
     start=np.array([270,-395,-62] if red else [-420,236,56])
-    end=np.array([-20,17,-10] if red else [-17,-21,11])
+    # Look down at the -Y face. A slight tilt keeps the lower edge visible.
+    end=np.array([-78,0,-8] if red else [-78,0,8])
     # Rapid first tumble, followed by a damped rock after the second bounce.
     p=min(t/(.71 if red else .75),1)
     angle=end+(start-end)*(1-p)**2.2

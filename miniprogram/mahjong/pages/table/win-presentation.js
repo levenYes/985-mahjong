@@ -26,7 +26,10 @@ class WinPresentation {
     this.page = page
     this.platform = platform
     this.winners = page.g.results
-    this.patterns = this.winners.flatMap(w => w.result.qualifications.map(q => ({
+    const calls=page.kokushiCalls
+    this.spoken=calls && calls.round===page.g.round ? calls.seats : {}
+    this.patterns = this.winners.flatMap(w => w.result.qualifications.filter(q=>
+      !this.spoken[w.seat]?.has(q.code)).map(q => ({
       seat:w.seat, name:page.g.names[w.seat], code:q.code, label:q.label,
     })))
     this.index = 0
@@ -100,7 +103,8 @@ class WinPresentation {
       page.setData({winFlights:flights,winBursts:bursts,winFallback:!flights.length},()=>{
         if (this.closed) return
         this.landTimer = setTimeout(()=>this.landed(),(flights.length ? duration : 720) + 100)
-        this.playCue(cue,first.seat,()=>{},()=>{
+        if (this.spoken[first.seat]?.has(cue)) this.introDone=true
+        else this.playCue(cue,first.seat,()=>{},()=>{
           this.introDone = true
           this.afterLanding()
         },0)

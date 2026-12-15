@@ -116,29 +116,78 @@ function paint(c, t, roll) {
   c.globalAlpha=1
 }
 
-function stopSound(page) {
+function releaseAudio(page) {
   const audio=page.kokushiAudio
   page.kokushiAudio=null
   if (audio) audio.destroy()
 }
+function stopSound(page) {
+  releaseAudio(page)
+  if (page.kokushiIntro) page.kokushiIntro.finish()
+}
 function stop(page) {
+  clearTimeout(page.kokushiIntro?.timer)
+  page.kokushiIntro=null
   const run=page.kokushiRun
   page.kokushiRun=null
   if (run) clearTimeout(run.timer)
   if (run?.frame!=null) run.canvas.cancelAnimationFrame(run.frame)
   stopSound(page)
 }
-function play(page,src) {
-  if (!page.data.sound || !page.data.effectsVolume || !wx.createInnerAudioContext) return
+function play(page,src,done) {
+  if (!page.data.sound || !page.data.effectsVolume || !wx.createInnerAudioContext) return done?.(false)
   try {
     const audio=page.kokushiAudio=wx.createInnerAudioContext({useWebAudioImplement:true})
-    const end=()=>{if(page.kokushiAudio===audio)stopSound(page)}
-    audio.onEnded(end)
-    audio.onError(end)
+    const end=ok=>{
+      if (page.kokushiAudio!==audio) return
+      releaseAudio(page)
+      done?.(ok)
+    }
+    audio.onEnded(()=>end(true))
+    audio.onError(()=>end(false))
     audio.volume=page.data.effectsVolume/100
     audio.src=src
     audio.play()
-  } catch (_) { stopSound(page) }
+  } catch (_) { releaseAudio(page); done?.(false) }
+}
+
+// Keep accepting live updates while the two calls play. A fast automatic
+// roll can already have arrived when we reveal the latest frame.
+function announce(page) {
+  const g=page.g, roll=g?.kokushiRoll
+  if (page.kokushiIntro && (!roll || page.kokushiIntro.seat!==roll.seat ||
+      page.kokushiCalls?.round!==g.round)) stop(page)
+  if (!roll || roll.dice || !page.active || (page.replayRound && !page.data.playing)) return
+  if (page.kokushiCalls?.round!==g.round) page.kokushiCalls={round:g.round,seats:{}}
+  const {seat}=roll, seats=page.kokushiCalls.seats
+  if (seats[seat]) return
+  const spoken=seats[seat]=new Set()
+  if (!page.data.sound || !page.data.effectsVolume || !wx.createInnerAudioContext) return
+  // A closed kokushi hand has 14 tiles on self-draw, 13 on a discard or robbed kong.
+  const count=g.players[seat].handCount
+  if (count!==13 && count!==14) return
+  stop(page)
+  page.stopVoice()
+  page.stopSocialAudio()
+  const folder='/table-audio/win-voice/'+page.speakerAt(seat)+'/'
+  const intro=page.kokushiIntro={seat,finish(){
+    if (page.kokushiIntro!==intro) return
+    clearTimeout(intro.timer)
+    page.kokushiIntro=null
+    releaseAudio(page)
+    if (page.active) page.render()
+    if (page.active && page.data.playing) intro.resumeReplay?.()
+  }}
+  intro.timer=setTimeout(intro.finish,3000)
+  function call(code) {
+    play(page,folder+code+'.mp3',ok=>{
+      if (page.kokushiIntro!==intro) return
+      if (ok) spoken.add(code)
+      if (ok && code!=='kokushi') call('kokushi')
+      else intro.finish()
+    })
+  }
+  call(count===14?'self-draw':'discard-win')
 }
 // Load independently of the game. A late package never restarts a hand.
 async function prepare(page) {
@@ -225,6 +274,7 @@ function lights(page,run,c,result) {
   frame()
 }
 function sync(page) {
+  if (page.kokushiIntro) return
   const g=page.g, roll=g?.kokushiRoll
   if (!roll) page.kokushiSeen=null
   if (!roll || !page.active || page.replayRound) {
@@ -264,4 +314,4 @@ function sync(page) {
     else lights(page,run,c,roll.dice)
   })
 }
-module.exports={prepare,flying,sync,stop,stopSound}
+module.exports={announce,prepare,flying,sync,stop,stopSound}

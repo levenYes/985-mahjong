@@ -617,3 +617,102 @@ test('吃胡不按音色拉长动作，转向走短弧，落牌后仍等报胡�
     assert.ok(p.revealed)
   }
 })
+
+test('国士先报胡或自摸、再报牌型，语音结束才出场，结算保留其他牌型且不重报',async t=>{
+  const {localTable}=await import('./local-room.mjs')
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const tracks=[]
+  globalThis.wx={createInnerAudioContext(){
+    return {onPlay(){},onEnded(fn){this.end=fn},onError(fn){this.fail=fn},play(){tracks.push(this)},destroy(){this.stopped=true}}
+  }}
+  t.after(()=>delete globalThis.wx)
+  t.mock.timers.enable({apis:['setTimeout']})
+  const p={...page,data:{...page.data},setData(v,done){Object.assign(this.data,v);done?.()}}
+  p.onLoad({id:room.id})
+  p.active=true
+  p.setData({sound:true,effectsVolume:55})
+  const accept=(round,seat,count,dice=null)=>{
+    const players=room.game.players.map((v,i)=>i===seat?{...v,handCount:count}:v)
+    const game={...room.game,players,round,phase:'kokushiRoll',actor:dice?null:seat,kokushiRoll:{seat,dice}}
+    p.accept({...room,game})
+  }
+  accept(1,1,14)
+  accept(1,1,14)
+  assert.equal(tracks.length,1)
+  assert.match(tracks[0].src,/self-draw\.mp3$/)
+  assert.equal(tracks[0].volume,.55)
+  assert.equal(p.data.kokushiRoll,null)
+  tracks[0].end()
+  assert.match(tracks[1].src,/kokushi\.mp3$/)
+  assert.equal(p.data.kokushiRoll,null)
+  tracks[1].end()
+  assert.match(tracks[2].src,/summon/)
+  assert.equal(p.data.kokushiRoll.fan.length,13)
+  accept(1,1,14,[6,1])
+  assert.match(tracks[3].src,/count/)
+  p.g.results=[{seat:1,source:null,result:{qualifications:[{code:'kokushi'},{code:'riichi'}]}}]
+  p.playWin({callCue:'self-draw'})
+  p.winShow.landed()
+  assert.deepEqual(tracks.slice(4).map(a=>a.src.split('/').pop()),['tile-slap.wav','riichi.mp3'])
+  p.cancelWinShow()
+  accept(2,2,13)
+  assert.match(tracks.at(-1).src,/discard-win\.mp3$/)
+  accept(2,2,13,[6,1])
+  assert.equal(p.data.kokushiRoll,null)
+  tracks.at(-1).end()
+  tracks.at(-1).end()
+  assert.equal(p.data.kokushiRoll.fan,19)
+  assert.match(tracks.at(-1).src,/count/)
+  accept(2,3,13)
+  assert.match(tracks.at(-1).src,/discard-win\.mp3$/)
+  const late=tracks.at(-1)
+  late.fail()
+  assert.ok(p.data.kokushiRoll)
+  late.end()
+  assert.match(tracks.at(-1).src,/summon/)
+  accept(3,1,13)
+  t.mock.timers.tick(3500)
+  assert.ok(p.data.kokushiRoll)
+  accept(4,1,14)
+  const old=tracks.at(-1)
+  p.onHide()
+  old.end()
+  assert.equal(old.stopped,true)
+  assert.equal(tracks.at(-1),old)
+})
+
+test('国士自动回放等报型后再切骰点，暂停可以直接逐帧看结果',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const tracks=[]
+  globalThis.wx={createInnerAudioContext(){
+    return {onEnded(fn){this.end=fn},onError(){},play(){tracks.push(this)},destroy(){}}
+  }}
+  t.after(()=>delete globalThis.wx)
+  const g={round:1,names:['甲'],event:{seat:0,text:'国士无双'},phase:'kokushiRoll',players:[{handCount:14}]}
+  const frames=[{...g,phase:'turn'},... [null,[6,1]].map(dice=>({...g,kokushiRoll:{seat:0,dice}})),{...g,phase:'turn'}]
+  const p={...page,frames,g:frames[0],active:true,replayRound:1,data:{sound:true,effectsVolume:40,replayIndex:0,replayLast:3},
+    render(){},setData(v){Object.assign(this.data,v)}}
+  p.togglePlayback()
+  t.mock.timers.tick(1100)
+  tracks[0].end()
+  t.mock.timers.tick(1200)
+  assert.equal(p.data.replayIndex,1)
+  tracks[1].end()
+  t.mock.timers.tick(1599)
+  assert.equal(p.data.replayIndex,1)
+  t.mock.timers.tick(1)
+  assert.deepEqual(p.g.kokushiRoll.dice,[6,1])
+  t.mock.timers.tick(2200)
+  assert.equal(p.data.replayIndex,2)
+  p.seekReplay({detail:{value:0}})
+  p.togglePlayback()
+  t.mock.timers.tick(1100)
+  p.pauseReplay()
+  tracks.at(-1).end()
+  p.stepReplay({currentTarget:{dataset:{delta:1}}})
+  t.mock.timers.tick(5000)
+  assert.equal(p.data.replayIndex,2)
+  assert.equal(tracks.length,3)
+})

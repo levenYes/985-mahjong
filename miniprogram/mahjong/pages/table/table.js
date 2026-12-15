@@ -981,6 +981,7 @@ Page({
       this.exchangeFeedback(fresh ? age : Math.max(age,clock.landed))
     }
     if (g.phase!=='exchange') this.picks=[]
+    if (g.kokushiRoll || this.kokushiIntro) kokushiStage.announce(this)
     this.render()
     this.updateCoach()
     this.scheduleNoPon()
@@ -1568,8 +1569,8 @@ Page({
         }),
       } : null,
       phase,
-      kokushiRoll:kokushiRollView(g),
-      ...(g.kokushiRoll ? {kokushiFlying:kokushiStage.flying(this,g)} : {}),
+      kokushiRoll:this.kokushiIntro ? null : kokushiRollView(g),
+      ...(g.kokushiRoll ? {kokushiFlying:!this.kokushiIntro && kokushiStage.flying(this,g)} : {}),
       own,
       submitted:g.submitted,
       players,
@@ -2282,6 +2283,8 @@ Page({
     else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(e.text==='立直'?'立直，打出':'打出')+tileLabel(e.tile)
     const marks = this.landmarks || []
     this.g = g
+    if (!this.data.playing || !i) this.kokushiCalls=null
+    if (g.kokushiRoll || this.kokushiIntro) kokushiStage.announce(this)
     this.setData({canJumpBack: marks.some(mark => mark.index < i),
       canJumpForward: marks.some(mark => mark.index > i),
       discardFlight:[],sheet:g.phase==='ended' && g.variant==='sichuan'?'result':g.phase==='ended' && g.results.length ? 'winReveal' : '', replayIndex:i, replayCaption:upcoming ? '下一步 · '+upcoming : caption,exchangeFaces:exchanged ? tiles(g.received) : null})
@@ -2298,6 +2301,7 @@ Page({
   pauseReplay() {
     clearTimeout(this.playbackTimer)
     if (this.data.playing) this.setData({ playing: false })
+    if (this.kokushiIntro) kokushiStage.stopSound(this)
   },
   stepReplay(e) {
     this.pauseReplay()
@@ -2324,7 +2328,8 @@ Page({
     const advance = () => {
       this.showReplayFrame(this.data.replayIndex + 1)
       if (this.data.replayIndex === this.data.replayLast) this.pauseReplay()
-      else this.playbackTimer = setTimeout(advance, 1100)
+      else if (this.kokushiIntro) this.kokushiIntro.resumeReplay=()=>{this.playbackTimer=setTimeout(advance,1600)}
+      else this.playbackTimer = setTimeout(advance, this.g.kokushiRoll?.dice ? 2800 : 1100)
     }
     this.playbackTimer = setTimeout(advance, 1100)
   },

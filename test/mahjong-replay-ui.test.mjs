@@ -1906,6 +1906,14 @@ test('始终显示本局换牌顺序默认关闭，开启后按本局红骰显�
   const h=await localTable(t), me=h.device()
   await me.boot()
   const {room}=await me.page.call('mjsolo')
+  // Finish both local HTTP sessions before freezing the UI timers.
+  const sc=await createRequire(import.meta.url)('../miniprogram/mahjong/sichuan.js').load()
+  const guest=h.device()
+  await guest.boot()
+  const solo=(await guest.page.call('mjsolo',{variant:'sichuan',cap:6})).room
+  const hand=solo.game.players[0].hand, indices=[]
+  for(const tile of sc.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile&&!indices.includes(i)))
+  const {room:changed}=await guest.page.call('mjexchange',{id:solo.id,round:1,indices})
   t.mock.timers.enable({apis:['setTimeout']})
   const storage=new Map()
   const wx={getStorageSync:k=>storage.get(k)??'',setStorageSync:(k,v)=>storage.set(k,v)}
@@ -1947,13 +1955,6 @@ test('始终显示本局换牌顺序默认关闭，开启后按本局红骰显�
   assert.ok(!badge(next))
   dealt(next,3)
   assert.equal(badge(next).children.join(''),'我⇄对家')
-  const sc=await createRequire(import.meta.url)('../miniprogram/mahjong/sichuan.js').load()
-  const guest=h.device()
-  await guest.boot()
-  const solo=(await guest.page.call('mjsolo',{variant:'sichuan',cap:6})).room
-  const hand=solo.game.players[0].hand, indices=[]
-  for(const tile of sc.suggestExchange(hand)) indices.push(hand.findIndex((v,i)=>v===tile&&!indices.includes(i)))
-  const {room:changed}=await guest.page.call('mjexchange',{id:solo.id,round:1,indices})
   next.page.g=changed.game
   next.page.render()
   assert.equal(next.page.data.phase,'dingque')

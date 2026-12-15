@@ -57,6 +57,198 @@ test('默听摸打只作用于自己的下一次普通摸牌，保留选择和�
   t.mock.timers.tick(3000);assert.equal(calls.length,1)
 })
 
+async function foldTable(t) {
+  const h=await localTable(t), client=h.device()
+  await client.boot()
+  const {room}=await client.page.call('mjsolo')
+  t.mock.timers.enable({apis:['setTimeout']})
+  const messages=[], calls=[]
+  const ui=mounted('table',{}, {showToast:({title})=>messages.push(title)}), p=ui.page
+  p.onLoad({id:room.id})
+  p.active=true
+  p.schedule=()=>{}
+  p.setData({sound:false,drawConsent:room.drawConsent})
+  p.send=(action,body)=>calls.push([action,{...body}])
+  const held=tiles.parseCompactTiles('12478m 1359p 36s ES')
+  let serial=2
+  function show({drawn=null, hand=held, actor=drawn?0:1, phase='turn', options=[], round=1,
+    event={}, riichi=false, missing, won=false, opponents=[], melds=[]}={}) {
+    const g=structuredClone(room.game)
+    Object.assign(g,{round,phase,actor,turn:actor,drawn,event,eventNumber:++serial,
+      options:options.map(kind=>({kind})),pending:phase==='response'||phase==='rob'?{source:1,tile:'east'}:null})
+    if (missing) Object.assign(g,{variant:'sichuan',bloodVersion:2})
+    Object.assign(g.players[0],{hand:drawn?hand.concat(drawn):hand.slice(),riichi,missing,won,melds})
+    opponents.forEach((player,i)=>Object.assign(g.players[i+1],player))
+    p.g=g
+    p.render()
+  }
+  async function settings(){
+    await ui.use('toggleMenu')
+    await ui.use('openSettings')
+  }
+  const has=handler=>!!ui.find(ui.draw(),'bindtap',handler)
+  const tick=()=>t.mock.timers.tick(1800)
+  return {p,ui,calls,show,settings,has,tick,messages}
+}
+
+test('弃胡自动舍牌独立于流局和默听，从整手牌中挑低风险牌，每次只出一张，桌面随时可关', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,has,tick}=await foldTable(t)
+  show()
+  assert.ok(!p.defaultWait && !has('toggleAutoDiscard'))
+  assert.ok(!has('toggleFoldDiscard'))
+  await settings()
+  assert.ok(has('setPrivateDraw'))
+  assert.equal(p.data.foldDiscardOn,false)
+  await ui.use('toggleFoldDiscard')
+  assert.equal(p.data.drawConsent.privateDraw.enabled,false)
+  assert.equal(p.data.foldDiscardOn,true)
+  assert.ok(has('toggleFoldDiscard'))
+  tick()
+  assert.deepEqual(calls,[])
+  show({drawn:'5m',opponents:[{riichi:true,river:['east']},{river:['east','east']}]})
+  p.render()
+  tick()
+  p.render()
+  tick()
+  assert.deepEqual(calls,[['mjturn',{kind:'discard',index:11}]])
+  show({drawn:'5s'})
+  await ui.use('toggleFoldDiscard')
+  tick()
+  assert.equal(p.data.foldDiscardOn,false)
+  assert.equal(calls.length,1)
+  assert.ok(!has('toggleFoldDiscard'))
+})
+
+test('防守舍牌避开明牌立直听口和三元包牌，不读取他家暗手', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,tick}=await foldTable(t)
+  show()
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  const open={riichi:true,openHand:tiles.parseCompactTiles('111555999m NNN E')}
+  // All four east tiles are visible, but the fourth would still complete the exposed hand.
+  show({hand:tiles.parseCompactTiles('234678m 1359p 36s S'),drawn:'east',
+    opponents:[open,{river:['east','east','south','south']}]})
+  for(const opponent of p.g.players.slice(1))
+    Object.defineProperty(opponent,'hand',{get(){throw Error('不能读取他家暗手')}})
+  tick()
+  assert.equal(p.g.players[0].hand[calls[0][1].index],'south')
+  const dragons={melds:[{kind:'pon',tile:'green'},{kind:'pon',tile:'white'}]}
+  const hand=tiles.parseCompactTiles('123456m 567p 247s 中')
+  show({hand,drawn:'4s',opponents:[dragons,{river:['red']}]})
+  assert.ok(p.data.hand[12].risk)
+  tick()
+  assert.notEqual(calls[1][1].index,12)
+})
+
+test('弃胡自动舍牌保留胡碰杠、起手、补牌和手动操作，下一局和切后台停止', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,has,tick}=await foldTable(t)
+  p.setData({showAutoDiscardButton:false})
+  show()
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  for(const kind of ['win','addedKan','concealedKan']) {
+    show({drawn:'east', options:[kind]})
+    tick()
+    assert.ok(has('action'))
+  }
+  for(const [phase,kind] of [['response','win'],['rob','win'],['response','pon'],['response','openKan']]) {
+    show({phase,actor:0,options:[kind,'pass']})
+    tick()
+    assert.ok(has('action'))
+  }
+  show({drawn:'1m',event:{text:'换牌完成'}});tick()
+  show({drawn:'1m',event:{seat:0,voice:'kong'}});tick()
+  show({actor:0});tick()
+  show({drawn:'4p'})
+  p.pick({currentTarget:{dataset:{index:0}}})
+  tick()
+  assert.deepEqual(calls,[])
+  p.highlight=-1
+  show({drawn:'4p'});tick()
+  assert.equal(calls.length,1)
+  show({drawn:'1s'})
+  show({round:2,drawn:'8s'});tick()
+  assert.equal(p.data.foldDiscardOn,false)
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  show({round:2,drawn:'4p'})
+  p.onHide();tick()
+  assert.equal(p.data.foldDiscardOn,false)
+  assert.equal(calls.length,1)
+})
+
+test('两家明牌听口覆盖所有可打牌时停止自动舍牌，留给本人决定', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,tick,messages}=await foldTable(t)
+  const opponents=['111555999m NNN E','111555999p WWW S'].map(held=>({
+    riichi:true,openHand:tiles.parseCompactTiles(held),
+  }))
+  const melds=['2s','4s','6s','8s'].map(tile=>({kind:'pon',tile}))
+  show({hand:['east'],drawn:'south',opponents,melds})
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  assert.ok(p.data.foldDiscardOn)
+  tick()
+  assert.equal(p.data.foldDiscardOn,false)
+  assert.match(messages[0],/手动出牌/)
+  assert.deepEqual(calls,[])
+  p.pick({currentTarget:{dataset:{index:0}}})
+  assert.equal(p.highlight,0)
+})
+
+test('安全程度相同优先打摸牌，菜单和同步异常期间不自动舍牌', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,tick}=await foldTable(t)
+  show({drawn:'west'})
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  await ui.use('toggleMenu')
+  tick()
+  assert.deepEqual(calls,[])
+  await ui.use('toggleMenu')
+  tick()
+  assert.deepEqual(calls,[['mjturn',{kind:'discard',index:13}]])
+  show({drawn:'5p'})
+  p.setData({syncError:'网络异常'})
+  tick()
+  assert.equal(calls.length,1)
+})
+
+test('弃胡自动舍牌接替默听后只保留一个按钮，立直、观战和回放不能开启', {skip:!existsSync(compiler)}, async t=>{
+  const {p,ui,calls,show,settings,has,tick}=await foldTable(t)
+  const hand=tiles.parseCompactTiles('1122m 3344p 5566s E')
+  show({hand})
+  await ui.use('toggleAutoDiscard')
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  assert.ok(!has('toggleAutoDiscard') && has('toggleFoldDiscard'))
+  assert.equal(p.data.autoDiscardOn,false)
+  show({hand,drawn:'3s'})
+  show({hand,riichi:true})
+  tick()
+  assert.equal(p.data.foldDiscardOn,false)
+  for(const mode of ['riichi','watchMode','replayRound']) {
+    if(mode!=='riichi') {p[mode]=true;show()}
+    p.setData({sheet:'settings',watchMode:mode==='watchMode',replayMode:mode==='replayRound'})
+    assert.ok(!has('toggleFoldDiscard'))
+    p.toggleFoldDiscard()
+    assert.ok(!p.data.foldDiscardOn)
+    if(mode!=='riichi') p[mode]=false
+  }
+  assert.deepEqual(calls,[])
+})
+
+test('血战只从定缺允许的牌里挑选，已胡后停止舍牌', {skip:!existsSync(compiler)}, async t=>{
+  await (await import('../miniprogram/mahjong/sichuan.js')).default.load()
+  const {p,ui,calls,show,settings,tick}=await foldTable(t)
+  const opts={hand:tiles.parseCompactTiles('12478m 1359p 3678s'),missing:'s'}
+  show(opts)
+  await settings()
+  await ui.use('toggleFoldDiscard')
+  show({...opts,drawn:'1m',opponents:[{river:['7s','7s','7s']}]});tick()
+  assert.deepEqual(calls,[['mjturn',{kind:'discard',index:11}]])
+  show({...opts,won:true})
+  assert.equal(p.data.foldDiscardOn,false)
+})
+
 test('默听的最后一张听牌已经可见时，停止自动摸打并保留换听选择', {skip:!existsSync(compiler)}, async t=>{
   const h=await localTable(t), client=h.device()
   await client.boot()

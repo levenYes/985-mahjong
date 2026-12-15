@@ -1,4 +1,4 @@
-@import "../tiles/face.wxss";
+@import "../../../hall/pages/tiles/face.wxss";
 page {background:#093e36;color:#fff5dc;font-family:-apple-system,"PingFang SC",sans-serif}
 .guide {height:100vh;box-sizing:border-box;padding:2vh max(5.5vw,env(safe-area-inset-right)) 0 max(5.5vw,env(safe-area-inset-left));background:radial-gradient(ellipse at center,#17645a,#083c36 84%);font-size:clamp(13px,3.9vh,21px)}
 .felt {position:fixed;inset:0;width:100%;height:100%;opacity:.11;pointer-events:none}

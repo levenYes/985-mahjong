@@ -9,7 +9,7 @@
         <block wx:if="{{board}}">
           <view class="peak-emblem {{board.mine.level===6?'supreme':''}}" aria-hidden="true">
             <view class="peak-orbit"/><view class="peak-spark"/>
-            <image wx:if="{{board.mine.level>=0}}" class="peak-badge" src="/assets/peak/{{board.mine.level===6?5:board.mine.level}}.png" mode="aspectFit"/>
+            <rank-badge wx:if="{{board.mine.level>=0}}" class="peak-badge" src="/assets/peak/{{board.mine.level===6?5:board.mine.level}}.png"/>
             <view wx:else class="peak-tile">雀</view>
           </view>
           <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>

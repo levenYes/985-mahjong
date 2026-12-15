@@ -1,4 +1,4 @@
-@import "../pregame/base.wxss";
+@import "../../../hall/pages/pregame/base.wxss";
 
 .weekend {
   padding-top:2.5vh; color:#fff9ed; font-variant-numeric:tabular-nums;

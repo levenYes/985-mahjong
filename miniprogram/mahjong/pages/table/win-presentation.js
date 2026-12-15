@@ -114,7 +114,7 @@ class WinPresentation {
           this.impact=impact
           impact.onError(()=>this.releaseImpact())
           impact.onEnded(()=>this.releaseImpact())
-          impact.src='/assets/tile-slap.wav'
+          impact.src='/effects/tile-slap.wav'
           this.impactTimer=setTimeout(()=>this.playImpact(),flights.length ? contactMs : 720*.90)
         }
       })

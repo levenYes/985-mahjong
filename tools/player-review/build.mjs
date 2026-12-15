@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {defenseCases} from './defense.mjs'
+import {tileImage} from '../tile-art.mjs'
 import tiles from '../../miniprogram/mahjong/engine/tiles.js'
 
 const read=(name,encoding='utf8')=>readFileSync(new URL(name,import.meta.url),encoding)
@@ -18,7 +19,7 @@ export function build({defense=false}={}){
     return JSON.stringify(name)+':function(module,exports,require){\n'+read(path)+'\n}'
   })
   const images=Object.fromEntries(tiles.TILE_IDS.map(id=>[
-    id,'data:image/png;base64,'+read('../../miniprogram/mahjong/assets/tiles/'+id+'.png','base64')
+    id,tileImage(id)
   ]))
   const script=`(()=>{
     const sources={${definitions.join(',\n')}}

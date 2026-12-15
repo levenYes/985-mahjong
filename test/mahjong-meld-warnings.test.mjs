@@ -61,7 +61,7 @@ test('真实牌桌接收快照后依次显示告警，静音保留文字', t => 
   accept(after,2)
   assert.deepEqual(p.data.meldNotice,{seat:2,key:'2winds',name:'小李',position:'对家',kind:'winds',label:'四喜报警'})
   assert.equal(tracks[0].volume,.35)
-  assert.equal(tracks[0].src,'/assets/meld-warnings/winds.mp3')
+  assert.equal(tracks[0].src,'/mahjong/assets/meld-warnings/winds.mp3')
   accept(after,2)
   p.data.sound = false
   t.mock.timers.tick(1800)
@@ -70,7 +70,7 @@ test('真实牌桌接收快照后依次显示告警，静音保留文字', t => 
   t.mock.timers.tick(1800)
   assert.equal(p.data.meldNotice,null)
   for (const kind of ['winds','dragons','nine']) {
-    assert.ok(existsSync(new URL('../miniprogram/assets/meld-warnings/'+kind+'.mp3',import.meta.url)))
+    assert.ok(existsSync(new URL('../miniprogram/mahjong/assets/meld-warnings/'+kind+'.mp3',import.meta.url)))
   }
 })
 
@@ -108,8 +108,8 @@ test('告警播报排在正在播放的语音后，两种告警连续出现时�
   }}
   t.after(()=>{delete globalThis.wx})
   const p = {...page,active:true,data:{...page.data}}
-  const clips = ['/mahjong/assets/voice/serena/pon.mp3','/assets/meld-warnings/dragons.mp3',
-    '/assets/meld-warnings/nine.mp3','/table-audio/tile-voice/dylan/white.mp3']
+  const clips = ['/mahjong/assets/voice/serena/pon.mp3','/mahjong/assets/meld-warnings/dragons.mp3',
+    '/mahjong/assets/meld-warnings/nine.mp3','/table-audio/tile-voice/dylan/white.mp3']
   for (const clip of clips) p.playClip(clip)
   assert.equal(played.length,1)
   for (let i=0;i<clips.length;i++) {

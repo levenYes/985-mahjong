@@ -132,7 +132,7 @@ Page({
     if (!this.data.sound || !code || !wx.createInnerAudioContext) return
     const turn=this.audioTurn
     let folder='/mahjong/assets/voice/serena/'
-    if (['winds','dragons','nine'].includes(code)) folder='/assets/meld-warnings/'
+    if (['winds','dragons','nine'].includes(code)) folder='/mahjong/assets/meld-warnings/'
     else if (isTileId(code) || code.includes('-') || code==='straight') {
       if (!require.async) return
       try { await require.async('../../../table-audio/ready.js') } catch (_) { return }

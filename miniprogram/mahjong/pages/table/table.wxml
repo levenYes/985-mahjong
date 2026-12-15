@@ -13,8 +13,8 @@
   </view>
 </template>
 <import src="../proofs/detail.wxml"/>
-<import src="../choice/cards.wxml"/>
-<import src="../tiles/face.wxml"/>
+<import src="../../../hall/pages/choice/cards.wxml"/>
+<import src="../../../hall/pages/tiles/face.wxml"/>
 <template name="wait-preview">
   <block wx:if="{{readyHint && (!sheet || sheet==='waits')}}">
     <button class="wait-toggle {{selectedWait && !expanded && !pendingDiscard?'wait-compact':''}}" bindtap="toggleWaits" aria-label="{{expanded?'收起听牌提示':'查看听牌明细'}}">
@@ -364,7 +364,7 @@
         <view class="wall-row wall-row-{{wallRow.seat}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
           <view wx:for="{{wallRow.stacks}}" wx:key="key" class="wall-stack"><image wx:if="{{item.layers}}" src="/mahjong/assets/table/{{wallRow.seat===1 || wallRow.seat===3?'side':'stack'}}-{{item.layers}}.png" mode="scaleToFill"/></view>
         </view>
-        <view wx:if="{{phase!=='exchange' || replayMode || watchMode}}" class="hub"><image class="dial-metal" src="/assets/dial-base.png" mode="scaleToFill"/>
+        <view wx:if="{{phase!=='exchange' || replayMode || watchMode}}" class="hub"><image class="dial-metal" src="/mahjong/assets/table/dial-base.png" mode="scaleToFill"/>
           <image wx:if="{{activeSeat>=0}}" class="dial-metal {{phase==='turn' && !motionStage && !replayMode?'turn-pulse':''}}" src="/mahjong/assets/table/dial-{{activeSeat}}.png" mode="scaleToFill"/>
           <text wx:for="{{players}}" wx:key="seat" class="dial-wind dial-{{item.seat}} {{item.active?'lit':''}} {{item.active && phase==='turn' && !motionStage && !replayMode?'turn-letter':''}}">{{item.wind}}</text>
           <view wx:if="{{phase==='turn' && !motionStage && !replayMode && turnSeconds!==null}}" class="hub-inner {{turnSeconds<=3?'clock-urgent':''}}" aria-label="出牌倒计时{{turnSeconds}}秒"><text class="turn-number">{{turnSeconds}}</text><text class="hub-foot">秒</text></view>
@@ -460,8 +460,8 @@
         </block>
         <view class="emote-sprite {{item.animated?'emote-animated':''}}">
           <block wx:if="{{item.animated}}">
-            <image class="emote-animation" src="/assets/emotes/{{item.kind}}.gif" />
-            <image class="emote-still" src="/assets/emotes/{{item.kind}}.png" />
+            <effect-image class="emote-animation" src="/effects/emotes/{{item.kind}}.gif" />
+            <effect-image class="emote-still" src="/effects/emotes/{{item.kind}}.png" />
           </block>
           <text wx:else class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
           <text wx:if="{{item.kind==='bomb'}}" class="fuse-star">✦</text>
@@ -525,9 +525,9 @@
       <view wx:for="{{discardFlight}}" wx:key="key" class="discard-flight" style="{{item.style}}"><view class="face flying-face"><template is="discard-face" data="{{tile:item.tile}}"/><text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text></view></view>
       <view wx:if="{{sheet==='winReveal' && winStage}}">
         <view wx:for="{{winBursts}}" wx:key="seat" class="win-burst" style="{{item.style}}" aria-hidden="true">
-          <image class="win-bolt" src="/assets/win-bolt.png" mode="scaleToFill"/>
-          <image class="win-wave" src="/assets/win-wave.png" mode="scaleToFill"/>
-          <image class="win-spark" src="/assets/win-spark.png" mode="scaleToFill"/>
+          <effect-image class="win-bolt" src="/effects/win-bolt.png"/>
+          <effect-image class="win-wave" src="/effects/win-wave.png"/>
+          <effect-image class="win-spark" src="/effects/win-spark.png"/>
         </view>
         <view wx:for="{{winFlights}}" wx:key="seat" class="win-flight {{item.selfDraw?'win-self-draw':''}}" style="{{item.style}}" data-seat="{{item.seat}}" bindanimationend="winTileLanded">
           <view class="win-arc">
@@ -535,7 +535,7 @@
               <view class="win-turn">
                 <view class="face win-flight-face"><template is="tile-face" data="{{tile:item.tile}}"/></view>
                 <view class="win-wrist" aria-hidden="true">
-                  <view class="win-grip"><image class="win-fingers" src="/assets/win-grip.png" mode="scaleToFill"/></view>
+                  <view class="win-grip"><effect-image class="win-fingers" src="/effects/win-grip.png"/></view>
                 </view>
               </view>
             </view>
@@ -687,7 +687,7 @@
       </scroll-view>
       <view wx:else class="emote-options {{emoteTarget===0?'emote-expressions':'emote-interactions'}}">
         <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote" aria-label="{{item.label}}">
-          <image wx:if="{{item.animated}}" class="emote-option-image" src="/assets/emotes/{{item.kind}}.png" />
+          <effect-image wx:if="{{item.animated}}" class="emote-option-image" src="/effects/emotes/{{item.kind}}.png" />
           <text wx:else class="emote-option-icon">{{item.icon}}</text>
           <text>{{item.label}}</text>
         </button>

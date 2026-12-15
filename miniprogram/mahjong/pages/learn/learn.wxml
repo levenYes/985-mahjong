@@ -1,4 +1,4 @@
-<import src="../tiles/face.wxml"/>
+<import src="../../../hall/pages/tiles/face.wxml"/>
 <view class="academy">
   <image class="felt" src="/assets/mahjong-felt.jpg" mode="scaleToFill"/>
   <view class="bar">

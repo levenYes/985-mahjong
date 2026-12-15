@@ -111,8 +111,8 @@ export async function exercise({automator,port,shots,test,appid}){
     const device=local.device()
     await device.boot()
     await device.page.call('saveprofile',{name:'测试牌友',gender:'private',avatar:''})
-    await m.reLaunch('/mahjong/pages/lobby/lobby')
-    assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'mahjong/pages/lobby/lobby')
+    await m.reLaunch('/hall/pages/lobby/lobby')
+    assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'hall/pages/lobby/lobby')
     await isolate(m,device,local)
     try {
       const table=await practice(m,shot,current)
@@ -132,7 +132,7 @@ export async function exercise({automator,port,shots,test,appid}){
 }
 
 async function practice(m,shot,current){
-  const lobby=await m.reLaunch('/mahjong/pages/lobby/lobby')
+  const lobby=await m.reLaunch('/hall/pages/lobby/lobby')
   await until(()=>lobby.$('.friends-cta'),'首屏组桌')
   const entry=await until(()=>lobby.$('.practice-entry'),'教学与练习')
   await entry.tap()

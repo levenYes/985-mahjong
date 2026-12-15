@@ -1,5 +1,5 @@
-@import "../choice/cards.wxss";
-@import "../tiles/face.wxss";
+@import "../../../hall/pages/choice/cards.wxss";
+@import "../../../hall/pages/tiles/face.wxss";
 @import "../../score-tone.wxss";
 page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC",sans-serif; }
 .archive { position:relative; box-sizing:border-box; height:100vh; overflow:hidden; background:radial-gradient(ellipse at 16% 45%,#306347,#193f35 60%,#0c322b); }

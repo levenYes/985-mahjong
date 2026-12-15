@@ -1,1 +1,1 @@
-Page({onLoad(){wx.reLaunch({url:'/mahjong/pages/lobby/lobby'})}})
+Page({onLoad(){wx.reLaunch({url:'/hall/pages/lobby/lobby'})}})

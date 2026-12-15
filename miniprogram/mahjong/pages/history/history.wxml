@@ -1,5 +1,5 @@
-<import src="../choice/cards.wxml"/>
-<import src="../tiles/face.wxml"/>
+<import src="../../../hall/pages/choice/cards.wxml"/>
+<import src="../../../hall/pages/tiles/face.wxml"/>
 <view class="archive">
   <image class="cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
   <navigator class="back" open-type="navigateBack" aria-label="{{matchId?'返回场次':'返回大厅'}}"><text class="chevron"></text>{{matchId?'返回场次':'返回大厅'}}</navigator>

@@ -7,8 +7,8 @@
 </wxs>
 <template name="standing-face">
   <view class="standing-base"></view>
-  <image wx:if="{{!handArt.painted(tile)}}" class="ceramic-standing" src="/mahjong/assets/hand/blank.png" mode="scaleToFill"/>
-  <image class="standing-symbol {{handArt.isDot(tile) ? 'standing-dot' : ''}}" src="/mahjong/assets/tiles/{{tile}}.png" mode="aspectFit"/>
+  <image wx:if="{{!handArt.painted(tile)}}" class="ceramic-standing" src="/assets/hand/blank.png" mode="scaleToFill"/>
+  <image class="standing-symbol {{handArt.isDot(tile) ? 'standing-dot' : ''}}" src="{{tile==='9m'||tile==='5p'||tile==='8s'?'/assets/tiles/':'/mahjong/assets/tiles/'}}{{tile}}.png" mode="aspectFit"/>
   <image wx:if="{{handArt.painted(tile)}}" class="ceramic-standing" src="{{tile === '9m' ? '/assets/hand/9m.png' : '/mahjong/assets/hand/' + tile + '.png'}}" mode="scaleToFill"/>
 </template>
 <template name="tile-face">

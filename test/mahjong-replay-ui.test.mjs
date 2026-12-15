@@ -6,10 +6,13 @@ import {mini,compiler,mounted} from './wechat-page.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
 import {localTable} from './local-room.mjs'
 
+function symbolPath(tile) {
+  return (['9m','5p','8s'].includes(tile)?'/assets/tiles/':'/mahjong/assets/tiles/')+tile+'.png'
+}
 function ceramicPath(tile) {
   if(tile==='9m') return '/assets/hand/9m.png'
   const painted=tile.endsWith('m') || ['9s','9p','white'].includes(tile)
-  return '/mahjong/assets/hand/'+(painted?tile:'blank')+'.png'
+  return painted?'/mahjong/assets/hand/'+tile+'.png':'/assets/hand/blank.png'
 }
 
 test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整个回放只读', {skip:!existsSync(compiler)}, async t=>{
@@ -269,7 +272,7 @@ test('开房先选局数再确认，加入直接进桌，所有真人在桌上�
 
 test('默认直达横屏麻将馆，线下记分入口在有无牌局时都能使用',()=>{
   const app=JSON.parse(readFileSync(new URL('app.json',mini),'utf8'))
-  assert.equal(app.entryPagePath,'mahjong/pages/lobby/lobby')
+  assert.equal(app.entryPagePath,'hall/pages/lobby/lobby')
   const scoreConfig=JSON.parse(readFileSync(new URL('pages/table/table.json',mini),'utf8'))
   assert.equal(scoreConfig.pageOrientation,'portrait')
   assert.equal(scoreConfig.navigationStyle,'default')
@@ -280,7 +283,7 @@ test('默认直达横屏麻将馆，线下记分入口在有无牌局时都能�
     assert.ok(lobby.find(lobby.draw(),'url','/pages/table/table'))
   }
   for(const page of ['lobby','setup','table']){
-    const config=JSON.parse(readFileSync(new URL('mahjong/pages/'+page+'/'+page+'.json',mini),'utf8'))
+    const config=JSON.parse(readFileSync(new URL((page==='lobby'?'hall':'mahjong')+'/pages/'+page+'/'+page+'.json',mini),'utf8'))
     assert.equal(config.pageOrientation,'landscape',page)
   }
 })
@@ -452,7 +455,7 @@ test('多响亮牌后所有码同时翻开，逐张标记胡杠净分，自动�
     row.children.forEach((child,i)=>{
       const badge=table.find(child,'class','ma-card-face')
       assert.ok(badge)
-      assert.equal(table.find(child,'src','/mahjong/assets/tiles/'+cards[i].tile+'.png').tag,'wx-image')
+      assert.equal(table.find(child,'src',symbolPath(cards[i].tile)).tag,'wx-image')
       assert.ok(JSON.stringify(badge.children).includes(labels[i]))
     })
   }
@@ -1047,7 +1050,7 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
     for(const [winner,tile,reason,actor] of expected){
       assert.equal(p.data.sheet,'indicatorReveal')
       const stage=ui.find(ui.draw(),'class','indicator-stage')
-      assert.ok(ui.find(stage,'src','/mahjong/assets/tiles/'+tile+'.png'))
+      assert.ok(ui.find(stage,'src',symbolPath(tile)))
       assert.ok(ui.find(stage,'src',ceramicPath(tile)))
       const shown=JSON.stringify(stage.children)
       for(const label of [reason,g.names[actor],tile==='9m'?'1万':'4万'])assert.ok(shown.includes(label),shown)
@@ -1110,7 +1113,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
   assert.equal(a.page.data.emoteOptions.length,12)
   for (const kind of ['incense','rose']) {
-    assert.ok(a.find(a.draw(),'src','/assets/emotes/'+kind+'.png'))
+    assert.ok(a.find(a.draw(),'src','/effects/emotes/'+kind+'.png'))
   }
   await a.use('sendEmote',{match:{'data-kind':'clap'}})
   await a.use('openEmotes',{match:{'data-seat':0}})
@@ -1123,7 +1126,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(b.page.data.emoteEffects[0].travel,false)
   assert.match(b.page.data.emoteEffects[0].style,/left:30px;top:120px/)
   assert.ok(b.find(b.draw(),'class','emote-glyph glyph-clap'))
-  assert.deepEqual(b.played,['/assets/emotes/clap.mp3'])
+  assert.deepEqual(b.played,['/effects/emotes/clap.mp3'])
   await b.page.refresh()
   assert.equal(b.played.length,1)
   await b.use('openEmotes',{match:{'data-seat':3}})
@@ -1140,7 +1143,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await b.use('sendEmote',{match:{'data-kind':'bomb'}})
   await a.page.refresh()
   assert.ok(a.find(a.draw(),'class','bomb-flash'))
-  assert.equal(a.played.at(-1),'/assets/emotes/bomb.mp3')
+  assert.equal(a.played.at(-1),'/effects/emotes/bomb.mp3')
   assert.ok(a.find(a.draw(),'class','bomb-smoke smoke-left'))
   await b.page.refresh()
   for (const [screen,target] of [[a,0],[b,3]]) {
@@ -1184,7 +1187,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     await a.use('sendEmote',{match:{'data-kind':kind}})
     await b.page.refresh()
     assert.ok(b.find(b.draw(),'class',decoration))
-    assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
+    assert.equal(b.played.at(-1),'/effects/emotes/'+kind+'.mp3')
   }
   for (const kind of ['incense','rose']) {
     await advanceCooldown()
@@ -1192,10 +1195,10 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
     await a.use('sendEmote',{match:{'data-kind':kind}})
     await b.page.refresh()
-    const gif='/assets/emotes/'+kind+'.gif'
+    const gif='/effects/emotes/'+kind+'.gif'
     assert.ok(b.find(b.draw(),'src',gif))
     assert.ok(existsSync(new URL('../miniprogram'+gif,import.meta.url)))
-    assert.equal(b.played.at(-1),'/assets/emotes/'+kind+'.mp3')
+    assert.equal(b.played.at(-1),'/effects/emotes/'+kind+'.mp3')
   }
   for (const kind of ['tea','high-five','clover','trophy']) {
     await advanceCooldown()
@@ -1205,7 +1208,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     const received=a.page.data.emoteEffects.find(e=>e.kind===kind)
     assert.equal(received.travel,true)
     assert.equal(received.target,0)
-    assert.equal(a.played.at(-1),'/assets/emotes/'+kind+'.mp3')
+    assert.equal(a.played.at(-1),'/effects/emotes/'+kind+'.mp3')
   }
   // Guest mutes host while their expression is still on screen.
   for (const {page} of screens) page.clearQuickPhrases()
@@ -1253,13 +1256,13 @@ test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指
       assert.equal(body.attr.src,ceramicPath(tile))
       assert.equal(readFileSync(new URL(body.attr.src.slice(1),mini)).subarray(0,8).toString('hex'),'89504e470d0a1a0a')
       assert.ok(ui.find(rack,'class','standing-base'),tile)
-      assert.ok(ui.find(rack,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+      assert.ok(ui.find(rack,'src',symbolPath(tile)),tile)
       const river=ui.find(board,'class','river river-0')
       const face=ui.find(river,'class','discard-art')
       assert.ok(face,tile)
       for(const surface of [face,ui.find(board,'class','tiny')]){
         assert.equal(ui.find(surface,'class','ceramic-standing')?.attr.src,body.attr.src,tile)
-        assert.ok(ui.find(surface,'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+        assert.ok(ui.find(surface,'src',symbolPath(tile)),tile)
       }
     }
   }
@@ -1270,7 +1273,7 @@ test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身�
   const card={tile,label:'九索',key:0}
   const face=(node,code=tile)=>{
     assert.ok(node)
-    assert.ok(ui.find(node,'src','/mahjong/assets/tiles/'+code+'.png'))
+    assert.ok(ui.find(node,'src',symbolPath(code)))
     assert.ok(ui.find(node,'src',ceramicPath(code)))
   }
   for(const [seat,code] of [['nine','9m'],['eight','8s'],['five','5p']])
@@ -1289,7 +1292,7 @@ test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身�
   const turn=ui.find(ui.draw(),'class','win-turn')
   assert.ok(turn,'手和牌共用翻腕动作')
   face(ui.find(turn,'class','face win-flight-face'))
-  assert.ok(ui.find(turn,'src','/assets/win-grip.png'))
+  assert.ok(ui.find(turn,'src','/effects/win-grip.png'))
   ui.page.setData({winStage:''})
   verify('face win-call-tile')
   ui.page.setData({sheet:'result',results:[{tile,groups:[{cards:[card]}]}],dealerMa:{groups:[{cards:[card]}]}})
@@ -1718,7 +1721,7 @@ test('选牌即展开全部听张，可收起、换选、立直和二次确认�
   page.render()
   pick(0)
   assert.equal(caption(),'打1筒后听')
-  for (const tile of ['3p','6p','9p']) assert.ok(ui.find(panel(),'src','/mahjong/assets/tiles/'+tile+'.png'),tile)
+  for (const tile of ['3p','6p','9p']) assert.ok(ui.find(panel(),'src',symbolPath(tile)),tile)
   page.g={...page.g,phase:'turn',actor:1,turn:1,drawn:null}
   page.g.players[0].hand.shift()
   page.highlight=-1

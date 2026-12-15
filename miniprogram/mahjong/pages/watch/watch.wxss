@@ -1,4 +1,4 @@
-@import "../pregame/base.wxss";
+@import "../../../hall/pages/pregame/base.wxss";
 .targets {display:flex;flex-wrap:wrap;gap:7px;margin:2vh 0;}
 .pg button.target {box-sizing:border-box;max-width:100%;min-width:36%;min-height:34px;padding:4px 12px;border:1px solid #a8b5a5;border-radius:7px;background:transparent;color:#355546;font-size:14px;display:flex;align-items:baseline;gap:5px;text-align:left;white-space:normal;}
 .target-seat {flex:none;font-weight:650;}

@@ -11,7 +11,7 @@ import {exercise} from '../tools/wechat_smoke.mjs'
 import {backgroundRequest,localPort} from '../tools/wechat_background.mjs'
 
 const appid=JSON.parse(readFileSync(new URL('../project.config.json',import.meta.url))).appid
-const lobby='mahjong/pages/lobby/lobby'
+const lobby='hall/pages/lobby/lobby'
 function simulator({sound,platform='devtools',ignoreMute=false,other=false}={}){
   const store=new Map(sound===undefined?[]:[['practice-sound',sound]])
   const app={account:{local:{profile:'p',room:'r',create:'c',transfer:'t',showSettlement:'s',opponentsOnly:'o'}}}

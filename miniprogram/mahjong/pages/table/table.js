@@ -276,7 +276,7 @@ function readSetting(key, fallback) {
 }
 
 Page({
-  ...require('../choice/cards'),
+  ...require('../../../hall/pages/choice/cards'),
   data: {
     minDealerMa:defaultMinDealerMa,
     exchangeOrders:{下家:'下家→我→上家',对家:'我⇄对家',上家:'上家→我→下家'},
@@ -332,7 +332,7 @@ Page({
     if (!this.watchMode && !this.replayRound && this.data.watchTarget) return {
       title:'申请看'+this.data.watchOwner+'的985麻将牌桌',
       path:'/mahjong/pages/watch/watch?id='+encodeURIComponent(this.id)+'&target='+encodeURIComponent(this.data.watchTarget)}
-    return {title:'985麻将馆',path:'/mahjong/pages/lobby/lobby'}
+    return {title:'985麻将馆',path:'/hall/pages/lobby/lobby'}
   },
   async readWatch() {
     const generation=this.watchGeneration
@@ -384,7 +384,7 @@ Page({
     if (getCurrentPages().length > 1) {
       wx.navigateBack()
     } else {
-      wx.reLaunch({ url: '/mahjong/pages/lobby/lobby' })
+      wx.reLaunch({ url: '/hall/pages/lobby/lobby' })
     }
   },
   onLoad(query) {
@@ -419,6 +419,7 @@ Page({
     this.needsSnapshot = true
     this.active = true
     this.prepareTableAudio()
+    if (require.async) require.async('../../../effects/ready.js').catch(()=>{})
     this.syncMusic()
     this.scheduleMaReveal()
     if (this.replayRound) {
@@ -649,7 +650,7 @@ Page({
       if (!effects.length) return
       this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
         if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
-        for (const effect of effects) this.playSocialAudio('/assets/emotes/'+effect.kind+'.mp3',effect.sender)
+        for (const effect of effects) this.playSocialAudio('/effects/emotes/'+effect.kind+'.mp3',effect.sender)
       })
       this.scheduleEmoteCleanup()
     }).exec()
@@ -789,6 +790,7 @@ Page({
     }
   },
   accept(room) {
+    if (room.peak) rankCeremony.prepare()
     if (room.id && this.id && room.id!==this.id) {
       if (!this.redirecting) {
         this.redirecting=true
@@ -1077,7 +1079,7 @@ Page({
     const notice = this.meldQueue.shift()
     if (!notice) return this.clearMeldWarnings()
     this.setData({meldNotice:{...notice, key:notice.seat + notice.kind, position:seatPositions[notice.seat]}})
-    if (this.data.sound && this.data.effectsVolume) this.playClip('/assets/meld-warnings/'+notice.kind+'.mp3')
+    if (this.data.sound && this.data.effectsVolume) this.playClip('/mahjong/assets/meld-warnings/'+notice.kind+'.mp3')
     this.meldTimer = setTimeout(() => this.showNextMeldWarning(), 1800)
   },
   clearMeldWarnings() {

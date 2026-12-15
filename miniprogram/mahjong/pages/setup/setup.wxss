@@ -1,5 +1,5 @@
-@import "../choice/cards.wxss";
-@import "../pregame/base.wxss";
+@import "../../../hall/pages/choice/cards.wxss";
+@import "../../../hall/pages/pregame/base.wxss";
 .setup-ticket { display:flex; align-items:center; align-self:flex-start; gap:2.8vw; min-width:60%; border-top:1px solid #bdc29d7a; margin-top:5vh; padding:3vh 0 0; color:#d6ddc9; font-size:clamp(13px,3.6vh,18px); }
 .setup-ticket view { display:flex; align-items:baseline; gap:6px; }
 .ticket-value { font:italic 500 clamp(32px,10vh,58px)/1 Georgia,serif; color:#e7c98a; }

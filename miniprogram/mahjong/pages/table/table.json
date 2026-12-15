@@ -1,7 +1,12 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "effect-image": "/effects/image"
+  },
   "pageOrientation": "landscape",
   "navigationStyle": "custom",
   "disableScroll": true,
-  "navigationBarTitleText": "985麻将"
+  "navigationBarTitleText": "985麻将",
+  "componentPlaceholder": {
+    "effect-image": "view"
+  }
 }

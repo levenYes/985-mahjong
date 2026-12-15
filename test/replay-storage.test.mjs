@@ -97,7 +97,8 @@ test('归档让出进行中的牌桌，写入校验失败时保留原帧，可�
   const [entry] = archiveBatch(db,now)
   const read = () => replayRows(db,id,1,person)
   const before = read()
-  db.prepare('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)').run('other','99',now,1,JSON.stringify({game:{phase:'turn'}}))
+  // The practice room already occupies a random two-digit number.
+  db.prepare('INSERT INTO mahjong_rooms VALUES(?,?,?,?,?)').run('other','1',now,1,JSON.stringify({game:{phase:'turn'}}))
   assert.equal(archiveView(db,entry,now),false)
   db.exec("DELETE FROM mahjong_rooms WHERE id='other'")
   db.exec(`CREATE TRIGGER broken AFTER INSERT ON mahjong_replay_archives

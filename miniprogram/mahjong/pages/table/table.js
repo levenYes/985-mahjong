@@ -1363,7 +1363,7 @@ Page({
         this.send('mjturn',{kind:'discard',index})
       }, 850 + Math.floor(Math.random() * 650))
     }
-    return {autoDiscardAvailable:available || folding,autoDiscardOn:enabled,
+    return {autoDiscardAvailable:folding || available,autoDiscardOn:enabled,
       ...(this.data.foldDiscardOn && !folding ? {foldDiscardOn:false} : {})}
   },
   render(perspectiveOnly=false) {

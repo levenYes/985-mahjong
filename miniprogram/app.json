@@ -1,10 +1,8 @@
 {
   "resizable": true,
-  "entryPagePath": "mahjong/pages/lobby/lobby",
+  "entryPagePath": "hall/pages/lobby/lobby",
   "pages": [
-    "pages/table/table",
-    "pages/profile/profile",
-    "pages/accelerator/accelerator"
+    "hall/pages/lobby/lobby"
   ],
   "window": {
     "navigationBarTitleText": "985麻将馆",
@@ -13,6 +11,14 @@
     "backgroundColor": "#ffffff"
   },
   "subPackages": [
+    {
+      "root": "pages",
+      "pages": [
+        "table/table",
+        "profile/profile",
+        "accelerator/accelerator"
+      ]
+    },
     {
       "root": "mahjong",
       "pages": [
@@ -33,30 +39,43 @@
     {
       "root": "sichuan",
       "name": "sichuan",
-      "pages": ["package"]
+      "pages": [
+        "package"
+      ]
     },
     {
       "root": "table-audio",
       "name": "tableAudio",
-      "pages": ["package"]
+      "pages": [
+        "package"
+      ]
     },
     {
       "root": "dragon-flight",
       "name": "dragonFlight",
-      "pages": ["package"]
+      "pages": [
+        "package"
+      ]
     },
     {
       "root": "table-music",
       "name": "tableMusic",
-      "pages": ["package"]
-    }
-  ],
-  "preloadRule": {
-    "mahjong/pages/lobby/lobby": {
-      "network": "all",
-      "packages": [
-        "tableAudio"
+      "pages": [
+        "package"
+      ]
+    },
+    {
+      "root": "effects",
+      "pages": [
+        "package"
+      ]
+    },
+    {
+      "root": "assets/peak",
+      "name": "rankArt",
+      "pages": [
+        "package"
       ]
     }
-  }
+  ]
 }

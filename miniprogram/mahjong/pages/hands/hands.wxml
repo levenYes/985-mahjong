@@ -1,4 +1,4 @@
-<import src="../tiles/face.wxml"/>
+<import src="../../../hall/pages/tiles/face.wxml"/>
 <template name="grouped-hand">
   <view class="groups {{wide?'wide':''}}">
     <view wx:for="{{sets}}" wx:for-item="set" wx:key="key" class="set {{set.focus?'key-set':''}}">

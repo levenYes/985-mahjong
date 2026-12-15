@@ -16,14 +16,16 @@ async function until(fn,msg,ms=20000) {
 }
 
 async function isolate(m,device,local) {
-  let last=Date.now()
+  let last=Date.now(), active=true
   await m.exposeFunction('trialApi',async(n,action,body)=>{
+    if(!active)return
     const now=Date.now()
     local.advance(now-last)
     last=now
     let result,error
     try {result=await device.page.call(action,body)}
     catch(e){error=e.message}
+    if(!active)return // A long poll can finish after the simulator has disconnected.
     await m.evaluate((n,r,e)=>{
       const pending=getApp().trialFixture?.pending
       const cb=pending?.[n]
@@ -45,6 +47,7 @@ async function isolate(m,device,local) {
       trialApi(serial,a,b||{})
     })
   },{id:device.page.profile.id,name:'测试牌友'})
+  return ()=>{active=false}
 }
 
 async function restore(m){
@@ -111,16 +114,16 @@ export async function exercise({automator,port,shots,test,appid}){
     const device=local.device()
     await device.boot()
     await device.page.call('saveprofile',{name:'测试牌友',gender:'private',avatar:''})
-    await m.reLaunch('/mahjong/pages/lobby/lobby')
-    assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'mahjong/pages/lobby/lobby')
-    await isolate(m,device,local)
+    await m.reLaunch('/hall/pages/lobby/lobby')
+    assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'hall/pages/lobby/lobby')
+    const stopReplies=await isolate(m,device,local)
     try {
       const table=await practice(m,shot,current)
       if(test) await test({m,table,local,device,until,wait,shot,current})
     } catch(e) {
       await shot('error').catch(()=>{})
       throw e
-    } finally {await restore(m)}
+    } finally {stopReplies(); await restore(m)}
   } finally {
     try {
       if(previous!==undefined)await restoreSound(m,previous)
@@ -132,7 +135,7 @@ export async function exercise({automator,port,shots,test,appid}){
 }
 
 async function practice(m,shot,current){
-  const lobby=await m.reLaunch('/mahjong/pages/lobby/lobby')
+  const lobby=await m.reLaunch('/hall/pages/lobby/lobby')
   await until(()=>lobby.$('.friends-cta'),'首屏组桌')
   const entry=await until(()=>lobby.$('.practice-entry'),'教学与练习')
   await entry.tap()

@@ -98,7 +98,7 @@ test('断网、域名校验、代理、系统代码和未知错误不混淆，�
 })
 
 function lobbyHarness(t,wx) {
-  const src=new URL('mahjong/pages/lobby/lobby.js',mini)
+  const src=new URL('hall/pages/lobby/lobby.js',mini)
   const account=accountWith(wx),timers=new Map(),listeners=new Set()
   wx.onNetworkStatusChange=fn=>listeners.add(fn)
   wx.offNetworkStatusChange=fn=>listeners.delete(fn)

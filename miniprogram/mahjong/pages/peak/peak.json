@@ -1,5 +1,11 @@
 {
   "navigationBarTitleText": "巅峰单排",
   "navigationStyle": "custom",
-  "pageOrientation": "landscape"
+  "pageOrientation": "landscape",
+  "usingComponents": {
+    "rank-badge": "/assets/peak/badge"
+  },
+  "componentPlaceholder": {
+    "rank-badge": "view"
+  }
 }

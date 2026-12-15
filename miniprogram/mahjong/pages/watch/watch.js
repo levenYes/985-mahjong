@@ -67,6 +67,6 @@ Page({
       catch(e) { this.setData({message:e.message});return }
     }
     if (getCurrentPages().length>1) wx.navigateBack()
-    else wx.reLaunch({url:'/mahjong/pages/lobby/lobby'})
+    else wx.reLaunch({url:'/hall/pages/lobby/lobby'})
   },
 })

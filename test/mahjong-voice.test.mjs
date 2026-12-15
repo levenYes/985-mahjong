@@ -80,7 +80,7 @@ test('快打时只保留最新待报牌名，动作告警依次播放，静音�
   p.play('east',0)
   p.play('kong',1)
   p.play('riichi',3)
-  p.playClip('/assets/meld-warnings/nine.mp3')
+  p.playClip('/mahjong/assets/meld-warnings/nine.mp3')
   p.play('red',2)
   p.play('green',3)
   const expected=['dylan/pon','serena/kong','serena/riichi','meld-warnings/nine','serena/green']
@@ -97,7 +97,7 @@ test('快打时只保留最新待报牌名，动作告警依次播放，静音�
 })
 
 test('捏牌动作图按两行八列排布，单帧比例与手腕定位一致',()=>{
-  const sheet=readFileSync(new URL('../miniprogram/assets/win-grip.png',import.meta.url))
+  const sheet=readFileSync(new URL('../miniprogram/effects/win-grip.png',import.meta.url))
   const w=sheet.readUInt32BE(16),h=sheet.readUInt32BE(20)
   assert.equal(w%8,0)
   assert.equal(h%2,0)
@@ -128,7 +128,7 @@ test('先落胡牌，再随每段音频的实际播放显示对应牌型，结�
   assert.match(tracks[0].src,/dylan\/discard-win.mp3$/)
   tracks[0].begin();tracks[0].end()
   assert.equal(tracks.length,2)
-  assert.equal(tracks[1].src,'/assets/tile-slap.wav')
+  assert.equal(tracks[1].src,'/effects/tile-slap.wav')
   let strikes=0
   tracks[1].play=()=>strikes++
   p.winTileLanded({target:{dataset:{}},currentTarget:{dataset:{seat:0}}})
@@ -423,7 +423,7 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
 
 test('二十个音效和十二句双声线及三句电影原声素材齐全，音效音量、静音和资源回收独立于报牌',t=>{
   const {expressions,interactions,quickPhrases}=require('../miniprogram/mahjong/emotes')
-  const clips=[...expressions,...interactions].map(item=>'/assets/emotes/'+item.kind+'.mp3')
+  const clips=[...expressions,...interactions].map(item=>'/effects/emotes/'+item.kind+'.mp3')
   for (const speaker of ['serena','dylan'])
     for (const p of quickPhrases.filter(p=>!p.recording)) clips.push('/table-audio/quick-voice/'+speaker+'/'+p.kind+'.mp3')
   for (const p of quickPhrases.filter(p=>p.recording)) clips.push(p.recording)

@@ -144,8 +144,8 @@ Page({
   },
   backToHall() {
     const pages=getCurrentPages()
-    if (pages[pages.length-2]?.route==='mahjong/pages/lobby/lobby') wx.navigateBack()
-    else wx.reLaunch({url:'/mahjong/pages/lobby/lobby'})
+    if (pages[pages.length-2]?.route==='hall/pages/lobby/lobby') wx.navigateBack()
+    else wx.reLaunch({url:'/hall/pages/lobby/lobby'})
   },
   showFailure(error, background = false) {
     if (error.status === 401) {

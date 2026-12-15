@@ -1,5 +1,5 @@
-@import "../tiles/face.wxss";
-@import "../pregame/base.wxss";
+@import "../../../hall/pages/tiles/face.wxss";
+@import "../../../hall/pages/pregame/base.wxss";
 .promise { padding-top:max(5px,env(safe-area-inset-top)); padding-bottom:max(12px,env(safe-area-inset-bottom)); }
 .promise .pg-inner { max-width:1060px; }
 .promise .pg-back { min-height:38px; }

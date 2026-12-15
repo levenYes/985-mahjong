@@ -1,4 +1,4 @@
-<import src="../tiles/face.wxml"/>
+<import src="../../../hall/pages/tiles/face.wxml"/>
 <view class="pg promise">
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">

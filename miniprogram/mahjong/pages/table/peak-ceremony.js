@@ -48,6 +48,14 @@ function outcome(before, after, delta) {
   return delta > 0 ? 'gain' : delta < 0 ? 'loss' : 'even'
 }
 
+let art
+function prepare() {
+  if (require.async && !art) {
+    art = require.async('../../../assets/peak/ready.js').catch(() => { art = null })
+  }
+  return art
+}
+
 function present(page) {
   const { peak, sheet, winStage } = page.data,
     g = page.g
@@ -135,6 +143,7 @@ function play(page, show) {
   }
 }
 async function start(page, run, view) {
+  if (require.async) await prepare()
   if (page.rankRun !== run || !view?.node || !view.width || !view.height) return
   const canvas = (run.canvas = view.node),
     show = run.show
@@ -177,4 +186,4 @@ function dismiss(page) {
   stopSound(page)
   if (page.data.rankCeremony) page.setData({ rankCeremony: null })
 }
-module.exports = { present, dismiss, stopSound }
+module.exports = { prepare, present, dismiss, stopSound }

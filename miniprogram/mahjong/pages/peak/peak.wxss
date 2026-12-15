@@ -1,5 +1,5 @@
 @import "./stars.wxss";
-@import "../pregame/base.wxss";
+@import "../../../hall/pages/pregame/base.wxss";
 
 .peak {
   background:radial-gradient(ellipse at 22% 44%,#256860,#0a3439 40%,#061e29 86%);
@@ -31,7 +31,7 @@
   from { opacity:.2; transform:translateY(10px); }
   to { opacity:1; transform:translateY(-6px); }
 }
-.peak-badge { position:relative; width:90%; height:100%; filter:drop-shadow(0 4px 4px #001f27a8); }
+.peak-badge { display:block; position:relative; width:90%; height:100%; filter:drop-shadow(0 4px 4px #001f27a8); }
 .peak-tile {
   position:relative; transform:rotate(-9deg); padding:.12em .08em;
   font:900 clamp(30px,9vh,60px)/1.12 "Songti SC",serif; color:#176252;

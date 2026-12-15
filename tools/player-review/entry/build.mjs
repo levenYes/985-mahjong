@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import review from '../analyze.cjs'
+import {tileImage} from '../../tile-art.mjs'
 import tiles from '../../../miniprogram/mahjong/engine/tiles.js'
 
 const {parseCompactTiles,tileIndex,tileLabel,TILE_IDS}=tiles
@@ -77,13 +78,13 @@ export function rounds(){
 }
 
 export function build(){
-  const images={cloth:asset('assets/mahjong-table-straight.jpg'),dial:asset('assets/dial-base.png')}
+  const images={cloth:asset('mahjong/assets/table/mahjong-table-straight.jpg'),dial:asset('mahjong/assets/table/dial-base.png')}
   for(const id of ['opposite','side-hand','stack-1','stack-2','side-1','side-2','dial-0','dial-1','dial-2','dial-3'])
     images[id]=asset('mahjong/assets/table/'+id+'.png')
   for(let seat=0;seat<4;seat++) images['portrait'+seat]=asset('assets/portraits/'+seat+'.jpg')
-  for(const id of TILE_IDS) images[id]=asset('mahjong/assets/tiles/'+id+'.png')
+  for(const id of TILE_IDS) images[id]=tileImage(id)
   for(const id of ['blank',...TILE_IDS.filter(t=>t.endsWith('m')||['9s','9p','white'].includes(t))])
-    images['face'+id]=asset((id==='9m'?'assets':'mahjong/assets')+'/hand/'+id+'.png')
+    images['face'+id]=asset((id==='9m'||id==='blank'?'assets':'mahjong/assets')+'/hand/'+id+'.png')
   const labels=Object.fromEntries(TILE_IDS.map(id=>[id,tileLabel(id)]))
   const data=JSON.stringify({rounds:rounds(),images,labels,seats}).replaceAll('<','\\u003c')
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">

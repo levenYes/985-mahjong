@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import game from '../../miniprogram/mahjong/engine/table.js'
+import {tileImage} from '../tile-art.mjs'
 import tiles from '../../miniprogram/mahjong/engine/tiles.js'
 import {deal,play} from './experiment.mjs'
 import {compareActions,strategyName} from './strategy.mjs'
@@ -74,8 +75,7 @@ export function build() {
   const rows=reviewCases()
   const faces={}
   for (const id of tiles.TILE_IDS) {
-    const url=new URL('../../miniprogram/mahjong/assets/tiles/'+id+'.png',import.meta.url)
-    faces[id]={src:'data:image/png;base64,'+readFileSync(url,'base64'),label:name(id)}
+    faces[id]={src:tileImage(id),label:name(id)}
   }
   const page=readFileSync(new URL('showcase.html',import.meta.url),'utf8')
   return page.replace('/* data */',()=>JSON.stringify({rows,faces}).replaceAll('<','\\u003c'))

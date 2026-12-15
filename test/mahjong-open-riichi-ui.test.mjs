@@ -64,3 +64,28 @@ test('普通立直不加确认，明牌对手才显示锁定手牌，点击不�
   page.showRevealedHand({currentTarget:{dataset:{sheet:'result'}}})
   assert.equal(page.data.sheet,'')
 })
+
+test('右手边立直时对家给牌列留位，普通立直不亮牌，下一局恢复',async t=>{
+  const {page,draw,find,g}=await fixture(t)
+  const rightRack=()=>find(draw(),'data-rack-seat',1)
+  const classes=()=>find(draw(),'class','frame').children[0].attr.class
+  assert.doesNotMatch(classes(),/clear-right-rack/)
+  g.players[1].riichi=true
+  page.render()
+  assert.match(classes(),/clear-right-rack/)
+  assert.doesNotMatch(rightRack().attr.class,/revealed-rack/)
+  g.players[1].openHand=g.players[0].hand.slice(0,13)
+  page.render()
+  assert.match(classes(),/clear-right-rack/)
+  assert.match(rightRack().attr.class,/revealed-rack/)
+  assert.equal(page.data.players[1].reveal.length,13)
+  delete g.players[1].openHand
+  g.players[1].riichi=false
+  g.players[2].riichi=true
+  page.render()
+  assert.doesNotMatch(classes(),/clear-right-rack/)
+  page.setData({replayMode:true,replayReady:true})
+  assert.match(classes(),/clear-right-rack/)
+  page.setData({replayMode:false,phase:'ended'})
+  assert.match(classes(),/clear-right-rack/)
+})

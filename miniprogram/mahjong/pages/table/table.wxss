@@ -94,9 +94,12 @@ button.bot-mode { flex:1; margin:0; padding:0; border-radius:6px; background:tra
 button.bot-mode::after,button.bot-shortcut::after { border:0; }
 button.bot-current { background:#88f1df; color:#0a3a36; font-weight:700; }
 button.bot-shortcut {
-  position:absolute; z-index:3; left:var(--safe-left); top:calc(var(--menu-top) + var(--menu-size) + 7vh);
+  position:absolute; z-index:3; left:var(--safe-left); top:calc(var(--menu-top) + var(--menu-size) + max(7vh,26px));
   margin:0; padding:0 6px; gap:3px; border-radius:8px; border:1px solid #74d5c1;
   color:#e4fff5; background:#073e3b; font:600 12px/26px sans-serif;
+}
+@media (max-width:640px) {
+  button.bot-shortcut { padding:0 3px; gap:1px; }
 }
 button.bot-off { color:#cfdbd2; border-color:#8da99b; }
 .bot-off .bot-symbol { background:#8da99b; }
@@ -1164,9 +1167,10 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .hand-wait-preview .stone { pointer-events:auto; }
 /* Reserve a lane above the rack without moving the tiles or the discard targets. */
 .has-wait-markers { --wait-size:clamp(22px,min(3.6vw,7.2vh),38px); }
+.bot-lane { --bot-height:clamp(19px,5.6vh,32px); --bot-clearance:10px; --bot-avatar:clamp(28px,8.4vh,56px); }
 .has-wait-markers .seat-0, .has-wait-markers .rack-feedback, .has-wait-markers .auto-controls,
 .has-wait-markers .actions.tactical, .has-wait-markers .wait-toggle, .has-wait-markers .wait-panel {
-  --hand-zone:calc(var(--foot) + var(--standing-height) + var(--wait-size) + 20px);
+  --hand-zone:calc(var(--foot) + var(--standing-height) + var(--wait-size) + 20px + var(--bot-clearance,0px));
 }
 .discard-wait {
   --rim:#ffdf84;
@@ -1189,20 +1193,30 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .stone.swipe-ready .discard-wait { transform:translate(-50%,-16px); }
 .bot-lane:not(.has-wait-markers) .seat-0,.bot-lane:not(.has-wait-markers) .rack-feedback,
 .bot-lane:not(.has-wait-markers) .auto-controls,.bot-lane:not(.has-wait-markers) .actions.tactical {
-  --hand-zone:calc(var(--foot) + var(--standing-height) + 32px);
+  --hand-zone:calc(var(--foot) + var(--standing-height) + var(--bot-height) + 22px);
 }
+.bot-lane .seat-0:not(.next-to-kong) {
+  left:max(var(--side-edge),calc(var(--safe-left) - var(--side-inset-trim))); align-items:flex-start;
+  --avatar-size:var(--bot-avatar);
+}
+.bot-lane.has-wait-markers .seat-0:not(.next-to-kong) { flex-direction:row; align-items:flex-end; gap:3px; }
+.bot-lane.has-wait-markers .seat-0:not(.next-to-kong) .seat-id { max-width:16vw; flex-wrap:nowrap; }
+.bot-lane.has-wait-markers .wait-toggle { left:calc(var(--safe-left) + var(--bot-avatar) + 16vw); }
 .bot-arrow {
-  position:absolute; z-index:5; bottom:calc(100% + 5px); left:50%; pointer-events:none;
+  position:absolute; z-index:5; bottom:calc(100% + 8px); left:50%; pointer-events:none;
   transform:translateX(-50%); transition:transform .13s;
   filter:drop-shadow(0 1px 1px #002521) drop-shadow(0 0 2px #002521);
 }
 .bot-arrow .bot-symbol {
-  width:clamp(18px,5.3vh,30px); height:clamp(19px,5.6vh,32px);
+  width:clamp(18px,5.3vh,30px); height:var(--bot-height);
   background:linear-gradient(#e6fffa,#68ffdf 40%,#0de2c6);
 }
 .stone.picked .bot-arrow { transform:translate(-50%,-8px); }
 .stone.swipe-ready .bot-arrow { transform:translate(-50%,-16px); }
-.bot-arrow + .discard-wait { bottom:calc(100% + 20px); }
+.bot-arrow + .discard-wait {
+  bottom:calc(100% + 23px); width:calc(var(--wait-size) - 6px); height:calc(var(--wait-size) - 6px);
+  font-size:calc((var(--wait-size) - 6px) * .62);
+}
 .bot-arrow + .discard-wait::after { display:none; }
 .bot-arrow.with-wait .bot-symbol { width:16px; height:16px; }
 .wait-dismiss { position:absolute; inset:0; z-index:6; }

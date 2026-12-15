@@ -42,25 +42,26 @@ async function fixture(t){
       }
       return indices
     }
-    return {...ui,show,mode,arrows,pick:index=>p.pick(event({index}))}
+    const picked=index=>ui.find(ui.draw(),'bindtap','pick',{'data-index':index})?.attr.class.split(' ').includes('picked')
+    return {...ui,show,mode,arrows,picked,pick:index=>p.pick(event({index}))}
   }
   return {mount,sent}
 }
 
 test('对照先选再看，跟打直接看，切换保留选牌，自选出牌且本机记住关闭',async t=>{
   const {mount,sent}=await fixture(t)
-  const {page:p,arrows,pick,mode,show}=mount()
+  const {page:p,arrows,pick,picked,mode,show}=mount()
   assert.equal(p.data.botMode,'compare')
   assert.deepEqual(arrows(),[])
   pick(9)
   assert.deepEqual(arrows(),[0])
-  assert.equal(p.data.hand[9].picked,true)
+  assert.ok(picked(9))
   await mode('off')
   assert.deepEqual(arrows(),[])
   assert.equal(mount().page.data.botMode,'off')
   await mode('follow')
   assert.deepEqual(arrows(),[0])
-  assert.equal(p.data.hand[9].picked,true)
+  assert.ok(picked(9))
   assert.deepEqual(sent,[])
   pick(9)
   assert.deepEqual(sent,[['mjturn',{kind:'discard',index:9,discardSource:'manual'}]])
@@ -87,7 +88,8 @@ test('上滑到出牌位置才显示，滑回撤销，松手仍打玩家选的�
   assert.deepEqual(arrows(),[0])
   p.moveSwipe({touches:touch(200)})
   assert.deepEqual(arrows(),[])
-  p.endSwipe({touches:[],changedTouches:touch(200)})
+  p.endSwipe({...event({index:9}),touches:[],changedTouches:touch(200)})
+  assert.deepEqual(arrows(),[])
   assert.deepEqual(sent,[])
   p.startSwipe({...event({index:9}),touches:touch(200)})
   p.moveSwipe({touches:touch(135)})
@@ -111,6 +113,10 @@ test('重牌只标一张，选中同一牌种跟随选中位置，听牌和自�
     assert.deepEqual(arrows(),[],key)
     p.setData({[key]:false})
   }
+  p.choosingRiichi='open'
+  p.render()
+  assert.deepEqual(arrows(),[])
+  p.choosingRiichi=false
   for(const state of [{botDiscard:null},{botDiscard:'north'},{actor:1},{phase:'exchange'},{phase:'response',pending:{source:2,tile:'4s'}}]){
     show(state)
     assert.deepEqual(arrows(),[])

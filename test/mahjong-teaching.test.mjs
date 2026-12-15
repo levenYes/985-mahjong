@@ -116,38 +116,51 @@ function sample() {
   return {round:1,roundLimit:1,actor:1,phase:'turn',eventNumber:8,indicators:['8p'],
     options:[],event:{seat:2,tile:'4s',voice:'4s'},players:[{hand,melds:[]},...Array.from({length:3},()=>({melds:[]}))]}
 }
-test('能分辨缺资格、未成牌、实际可胡、上一家弃牌和刚摸牌，诊断不改变手牌',()=>{
-  const g=sample(),copy=structuredClone(g)
-  const bad=teaching.diagnosis(g)
-  assert.equal(bad.tile,'4s')
-  assert.match(bad.detail,/门清/)
-  assert.deepEqual(g,copy)
-  g.event={seat:2,tile:'1s',voice:'1s'}
-  assert.equal(teaching.diagnosis(g),null)
-  g.event={seat:2,tile:'5p',voice:'5p'}
-  assert.equal(teaching.diagnosis(g),null)
-  g.actor=0;g.drawn='4s';g.players[0].hand.push('4s')
-  assert.equal(teaching.diagnosis(g).method,'自摸')
-  g.options=[{kind:'win'}]
-  assert.equal(teaching.diagnosis(g),null)
-  g.options=[];g.indicators=['4p','3s']
-  assert.equal(teaching.diagnosis(g),null)
-  g.indicators=['4p']
-  assert.match(teaching.diagnosis(g).detail,/宝牌/)
-  g.players[0].hand.pop();g.players[0].hand.push('8s');g.drawn='8s'
-  g.event={seat:2,tile:'4s',voice:'4s'}
-  assert.equal(teaching.diagnosis(g).method,'吃胡')
+test('缺胡牌资格时，自己摸牌和他家弃牌都不显示解释，正常胡牌仍可操作', {skip:!existsSync(compiler)},async t=>{
+  const h=await localTable(t), me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo')
+  const hand=sample().players[0].hand
+  for (const practice of [false,true]) {
+    const ui=mounted('table',{},{}), p=ui.page
+    p.onLoad({id:room.id})
+    p.active=true
+    p.coachEnabled=practice
+    p.setData({sound:false})
+    t.after(()=>p.onHide())
+    function show(drawn,win=false) {
+      const game={...room.game,phase:'turn',actor:drawn?0:1,turn:drawn?0:1,drawn,
+        submitted:false,indicators:['8p'],eventNumber:p.version+1,
+        event:drawn?{seat:0}:{seat:2,tile:'4s',voice:'4s'},options:win?[{kind:'win'}]:[],
+        players:room.game.players.map((player,i)=>i?player:{...player,hand:drawn?hand.concat(drawn):hand})}
+      p.accept({...room,practice,version:p.version+1,game})
+    }
+    for (const drawn of [null,'4s']) {
+      show(drawn)
+      assert.equal(p.data.winOffered,false)
+      for (const menu of [false,true]) {
+        if (menu) await ui.use('toggleMenu')
+        const view=ui.draw()
+        assert.ok(!ui.find(view,'bindtap','showWhy'))
+        assert.doesNotMatch(JSON.stringify(view),/为什么不能胡|牌形已齐|还缺胡牌资格/)
+        if (menu) await ui.use('toggleMenu')
+      }
+    }
+    show('1s',true)
+    assert.ok(p.data.winOffered)
+    assert.ok(ui.find(ui.draw(),'bindtap','action',{'data-index':0}))
+  }
 })
 test('练习助手尊重已掌握偏好，碰牌、报警、听牌和宝牌均有场景讲解',()=>{
   const g=sample()
   g.actor=0;g.phase='response';g.options=[{kind:'pon'},{kind:'pass'}]
-  assert.equal(teaching.advice(g,[],null,null,[]).id,'pon')
+  assert.equal(teaching.advice(g,[],null,[]).id,'pon')
   g.phase='turn';g.options=[];g.players[1].melds=Array.from({length:3},()=>({kind:'pon',tile:'5s'}))
   const players=[{}, {warning:{label:'9张落地',details:[{text:'九张说明'}]}}]
-  assert.equal(teaching.advice(g,players,null,null,[]).id,'risk-9张落地')
-  assert.equal(teaching.advice(g,[],{total:3},null,[]).id,'ready')
-  assert.equal(teaching.advice(g,[],null,null,[]).id,'treasure')
-  assert.notEqual(teaching.advice(g,[],null,null,['treasure'])?.id,'treasure')
+  assert.equal(teaching.advice(g,players,null,[]).id,'risk-9张落地')
+  assert.equal(teaching.advice(g,[],{total:3},[]).id,'ready')
+  assert.equal(teaching.advice(g,[],null,[]).id,'treasure')
+  assert.notEqual(teaching.advice(g,[],null,['treasure'])?.id,'treasure')
 })
 
 import {localTable} from './local-room.mjs'

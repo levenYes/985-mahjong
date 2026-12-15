@@ -888,8 +888,7 @@ Page({
       clearTimeout(this.riichiTimer)
       this.dismissTip()
       this.shownTips=new Set()
-      this.lastIssue=this.issue=null
-      this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',riichiThrows:{},why:null})
+      this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',riichiThrows:{}})
     }
     if (g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
     if (previous && (previous.phase!==g.phase || previous.actor!==g.actor || previous.eventNumber!==g.eventNumber)) {
@@ -910,13 +909,6 @@ Page({
     }
     this.g=g
     champion.sync(this,room)
-    if (!this.watchMode && !this.replayRound && (!previous || previous.round!==g.round ||
-        previous.phase!==g.phase || previous.eventNumber!==g.eventNumber || previous.actor!==g.actor)) {
-      const issue=g.variant!=='sichuan' && teaching.diagnosis(g)
-      if (issue) this.lastIssue=this.issue=issue
-      else if (g.phase==='ended' || g.event?.seat===0 || g.options?.some(o=>o.kind==='win')) this.issue=null
-      if (this.data.sheet==='why' && g.actor===0) this.setData({sheet:''})
-    }
     if (this.data.returnNotice && (g.phase!==previous?.phase || g.round!==previous?.round ||
         g.eventNumber!==previous?.eventNumber || g.actor!==previous?.actor)) this.clearReturnNotice()
     if (g.kokushiRoll && previous?.phase !== 'kokushiRoll') this.setData({sheet:''})
@@ -1232,17 +1224,13 @@ Page({
   updateCoach() {
     if (!this.practice || !this.coachEnabled || !this.active || this.data.motionStage) return
     const exclude=[...this.mutedTips,...this.shownTips].filter(id=>id!==this.data.coachTip?.id)
-    const tip=teaching.advice(this.g,this.data.players,this.data.readyHint,this.issue,exclude)
+    const tip=teaching.advice(this.g,this.data.players,this.data.readyHint,exclude)
     if (this.data.coachTip?.id===tip?.id && this.data.coachTip?.text===tip?.text) return
     this.dismissTip()
     if (!tip) return
     this.shownTips.add(tip.id)
     this.setData({coachTip:tip})
     if (this.g.phase!=='ended') this.tipTimer=setTimeout(()=>this.dismissTip(),8500)
-  },
-  showWhy() {
-    if (!this.lastIssue || this.watchMode || this.replayRound) return
-    this.setData({sheet:'why',why:this.lastIssue})
   },
   canOfferNoPon(showButton) {
     const g=this.g
@@ -1517,8 +1505,6 @@ Page({
       wallSummary:wallSettlement(g),
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
-      hasIssue:!!this.lastIssue && !this.watchMode && !this.replayRound,
-      issueNow:!!this.issue && !this.watchMode && !this.replayRound,
       canToggleNoPon,
       noPon,
       sevenPairsMode,

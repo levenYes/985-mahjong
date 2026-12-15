@@ -1419,6 +1419,33 @@ Page({
       ...(resetWin ? {autoWinOn:false} : {}),
       ...(this.data.foldDiscardOn && !folding ? {foldDiscardOn:false} : {})}
   },
+  selectionState(tile,risk,sevenPairsMode,showWaits) {
+    const g=this.g
+    const discardIndex=g.phase==='turn' && g.actor===0 ? this.highlight : -1
+    const ready=showWaits && discardIndex>=0 && this.discardWaits.length
+      ? this.discardWaits[discardIndex] : showWaits && this.defaultWait
+    let river=0,pon=0
+    if (tile) for (const player of g.players) {
+      for (const card of player.river) if (card===tile) river++
+      for (const meld of player.melds) if (meld.kind==='pon' && meld.tile===tile) pon+=3
+    }
+    return {
+      discardIndex, selectedRiverTile:tile, selectedRisk:risk || '',
+      riverMatchLabel:tile ? (sevenPairsMode?'':tileLabel(tile)+' · ')+'牌河 '+river+' 张 · 碰牌 '+pon+' 张' : '',
+      pairHint:sevenPairsMode ? sevenPairsDiscardHint(g.players[0].hand,tile) : null,
+      readyHint:ready || null, selectedWait:discardIndex>=0 && !!ready?.discard,
+      ...(this.data.waitCollapsed && (this.data.discardIndex!==discardIndex || !ready?.discard) ? {waitCollapsed:false} : {}),
+      ...(this.data.sheet==='waits' && !ready ? {sheet:''} : {}),
+    }
+  },
+  selectDiscard(index) {
+    this.highlight=index
+    // The accepted turn already has per-tile waits and risks. A selection does
+    // not change the hand, the four rivers or the wall.
+    if (this.waitBoard!==this.g || this.waitRiichi!==this.choosingRiichi) return this.render()
+    const card=this.data.hand[index]
+    this.setData(this.selectionState(card.tile,card.risk,this.data.sevenPairsMode,true))
+  },
   render(perspectiveOnly=false) {
     const g = this.g,
       p = g.players[0],
@@ -1434,7 +1461,6 @@ Page({
     const selectedIndex = own && phase === 'turn' ? this.highlight : this.inspectedIndex
     const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !this.data.motionStage
       ? p.hand[selectedIndex] || '' : ''
-    let riverMatchCount = 0, ponMatchCount = 0
     const folding = this.isFolding()
     const choices = folding ? options.filter(o=>o.kind==='win' || o.kind==='pass') : options.filter(o=>o.kind!=='riichi').flatMap(o =>
       o.kind === 'win' && g.meldsAfterWin ? [o, ...g.meldsAfterWin.map(kind => ({kind}))] : [o])
@@ -1522,19 +1548,13 @@ Page({
         key: j,
         label: labels[m.kind],
         ...(m.kind==='openKan' ? openKanSource(g,i,j) : {}),
-        match: m.kind === 'pon' && m.tile === selectedRiverTile,
+        pon: m.kind === 'pon',
         pieces: m.kind === 'pon' ? [0, 1, 2] : [0, 1, 2, 3],
         tile: m.tile,
         concealed: m.kind === 'concealedKan',
       })),
     }))
     if (perspectiveOnly && this.replayRound) return this.setData({players})
-    if (selectedRiverTile) {
-      for (const player of players) {
-        for (const card of player.river) if (card.tile === selectedRiverTile) riverMatchCount++
-        for (const meld of player.melds) if (meld.match) ponMatchCount+=meld.pieces.length
-      }
-    }
     let hint = own
       ? '点两次或上滑出牌，滑回可取消'
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
@@ -1569,7 +1589,6 @@ Page({
     const risks = showWaits && own && phase === 'turn' && !blood && !p.riichi
       ? honorDiscardRisks(g, players, seatPositions) : {}
     const waits = showWaits ? this.discardWaits : []
-    const readyHint = showWaits && this.highlight >= 0 && waits.length ? waits[this.highlight] : showWaits && this.defaultWait
     const wallRows = visibleWall(g)
     const bills = phase === 'ended' ? roundBills(g) : []
     const maCount = g.dealerMa?.cards.length || 0
@@ -1591,19 +1610,12 @@ Page({
       canToggleNoPon,
       noPon,
       sevenPairsMode,
-      pairHint:sevenPairsMode ? sevenPairsDiscardHint(p.hand,selectedRiverTile) : null,
+      ...this.selectionState(selectedRiverTile,risks[selectedRiverTile],sevenPairsMode,showWaits),
       ...this.syncAutoDiscard(showWaits && this.defaultWait),
       fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
-      selectedRiverTile,
-      riverMatchLabel: selectedRiverTile ? (sevenPairsMode?'':tileLabel(selectedRiverTile)+' · ')+'牌河 '+riverMatchCount+' 张 · 碰牌 '+ponMatchCount+' 张' : '',
       publicDora,
       handDora: seatDora[0],
       choosingRiichi:this.choosingRiichi || false,
-      selectedRisk:risks[selectedRiverTile] || '',
-      readyHint: readyHint || null,
-      selectedWait:own && phase==='turn' && this.highlight>=0 && !!readyHint?.discard,
-      ...(this.data.waitCollapsed && (!this.data.hand[this.highlight]?.picked || !readyHint?.discard) ? {waitCollapsed:false} : {}),
-      ...(this.data.sheet === 'waits' && !readyHint ? {sheet:''} : {}),
       ...(this.data.sheet === 'meldRisk' && !players[this.data.riskSeat]?.warning && !players[this.data.riskSeat]?.honorPayer && !players[this.data.riskSeat]?.fourthPayer ? {sheet:''} : {}),
       round: g.round,
       roundLimit:g.roundLimit || 0,
@@ -1666,7 +1678,7 @@ Page({
           risk:risks[t.tile],
           waitBadge: waits[i] ? (waits[i].total ? 'live' : 'empty') : '',
           received: g.marks.includes(i),
-          picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || selectedIndex===i,
+          picked: (isExchange && this.picks.includes(i)) || (stage==='dice' && this.motion && this.motion.indices.includes(i)) || (!(own && phase==='turn') && selectedIndex===i),
           ghost: !!this.motion && (oldHand ? stage==='flight' && this.motion.indices.includes(i) : g.marks.includes(i)),
           drawn:
             !isExchange && !oldHand &&
@@ -2130,7 +2142,8 @@ Page({
   },
   swipePosition(s,touch) {
     const dx=Math.abs(touch.clientX-s.x), up=s.y-touch.clientY
-    if (Math.max(dx,Math.abs(up))>10) s.moved=true
+    s.drift=Math.max(s.drift || 0,dx,Math.abs(up))
+    if (s.drift>10) s.moved=true
     return up>=36 && dx<=Math.min(45,up*.7)
   },
   moveSwipe(e) {
@@ -2152,12 +2165,26 @@ Page({
   endSwipe(e) {
     const s=this.handSwipe, touch=e.changedTouches?.[0]
     if (!s) return
-    const armed=touch && touch.identifier===s.finger && !e.touches?.length && this.swipePosition(s,touch)
+    if (!touch || touch.identifier!==s.finger || e.touches?.length) return this.cancelSwipe()
+    const armed=this.swipePosition(s,touch)
     this.clearSwipe()
-    if (s.moved) this.swipeTap={index:s.index,until:Date.now()+400}
-    if (!armed || !this.active || this.leftRoom || this.data.syncError || this.version!==s.version ||
+    if (!this.active || this.leftRoom || this.data.syncError || this.version!==s.version ||
         this.g?.phase!=='turn' || this.g.actor!==0 || this.g.round!==s.round || this.g.eventNumber!==s.event ||
-        this.g.players[0].hand[s.index]!==s.tile) return
+        this.g.players[0].hand[s.index]!==s.tile || this.sending || this.winPrompt || this.data.medal ||
+        this.data.autoWinning || this.data.motionStage || this.data.exchangeFaces || this.data.hand[s.index]?.dim ||
+        (this.data.sheet && this.data.sheet!=='waits')) {
+      this.swipeTap={index:s.index,until:Date.now()+400}
+      return
+    }
+    // A small thumb roll may cancel the platform tap. Recover selection only,
+    // never a discard. A fresh touchstart clears the duplicate-tap guard.
+    if (!armed && !s.moved && this.highlight===s.index) return
+    this.swipeTap={index:s.index,until:Date.now()+400}
+    if (!armed) {
+      const width=this.nextLanding?.stones?.[s.index]?.width || 40
+      if (this.highlight!==s.index && s.drift<=Math.min(16,width*.4)) return this.selectDiscard(s.index)
+      return
+    }
     return this.pick({currentTarget:e.currentTarget,detail:{x:touch.clientX,y:touch.clientY}},true)
   },
   toggleUnseenCopies() {
@@ -2202,10 +2229,7 @@ Page({
       if (this.data.hand[i].dim) return
       this.manualDraw = g.eventNumber
       this.cancelAutoDiscard()
-      if (!swiped && this.highlight !== i) {
-        this.highlight = i
-        return this.render()
-      }
+      if (!swiped && this.highlight !== i) return this.selectDiscard(i)
       const open=this.choosingRiichi==='open'
       const submit=() => {
         this.discardTouch = e.detail && Number.isFinite(e.detail.x) ? {x:e.detail.x,y:e.detail.y,round:g.round,number:g.eventNumber,tile:t} : null

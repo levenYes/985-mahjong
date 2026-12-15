@@ -223,6 +223,15 @@
               </button>
             </scroll-view>
             <scroll-view wx:else class="drawer-settings" scroll-y>
+              <view wx:if="{{practice}}" class="bot-setting">
+                <view class="bot-heading"><view class="bot-symbol" aria-hidden="true"></view>机器人会打</view>
+                <view class="bot-modes">
+                  <button wx:for="{{botModes}}" wx:key="mode" data-mode="{{item.mode}}" bindtap="setBotMode"
+                    class="bot-mode {{botMode===item.mode?'bot-current':''}}"
+                    aria-label="{{item.label}}{{botMode===item.mode?'，已选择':''}}">{{item.label}}</button>
+                </view>
+                <text class="setting-hint">跟打直接显示，对照选牌后显示</text>
+              </view>
               <button wx:if="{{practice}}" class="drawer-row" bindtap="toggleCoach">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/coach.png"/>
                 <text>教学助手</text><text class="drawer-value">{{coachEnabled?'开启':'关闭'}}</text>
@@ -332,6 +341,10 @@
       </view>
       <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal}}">
         <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}">教学助手 {{coachEnabled?'开':'关'}}</button>
+        <button wx:if="{{practice && (phase==='turn' || phase==='response' || phase==='rob') && !drawConsent.privateDraw.enabled}}" class="bot-shortcut {{botMode==='off'?'bot-off':''}}"
+          bindtap="toggleMenu" aria-label="切换机器人出牌提示，当前{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'关闭'}}">
+          <view class="bot-symbol" aria-hidden="true"></view>{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'已关'}}
+        </button>
         <view wx:if="{{coachTip && !flashTile && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
           <view class="coach-bar">
             <text>{{coachTip.title}}</text>
@@ -599,6 +612,8 @@
             <text wx:if="{{remainingByTile && !motionStage && !exchangeFaces}}" class="unseen-count unseen-count-{{remainingByTile[item.tile]}}">余{{remainingByTile[item.tile]}}</text>
             <text wx:if="{{handDora[item.tile]}}" class="dora-badge">宝</text>
           </view>
+          <view wx:if="{{botArrow===index*1 && !item.dim && !pendingDiscard && !motionStage && !exchangeFaces && !autoDiscardOn && !foldDiscardOn && !passWinDialog}}"
+            class="bot-arrow {{item.waitBadge?'with-wait':''}}" aria-label="机器人会打{{item.label}}"><view class="bot-symbol"></view></view>
           <view wx:if="{{item.waitBadge && !item.dim && !pendingDiscard}}" class="discard-wait {{item.waitBadge}}" aria-hidden="true">听</view>
         </view>
         <template is="seat-melds" data="{{player:players[0],selectedRiverTile}}"/>

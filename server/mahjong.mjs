@@ -8,7 +8,7 @@ import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
-import {classic,botName,versionFor,exchangeBot,chooseBot,playBot} from './peak-bots.mjs'
+import {classic,botName,versionFor,exchangeBot,chooseBot,playBot,practiceDiscard} from './peak-bots.mjs'
 import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
 const standard=auditEngine(engine), blood=auditEngine(sichuan)
 const rulesFor=g=>g?.variant==='sichuan'?blood:standard
@@ -220,6 +220,11 @@ function board(room, self, recording = false, deferKongs = recording) {
       ...(r.liability ? {liability:{...r.liability,payer:rel(r.liability.payer)}} : {}),
       ...(r.riichiPayment ? {riichiPayment:{...r.riichiPayment,payers:r.riichiPayment.payers.map(rel)}} : {}),
       ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
+  }
+  if (!recording && room.practice && !room.peak && !room.weekend && game===standard &&
+      g.phase==='turn' && acting===self && !g.players[self].riichi && room.people.filter(Boolean).length===1) {
+    const tile=practiceDiscard(g,self,view.options)
+    if (tile) view.botDiscard=tile
   }
   if (!recording && view.wallProof) view.wallWitness=wallWitness(g,view)
   return view

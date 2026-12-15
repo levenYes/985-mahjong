@@ -1,0 +1,129 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mounted} from './wechat-page.mjs'
+import {localTable,event} from './local-room.mjs'
+import {parseCompactTiles} from '../miniprogram/mahjong/engine/tiles.js'
+
+async function fixture(t){
+  const h=await localTable(t),me=h.device()
+  await me.boot()
+  const {room}=await me.page.call('mjsolo',{roundLimit:4})
+  const settings=new Map(),sent=[]
+  const mount=(overrides={},query={})=>{
+    const ui=mounted('table',{},{
+      getStorageSync:k=>settings.get(k)??'',
+      setStorageSync:(k,v)=>settings.set(k,v),
+    })
+    const p=ui.page
+    p.onLoad({id:room.id,...query})
+    p.send=(action,body)=>sent.push([action,{...body}])
+    p.schedule=()=>{}
+    p.setData({sound:false})
+    t.after(()=>p.onHide())
+    const show=(patch={},hand='356678889m 7p 5677s')=>{
+      const g=structuredClone(room.game)
+      Object.assign(g,{phase:'turn',eventNumber:p.version+1,turn:0,actor:0,drawn:'7s',
+        event:{},indicators:['2s'],botDiscard:'3m',...patch})
+      g.players[0].hand=parseCompactTiles(hand)
+      p.accept({...room,game:g,version:p.version+1,...overrides})
+    }
+    show()
+    p.active=true
+    const mode=async mode=>{
+      await ui.use('toggleMenu')
+      await ui.use('setBotMode',{match:{'data-mode':mode}})
+      assert.equal(p.data.sheet,'')
+    }
+    const arrows=()=>{
+      const tree=ui.draw(),indices=[]
+      for (const [i] of p.data.hand.entries()) {
+        const tile=ui.find(tree,'bindtap','pick',{'data-index':i})
+        if(tile?.children.some(n=>n.attr?.class?.split(' ').includes('bot-arrow'))) indices.push(i)
+      }
+      return indices
+    }
+    return {...ui,show,mode,arrows,pick:index=>p.pick(event({index}))}
+  }
+  return {mount,sent}
+}
+
+test('对照先选再看，跟打直接看，切换保留选牌，自选出牌且本机记住关闭',async t=>{
+  const {mount,sent}=await fixture(t)
+  const {page:p,arrows,pick,mode,show}=mount()
+  assert.equal(p.data.botMode,'compare')
+  assert.deepEqual(arrows(),[])
+  pick(9)
+  assert.deepEqual(arrows(),[0])
+  assert.equal(p.data.hand[9].picked,true)
+  await mode('off')
+  assert.deepEqual(arrows(),[])
+  assert.equal(mount().page.data.botMode,'off')
+  await mode('follow')
+  assert.deepEqual(arrows(),[0])
+  assert.equal(p.data.hand[9].picked,true)
+  assert.deepEqual(sent,[])
+  pick(9)
+  assert.deepEqual(sent,[['mjturn',{kind:'discard',index:9,discardSource:'manual'}]])
+  show({actor:1,turn:1,drawn:null})
+  assert.deepEqual(arrows(),[])
+  show()
+  assert.deepEqual(arrows(),[0])
+  await mode('compare')
+  assert.deepEqual(arrows(),[])
+  pick(1)
+  assert.deepEqual(arrows(),[0])
+  show()
+  assert.deepEqual(arrows(),[])
+})
+
+test('上滑到出牌位置才显示，滑回撤销，松手仍打玩家选的牌',async t=>{
+  const {mount,sent}=await fixture(t)
+  const {page:p,arrows}=mount()
+  const touch=y=>[{identifier:2,clientX:125,clientY:y}]
+  p.startSwipe({...event({index:9}),touches:touch(200)})
+  p.moveSwipe({touches:touch(194)})
+  assert.deepEqual(arrows(),[])
+  p.moveSwipe({touches:touch(142)})
+  assert.deepEqual(arrows(),[0])
+  p.moveSwipe({touches:touch(200)})
+  assert.deepEqual(arrows(),[])
+  p.endSwipe({touches:[],changedTouches:touch(200)})
+  assert.deepEqual(sent,[])
+  p.startSwipe({...event({index:9}),touches:touch(200)})
+  p.moveSwipe({touches:touch(135)})
+  p.endSwipe({...event({index:9}),touches:[],changedTouches:touch(135)})
+  assert.equal(sent[0][1].index,9)
+})
+
+test('重牌只标一张，选中同一牌种跟随选中位置，听牌和自动舍牌互不干扰',async t=>{
+  const {mount}=await fixture(t)
+  const {page:p,arrows,pick,mode,show}=mount()
+  await mode('follow')
+  show({botDiscard:'7s'})
+  assert.deepEqual(arrows(),[13])
+  pick(12)
+  assert.deepEqual(arrows(),[12])
+  show({drawn:'west',botDiscard:'west'},'111555999m NNN EW')
+  assert.ok(p.data.hand[13].waitBadge)
+  assert.deepEqual(arrows(),[13])
+  for (const key of ['pendingDiscard','motionStage','exchangeFaces','autoDiscardOn','foldDiscardOn']) {
+    p.setData({[key]:true})
+    assert.deepEqual(arrows(),[],key)
+    p.setData({[key]:false})
+  }
+  for(const state of [{botDiscard:null},{botDiscard:'north'},{actor:1},{phase:'exchange'},{phase:'response',pending:{source:2,tile:'4s'}}]){
+    show(state)
+    assert.deepEqual(arrows(),[])
+  }
+})
+
+test('好友桌、比赛、回放、观战不渲染出牌提示及切换入口',async t=>{
+  const {mount}=await fixture(t)
+  await mount().mode('follow')
+  for(const [room,query] of [[{practice:false}],[{weekend:{}}],[{peak:{}}],[{},{replay:'1'}],[{},{watch:'1'}]]){
+    const ui=mount(room,query)
+    assert.deepEqual(ui.arrows(),[])
+    ui.page.setData({sheet:'menu',watchVisible:true,replayReady:true})
+    assert.ok(!ui.find(ui.draw(),'bindtap','setBotMode'))
+  }
+})

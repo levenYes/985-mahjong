@@ -15,7 +15,7 @@ async function playHand(h,call,first) {
     const g=room.game
     if(g.actor!==0) ({room}=await call('mjstate',{id}))
     else if(g.phase==='kokushiRoll') ({room}=await call('mjkokushiroll',{id,round:first.game.round,version:room.version}))
-    else if(g.phase==='turn') ({room}=await call('mjturn',{id,version:room.version,kind:'discard',index:g.players[0].hand.length-1}))
+    else if(g.phase==='turn') ({room}=await call('mjturn',{id,version:room.version,kind:'discard',index:g.players[0].hand.length-1,discardSource:'fold'}))
     else ({room}=await call('mjrespond',{id,version:room.version,kind:'pass',passWin:true}))
   }
   assert.equal(room.game.phase,'ended')
@@ -107,6 +107,9 @@ test('四局同场逐局独立比牌，结算可续打，全场汇总与赛季�
     assert.equal(frames[0].phase,'exchange')
     assert.deepEqual(frames[0].players[0].hand,opening)
     assert.ok(frames.length>=3)
+    assert.deepEqual(frames.flatMap(f=>f.ownDiscard || []),
+      frames.flatMap((f,j)=>j && frames[j-1].phase==='turn' && frames[j-1].actor===0
+        ? [{source:'fold',tile:frames[j-1].players[0].hand.at(-1)}] : []))
     assert.ok(frames.every(f=>f.round===i && f.peak.number===i))
     assert.equal(frames.filter(f=>f.phase==='ended').length,1)
     assert.deepEqual(frames.at(-1).peak.result,r)

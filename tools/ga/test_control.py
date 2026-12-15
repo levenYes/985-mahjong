@@ -43,8 +43,9 @@ class Gates(unittest.TestCase):
         c.pulse('one',3310)
         c.pulse('two',3310)
         self.assertEqual(c.report(3320)['players'],2)
+        c.observe(True,3320)
         self.assertIsNone(c.reason(4209))
-        c.pulse('two',4210)
+        c.observe(False,4210)
         self.assertIsNone(c.reason(5109))
         self.assertEqual(c.reason(5110),'idle')
         c.pulse('one',1400+28799)
@@ -67,7 +68,7 @@ class Gates(unittest.TestCase):
         from edge import authorize
         self.assertFalse(authorize('p','owner',{'action':'access'}))
         self.assertTrue(authorize('owner','owner',{'action':'status'}))
-        for who,msg in [('p',{'action':'start'}),('p',{'action':'status'}),('owner',{'action':'start','person':'owner'}),('owner',{'action':'pulse'}),('owner',{'action':'stop','instance':'forged'})]:
+        for who,msg in [('p',{'action':'start'}),('p',{'action':'resume'}),('p',{'action':'pause'}),('p',{'action':'status'}),('owner',{'action':'start','person':'owner'}),('owner',{'action':'pulse'}),('owner',{'action':'stop','instance':'forged'})]:
             with self.assertRaises(Forbidden):authorize(who,'owner',msg)
 
 from provider import Provider, Drift, expiry, SG, COMPONENTS
@@ -177,6 +178,35 @@ class Flow(unittest.TestCase):
                 self.assertEqual(len(self.p.parts),3)
                 self.until('off')
                 self.assertEqual(self.p.log[-4:],['del-group','del-listener','del-set','del-id'])
+    def test_automatic_friend_room_full_cycle(self):
+        self.new()
+        self.c.off(self.t,'manual')
+        self.c.update(auto=True)
+        self.t+=130
+        self.c.sample('waiting','a'*64,'',self.t)
+        self.until('on')
+        self.assertTrue(self.c.report(self.t)['automatic'])
+        self.c.sample('playing','a'*64,'',self.t)
+        self.t+=2400
+        self.l=self.reload()
+        self.c.sample('playing','a'*64,'',self.t)
+        self.tick()
+        self.assertEqual(self.c.s['phase'],'on')
+        self.assertEqual(self.c.report(self.t)['players'],0)
+        self.c.sample('finished','a'*64,'',self.t)
+        self.t+=880
+        self.tick()
+        self.c.sample('playing','b'*64,'a'*64,self.t)
+        self.tick()
+        self.assertEqual(self.c.s['phase'],'on')
+        self.c.sample('absent','','',self.t)
+        self.until('off',180)
+        self.assertEqual(self.c.s['why'],'idle')
+        self.assertTrue(self.c.s['auto'])
+        self.assertEqual(self.p.log.count('create'),1)
+        self.assertEqual(self.p.log.count('del-id'),1)
+        self.assertFalse(self.p.rows)
+
     def test_failed_probes_no_dns(self):
         self.new()
         self.p.up=False
@@ -192,13 +222,15 @@ class Flow(unittest.TestCase):
     def test_idle_resume_and_double_admin_tap(self):
         self.new()
         self.until('on')
-        self.c.pulse('a',self.t)
+        self.c.observe(True,self.t)
+        self.c.observe(False,self.t)
         self.t+=830
         self.tick()
-        self.c.pulse('b',self.t)
+        self.c.observe(True,self.t)
         self.t+=400
         self.tick()
         self.assertEqual(self.c.s['phase'],'on')
+        self.c.observe(False,self.t)
         self.until('off',180)
         self.assertEqual(self.c.s['why'],'idle')
 

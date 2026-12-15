@@ -144,8 +144,10 @@ class Lifecycle:
         with c.lock:
             s=c.s
             why=c.reason(now)
-            if why in ('idle','unused') and (not c.last_edge or now-c.last_edge>75):
-                raise Drift('gateway activity unknown')
+            if why in ('idle','unused'):
+                if not c.last_edge or now-c.last_edge>75:raise Drift('room state unknown')
+                # Never close from a pre-deadline sample if a game just started.
+                if c.last_edge<c.deadline():return
             if why:
                 c.change('closing',why=why,step='正在恢复直连')
                 s=c.s
@@ -203,7 +205,7 @@ class Handle(socketserver.StreamRequestHandler):
         now=int(time.time())
         try:
             if action=='alive':
-                c.last_edge=now
+                c.sample(*msg['room'],now)
                 reply=[200,{}]
             elif action=='pulse':
                 via=ipaddress.ip_address(msg['via'])

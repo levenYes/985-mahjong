@@ -11,17 +11,19 @@ function view(s){
   const left=minutes(s.remaining)
   let hint=s.step
   if(s.phase==='trial')hint='北京时间 '+deadline(s.until)+' 到期。自动回收后可按需开启。'
-  if(s.phase==='off')hint=s.canStart?'请提前 10～15 分钟开启。最多运行 8 小时。':
+  if(s.phase==='off')hint=s.canStart?(s.auto?'指定牌友进好友房后自动开启，无需手动操作。':'自动开启已暂停，可手动开启。'):
     '关闭后请等 2 分钟，24 小时内最多开启 4 次。'
   if(s.phase==='off' && s.why==='error')hint='上次开启失败，资源已回收。稍后可重新开启。'
   if(s.phase==='on'){
     if(s.until*1000-Date.now()<=900000)hint='即将达到 8 小时上限，线路会切回直连。'
-    else if(s.players)hint='牌友正在桌上。连续 15 分钟无人使用后自动回收。'
-    else hint=(s.used?'暂无牌友在桌，':'等待加速牌友，')+left+'后自动回收。'
+    else if(s.playerPlaying==null)hint='正在核对牌局状态…'
+    else if(s.playerPlaying)hint='本场进行中，即使全员直连也会保留加速。'
+    else hint=(s.afterMatch?'本场已结束或牌友已离桌，':'等待指定牌友开局，')+left+'后自动回收。'
   }
   if(s.phase==='closing' && s.remaining)hint='已恢复直连，约 '+left+'后释放实例。'
   const action=s.canStart?'start':s.canStop?'stop':''
-  return {state:s,label:labels[s.phase],hint,action,elapsed:minutes(s.elapsed),
+  const standby=s.phase==='on' && s.playerPlaying && !s.players
+  return {state:s,label:standby?'加速待命':labels[s.phase],hint,action,elapsed:minutes(s.elapsed),
     price:Number(s.estimated).toFixed(2),volume:s.traffic==null?'统计中':Number(s.traffic).toFixed(1)+' MB'}
 }
 Page({
@@ -43,18 +45,27 @@ Page({
       if(this.visible)this.setData({error:e.message || '无法读取加速状态',state:null,action:''})
     } finally {this.reading=false;this.schedule()}
   },
-  async toggle(){
-    const {action,state,busy}=this.data
+  toggleAuto(){return this.toggle(true)},
+  async toggle(auto=false){
+    const {state,busy}=this.data
+    // tap handlers also receive a WeChat event object.
+    const setting=auto===true
+    const action=setting?(state?.auto?'pause':'resume'):this.data.action
     if(!this.visible || busy || this.reading || !action || !state || (state.alert && action==='start'))return
     clearTimeout(this.timer)
     this.setData({busy:true})
     const start=action==='start'
+    const pause=action==='pause'
+    const terms='每小时约 0.14 元，流量约 7.49 元/GB。最长 8 小时，24 小时最多 4 次。'
     try {
       const agreed=await new Promise(resolve=>wx.showModal({
-        title:start?'开启新加坡加速？':'关闭新加坡加速？',
-        content:start?'直连连续失败时，牌友可自动尝试新加坡线路。每小时约 0.14 元，流量约 7.49 元/GB。首次等候 30 分钟，最长 8 小时。':
-          (state.players?'仍有 '+state.players+' 位牌友在桌，切换可能短暂断线。':'')+'将恢复直连，缓存过期后释放实例，其间仍计费。',
-        confirmText:start?'确认开启':'确认关闭',success:r=>resolve(r.confirm),fail:()=>resolve(false)
+        title:setting?(pause?'暂停自动开启？':'恢复自动开启？'):(start?'开启新加坡加速？':'关闭新加坡加速？'),
+        content:setting?(pause?'暂停后不再自动开通。已开启的线路仍按原规则计费和回收。':
+          '指定牌友进入好友房就会自动付费开启，即使你不在场。'+terms):
+          start?'指定牌友打牌期间保留线路，未开局等候 30 分钟。'+terms:
+          (state.players?'仍有 '+state.players+' 位牌友在使用加速。':'')+'将恢复直连，缓存过期后释放实例，其间仍计费。',
+        confirmText:setting?(pause?'确认暂停':'确认恢复'):(start?'确认开启':'确认关闭'),
+        success:r=>resolve(r.confirm),fail:()=>resolve(false)
       }))
       if(!agreed || !this.visible)return
       const result=await getApp().account.call('gacontrol',{action,revision:state.revision})

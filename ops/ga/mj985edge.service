@@ -10,6 +10,7 @@ User=score985
 RuntimeDirectory=mj985edge
 RuntimeDirectoryMode=0755
 LoadCredential=owner:/etc/score985-ga/owner
+LoadCredential=target:/etc/score985-ga/target
 BindReadOnlyPaths=/var/lib/private/score985:/run/room-ro
 ExecStart=/usr/bin/python3 -Bu /opt/score985-ga/current/edge.py
 NoNewPrivileges=true

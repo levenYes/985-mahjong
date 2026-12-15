@@ -161,6 +161,15 @@ function riichiVoice(g, seat) {
   return g.players[seat].openHand ? 'open-riichi' : 'riichi'
 }
 
+function canAutoPlayTurn(g, folding) {
+  if (g.phase!=='turn' || g.actor!==0) return false
+  if (!folding) return !!g.drawn && g.options.every(o=>o.kind==='riichi')
+  // Passing a concealed or added kong means discarding normally, never sending a response.
+  const self=g.players[0]
+  return self.hand.length+3*self.melds.length===14 &&
+    g.options.every(o=>['riichi','concealedKan','addedKan'].includes(o.kind))
+}
+
 function replayLandmarks(frames) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
@@ -297,6 +306,8 @@ Page({
     autoDiscardOn: false,
     autoDiscardAvailable: false,
     foldDiscardOn: false,
+    autoWinAvailable: false,
+    autoWinOn: false,
     players: [],
     hand: [],
     actions: [],
@@ -466,8 +477,7 @@ Page({
     if (!this.replayRound) this.reading=false
     this.inspectedIndex=-1
     this.highlight=-1
-    clearTimeout(this.noPonTimer)
-    this.setData({autoPassing:false})
+    this.clearAutoResponse()
     this.clearPendingDiscard()
     this.clearReturnNotice()
     clearTimeout(this.tipTimer)
@@ -850,6 +860,7 @@ Page({
     }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
     if (!room.game || nextWait) {
+      this.clearAutoResponse()
       this.cancelAutoDiscard()
       this.setData({autoDiscardOn:false,autoDiscardAvailable:false,foldDiscardOn:false})
       const waitSeats=room.seats.map((_,position)=>{
@@ -984,7 +995,7 @@ Page({
     if (g.kokushiRoll || this.kokushiIntro) kokushiStage.announce(this)
     this.render()
     this.updateCoach()
-    this.scheduleNoPon()
+    this.scheduleAutoResponse()
     if (g.phase==='exchange' && (!previous || previous.phase!=='exchange' || !this.tableSize?.safeArea)) this.measureTable()
   },
   syncTurnClock(remaining) {
@@ -1249,13 +1260,13 @@ Page({
   toggleNoPonButton() {
     const showNoPonButton=!this.data.showNoPonButton
     this.setData({showNoPonButton,canToggleNoPon:this.canOfferNoPon(showNoPonButton),noPon:false,sevenPairsMode:false})
-    this.scheduleNoPon()
+    this.scheduleAutoResponse()
     try { wx.setStorageSync('mahjong-show-no-pon',showNoPonButton) } catch (_) {}
   },
   toggleNoPon() {
     if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
     this.setData({noPon:!this.data.noPon,sevenPairsMode:false})
-    this.scheduleNoPon()
+    this.scheduleAutoResponse()
   },
   toggleSevenPairs() {
     if (!this.active || !this.data.noPon || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
@@ -1263,26 +1274,48 @@ Page({
     this.setData({sevenPairsMode:!this.data.sevenPairsMode})
     this.render()
   },
-  scheduleNoPon() {
-    clearTimeout(this.noPonTimer)
+  clearAutoResponse() {
+    clearTimeout(this.autoResponseTimer)
+    this.lastAutoResponse=null
+    this.setData({autoPassing:false,autoWinning:false,autoWinOn:false,autoWinAvailable:false})
+  },
+  toggleAutoWin() {
+    if (!this.active || this.leftRoom || !this.canAutoWin() || this.winPrompt) return
+    if (!this.data.autoWinOn && (this.sending || this.data.syncError)) return
+    this.setData({autoWinOn:!this.data.autoWinOn})
+    this.scheduleAutoResponse()
+  },
+  autoResponseKind() {
     const g=this.g
-    const eligible=this.active && this.data.noPon && g?.phase==='response' && g.actor===0 &&
-      !g.meldsAfterWin?.length && g.options.length===2 &&
-      g.options.some(o=>o.kind==='pon') && g.options.some(o=>o.kind==='pass')
-    if (!eligible) {
-      if (this.data.autoPassing) this.setData({autoPassing:false})
+    if (!this.active || this.leftRoom || this.watchMode || this.replayRound || this.data.waiting ||
+        g?.actor!==0 || this.winPrompt || this.data.syncError || this.wallReceipt?.conflict) return ''
+    // A combined win/meld offer must never enter the automatic pass path.
+    if (g.options.some(o=>o.kind==='win')) return this.data.autoWinOn && this.canAutoWin() ? 'win' : ''
+    if (g.phase!=='response' || g.meldsAfterWin?.length || !g.options.some(o=>o.kind==='pass')) return ''
+    const claims=g.options.filter(o=>o.kind!=='pass')
+    if (this.isFolding() && claims.length && claims.every(o=>o.kind==='pon' || o.kind==='openKan')) return 'pass'
+    return this.data.noPon && claims.length===1 && claims[0].kind==='pon' ? 'pass' : ''
+  },
+  scheduleAutoResponse() {
+    clearTimeout(this.autoResponseTimer)
+    const g=this.g, version=this.version, kind=this.autoResponseKind()
+    // Other seats can change the room version while this same win is pending.
+    const key=kind && [g.round,g.phase,g.pending?.sinceVersion ?? g.eventNumber,kind].join('/')
+    if (!kind || this.lastAutoResponse===key) {
+      if (this.data.autoPassing || this.data.autoWinning) this.setData({autoPassing:false,autoWinning:false})
       return
     }
-    const version=this.version
-    this.setData({autoPassing:true})
-    this.noPonTimer=setTimeout(async()=>{
+    this.setData({autoPassing:kind==='pass',autoWinning:kind==='win'})
+    this.autoResponseTimer=setTimeout(async()=>{
       if (this.g!==g || this.version!==version) return
-      if (this.active && !this.leftRoom && !this.sending && !this.watchMode && !this.replayRound &&
-          this.data.noPon && !this.winPrompt && !this.data.syncError) {
-        await this.send('mjrespond',{kind:'pass'})
+      if (this.autoResponseKind()===kind) {
+        if (this.sending) return this.scheduleAutoResponse()
+        this.lastAutoResponse=key
+        await this.send(g.phase==='turn'?'mjturn':'mjrespond',{kind})
       }
-      // If the request failed, leave both choices available for manual recovery.
-      if (this.g===g && this.data.autoPassing) this.setData({autoPassing:false})
+      // On a failed send expose manual actions instead of retrying the same decision.
+      if (this.g===g && (this.data.autoPassing || this.data.autoWinning))
+        this.setData({autoPassing:false,autoWinning:false})
     },180)
   },
   toggleAutoDiscardButton() {
@@ -1300,10 +1333,19 @@ Page({
     this.setData({autoDiscardOn:!this.data.autoDiscardOn})
     this.render()
   },
-  canAutoDiscard() {
+  playingHand() {
     const g=this.g
     return !this.watchMode && !this.replayRound && !this.data.waiting &&
-      ['turn','response','rob'].includes(g?.phase) && !g.players[0].won && !g.players[0].riichi
+      ['turn','response','rob'].includes(g?.phase) && !g.players[0].won
+  },
+  canAutoWin() {
+    return this.playingHand() && this.g.variant!=='sichuan' && !!this.g.players[0].riichi
+  },
+  canAutoDiscard() {
+    return this.playingHand() && !this.g.players[0].riichi
+  },
+  isFolding() {
+    return this.data.foldDiscardOn && this.canAutoDiscard() && this.autoRound===this.g.round
   },
   toggleFoldDiscard() {
     const enable=!this.data.foldDiscardOn
@@ -1312,12 +1354,14 @@ Page({
     this.cancelAutoDiscard()
     this.setData({foldDiscardOn:enable,autoDiscardOn:false,sheet:''})
     this.render()
+    this.scheduleAutoResponse()
   },
   syncAutoDiscard(ready) {
     const g = this.g
-    const playing = this.canAutoDiscard()
-    const folding = this.data.foldDiscardOn && this.autoRound === g.round && playing
-    const normal = !folding && this.data.showAutoDiscardButton && playing
+    const autoWinAvailable = this.canAutoWin()
+    const resetWin = this.data.autoWinOn && (!autoWinAvailable || this.autoRound!==g.round)
+    const folding = this.isFolding()
+    const normal = !folding && this.data.showAutoDiscardButton && this.canAutoDiscard()
     const ownTurn = g.phase === 'turn' && g.actor === 0
     const afterCall = ownTurn && (!g.drawn || (g.event.seat === 0 && g.event.voice === 'kong'))
     const openingDealer = ownTurn && g.event.text === '换牌完成'
@@ -1335,9 +1379,8 @@ Page({
     if (this.autoRound !== g.round) this.manualDraw = null
     this.autoRound = g.round
 
-    const ordinaryDraw = (folding || (available && enabled)) && ownTurn && g.drawn &&
-      !manualDecision && !openingDealer && !this.data.motionStage && !this.data.exchangeFaces &&
-      g.options.every(o => o.kind === 'riichi') && this.manualDraw !== g.eventNumber
+    const ordinaryDraw = (folding || (available && enabled)) && canAutoPlayTurn(g,folding) &&
+      !this.choosingRiichi && !this.data.motionStage && !this.data.exchangeFaces && this.manualDraw !== g.eventNumber
     if (!ordinaryDraw || this.autoDrawEvent !== g.eventNumber) this.cancelAutoDiscard()
     this.autoDrawEvent = g.eventNumber
     if (ordinaryDraw && this.active && !this.autoDiscardTimer) {
@@ -1349,9 +1392,8 @@ Page({
             !(folding ? this.data.foldDiscardOn : this.data.autoDiscardOn) ||
             this.data.sheet || this.data.syncError || this.winPrompt || this.highlight >= 0 ||
             this.manualDraw === event || this.choosingRiichi || this.data.pendingDiscard ||
-            current.round !== g.round || current.eventNumber !== event || current.actor !== 0 ||
-            current.phase !== 'turn' || current.drawn !== g.drawn ||
-            current.options.some(o => o.kind !== 'riichi')) return
+            current.round !== g.round || current.eventNumber !== event || current.drawn !== g.drawn ||
+            !canAutoPlayTurn(current,folding)) return
         const index = folding ? foldDiscardIndex(current,this.data.hand) : current.players[0].hand.lastIndexOf(current.drawn)
         if (folding && index < 0) {
           this.toggleFoldDiscard()
@@ -1364,6 +1406,8 @@ Page({
       }, 850 + Math.floor(Math.random() * 650))
     }
     return {autoDiscardAvailable:folding || available,autoDiscardOn:enabled,
+      ...(autoWinAvailable!==!!this.data.autoWinAvailable ? {autoWinAvailable} : {}),
+      ...(resetWin ? {autoWinOn:false} : {}),
       ...(this.data.foldDiscardOn && !folding ? {foldDiscardOn:false} : {})}
   },
   render(perspectiveOnly=false) {
@@ -1382,9 +1426,10 @@ Page({
     const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !this.data.motionStage
       ? p.hand[selectedIndex] || '' : ''
     let riverMatchCount = 0, ponMatchCount = 0
-    const choices = options.filter(o=>o.kind!=='riichi').flatMap(o =>
+    const folding = this.isFolding()
+    const choices = folding ? options.filter(o=>o.kind==='win' || o.kind==='pass') : options.filter(o=>o.kind!=='riichi').flatMap(o =>
       o.kind === 'win' && g.meldsAfterWin ? [o, ...g.meldsAfterWin.map(kind => ({kind}))] : [o])
-    if (options.some((o) => o.kind === 'riichi')) {
+    if (!folding && options.some((o) => o.kind === 'riichi')) {
       choices.push({ kind: 'riichi' })
       if (!this.choosingRiichi && !blood) choices.push({kind:'openRiichi'})
     }
@@ -2067,7 +2112,7 @@ Page({
     this.offTurnTouch=this.g?.phase!=='turn' || this.g.actor!==0
     const g=this.g, index=Number(e.currentTarget.dataset.index), touch=e.touches?.[0]
     if (!touch || !this.active || this.sending || this.watchMode || this.replayRound ||
-        this.winPrompt || this.data.sheet && this.data.sheet!=='waits' || this.data.motionStage || this.data.exchangeFaces ||
+        this.winPrompt || this.data.autoWinning || this.data.sheet && this.data.sheet!=='waits' || this.data.motionStage || this.data.exchangeFaces ||
         g?.phase!=='turn' || g.actor!==0 || g.submitted || this.data.hand[index]?.dim) return
     this.manualDraw=g.eventNumber
     this.cancelAutoDiscard()
@@ -2138,7 +2183,7 @@ Page({
     this.offTurnTouch=false
     if (offTurnTouch && g.phase==='turn' && g.actor===0) return
     const previewOpen = this.data.sheet === 'waits' && g.phase === 'turn' && g.actor === 0
-    if (this.watchMode || this.replayRound || this.winPrompt || !t || (this.data.sheet && !previewOpen) || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
+    if (this.watchMode || this.replayRound || this.winPrompt || this.data.autoWinning || !t || (this.data.sheet && !previewOpen) || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
     if (g.phase === 'exchange') {
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
       else if (this.data.hand[i].dim) return
@@ -2189,6 +2234,7 @@ Page({
     return this.send('mjexchange',{indices:this.picks.slice()})
   },
   action(e) {
+    if (this.data.autoPassing || this.data.autoWinning) return
     if (this.watchMode || this.replayRound || this.winPrompt || this.sending || this.data.motionStage || this.data.exchangeFaces || this.g.actor!==0) return
     const option = this.data.actions[Number(e.currentTarget.dataset.index)]
     if (!option) return

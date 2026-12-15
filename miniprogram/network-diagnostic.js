@@ -40,4 +40,4 @@ function sample(action,start,result,label) {
   const endpoint=action==='wx.login' || /^[a-z]{1,32}$/.test(action) || ['GET','POST'].includes(action) ? action : '其他'
   return {action:endpoint,kind,time:new Date(end).toISOString(),ms:Math.max(0,end-start),detail:parts.join(' · '),timings:timings.join(' / ')}
 }
-module.exports={timeout,sample}
+module.exports={timeout,sample,reason}

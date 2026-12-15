@@ -3,6 +3,7 @@ import hashlib, hmac, json, os, pwd, socket, socketserver, sqlite3, struct, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler
 from controller import Forbidden
+from assist import Assist
 
 def identity(db,ticket,now):
     if not isinstance(ticket,str) or not 1<=len(ticket)<=128:raise Forbidden()
@@ -93,6 +94,15 @@ class Edge(BaseHTTPRequestHandler):
         try:
             if not peer(self.connection,'www-data'):raise Forbidden()
             route=self.headers.get('X-985-Route')
+            if route=='help':
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=512:raise Forbidden()
+                try:msg=json.loads(self.rfile.read(n))
+                except ValueError:raise Forbidden()
+                now=int(time.time())
+                state=self.server.assist.handle(msg,now,transmit,
+                    lambda:player_room(self.server.db,self.server.target,now*1000)[0]=='absent')
+                return self.reply(200,{'state':state})
             person,seated=identity(self.server.db,self.headers.get('X-Demo-Session'),int(time.time()*1000))
             if route=='pulse':
                 if seated:
@@ -123,5 +133,8 @@ if __name__=='__main__':
         bytes.fromhex(server.target)
         server.db=sqlite3.connect('file:/run/room-ro/rooms.sqlite?mode=ro',uri=True,timeout=.1)
         server.db.execute('PRAGMA query_only=on')
+        secret=(Path(os.environ['CREDENTIALS_DIRECTORY'])/'assist').read_text().strip()
+        key=hmac.new(secret.encode(),server.target.encode(),hashlib.sha256).hexdigest()
+        server.assist=Assist(key,Path(os.environ['STATE_DIRECTORY'])/'last-help')
         server.seen={}
         bind(server)

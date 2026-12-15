@@ -9,6 +9,7 @@ Page({
     this.showProfile()
     this.showDiagnostic()
     this.active=true
+    getApp().account.lobbyVisible?.(true)
     if (!this.networkListener && wx.onNetworkStatusChange && wx.offNetworkStatusChange) {
       this.networkListener=({isConnected})=>{
         if (!isConnected || !this.awaitingNetwork || !this.active || this.reading || this.data.busy) return
@@ -28,6 +29,7 @@ Page({
   },
   onHide() {
     this.active=false
+    getApp().account.lobbyVisible?.(false)
     this.closeChoice()
     clearTimeout(this.timer)
     this.timer=null
@@ -75,7 +77,7 @@ Page({
         fastRetry=temporary && !this.retried
         if (fastRetry) this.retried=true
         const gone=previous && [403,404].includes(e.status)
-        this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},number:'',...(gone ? {room:null} : {})})
+        this.setData({loaded:true,error:(temporary && getApp().account.helpHint?.()) || (fastRetry?'连接不稳，正在重试…':e.message),tables:{},number:'',...(gone ? {room:null} : {})})
       }
     } finally {
       this.reading = false

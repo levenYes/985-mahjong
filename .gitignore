@@ -9,3 +9,4 @@ server/data/
 *.log
 project.private.config.json
 .DS_Store
+cloudfunctions/*/binding.json

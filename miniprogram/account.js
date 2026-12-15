@@ -61,7 +61,7 @@ function confirmAccountSwitch() {
   }))
 }
 module.exports = {
-  local, nameLimit, routeName:route.name, resetRoute:route.reset,
+  local, nameLimit, routeName:route.name, lobbyVisible:route.lobby, helpHint:route.helpHint, resetRoute:route.reset,
   async ensureProfile() {
     if (this.profile) return
     if (!this.signingIn) this.signingIn = this.loginProfile()

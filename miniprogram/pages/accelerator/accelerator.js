@@ -11,7 +11,7 @@ function view(s){
   const left=minutes(s.remaining)
   let hint=s.step
   if(s.phase==='trial')hint='北京时间 '+deadline(s.until)+' 到期。自动回收后可按需开启。'
-  if(s.phase==='off')hint=s.canStart?(s.auto?'指定牌友进好友房后自动开启，无需手动操作。':'自动开启已暂停，可手动开启。'):
+  if(s.phase==='off')hint=s.canStart?(s.auto?'指定牌友在大厅反复连不上或进入好友房时自动开启。':'自动开启已暂停，可手动开启。'):
     '关闭后请等 2 分钟，24 小时内最多开启 4 次。'
   if(s.phase==='off' && s.why==='error')hint='上次开启失败，资源已回收。稍后可重新开启。'
   if(s.phase==='on'){
@@ -61,7 +61,7 @@ Page({
       const agreed=await new Promise(resolve=>wx.showModal({
         title:setting?(pause?'暂停自动开启？':'恢复自动开启？'):(start?'开启新加坡加速？':'关闭新加坡加速？'),
         content:setting?(pause?'暂停后不再自动开通。已开启的线路仍按原规则计费和回收。':
-          '指定牌友进入好友房就会自动付费开启，即使你不在场。'+terms):
+          '指定牌友在大厅反复连不上或进入好友房时会自动付费开启。'+terms):
           start?'指定牌友打牌期间保留线路，未开局等候 30 分钟。'+terms:
           (state.players?'仍有 '+state.players+' 位牌友在使用加速。':'')+'将恢复直连，缓存过期后释放实例，其间仍计费。',
         confirmText:setting?(pause?'确认暂停':'确认恢复'):(start?'确认开启':'确认关闭'),

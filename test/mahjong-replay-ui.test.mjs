@@ -1143,7 +1143,8 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await a.use('closeSheet')
   await b.page.refresh()
   assert.equal(b.page.data.emoteEffects[0].travel,false)
-  assert.match(b.page.data.emoteEffects[0].style,/left:clamp\(34px,30px,.*top:max\(34px,120px\)/)
+  // Sticker and caption stay inside the table, away from the notch and seat labels.
+  assert.equal(b.page.data.emoteEffects[0].style,'left:clamp(34px,87px,calc(100vw - 34px));top:104px')
   assert.ok(b.find(b.draw(),'src','/effects/emotes/clap.gif'))
   assert.deepEqual(b.played,['/effects/emotes/clap.mp3'])
   await b.page.refresh()

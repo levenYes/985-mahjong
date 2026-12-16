@@ -9,15 +9,15 @@ function parsePercent(value) {
   return Math.round(Number(value)*100)
 }
 
-function people(seats,guests) {
-  if (seats.length!==4 || seats.some(p=>typeof p.bot!=='boolean' || !p.name ||
+function people(seats,guests,batch) {
+  if ((batch?seats.length<4:seats.length!==4) || seats.some(p=>typeof p.bot!=='boolean' || !p.name ||
       !Number.isSafeInteger(p.score) || Math.abs(p.score)>1e9) ||
-      sum(seats.map(p=>p.score))!==0 || seats.every(p=>p.bot)) throw Error('请核对四家原分和座位')
+      sum(seats.map(p=>p.score))!==0 || seats.every(p=>p.bot)) throw Error('请核对原分和座位')
   const labels=seats.map((p,i)=>seats.some((q,j)=>j!==i && q.name===p.name) ? p.name+'·'+(i+1) : p.name)
   const names=labels.concat(guests)
   if (guests.some(name=>!name.trim()) || new Set(names).size!==names.length) throw Error('请换个不同的名字')
   return names.map((name,id)=>({id,name,bot:seats[id]?.bot||false,raw:(seats[id]?.score||0)*100,
-    robot:0,change:0,guest:id>=4}))
+    robot:0,change:0,guest:id>=seats.length,members:seats[id]?.members}))
 }
 
 // Split a single original score. Unassigned robot shares go equally to the
@@ -31,7 +31,7 @@ function divide(source,people,fixed) {
   })
   const rest=10000-sum(explicit.map(p=>p.bp))
   if (rest<0) throw Error('合计超过 100%，请调低比例')
-  const others=source.bot?people.filter(p=>!p.bot && !p.guest && fixed[p.id]==null):[source]
+  const others=source.bot?people.filter(p=>!p.bot && !p.guest && (!source.members || source.members.includes(p.id)) && fixed[p.id]==null):[source]
   if (rest && !others.length) throw Error('还剩 '+percent(rest)+' 未分配')
   const scale=others.length || 1, divisor=10000*scale
   const parts=explicit.map(p=>({...p,weight:p.bp*scale,label:percent(p.bp)}))
@@ -49,11 +49,12 @@ function divide(source,people,fixed) {
   parts.sort((a,b)=>a.person.id-b.person.id)
   const assigned=explicit.filter(p=>p.bp>0).map(p=>p.person.name+' '+percent(p.bp))
   if (source.bot && rest) {
-    const all=!explicit.length
+    const all=!explicit.length && scale===people.filter(p=>!p.bot && !p.guest).length
     const who=all ? scale+' 人' : others.map(p=>p.name).join('、')
     assigned.push(scale===1 ? others[0].name+' '+percent(rest) : who+'平分'+(rest<10000?' '+percent(rest):''))
   }
-  return {parts,summary:assigned.join(' · ') || '本人 100%'}
+  const quarters=!source.bot && people.length===4 && explicit.length===3 && explicit.every(p=>p.bp===2500)
+  return {parts,summary:quarters?'四人各占 25%':assigned.join(' · ') || '本人 100%'}
 }
 
 function ranked(rows) {
@@ -65,8 +66,8 @@ function ranked(rows) {
   }))
 }
 
-function settle(seats,plan={},guests=[]) {
-  const all=people(seats,guests), originals=all.slice(0,4)
+function settle(seats,plan={},guests=[],batch) {
+  const all=people(seats,guests,batch), originals=all.slice(0,seats.length)
   if (Object.keys(plan).some(k=>!originals[k])) throw Error('找不到这个座位')
   const notes=[]
   const sources=originals.map(p=>{
@@ -91,7 +92,7 @@ function settle(seats,plan={},guests=[]) {
   const rawRows=ranked(originals.map(p=>({...p,robot:0,change:0,net:p.raw})))
   const stacked=rows.some(p=>p.name.length>5 || p.final.length>7 ||
     [p.raw,p.robot,p.change].some(s=>s.length>5))
-  return {rows,rawRows,sources,notes,stacked,robots:originals.filter(p=>p.bot).length,
+  return {rows,rawRows,sources,notes,stacked,...(batch?{batch}:{}),robots:originals.filter(p=>p.bot).length,
     shared:notes.some(n=>!n.bot),changed:Object.values(plan).some(row=>Object.keys(row).length>0)}
 }
 module.exports={settle,parsePercent,percent}

@@ -4,13 +4,18 @@ const {exportImage}=require('./poster')
 Page({
   data:{options:[10,20,25,30,50,100],image:'',edit:null,problem:'',busy:false},
   onLoad() {
-    this.getOpenerEventChannel().on('scores',({seats,detail})=>{
+    this.getOpenerEventChannel().on('scores',({seats,detail,batch})=>{
       this.seats=seats
+      this.batch=batch
+      this.guestStart=seats.length
       this.plan={}
       this.guests=[]
-      try { this.setData({detail,card:settle(seats)}) }
+      try { this.setData({detail,combined:!!batch,card:this.calculate()}) }
       catch (err) { this.setData({error:err.message}) }
     })
+  },
+  calculate(plan=this.plan,guests=this.guests) {
+    return settle(this.seats,plan,guests,this.batch)
   },
   onHide() {
     this.pending=null
@@ -33,7 +38,7 @@ Page({
       this.plan={}
       this.guests=[]
     }
-    this.setData({card:settle(this.seats,this.plan,this.guests),undo:!!this.undo})
+    this.setData({card:this.calculate(),undo:!!this.undo})
   },
   editSeat(e) {
     if (this.data.busy) return
@@ -42,7 +47,8 @@ Page({
     this.fixed={...this.plan[source.id]}
     this.names=this.guests.slice()
     this.people=this.data.card.sources.filter(s=>!s.bot && s.id!==source.id)
-      .map(({id,name})=>({id,name})).concat(this.names.map((name,i)=>({id:i+4,name})))
+      .map(({id,name})=>({id,name,auto:source.bot && (!this.seats[source.id].members || this.seats[source.id].members.includes(id))}))
+      .concat(this.names.map((name,i)=>({id:i+this.guestStart,name})))
     const first=this.people.find(p=>this.fixed[p.id]!=null) || this.people[0]
     this.select(first?.id)
   },
@@ -67,18 +73,25 @@ Page({
     try {
       if (holder) {
         const bp=value===''?null:parsePercent(value)
-        if (bp==null || ((!bot || holder.id>=4) && bp===0)) delete this.fixed[holder.id]
+        if (bp==null || (!holder.auto && bp===0)) delete this.fixed[holder.id]
         else this.fixed[holder.id]=bp
       }
-      card=settle(this.seats,this.planForEdit(),this.names)
+      card=this.calculate(this.planForEdit(),this.names)
       const score=card.sources[id].detail.find(d=>d.id===holder?.id)
       const left=10000-Object.values(this.fixed).reduce((a,b)=>a+b,0)
       hint=holder ? holder.name+' 分得 '+(score?.amount||'0')+' 分' : '添加一位场外牌友来分担输赢'
       if (holder) hint+='  ·  '+(bot?(left?'剩余 '+percent(left)+' 自动分':'已分完'):'本人留 '+percent(left))
     } catch(err) { problem=err.message }
     const people=this.people.map(p=>({...p,
-      ratio:this.fixed[p.id]==null?(bot && p.id<4?'自动':''):percent(this.fixed[p.id])}))
-    this.setData({card,problem,edit:{name,raw,bot,people,value,hint,canAdd:this.names.length<8,holder:holder?.id ?? -1}})
+      ratio:this.fixed[p.id]==null?(p.auto?'自动':''):percent(this.fixed[p.id])}))
+    this.setData({card,problem,edit:{name,raw,bot,people,value,hint,auto:!!holder?.auto,
+      quarters:!bot && this.seats.length===4 && !card.robots && !this.names.length,canAdd:this.names.length<8,holder:holder?.id ?? -1}})
+  },
+  quarters() {
+    if (!this.data.edit?.quarters) return
+    this.fixed={}
+    for (const p of this.people) this.fixed[p.id]=2500
+    this.select(this.people[0].id)
   },
   quick(e) { this.update(String(e.currentTarget.dataset.value)) },
   inputPercent(e) { this.update(e.detail.value) },
@@ -92,7 +105,7 @@ Page({
     const name=this.data.newName.trim()
     if (!name || this.names.includes(name) || this.seats.some(p=>p.name===name) ||
         this.data.card.sources.some(s=>s.name===name)) return this.setData({nameError:name?'名字重复，请换个称呼':'请填写名字'})
-    const id=this.names.length+4
+    const id=this.names.length+this.guestStart
     this.names.push(name)
     this.people.push({name,id})
     this.dismissGuest()
@@ -103,20 +116,20 @@ Page({
     this.plan=this.planForEdit()
     // Unused guest names should never use up a slot or leak into another edit.
     const ids=this.data.card.rows.filter(p=>p.guest).map(p=>p.id).sort((a,b)=>a-b)
-    this.guests=ids.map(id=>this.names[id-4])
+    this.guests=ids.map(id=>this.names[id-this.guestStart])
     for (const id of Object.keys(this.plan)) {
       const previous=this.plan[id], next={}
       for (const key of Object.keys(previous)) {
-        if (Number(key)<4) next[key]=previous[key]
-        else if (ids.includes(Number(key))) next[ids.indexOf(Number(key))+4]=previous[key]
+        if (Number(key)<this.guestStart) next[key]=previous[key]
+        else if (ids.includes(Number(key))) next[ids.indexOf(Number(key))+this.guestStart]=previous[key]
       }
       this.plan[id]=next
     }
     this.undo=null
-    this.setData({edit:null,undo:false,card:settle(this.seats,this.plan,this.guests)})
+    this.setData({edit:null,undo:false,card:this.calculate()})
   },
   cancel() {
-    this.setData({edit:null,problem:'',adding:false,card:settle(this.seats,this.plan,this.guests)})
+    this.setData({edit:null,problem:'',adding:false,card:this.calculate()})
   },
   makeImage(raw) { return exportImage(this,raw) },
   original() { return this.generate(true) },

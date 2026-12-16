@@ -2,6 +2,13 @@
 <view class="archive">
   <image class="cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
   <view class="mast">
+    <block wx:if="{{picking}}">
+      <button class="cancel-picks" bindtap="cancelCombine">取消</button>
+      <text class="title">合并结算</text>
+      <text class="count-picks">已选 {{pickCount}} 场 · {{pickRounds}} 局</text>
+      <button class="settle-match proceed" bindtap="openCombined" disabled="{{pickCount<2 || checking}}">{{checking?'核对中…':'配置占股 ›'}}</button>
+    </block>
+    <block wx:else>
     <navigator class="back" open-type="navigateBack" aria-label="{{matchId?'返回场次':'返回大厅'}}"><text class="chevron"></text>{{matchId?'场次':'大厅'}}</navigator>
     <block wx:if="{{matchId}}">
       <text class="title">全场战绩</text>
@@ -25,6 +32,7 @@
         </button>
       </view>
     </block>
+    </block>
   </view>
   <view class="layout {{matchId?'detail':'overview'}}">
     <view class="ledger score-light">
@@ -41,13 +49,19 @@
         <text class="round-actions">逐局复盘</text>
       </view>
       <view wx:elif="{{matchId}}" class="ledger-head">逐局回放<text wx:if="{{total}}">我的净分 {{total}}</text></view>
+      <view wx:elif="{{picking}}" class="filters tools pick-tools">
+        <button class="pick-all" bindtap="selectAllMatches" disabled="{{checking || !available}}">{{pickCount && pickCount===available?'清空选择':'全选当前'}}</button>
+        <text>{{available<2?'完整战绩不足两场':pickCount<2?'请勾选至少两场':'按整场原分合计'}}</text>
+        <text wx:if="{{available<items.length}}" class="count">有 {{items.length-available}} 场数据不全</text>
+      </view>
       <view wx:elif="{{!loading && !error}}" class="filters">
         <view class="tools">
           <view class="presets"><button wx:for="{{ranges}}" wx:key="key" class="preset {{range===item.key?'selected':''}}" data-range="{{item.key}}" bindtap="selectRange" aria-label="{{item.label}}{{range===item.key?'，已选择':''}}">{{item.label}}</button></view>
-          <text class="count">{{showStandings?standings.length+' 人':items.length+' 场 · '+rounds+' 局'}}</text>
+          <text class="count list-count">{{showStandings?standings.length+' 人':items.length+' 场 · '+rounds+' 局'}}</text>
           <button wx:if="{{byRound}}" class="filter-toggle {{filterLabel||filtersOpen?'on':''}}" bindtap="toggleFilters" aria-label="{{filtersOpen?'收起筛选':'筛选玩法和桌型'}}">
             <view class="funnel"></view>{{filtersOpen?'收起':filterLabel||'筛选'}}
           </button>
+          <button wx:if="{{!showStandings && items.length}}" class="combine" bindtap="startCombine">合并结算</button>
         </view>
         <view wx:if="{{showTotals}}" class="breakdown">
           <text>赢分 <text class="score-{{gainTone}}">{{gained}}</text></text>
@@ -106,7 +120,7 @@
             <button class="share-hand" bindtap="shareRound" data-round="{{item.round}}" aria-label="分享第{{item.round}}局回放码">分享</button>
           </view>
           <view wx:elif="{{item.scores}}" class="match-entry {{item.tone}}-row" id="match-{{index}}">
-            <button class="entry match-card" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}">
+            <button class="entry match-card {{picking?'choosing':''}} {{picking && picked[index]?'checked':''}}" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" disabled="{{picking && !item.selectable}}" aria-label="{{item.time}} {{picking?(picked[index]?'已勾选':'未勾选'):'明细'}}">
               <view class="seal seal-{{item.tone}}">{{item.tone==='gain'?'胜':item.tone==='loss'?'负':'平'}}</view>
               <view class="when">
                 <view class="stamp"><text>{{item.dayLabel}}</text><text class="clock">{{item.clock}}</text></view>
@@ -119,20 +133,22 @@
                   <text class="match-points score-{{person.tone}}">{{person.amount}}</text>
                 </view>
               </view>
-              <view class="round-link">{{expandedId===item.id?'收起':'明细'}}<view class="next {{expandedId===item.id?'up':''}}"></view></view>
+              <view wx:if="{{picking && item.selectable}}" class="tick">{{picked[index]?'✓':''}}</view>
+              <text wx:elif="{{picking}}" class="sub">不可选</text>
+              <view wx:else class="round-link">{{expandedId===item.id?'收起':'明细'}}<view class="next {{expandedId===item.id?'up':''}}"></view></view>
             </button>
-            <button class="star {{item.saved?'saved':''}}" bindtap="favorite" data-id="{{item.id}}" aria-label="{{item.saved?'取消收藏':'收藏'}}{{item.time}}">{{item.saved?'★':'☆'}}</button>
-            <button class="copy-match" bindtap="copyScores" data-id="{{item.id}}" aria-label="复制{{item.time}}的全场战绩">复制</button>
+            <button wx:if="{{!picking}}" class="star {{item.saved?'saved':''}}" bindtap="favorite" data-id="{{item.id}}" aria-label="{{item.saved?'取消收藏':'收藏'}}{{item.time}}">{{item.saved?'★':'☆'}}</button>
+            <button wx:if="{{!picking}}" class="copy-match" bindtap="copyScores" data-id="{{item.id}}" aria-label="复制{{item.time}}的全场战绩">复制</button>
           </view>
           <view wx:else class="match-entry {{item.tone}}-row" id="match-{{index}}">
-          <button class="entry incomplete" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
+          <button disabled="{{picking}}" class="entry incomplete" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
             <view class="identity">
               <view class="match-title"><text class="clock">{{item.dayLabel}} {{item.clock}}</text><text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{tableType==='all' && item.tableLabel?item.tableLabel+' · ':''}}已打 {{item.round}} 局</text></view>
               <text class="sub names">同桌 {{item.others}} · 全场分数不全</text>
             </view>
-            <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
+            <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view wx:if="{{!picking}}" class="next"></view>
           </button>
-            <button class="star {{item.saved?'saved':''}}" bindtap="favorite" data-id="{{item.id}}" aria-label="{{item.saved?'取消收藏':'收藏'}}{{item.time}}">{{item.saved?'★':'☆'}}</button>
+            <button wx:if="{{!picking}}" class="star {{item.saved?'saved':''}}" bindtap="favorite" data-id="{{item.id}}" aria-label="{{item.saved?'取消收藏':'收藏'}}{{item.time}}">{{item.saved?'★':'☆'}}</button>
           </view>
           <block wx:if="{{!matchId && expandedId===item.id}}">
             <button class="full-link" bindtap="fullMatch" data-id="{{item.id}}">查看全场明细与分享 ›</button>

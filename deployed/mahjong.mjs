@@ -5189,7 +5189,7 @@ function drawConsent(room, self) {
   if (room.weekend || room.peak || !canRequestDraw(room.game)) return null;
   const vote = room.drawVote;
   const state = { privateDraw: privateDrawFor(room, self), round: room.game.round, revision: vote?.revision || 0 };
-  if (!vote) return state;
+  if (!vote?.id && !vote?.rejected) return state;
   if (vote.rejected) return { ...state, rejected: true };
   return {
     ...state,
@@ -5531,7 +5531,57 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     return null;
   }
   function nextDue(r) {
-    return automaticMove(r) ? r.due : null;
+    const move = automaticMove(r) ? r.due : null;
+    const deadline = r.dissolveVote?.deadline;
+    return deadline == null ? move : move == null ? deadline : Math.min(move, deadline);
+  }
+  function dissolve(id, r) {
+    const g = r.game;
+    if (g && g.phase !== "ended") run("DELETE FROM mahjong_frames WHERE room=? AND round=?", id, g.round);
+    run("DELETE FROM mahjong_members WHERE room=?", id);
+    run("DELETE FROM mahjong_rooms WHERE id=?", id);
+    return { room: null, dissolved: true };
+  }
+  function endBallot(r, reason) {
+    if (r.dissolveVote?.proposal)
+      r.dissolveVote = { revision: r.dissolveVote.revision + 1, [reason]: true };
+  }
+  function dissolveConsent(r, self, now) {
+    if (r.practice || r.weekend || r.peak || !multiplayerMatch(r)) return null;
+    const vote = r.dissolveVote;
+    if (!vote?.proposal) return vote || { revision: 0 };
+    return {
+      revision: vote.revision,
+      proposal: vote.proposal,
+      requester: seatName(r, vote.seat),
+      mine: vote.yes[self],
+      owner: self === vote.seat,
+      agreed: vote.yes.filter(Boolean).length,
+      remainingMs: Math.max(0, vote.deadline - now)
+    };
+  }
+  function ballot(r, self, action, body, now) {
+    const consent = dissolveConsent(r, self, now);
+    if (!consent) fail("\u4EC5\u591A\u4EBA\u597D\u53CB\u684C\u53EF\u7533\u8BF7\u89E3\u6563", 409);
+    if (action === "mjdissolverequest") {
+      if (consent.proposal || body.revision !== consent.revision) fail("\u89E3\u6563\u7533\u8BF7\u5DF2\u66F4\u65B0", 409);
+      if (r.drawVote?.id && !r.drawVote.rejected) r.drawVote = { revision: r.drawVote.revision + 1 };
+      r.dissolveVote = {
+        proposal: randomUUID5(),
+        seat: self,
+        revision: consent.revision + 1,
+        deadline: now + 18e4,
+        yes: r.people.map((p, i) => !p || i === self)
+      };
+    } else {
+      if (!consent.proposal || body.proposal !== consent.proposal) fail("\u89E3\u6563\u7533\u8BF7\u5DF2\u7ED3\u675F", 409);
+      if (typeof body.agree !== "boolean") fail("\u8BF7\u9009\u62E9\u540C\u610F\u6216\u62D2\u7EDD");
+      if (!body.agree) endBallot(r, "rejected");
+      else if (!consent.mine) {
+        r.dissolveVote.yes[self] = true;
+        r.dissolveVote.revision++;
+      }
+    }
   }
   function tick(row, now) {
     const r = JSON.parse(row.data), g = r.game;
@@ -5543,6 +5593,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       weekend.expire(now);
       return;
     }
+    if (r.dissolveVote?.deadline <= now) return dissolve(row.id, r);
     if (!g || now < r.due) return;
     const move = automaticMove(r);
     if (!move) return;
@@ -5553,6 +5604,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   }
   function saveChange(row, r, now, before, { respondingSeat, action, self, kind, discard }) {
     const g = r.game;
+    if (matchFinished(r)) delete r.dissolveVote;
     row.version++;
     if (g?.pending) g.pending.sinceVersion ??= row.version;
     if (r.peak) {
@@ -5783,6 +5835,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     r.roundLimit ??= Math.max(import_match2.default.defaultRoundLimit, r.game?.round || 0);
     if (r.previousMatch && r.roundLimit === 1 && !r.weekend && !r.peak) r.practice = true;
     r.minDealerMa ??= import_match2.default.legacyMinDealerMa;
+    if (r.dissolveVote?.deadline <= now) return dissolve(id, r);
     let self = r.people.findIndex((p) => p?.id === me.id);
     if (action === "mjjoin" && self === -1) {
       if (r.variant === "sichuan" && (body.supportsSichuan !== true || r.bloodVersion === 2 && body.bloodVersion !== 2 || r.cap > 5 && body.supportsHighCaps !== true))
@@ -5791,6 +5844,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       watch.joining(id, me.id);
       self = r.people.indexOf(null);
       if (self < 0) fail("\u623F\u95F4\u5DF2\u6EE1", 409);
+      endBallot(r, "rosterChanged");
       r.people[self] = memberWithSpeaker(me);
       run("INSERT INTO mahjong_members VALUES(?,?)", me.id, id);
       changed = true;
@@ -5838,7 +5892,11 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       fail("\u6B63\u5728\u9881\u5956\uFF0C\u8BF7\u7A0D\u540E\u6362\u724C", 409);
     const before = { phase: g?.phase, pending: g?.pending, round: g?.round, turn: g?.turn, discards: g?.discards };
     let respondingSeat, discard;
-    if (action === "mjprivatedraw") {
+    if (action === "mjdissolverequest" || action === "mjdissolvevote") {
+      ballot(r, self, action, body, now);
+      if (r.dissolveVote.yes?.every(Boolean)) return dissolve(id, r);
+      run("UPDATE mahjong_rooms SET data=?,updated=? WHERE id=?", JSON.stringify(r), now, id);
+    } else if (action === "mjprivatedraw") {
       if (!canRequestDraw(g) || body.round !== g.round) fail("\u8FD9\u4E00\u5C40\u5DF2\u7ED3\u675F\u6216\u5DF2\u6709\u73A9\u5BB6\u786E\u8BA4\u80E1\u724C", 409);
       if (typeof body.enabled !== "boolean") fail("\u8BF7\u9009\u62E9\u5F00\u542F\u6216\u5173\u95ED");
       const prior = privateDrawFor(r, self);
@@ -5856,9 +5914,10 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       }
     } else if (action === "mjdrawrequest" || action === "mjdrawvote") {
       if (!canRequestDraw(g) || body.round !== g.round) fail("\u672C\u5C40\u5DF2\u7ED3\u675F\u6216\u5DF2\u6709\u73A9\u5BB6\u786E\u8BA4\u80E1\u724C", 409);
+      if (r.dissolveVote?.proposal) fail("\u6B63\u5728\u8868\u51B3\u662F\u5426\u89E3\u6563\u623F\u95F4", 409);
       let vote = r.drawVote;
       if (action === "mjdrawrequest") {
-        if (body.revision !== (vote?.revision || 0) || vote && !vote.rejected) fail("\u6D41\u5C40\u7533\u8BF7\u5DF2\u66F4\u65B0", 409);
+        if (body.revision !== (vote?.revision || 0) || vote?.id && !vote.rejected) fail("\u6D41\u5C40\u7533\u8BF7\u5DF2\u66F4\u65B0", 409);
         vote = r.drawVote = {
           id: randomUUID5(),
           seat: self,
@@ -5866,7 +5925,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
           yes: r.people.map((person, i) => !person || i === self)
         };
       } else {
-        if (!vote || vote.rejected || body.proposal !== vote.id) fail("\u8FD9\u6B21\u6D41\u5C40\u7533\u8BF7\u5DF2\u7ED3\u675F", 409);
+        if (!vote?.id || vote.rejected || body.proposal !== vote.id) fail("\u8FD9\u6B21\u6D41\u5C40\u7533\u8BF7\u5DF2\u7ED3\u675F", 409);
         if (typeof body.agree !== "boolean") fail("\u8BF7\u9009\u62E9\u540C\u610F\u6216\u62D2\u7EDD");
         if (!vote.yes[self]) {
           if (body.agree) vote.yes[self] = true;
@@ -5880,19 +5939,13 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       } else {
         run("UPDATE mahjong_rooms SET data=? WHERE id=?", JSON.stringify(r), id);
       }
-    } else if (action === "mjdissolve") {
-      if (self !== r.host) fail("\u53EA\u6709\u623F\u4E3B\u53EF\u4EE5\u89E3\u6563\u623F\u95F4", 403);
-      if (!multiplayerMatch(r)) fail("\u5F53\u524D\u623F\u95F4\u4E0D\u80FD\u5F3A\u5236\u89E3\u6563", 409);
-      if (g && g.phase !== "ended") run("DELETE FROM mahjong_frames WHERE room=? AND round=?", id, g.round);
-      run("DELETE FROM mahjong_members WHERE room=?", id);
-      run("DELETE FROM mahjong_rooms WHERE id=?", id);
-      return { room: null };
     } else if (action === "mjleave") {
       if (g && multiplayerMatch(r)) fail("\u591A\u4EBA\u5BF9\u5C40\u5DF2\u5F00\u5C40\uFF0C\u8BF7\u5728\u6574\u573A\u7ED3\u675F\u540E\u9000\u51FA", 409);
       if (r.drawVote && !r.drawVote.rejected) {
         r.drawVote.rejected = true;
         r.drawVote.revision++;
       }
+      endBallot(r, "rosterChanged");
       watch.leaving(id, me.id);
       if (g) r.formerPlayers = [.../* @__PURE__ */ new Set([...r.formerPlayers || [], me.id])];
       run("DELETE FROM mahjong_members WHERE person=?", me.id);
@@ -6066,7 +6119,14 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     const watchInfo = body.watchInfo && !r.weekend && !r.peak ? watch.info(id, r, self, now) : void 0;
     const emotes = action === "mjstate" && Number.isSafeInteger(body.emoteAfter) ? (r.emotes || []).filter((e) => e.id > body.emoteAfter && now - e.at < 4e3 && r.game?.phase !== "ended").map((e) => ({ id: e.id, round: r.game.round, kind: e.kind, from: (e.from - self + 4) % 4, to: (e.to - self + 4) % 4 })) : void 0;
     const cooldown = emotes && remainingEmoteCooldown(r, self, now);
-    if (action === "mjstate" && body.version === row.version) return { unchanged: true, watchInfo, emotes, emoteCooldownMs: cooldown, drawConsent: body.drawConsent ? drawConsent(r, self) : void 0 };
+    if (action === "mjstate" && body.version === row.version) return {
+      unchanged: true,
+      watchInfo,
+      emotes,
+      emoteCooldownMs: cooldown,
+      dissolveConsent: body.dissolveConsent ? dissolveConsent(r, self, now) : void 0,
+      drawConsent: body.drawConsent ? drawConsent(r, self) : void 0
+    };
     return { emotes, emoteCooldownMs: cooldown, room: {
       ...variantOf(r),
       weekend: r.weekend,
@@ -6083,7 +6143,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       host: self === r.host,
       started: !!r.game,
       leaveLocked: !!r.game && multiplayerMatch(r),
-      canDissolve: self === r.host && multiplayerMatch(r),
+      dissolveConsent: dissolveConsent(r, self, now),
       replayAvailable: !!r.recordReplay && r.game?.phase === "ended",
       ...!r.weekend && !r.peak && matchFinished(r) && !r.formerPlayers?.length ? { rematch: {
         mine: !!r.people[self].rematchReady,

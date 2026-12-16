@@ -575,6 +575,7 @@ Page({
     this.measureTable()
   },
   onHide() {
+    clearTimeout(this.dissolveTimer)
     this.cancelFinalShare()
     this.nextLanding=null
     kokushiStage.stop(this)
@@ -659,10 +660,11 @@ Page({
       const sendCount=this.emoteSendCount
       const wait=waitForChange && !!version && !snapshot && !this.data.syncError
       const previousWait=this.longPoll
-      request=api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
+      request=api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,dissolveConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (wait && !previousWait) this.longPoll=request
       const result=await request
       if (this.leftRoom || this.returning || epoch!==this.visibilityEpoch) return
+      if (result.dissolved) return this.roomDissolved()
       if (result.liveWait) {
         this.paceCursor=result.cursor
         delay=0
@@ -670,7 +672,10 @@ Page({
       if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
       if (!waitForChange && (this.data.waiting || this.g?.phase==='ended')) delay=0
       if (this.active) {
-        if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
+        if (result.unchanged && this.version===version) {
+          this.updateDrawConsent(result.drawConsent)
+          this.updateDissolve(result.dissolveConsent)
+        }
         this.updateWatchInfo(result.watchInfo)
         const cooling=this.data.emoteCooldownSeconds
         this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes),
@@ -919,6 +924,7 @@ Page({
       return
     }
     if (roomGone(error)) {
+      if (this.data.dissolveConsent?.proposal) return this.roomDissolved()
       try { receipts.abandon(this.id) } catch (_) {}
       wx.showToast({title:this.g?.matchFinished?'本桌已结束':'当前牌桌已关闭或座位已失效',icon:'none'})
       return this.completeExit()
@@ -962,14 +968,15 @@ Page({
       if (this.data.syncError || this.resumePending) return this.retryTable()
     }
     if (this.leftRoom || this.returning || this.redirecting || this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
-    const exiting=action==='mjleave' || action==='mjdissolve'
+    const exiting=action==='mjleave'
+    const ballot=action==='mjdissolverequest' || action==='mjdissolvevote'
     if (exiting) {
       this.cancelFinalShare()
       this.exiting=true
       this.stopReading()
     }
     this.sending=true
-    if (exiting || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
+    if (exiting || ballot || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
     const before=this.g
     if (action==='mjdingque') this.setData({pendingSuit:body.suit})
     const move=(action==='mjrespond' || action==='mjturn' && !Number.isInteger(body.index)) &&
@@ -984,6 +991,7 @@ Page({
         preview=this.startPendingDiscard(body.index)
       if (preview) this.discardVersion=this.version
       const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
+      if (result.dissolved) return this.roomDissolved()
       if (exiting && result.room===null) return this.completeExit()
       if (this.active && !this.leftRoom && !this.returning && result.room) this.accept(result.room)
     } catch (error) {
@@ -995,7 +1003,7 @@ Page({
       }
       if (!this.active) return
       if (roomGone(error)) return this.problem(error)
-      const stale=error.status===409 && /牌桌已更新|入座人数已变|准备阶段已结束|这桌已经开局|换牌已结束|定缺已结束|原班续桌需要|流局申请已/.test(error.message)
+      const stale=error.status===409 && /解散申请已|正在表决|牌桌已更新|入座人数已变|准备阶段已结束|这桌已经开局|换牌已结束|定缺已结束|原班续桌需要|流局申请已/.test(error.message)
       if (!exiting && (stale || uncertain(error))) {
         if (preview && this.confirmedDiscard===preview) return
         rechecked=true
@@ -1004,6 +1012,12 @@ Page({
         if (!room) {
           if (this.data.sheet && this.data.syncError) wx.showToast({title:this.data.syncError,icon:'none'})
           return
+        }
+        if (ballot) {
+          const vote=this.data.dissolveConsent
+          if (action==='mjdissolverequest' ? vote?.revision!==body.revision :
+              vote?.proposal!==body.proposal || body.agree && vote.mine) return
+          return wx.showToast({title:'未确认提交，请重试',icon:'none'})
         }
         if (alreadyApplied(action,room,before,body) || preview && this.confirmedDiscard===preview) return
         const title=stale ? staleAction[action] || '牌桌有变化，请重新确认' : '已重新连接，请确认牌面后再操作'
@@ -1056,7 +1070,8 @@ Page({
     }
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,canDissolve:!!room.canDissolve,practiceRoom:!!room.practice,rematch:room.rematch || null})
+    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
+    this.updateDissolve(room.dissolveConsent)
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
     if (!this.watchMode && !this.replayRound && room.game) {
@@ -1390,12 +1405,13 @@ Page({
     })
   },
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
-  dissolveRoom() {
-    if (!this.data.canDissolve || this.sending || this.watchMode || this.replayRound) return
-    this.openChoice({title:'解散这个房间？',content:'所有玩家将立即离桌。已结算的战绩保留，进行中的一局不计分。',
-      confirmText:'解散房间',danger:true}, () => {
-      if (this.active && this.data.canDissolve) return this.send('mjdissolve',{})
-    })
+  ...require('./dissolve')(title=>wx.showToast({title,icon:'none'})),
+  roomDissolved() {
+    if (this.leftRoom || this.returning) return
+    clearTimeout(this.dissolveTimer)
+    try { receipts.abandon(this.id) } catch (_) {}
+    if (this.active) wx.showToast({title:'房间已解散',icon:'none'})
+    return this.completeExit()
   },
   endPractice() {
     if (!this.data.practiceRoom || this.sending || this.watchMode || this.replayRound || this.g?.matchFinished) return

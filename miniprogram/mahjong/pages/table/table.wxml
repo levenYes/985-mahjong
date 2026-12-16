@@ -140,8 +140,16 @@
         <view class="champion-burst"></view>
       </view>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
-      <button wx:if="{{!sheet && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet"><text class="prompt-name">{{watchPending[0].name}}</text><text>申请看你的手牌 ›</text></button>
-      <view wx:if="{{drawConsent.proposal && !watchMode && !replayMode && !waiting && !sheet}}" class="draw-vote">
+      <button wx:if="{{!sheet && !dissolveConsent.proposal && watchPending.length && !watchMode}}" class="watch-prompt" data-sheet="watch" bindtap="showSheet"><text class="prompt-name">{{watchPending[0].name}}</text><text>申请看你的手牌 ›</text></button>
+      <view wx:if="{{dissolveConsent.proposal && !sheet && !watchMode && !replayMode}}" class="draw-vote room-ballot {{phase==='ended' && !nextSeatWait?'settled-vote':''}}">
+        <view class="draw-vote-status">
+          <view class="vote-subject"><text class="prompt-name">{{dissolveConsent.owner?'你':dissolveConsent.requester}}</text><text>申请解散房间</text></view>
+          <text>{{dissolveConsent.agreed}}/4 同意 · {{dissolveClock?dissolveClock+' 后自动解散':'正在确认结果'}}</text>
+        </view>
+        <button class="vote-no" disabled="{{!!roomAction || !dissolveClock}}" data-proposal="{{dissolveConsent.proposal}}" data-decision="reject" bindtap="voteDissolve">{{dissolveConsent.owner?'撤回申请':'拒绝'}}</button>
+        <button wx:if="{{!dissolveConsent.owner}}" class="draw-agree" disabled="{{dissolveConsent.mine || !!roomAction || !dissolveClock}}" data-proposal="{{dissolveConsent.proposal}}" data-decision="agree" bindtap="voteDissolve">{{dissolveConsent.mine?'已同意':'同意'}}</button>
+      </view>
+      <view wx:if="{{drawConsent.proposal && !dissolveConsent.proposal && !watchMode && !replayMode && !waiting && !sheet}}" class="draw-vote">
         <view class="draw-vote-status"><view class="vote-subject"><text class="prompt-name">{{drawConsent.requester}}</text><text>申请流局</text></view><text>{{drawConsent.agreed}}/4 已同意</text></view>
         <block wx:if="{{!drawConsent.mine}}">
           <button bindtap="voteDraw" data-proposal="{{drawConsent.proposal}}" data-decision="reject">拒绝</button>
@@ -246,7 +254,7 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/settings.png"/>
                 <text>设置</text>
               </button>
-              <button wx:if="{{drawConsent && !drawConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw">
+              <button wx:if="{{drawConsent && !drawConsent.proposal && !dissolveConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="requestDraw">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/draw.png"/>
                 <text>申请流局</text>
               </button>
@@ -258,9 +266,13 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/rules.png"/>
                 <text>规则</text>
               </button>
-              <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" disabled="{{!!roomAction}}" bindtap="dissolveRoom">
+              <button wx:if="{{dissolveConsent && !watchMode && !replayMode && !dissolveConsent.proposal}}" class="drawer-row" disabled="{{!!roomAction}}" bindtap="requestDissolve">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/dissolve.png"/>
-                <text>{{roomAction==='mjdissolve'?'解散中…':'强制解散房间'}}</text>
+                <text>申请解散房间</text>
+              </button>
+              <button wx:if="{{dissolveConsent.proposal && !watchMode && !replayMode}}" class="drawer-row" bindtap="closeSheet">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/dissolve.png"/>
+                <text>查看解散申请</text>
               </button>
               <button wx:if="{{practiceRoom && !matchFinished && !watchMode && !replayMode}}" class="drawer-row" disabled="{{!!roomAction}}" bindtap="endPractice">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
@@ -274,7 +286,7 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
                 <text>{{roomAction==='mjleave'?'退出中…':'退出房间'}}</text>
               </button>
-              <button wx:else class="drawer-row" disabled="{{roomAction==='mjleave' || roomAction==='mjdissolve'}}" bindtap="returnToScore">
+              <button wx:else class="drawer-row" disabled="{{roomAction==='mjleave'}}" bindtap="returnToScore">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/{{replayMode?'exit':'home'}}.png"/>
                 <text>{{replayMode?'退出回放':(weekend || peak)?'返回排行榜':practiceRoom && !matchFinished?'保留进度，回大厅':'返回大厅'}}</text>
               </button>
@@ -287,7 +299,7 @@
       </block>
       <view wx:if="{{waiting}}" class="ready-screen">
         <view class="ready-inner">
-          <view class="ready-heading"><text>{{blood?'四川 · 血战到底':'组桌准备'}}</text><text class="ready-format">{{roundLimit ? roundLimit+'局 · ' : ''}}{{blood?cap+'番封顶':minDealerMa+'码起'}}</text></view>
+          <view wx:if="{{!dissolveConsent.proposal}}" class="ready-heading"><text>{{blood?'四川 · 血战到底':'组桌准备'}}</text><text class="ready-format">{{roundLimit ? roundLimit+'局 · ' : ''}}{{blood?cap+'番封顶':minDealerMa+'码起'}}</text></view>
           <view class="ready-body">
             <view class="ready-info">
               <text class="ready-label">房间号</text>
@@ -318,7 +330,7 @@
         </view>
       </view>
       <block wx:elif="{{nextSeatWait}}">
-        <view wx:for="{{waitSeats}}" wx:key="position" class="wait-seat wait-seat-{{item.position}} {{item.name?'occupied':'vacant'}}">
+        <view wx:for="{{waitSeats}}" wx:key="position" class="wait-seat {{dissolveConsent.proposal?'voting-seat ':''}}wait-seat-{{item.position}} {{item.name?'occupied':'vacant'}}">
           <view class="wait-portrait">
             <image wx:if="{{item.name}}" src="{{item.photo}}" mode="aspectFill"/>
             <text wx:else>{{item.seatLabel}}</text>
@@ -345,7 +357,7 @@
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
       </view>
-      <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal}}">
+      <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal && !dissolveConsent.proposal}}">
         <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}">教学助手 {{coachEnabled?'开':'关'}}</button>
         <button wx:if="{{practice && (phase==='turn' || phase==='response' || phase==='rob') && !drawConsent.privateDraw.enabled}}" class="bot-shortcut {{botMode==='off'?'bot-off':''}}"
           bindtap="toggleMenu" aria-label="切换机器人出牌提示，当前{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'关闭'}}">

@@ -77,11 +77,16 @@ Page({
     let fastRetry=false
     const previous = this.data.room, generation=this.sendGeneration
     try {
-      const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version}) : await api.call('mjcurrent',{includeTables:true})
+      const result = previous ? await api.call('mjstate',{id:previous.id,version:previous.version,dissolveConsent:true}) : await api.call('mjcurrent',{includeTables:true})
       if (!this.active || this.data.busy || generation!==this.sendGeneration || previous!==this.data.room) return
       this.awaitingNetwork=false
       this.retried=false
-      if (!previous && !result.room) this.updateTables(result.tables || {})
+      if (result.dissolved) {
+        this.resetRoom()
+        this.scheduleRefresh(0)
+      } else if (result.unchanged && result.dissolveConsent?.revision!==previous?.dissolveConsent?.revision) {
+        this.setData({room:{...previous,dissolveConsent:result.dissolveConsent || null},error:''})
+      } else if (!previous && !result.room) this.updateTables(result.tables || {})
       else this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
       this.showProfile()
     } catch (e) {

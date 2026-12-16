@@ -359,7 +359,7 @@ test('牌桌和大厅的成员轮询保持房间在线，停止轮询后照常�
   assert.equal((await call('mjcurrent',{})).room,null)
 })
 
-test('两人开局后都不能单退，只有房主能直接解散，保留已结算各局',async t=>{
+test('两人开局后都不能单退或强制解散，表决解散保留已结算各局',async t=>{
   const h=await localTable(t), host=h.device(), guest=h.device()
   await Promise.all([host.boot(),guest.boot()])
   const call=(client,action,body)=>client.page.call(action,body)
@@ -369,16 +369,19 @@ test('两人开局后都不能单退，只有房主能直接解散，保留已�
   const {room:ready}=await call(guest,'mjready',{id})
   const {room:started}=await call(host,'mjstart',{id,version:ready.version})
   assert.equal(started.leaveLocked,true)
-  assert.equal(started.canDissolve,true)
-  assert.equal((await call(guest,'mjstate',{id})).room.canDissolve,false)
-  await assert.rejects(call(guest,'mjdissolve',{id}),e=>e.status===403)
+  for (const client of [host,guest]) {
+    assert.equal((await call(client,'mjstate',{id})).room.dissolveConsent.revision,0)
+    await assert.rejects(call(client,'mjdissolve',{id}),e=>e.status===404)
+  }
   for (const client of [host,guest]) await assert.rejects(call(client,'mjleave',{id}),e=>e.status===409)
   const {room:vote}=await call(host,'mjdrawrequest',{id,round:1,revision:0})
   await call(guest,'mjdrawvote',{id,round:1,agree:true,proposal:vote.drawConsent.proposal})
   await assert.rejects(call(guest,'mjleave',{id}),e=>e.status===409)
   await call(host,'mjnext',{id,round:1})
   await call(guest,'mjnext',{id,round:1})
-  assert.equal((await call(host,'mjdissolve',{id})).room,null)
+  const {room:ballot}=await call(guest,'mjdissolverequest',{id,revision:0})
+  assert.equal(ballot.dissolveConsent.agreed,3)
+  assert.equal((await call(host,'mjdissolvevote',{id,proposal:ballot.dissolveConsent.proposal,agree:true})).room,null)
   await h.restart()
   for (const client of [host,guest]) {
     assert.equal((await call(client,'mjcurrent')).room,null)
@@ -486,6 +489,7 @@ test('大厅只列一位好友房状态，满员、离桌、开局与解散可�
   await call(0,'mjstart',{id,version:room.version})
   assert.equal((await list())[number].state,'playing')
   assert.equal((await call(5,'mjwatchfind',{number,tableKey})).id,id)
-  await call(0,'mjdissolve',{id})
+  const {room:ballot}=await call(0,'mjdissolverequest',{id,revision:0})
+  for (const i of [1,2]) await call(i,'mjdissolvevote',{id,proposal:ballot.dissolveConsent.proposal,agree:true})
   assert.deepEqual(await list(),{})
 })

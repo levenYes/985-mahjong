@@ -832,7 +832,7 @@ test('牌桌确认只提交一次，过期流局申请失效，两处退房取�
   const table=mounted('table',{},{}), page=table.page, sent=[]
   page.active=true
   page.g={round:3}
-  page.setData({waiting:true,canDissolve:true,mySpeaker:'serena',drawConsent:{round:3,revision:4}})
+  page.setData({waiting:true,dissolveConsent:{revision:2},mySpeaker:'serena',drawConsent:{round:3,revision:4}})
   page.send=(...args)=>sent.push(args)
   page.chooseSpeaker()
   assert.match(table.find(table.draw(),'data-value','serena').attr.class,/choice-selected/)
@@ -848,13 +848,13 @@ test('牌桌确认只提交一次，过期流局申请失效，两处退房取�
   await table.use('submitChoice')
   page.leaveWaitingRoom()
   await table.use('closeChoice')
-  page.dissolveRoom()
+  page.requestDissolve()
   assert.equal(table.find(table.draw(),'bindtap','submitChoice').attr.class,'choice-danger')
   await table.use('submitChoice')
   page.leaveWaitingRoom()
   await table.use('submitChoice')
   assert.deepEqual(sent.map(([action,body])=>[action,{...body}]),[
-    ['mjvoice',{speaker:'dylan'}],['mjdrawrequest',{revision:6}],['mjdissolve',{}],['mjleave',{}]])
+    ['mjvoice',{speaker:'dylan'}],['mjdrawrequest',{revision:6}],['mjdissolverequest',{revision:2}],['mjleave',{}]])
   const lobby=mounted('lobby',{},{}), l=lobby.page, left=[]
   l.active=true
   l.send=(action,body)=>left.push([action,body.id])

@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const {groups,bonuses,compare,drills,evaluate}=require('./examples')
 const verdicts=['牌形没齐','缺胡牌资格','可以胡']
 function breakdown(score) {
@@ -25,6 +26,7 @@ Page({
     tiles:['五索','四索','一索'],total:drills.length,
     tabs:['怎么胡','全部资格 '+groups.reduce((n,g)=>n+g.items.length,0),'只加番 '+bonuses.length,'练判胡']},
   onLoad(query) {
+    usage.feature('hands')
     if(query.variant==='sichuan') return this.loadBlood(query)
     const tab=Number(query.tab)
     this.setData({fromTable:query.from==='table',tab:this.data.tabs[tab]?tab:0,demo:demo(2),...question(0)})

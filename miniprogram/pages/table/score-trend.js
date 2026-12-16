@@ -1,3 +1,4 @@
+const {usage}=require('../../usage')
 const {settlementScores}=require('./settlement')
 const colors=['#2062c7','#d35425','#00826b','#8c47b8','#b72e64','#926419','#347886','#63752e','#5643bc','#a34238']
 const score=n=>(n>0?'+':'')+String(n/100)
@@ -160,6 +161,7 @@ function refreshTrend(page,raw,mode,previous) {
 const actions={
   openTrend(){
     if(!this.data.room?.handCount || this.data.pending || this.data.busy)return
+    usage.feature('trend')
     const trend=refreshTrend(this,this.lastSnapshot,this.data.showSettlement?'settled':'raw')
     this.setData({sheet:'trend',trend,trendError:false},()=>mount(this))
   },

@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const api=require('../../room')
 function day(stamp) {
   const date=new Date(stamp+8*3600000)
@@ -10,7 +11,9 @@ function stamp(ms) {
 }
 Page({
   data:{board:null,historyOpen:false,clock:null,stats:false,busy:false,error:'',rules:false},
-  onShow(){this.visible=true;this.refresh()},
+  onShow(){
+    usage.feature('peak')
+    this.visible=true;this.refresh()},
   onHide(){this.visible=false;clearTimeout(this.timer);clearTimeout(this.tick)},
   toggleHistory(){this.setData({historyOpen:!this.data.historyOpen})},
   countdown(){

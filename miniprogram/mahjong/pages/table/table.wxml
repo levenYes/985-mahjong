@@ -478,7 +478,10 @@
             <effect-image class="emote-still" src="/effects/emotes/{{item.kind}}.png" />
             <text class="emote-caption">{{item.label}}</text>
           </block>
-          <text wx:else class="emote-glyph glyph-{{item.kind}}">{{item.icon}}</text>
+          <view wx:else class="emote-glyph glyph-{{item.kind}}">
+            <effect-image class="emote-animation" src="/effects/emotes/{{item.kind}}.gif"/>
+            <effect-image class="emote-still" src="/effects/emotes/{{item.kind}}.png"/>
+          </view>
           <text wx:if="{{item.kind==='bomb'}}" class="fuse-star">✦</text>
         </view>
         <view wx:if="{{item.travel}}" class="emote-ring"></view>
@@ -486,7 +489,7 @@
           <view class="bomb-smoke smoke-left"></view><view class="bomb-smoke smoke-right"></view>
           <view class="bomb-flash"></view><text class="bomb-caption">嘭!</text>
         </block>
-        <text wx:elif="{{item.kind==='egg'}}" class="egg-splat">🍳</text>
+        <text wx:if="{{item.paired}}" class="gift-pair pair-{{item.target}}">{{item.pair}}</text>
         <text wx:for="{{item.particles}}" wx:for-item="spark" wx:key="key" class="emote-spark" style="{{spark.style}}">{{spark.symbol}}</text>
       </view>
       <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
@@ -495,6 +498,7 @@
             <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && !winOffered && phase!=='ended'?(player.seat===0?'，发表情或快捷语音':'，发互动'):''}}">
               <image src="{{player.photo}}"/>
               <view wx:if="{{player.seat===0 && emotesAvailable && !winOffered && phase!=='ended' && !watchMode && !replayMode}}" class="emote-hint" aria-hidden="true"><view></view></view>
+              <view wx:if="{{player.seat!==0 && emotesAvailable && !winOffered && phase!=='ended' && !watchMode && !replayMode}}" class="gift-hint" aria-hidden="true"></view>
               <template wx:if="{{player.stars}}" is="champion-stars" data="{{count:medal && medal.hidden[player.seat]!=null && !(medal.landed && medal.seat===player.seat)?medal.hidden[player.seat]:player.stars}}"/>
               <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">
                 <view wx:if="{{hit.kind==='bomb' && hit.target===player.seat && hit.round===round && phase!=='ended'}}" class="bomb-soot" aria-hidden="true">
@@ -509,6 +513,14 @@
               <text class="riichi-label">{{player.openRiichi?'明立直':'立直'}}</text>
             </view>
             <template is="seat-progress" data="{{player}}"/>
+            <block wx:if="{{!sheet && !winOffered && !passWinDialog && !pendingDiscard && !watchMode && !replayMode && phase!=='ended' && emotesAvailable}}">
+              <block wx:for="{{emoteReplies}}" wx:key="id" wx:for-item="gift">
+                <button wx:if="{{gift.seat===player.seat && gift.round===round}}" class="gift-reply" catchtap="replyEmote" disabled="{{emoteCooldownSeconds>0}}" data-id="{{gift.id}}" aria-label="给{{player.name}}{{gift.label}}">
+                  <effect-image class="reply-icon" src="/effects/emotes/{{gift.kind}}.png"/>
+                  <text>{{emoteCooldownSeconds?emoteCooldownSeconds+'秒':gift.label}}</text>
+                </button>
+              </block>
+            </block>
           </view>
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
@@ -709,21 +721,20 @@
           <text>表情</text>
           <text class="phrase-title">快捷语音</text>
         </block>
-        <text wx:else>给{{emoteName}}发互动</text>
+        <text wx:else class="gift-name">送给 {{emoteName}}</text>
         <text wx:if="{{emoteCooldownSeconds}}" class="emote-cooldown">{{emoteCooldownSeconds}} 秒后可发</text>
         <view bindtap="closeSheet" aria-role="button">关闭</view>
       </view>
       <view class="social-body">
         <view class="emote-options {{emoteTarget===0?'emote-expressions':'emote-interactions'}}">
-          <button wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote" aria-label="{{item.label}}">
-            <effect-image wx:if="{{item.animated}}" class="emote-option-image" src="/effects/emotes/{{item.kind}}.png" />
-            <text wx:else class="emote-option-icon">{{item.icon}}</text>
+          <button class="sticker-option" wx:for="{{emoteOptions}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote" aria-label="{{item.label}}">
+            <effect-image class="emote-option-image" src="/effects/emotes/{{item.kind}}.png" />
             <text>{{item.label}}</text>
           </button>
         </view>
         <scroll-view wx:if="{{emoteTarget===0}}" class="phrase-scroll" scroll-y="true">
           <view class="phrase-options">
-            <button wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote">{{item.label}}</button>
+            <button class="phrase-option" wx:for="{{quickPhrases}}" wx:key="kind" data-kind="{{item.kind}}" disabled="{{emoteCooldownSeconds>0}}" bindtap="sendEmote">{{item.label}}</button>
           </view>
         </scroll-view>
       </view>

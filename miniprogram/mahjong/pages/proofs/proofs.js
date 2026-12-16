@@ -1,9 +1,11 @@
+const {usage}=require('../../../usage')
 const receipts=require('../../fair/receipts')
 const {days,maxRecords}=require('../../../wall-receipt-storage')
 const {detail,copyReceipt}=require('./detail')
 Page({
   data:{days,maxRecords,rows:[],selected:0,guide:false,error:''},
   onShow(){
+    usage.feature('proofs')
     try {
       const records=receipts.recent()
       this.items=records.map(record=>detail(record))

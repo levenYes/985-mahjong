@@ -1605,7 +1605,7 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
   position:absolute; left:21%; top:49%; width:58%; height:31%; background:#492519; border-radius:0 0 50px 50px;
 }
 .emote-shade { background:#031c1899; }
-.emote-sheet { width:min(360px,90vw); padding:10px 14px 14px; }
+.emote-sheet { width:min(392px,90vw); --row:clamp(60px,22vh,90px); padding:10px 14px 14px; }
 .emote-sheet .sheet-head { margin:0 0 8px; font-size:15px; position:relative; }
 .emote-sheet .sheet-head view { margin-left:auto; font-size:14px; }
 .social-sheet {
@@ -1625,12 +1625,12 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
   gap:2px; margin:0; padding:6px 0; background:#e9ecdf; color:#224439;
   border-radius:10px; font-size:13px; line-height:1.2;
 }
-.emote-expressions button {
+.emote-options button.sticker-option {
   padding:0; background:linear-gradient(#fffefa,#fff2d6); box-shadow:inset 0 -2px #eedfbe;
   color:#53361f; font-size:clamp(11px,1.95vw,13px); font-weight:600;
 }
 .emote-options button::after,.phrase-options button::after { border:0; }
-.emote-option-icon { font-size:30px; }
+.emote-interactions { grid-template-rows:repeat(2,var(--row)); }
 .emote-option-image {
   display:block; width:min(calc(var(--row) - 23px),100%); height:calc(var(--row) - 23px); pointer-events:none;
 }
@@ -1673,7 +1673,7 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 .emote-sprite,.emote-ring { position:absolute; inset:0; }
 .emote-sprite { z-index:2; animation:emote-appear 1.55s both; }
 .emote-animated { inset:-10px; animation:emote-sticker 2.5s both; }
-.emote-animated .emote-animation,.emote-animated .emote-still { width:100%; height:100%; filter:drop-shadow(0 2px 2px #0c222a88); }
+.emote-sprite .emote-animation,.emote-sprite .emote-still { width:100%; height:100%; filter:drop-shadow(0 2px 2px #0c222a88); }
 .emote-animation { display:block; }
 .emote-still { display:none; }
 @keyframes emote-sticker {
@@ -1691,14 +1691,44 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 }
 .trail-far view { top:20px; left:20px; width:8px; height:8px; }
 @keyframes trail-fade { 0%,8% { opacity:0; } 25%,72% { opacity:.85; } 100% { opacity:0; } }
-.emote-glyph,.egg-splat { display:block; font-size:42px; line-height:48px; filter:drop-shadow(0 2px 2px #0c222a99); }
-.glyph-tea,.glyph-trophy { animation:emote-nod .45s .62s ease-in-out 2 alternate; }
-.glyph-high-five { animation:emote-hop .36s .58s ease-out; }
+.emote-glyph { position:absolute; inset:-2px; }
+.gift-hint {
+  position:absolute; right:-3px; top:-2px; width:12px; height:10px; pointer-events:none;
+  border-radius:3px; border:1px solid #6a3121; box-shadow:0 1px 2px #14201e80;
+  background:linear-gradient(90deg,transparent 39%,#ffdc76 39% 61%,transparent 61%),linear-gradient(#ff6c57 24%,#9a3524 25% 38%,#ed4732 39%);
+}
+.gift-hint::before,.gift-hint::after {
+  content:""; position:absolute; width:4px; height:3px; bottom:100%; border:1.5px solid #ffdf80; border-radius:50% 50% 0 50%;
+  left:0; transform:rotate(12deg);
+}
+.gift-hint::after { left:5px; transform:scaleX(-1) rotate(12deg); }
+.gift-name { max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+button.gift-reply {
+  position:absolute; z-index:5; left:calc(100% + 5px); top:0; width:auto; min-width:68px; height:34px;
+  display:flex; align-items:center; justify-content:center; gap:3px; padding:0 8px 0 4px; margin:0;
+  border-radius:10px; background:#fff2cc; box-shadow:0 2px 5px #041d19a6; color:#60331a;
+  font:bold 13px/1.2 sans-serif; white-space:nowrap; border:1px solid #eca344;
+}
+.gift-reply::after { border:none; }
+.gift-reply[disabled] { background:#efe3c9; color:#785739; }
+.reply-icon { display:block; width:25px; height:25px; pointer-events:none; }
+.seat-1 .gift-reply,.seat-2 .gift-reply { left:auto; right:calc(100% + 5px); }
+.gift-pair {
+  position:absolute; top:12px; z-index:5; width:max-content; padding:3px 7px; border-radius:9px;
+  color:#633318; background:#fff0a9; font:bold 14px/1.25 sans-serif; box-shadow:0 2px 4px #0c343299;
+  animation:gift-echo 1.65s both;
+}
+.pair-0,.pair-3 { left:100%; }
+.pair-1,.pair-2 { right:100%; }
+@keyframes gift-echo {
+  0%,32% {opacity:0;transform:scale(.7)} 44% {opacity:1;transform:scale(1.1)}
+  54%,84% {opacity:1;transform:scale(1)} 100% {opacity:0;transform:translateY(-5px)}
+}
 .fx-clover { --accent:#99e4a4; }
 @keyframes emote-hop { 45% {transform:translateY(-9px) scale(1.15)} }
 @keyframes emote-nod { from {transform:rotate(-6deg)} to {transform:translateY(3px) rotate(7deg)} }
 .glyph-toast { animation:toast-clink .42s .57s ease-out both; }
-.glyph-bomb,.glyph-egg,.fuse-star { animation:impact-hide .06s var(--impact) steps(1,end) forwards; }
+.glyph-bomb,.fuse-star { animation:impact-hide .06s var(--impact) steps(1,end) forwards; }
 .fuse-star { position:absolute; right:0; top:-5px; color:#fff3a8; font-size:19px; text-shadow:0 0 7px #ff802e; }
 .emote-ring {
   border:2px solid var(--accent); border-radius:50%; box-shadow:0 0 6px var(--accent);
@@ -1716,7 +1746,7 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
   clip-path:polygon(50% 0,59% 26%,82% 7%,76% 34%,100% 29%,82% 47%,100% 62%,75% 65%,83% 94%,58% 76%,44% 100%,40% 76%,13% 89%,25% 62%,0 55%,24% 43%,6% 17%,36% 28%);
   animation:bomb-flash .62s var(--impact) ease-out both;
 }
-.bomb-caption,.egg-splat {
+.bomb-caption {
   position:absolute; inset:0; z-index:4; animation:impact-stamp .83s var(--impact) both;
 }
 .bomb-caption {
@@ -1776,11 +1806,11 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 @keyframes impact-stamp { 0% { transform:scale(.2) rotate(-18deg); opacity:0; } 24% { transform:scale(1.15) rotate(-12deg); opacity:1; } 74% { opacity:1; } 100% { transform:translateY(-6px) scale(.92) rotate(-9deg); opacity:0; } }
 @keyframes bomb-smoke { 0% { transform:scale(.25); opacity:0; } 32% { opacity:.85; } 100% { transform:translate(var(--drift),-27px) scale(1.2); opacity:0; } }
 @media (prefers-reduced-motion:reduce) {
-  .emote-effect .emote-sprite,.emote-effect .emote-glyph { animation:none; }
+  .emote-effect .emote-sprite,.emote-effect .emote-glyph,.gift-pair { animation:none; }
   .emote-animation { display:none; }
   .emote-still { display:block; }
   .fx-bomb .emote-sprite { display:none; }
-  .emote-trail,.emote-ring,.emote-spark,.bomb-flash,.bomb-caption,.bomb-smoke,.egg-splat,.fuse-star { display:none; }
+  .emote-trail,.emote-ring,.emote-spark,.bomb-flash,.bomb-caption,.bomb-smoke,.fuse-star { display:none; }
 }
 
 .quick-bubble {

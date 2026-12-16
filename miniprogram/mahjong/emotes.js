@@ -14,14 +14,14 @@ const expressions = [
   {kind:'rose', label:'承让了', animated:true},
 ]
 const interactions = [
-  {kind:'flower', label:'送花', icon:'🌹'},
-  {kind:'toast', label:'碰杯', icon:'🥂'},
-  {kind:'egg', label:'扔鸡蛋', icon:'🥚'},
-  {kind:'bomb', label:'扔炸弹', icon:'💣'},
-  {kind:'tea', label:'递杯茶', icon:'🍵'},
-  {kind:'high-five', label:'击个掌', icon:'🙌'},
-  {kind:'clover', label:'送好运', icon:'🍀'},
-  {kind:'trophy', label:'颁个奖', icon:'🏆'},
+  {kind:'bomb', label:'扔炸弹', reply:'炸回去', pair:'有来有回'},
+  {kind:'egg', label:'扔鸡蛋', reply:'还一蛋', pair:'加个蛋'},
+  {kind:'toast', label:'碰个杯', reply:'碰回去', pair:'干杯！'},
+  {kind:'high-five', label:'击个掌', reply:'击掌', pair:'默契！'},
+  {kind:'flower', label:'送朵花', reply:'回朵花', pair:'花开两朵'},
+  {kind:'tea', label:'敬杯茶', reply:'回敬茶', pair:'以茶会友'},
+  {kind:'clover', label:'送好运', reply:'送好运', pair:'双倍好运'},
+  {kind:'trophy', label:'封你雀神', reply:'回个奖', pair:'棋逢对手'},
 ]
 const quickPhrases = [
   {kind:'inspect', label:'我要验牌', recording:'/table-audio/quick-voice/movie/inspect.mp3'},

@@ -1,3 +1,4 @@
+const {usage}=require('../../usage')
 const {nameLimit}=require('../../account')
 const {avatarUrl}=require('../../profile-avatar')
 const genders=[{id:'private',name:'不公开'},{id:'female',name:'女'},{id:'male',name:'男'}]
@@ -26,6 +27,8 @@ function thumbnail(page,path) {
 Page({
   data:{name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
   async onLoad() {
+    usage.feature('profile')
+    this.setData({statsOn:usage.enabled()})
     this.account=getApp().account
     await this.load()
   },
@@ -36,6 +39,11 @@ Page({
       this.originalName=name
       this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
+  },
+  toggleUsage(e) {
+    const value=!!e.detail.value,statsOn=usage.enabled(value)
+    this.setData({statsOn})
+    if(statsOn!==value)wx.showToast({title:'设置未保存',icon:'none'})
   },
   nameInput(e) {
     const name=e.detail.value

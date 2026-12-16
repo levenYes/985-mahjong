@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const api = require('../../room')
 const {roundLimits, defaultRoundLimit, defaultMinDealerMa, maxInitialDealerMa, validMinDealerMa, bloodCaps} = require('../../match')
 
@@ -15,6 +16,7 @@ Page({
     wheelOpen:false, wheelValue:[defaultMinDealerMa], wheelMoving:false, busy:false, created:false, error:''},
 
   onLoad() {
+    usage.feature('friends')
     const settings=readSettings()
     const blood=settings.variant==='sichuan'
     const cap=settings.sichuan?.cap, ma=settings['985']?.minDealerMa

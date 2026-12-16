@@ -497,8 +497,6 @@
           <view class="seat-identity {{player.stars?'decorated':''}}">
             <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && !winOffered && phase!=='ended'?(player.seat===0?'，发表情或快捷语音':'，发互动'):''}}">
               <image src="{{player.photo}}"/>
-              <view wx:if="{{player.seat===0 && emotesAvailable && !winOffered && phase!=='ended' && !watchMode && !replayMode}}" class="emote-hint" aria-hidden="true"><view></view></view>
-              <view wx:if="{{player.seat!==0 && emotesAvailable && !winOffered && phase!=='ended' && !watchMode && !replayMode}}" class="gift-hint" aria-hidden="true"></view>
               <template wx:if="{{player.stars}}" is="champion-stars" data="{{count:medal && medal.hidden[player.seat]!=null && !(medal.landed && medal.seat===player.seat)?medal.hidden[player.seat]:player.stars}}"/>
               <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">
                 <view wx:if="{{hit.kind==='bomb' && hit.target===player.seat && hit.round===round && phase!=='ended'}}" class="bomb-soot" aria-hidden="true">

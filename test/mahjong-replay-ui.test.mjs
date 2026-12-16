@@ -1130,7 +1130,9 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     }
     assert.ok(!a.find(panel,'data-kind','bomb'))
   }
-  assert.ok(a.find(a.draw(),'class','emote-hint'))
+  const table=a.draw()
+  for(const badge of ['emote-hint','gift-hint'])assert.ok(!a.find(table,'class',badge),badge)
+  for(const seat of [0,1,2,3])assert.ok(a.find(table,'bindtap','openEmotes',{'data-seat':seat}))
   await a.use('openEmotes',{match:{'data-seat':0}})
   ownPanel()
   await a.use('sendEmote',{match:{'data-kind':'clap'}})
@@ -1265,13 +1267,6 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   b.page.setData({winOffered:false})
   b.page.showEmoteEffects([{kind:'giggle',from:2,to:2,id:b.page.emoteAfter+1,round:b.page.g.round}])
   assert.equal(b.page.data.emoteEffects.at(-1).style,'left:clamp(34px,233px,calc(100vw - 34px));top:34px')
-  for (const [key,value] of [['winOffered',true],['emotesAvailable',false],['phase','ended'],['watchMode',true],['replayMode',true]]) {
-    const old=b.page.data[key]
-    b.page.setData({[key]:value})
-    assert.ok(!b.find(b.draw(),'class','emote-hint'),key)
-    b.page.setData({[key]:old})
-  }
-
 })
 
 test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指示牌使用相同的牌身和牌字', {skip:!existsSync(compiler)}, ()=>{

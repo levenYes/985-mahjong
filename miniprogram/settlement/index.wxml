@@ -1,7 +1,7 @@
 <view class="surface">
   <view class="mast">
     <button class="back" bindtap="back">‹ 返回</button>
-    <text class="title">{{image?(original?'四家原分':'战绩结算图'):'战绩结算'}}</text>
+    <text class="title">{{combined?(original && image?'合计原分':'合并结算'):(image?(original?'四家原分':'战绩结算图'):'战绩结算')}}</text>
     <text class="meta">{{detail}}</text>
   </view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
@@ -17,7 +17,7 @@
   <block wx:elif="{{card}}">
     <view class="columns">
       <view class="paper">
-        <view class="caption"><text>最终得分</text><text class="check">{{problem?'待调整':'合计 0'}}</text></view>
+        <view class="caption"><text>{{combined?'合计得分':'最终得分'}}{{card.rows.length>4?' · '+card.rows.length+' 人':''}}</text><text class="check">{{problem?'待调整':'合计 0'}}</text></view>
         <view wx:if="{{!card.stacked}}" class="line labels">
           <text class="name">牌友</text><text>原分</text><text wx:if="{{card.robots}}">机器人</text><text>占股</text><text class="last">结算</text>
         </view>
@@ -37,8 +37,8 @@
           </view>
         </scroll-view>
       </view>
-      <view wx:if="{{!edit}}" class="rules">
-        <view class="caption"><text>占股设置</text>
+      <scroll-view wx:if="{{!edit}}" class="rules sources" scroll-y>
+        <view class="caption"><text>占股设置{{card.sources.length>4?' · '+card.sources.length:''}}</text>
           <button wx:if="{{card.changed || undo}}" class="reset" bindtap="reset">{{undo?'撤销恢复':'恢复默认'}}</button>
           <text wx:else class="small">点牌友改比例</text>
         </view>
@@ -47,9 +47,9 @@
           <text class="summary {{item.bot || item.detail.length?'assigned':''}}">{{item.summary}}</text>
           <text class="next">›</text>
         </button>
-      </view>
+      </scroll-view>
       <scroll-view wx:else class="rules editor" scroll-y>
-        <view class="question"><text class="who">{{edit.name}}</text><text class="raw">{{edit.raw}}</text><text>谁占股？</text></view>
+        <view class="question"><text class="who">{{edit.name}}</text><text class="raw">{{edit.raw}}</text><button wx:if="{{edit.quarters}}" class="quarters" bindtap="quarters">四人各占 25%</button><text wx:else>谁占股？</text></view>
         <view class="choices">
           <button wx:for="{{edit.people}}" wx:key="id" class="person {{edit.holder===item.id?'selected':''}}" bindtap="choose" data-id="{{item.id}}">{{item.name}} {{item.ratio}}</button>
           <button wx:if="{{edit.canAdd}}" class="add" bindtap="addGuest">＋ 场外牌友</button>
@@ -60,21 +60,21 @@
           </view>
           <view class="custom">
             <view class="percent"><input class="number" type="digit" value="{{edit.value}}" placeholder="自填比例" maxlength="7" bindinput="inputPercent" cursor-spacing="55"/><text>%</text></view>
-            <button class="clear" bindtap="auto">{{edit.bot && edit.holder<4?'恢复自动':'取消占股'}}</button>
+            <button class="clear" bindtap="auto">{{edit.auto?'恢复自动':'取消占股'}}</button>
           </view>
         </block>
         <view class="hint {{problem?'invalid':''}}">{{problem || edit.hint}}</view>
       </scroll-view>
     </view>
     <view class="bar">
-      <text class="explain">{{edit?(edit.bot?'未指定的同桌真人平分剩余股份':'按本人牌桌原分计算，输赢同比例分担'):card.robots===3?'单人桌默认独占机器人，可查看四家原分':'仅用于本张图，原始战绩不变'}}</text>
+      <text class="explain">{{edit?(edit.bot?'未指定的同桌真人平分剩余股份':'按本人牌桌原分计算，输赢同比例分担'):combined?'按所选各场原分合计，统一分配':card.robots===3?'单人桌默认独占机器人，可查看四家原分':'仅用于本张图，原始战绩不变'}}</text>
       <block wx:if="{{edit}}">
         <button class="secondary" bindtap="cancel">取消</button>
         <button class="primary" disabled="{{!!problem}}" bindtap="apply">完成</button>
       </block>
       <block wx:else>
-        <button class="secondary" wx:if="{{card.robots || card.shared}}" disabled="{{busy}}" bindtap="original">四家原分图</button>
-        <button class="primary" bindtap="generate" disabled="{{busy}}">{{busy?'生成中…':'生成结算图'}}</button>
+        <button class="secondary" wx:if="{{card.robots || card.shared}}" disabled="{{busy}}" bindtap="original">{{combined?'合计原分图':'四家原分图'}}</button>
+        <button class="primary" bindtap="generate" disabled="{{busy}}">{{busy?'生成中…':combined?'生成合计图':'生成结算图'}}</button>
       </block>
     </view>
   </block>

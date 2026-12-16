@@ -5,6 +5,7 @@ const api = require('../../room')
 
 const {avatarUrl}=require('../../../profile-avatar')
 const settlement=require('../settlement')
+const {eligible,combine}=require('../combine')
 const favoriteKey='985-history-favorites-v1'
 function favorites() {
   try {
@@ -100,12 +101,17 @@ function groupRounds(rows) {
     let match = matches.get(row.id)
     if (!match) {
       match = {id:row.id, variant:row.variant, names:row.names, finished:row.matchFinished, round:0, total:0,
-        people:new Map(), tableType:row.tableType}
+        people:new Map(), seen:new Set(), tableType:row.tableType}
       matches.set(row.id,match)
     }
     if (match.tableType!==row.tableType) match.tableType=''
     match.lastRound=Math.max(match.lastRound || 0,row.round)
-    if (row.participants?.some(p=>!Number.isFinite(p.score))) match.missingScores=true
+    if (match.seen.has(row.round) || row.round<1 || !Number.isInteger(row.round) ||
+        row.participants?.some(p=>!Number.isFinite(p.score))) match.missingScores=true
+    match.seen.add(row.round)
+    if (row.participants?.length!==4 || new Set(row.participants.map(p=>p.key)).size!==4 ||
+        row.participants[0].score!==row.total || row.participants.reduce((n,p)=>n+p.score,0)!==0)
+      match.unbalanced=true
     match.round++
     match.total += row.total
     for (const person of row.participants || []) {
@@ -115,7 +121,7 @@ function groupRounds(rows) {
       player.rounds++
     }
   }
-  return Array.from(matches.values(),({people,...match})=>({...match,participants:Array.from(people.values())}))
+  return Array.from(matches.values(),({people,seen,...match})=>({...match,participants:Array.from(people.values())}))
     .sort((a,b)=>b.finished-a.finished)
 }
 
@@ -130,7 +136,7 @@ function scorecard(match) {
     amount:(score>0?'+':'')+score,tone:scoreTone(score)}))
   const scores=seats.slice().sort((a,b)=>Number(b.amount)-Number(a.amount))
   scores.forEach((p,i)=>{ p.rank=i && p.amount===scores[i-1].amount ? scores[i-1].rank : i+1 })
-  return {id:match.id,finished:match.finished,round:match.round,total:match.total,scores,seats,
+  return {id:match.id,finished:match.finished,round:match.round,total:match.total,scores,seats,unbalanced:!!match.unbalanced,
     variant:match.variant==='sichuan'?'四川血战':'985麻将'}
 }
 
@@ -147,14 +153,14 @@ function entries(items, rounds, cards, now) {
       tableLabel:tableTypes.find(type=>type.key===row.tableType)?.label || '',
       ...(!rounds && {dayLabel:dateKey(row.finished)===today ? '今天' :
         dateKey(row.finished)===yesterday ? '昨天' : day.slice(5)}),
-      ...(card ? {scores:card.seats,fullRounds:card.round} : {others:rounds ? '' : row.names.slice(1).join('、')}),
+      ...(card ? {scores:card.seats,fullRounds:card.round,selectable:eligible(card)} : {others:rounds ? '' : row.names.slice(1).join('、')}),
       amount:scoreLabel(score),
       tone:scoreTone(score)}
   })
 }
 
 Page({
-  data: {matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
+  data: {picking:false,picked:[],pickCount:0,pickRounds:0,matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     usage.feature(query.id?'detail':'history')
@@ -175,6 +181,7 @@ Page({
     this.refreshTimer=setTimeout(()=>this.load(),Math.max(1,dayStart(now)+dayMs-now))
   },
   async load() {
+    if (this.data.picking) this.cancelCombine()
     const id = this.data.matchId
     if (this.data.rangeWheel) this.cancelRangeWheel()
     this.setData({loading:true,error:''})
@@ -206,7 +213,7 @@ Page({
         const display=entries(items,true)
         const stack=getCurrentPages()
         const columns=matrix(this.card,display,response.avatars,stack[stack.length-2]?.matches)
-        this.setData({items:display,columns,canSettle:!!settlement.roles(this.card?.seats) && columns.length===4,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
+        this.setData({items:display,columns,canSettle:eligible(this.card) && columns.length===4,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
           total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
@@ -221,6 +228,7 @@ Page({
     finally { this.setData({loading:false}); this.scheduleRefresh() }
   },
   applyRange(range, custom = this.customRange) {
+    if (this.data.picking) this.cancelCombine()
     const now = this.now(), today = dateKey(now), earliest=dateKey(historyStart(now))
     if (!ranges.some(option=>option.key===range)) range='month'
     let startTime='00:00', endTime='23:59', end=today
@@ -386,11 +394,13 @@ Page({
   endRangeScroll() { this.setData({wheelMoving:false}) },
   cancelRangeWheel() { this.setData({rangeWheel:null,wheelMoving:false}) },
   onHide() {
+    this.checking=null
+    if (this.data.checking) this.setData({checking:false})
     this.visible=false
     clearTimeout(this.refreshTimer)
     if (this.data.rangeWheel) this.cancelRangeWheel()
   },
-  onUnload() { this.visible=false; clearTimeout(this.refreshTimer) },
+  onUnload() { this.checking=null; this.visible=false; clearTimeout(this.refreshTimer) },
   confirmRangeWheel() {
     const wheel = this.data.rangeWheel
     if (!wheel || this.data.wheelMoving) return
@@ -411,6 +421,57 @@ Page({
     }
     this.applyRange('custom',range)
   },
+  startCombine() {
+    if (this.data.loading || this.data.error || this.data.matchId || this.data.showStandings) return
+    this.setData({picking:true,filtersOpen:false,showTotals:false,expandedId:'',expandedRounds:[],
+      available:this.data.items.filter(row=>row.selectable).length})
+    this.updatePicked([])
+  },
+  cancelCombine() {
+    this.checking=null
+    this.setData({picking:false,checking:false,picked:[],pickCount:0,pickRounds:0})
+  },
+  updatePicked(flags) {
+    const picked=this.data.items.map((row,i)=>!!(row.selectable && flags[i]))
+    const selected=this.data.items.filter((row,i)=>picked[i])
+    this.setData({picked,pickCount:selected.length,pickRounds:selected.reduce((n,row)=>n+row.fullRounds,0)})
+  },
+  selectAllMatches() {
+    if (!this.data.picking || this.checking) return
+    this.updatePicked(this.data.items.map(()=>this.data.pickCount!==this.data.available))
+  },
+  async openCombined() {
+    const {picking,picked,pickCount,items}=this.data
+    if (this.checking || !picking || pickCount<2) return
+    const selected=items.filter((row,i)=>picked[i]).map(row=>this.cards.get(row.id))
+    const request=this.checking={}
+    const done=()=>{
+      if (this.checking===request) { this.checking=null; this.setData({checking:false}) }
+    }
+    this.setData({checking:true})
+    try {
+      // A match may have acquired another settled hand since the list opened.
+      const response=await api.call('mjmatches',{byRound:true})
+      if (this.checking!==request) return
+      const fresh=response.byRound ? groupRounds(matchRounds(response.items)) : response.items
+      const cards=new Map(fresh.map(m=>[m.id,scorecard(m)]))
+      if (selected.some(c=>{
+        const latest=cards.get(c?.id)
+        return !eligible(latest) || latest.round!==c.round || latest.finished!==c.finished ||
+          latest.variant!==c.variant || latest.seats.some((p,i)=>p.key!==c.seats[i].key ||
+            p.amount!==c.seats[i].amount || p.name!==c.seats[i].name)
+      })) {
+        done()
+        wx.showToast({title:'战绩有更新，请重新勾选',icon:'none'})
+        return this.load()
+      }
+      const {detail,seats,batch}=combine(selected)
+      settlement.open(wx,detail,seats,done,batch)
+    } catch (_) {
+      if (this.checking===request) wx.showToast({title:'未能核对战绩，请重试',icon:'none'})
+      done()
+    }
+  },
   openSettlement() {
     const {loading,error,canSettle,time}=this.data
     if (!this.card || loading || error || !canSettle || this.openingScores) return
@@ -426,6 +487,14 @@ Page({
   },
   selectMatch(e) {
     const id=e.currentTarget.dataset.id
+    if (this.data.picking) {
+      if (this.checking) return
+      const index=this.data.items.findIndex(row=>row.id===id)
+      if (!this.data.items[index]?.selectable) return
+      const flags=this.data.picked.slice()
+      flags[index]=!flags[index]
+      return this.updatePicked(flags)
+    }
     const {byRound,playerKey,range,tableType,expandedId}=this.data
     if (byRound && (playerKey || range!=='month' || tableType!=='all')) {
       const rounds=[]

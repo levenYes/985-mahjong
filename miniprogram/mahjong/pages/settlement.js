@@ -1,7 +1,7 @@
 // Pass public totals only. Never put names, account keys or hands in a URL.
-function open(wx,detail,seats,finish) {
+function open(wx,detail,seats,finish,batch) {
   wx.navigateTo({url:'/settlement/index',
-    success:r=>r.eventChannel.emit('scores',{detail,seats}),
+    success:r=>r.eventChannel.emit('scores',{detail,seats,...(batch?{batch}:{})}),
     fail:()=>wx.showToast({title:'未能打开结算，请重试',icon:'none'}),complete:finish})
 }
 function roles(participants) {

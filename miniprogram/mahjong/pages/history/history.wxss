@@ -1,5 +1,23 @@
 @import "../../../hall/pages/choice/cards.wxss";
 @import "../../score-tone.wxss";
 @import "../../../hall/pages/history-ledger.wxss";
+.combine,.pick-all { white-space:nowrap; flex:none; padding:0 14px; border-radius:7px; font:650 14px/36px sans-serif; color:#fff9e6; background:#215e46; }
+.pick-tools { height:36px; color:#536451; font-size:13px; }
+.cancel-picks { line-height:42px; font-size:15px; }
+.count-picks { color:#f6e7c0; font-variant-numeric:tabular-nums; font-size:15px; }
+.proceed { margin-left:auto; }
+button.proceed[disabled] { background:#e8ddbb44; color:#fff5daac; }
+.match-card.choosing { padding-right:2vw; }
+.match-card.choosing.checked { background:#d9eddc; box-shadow:inset 4px 0 #236445; }
+.tick { width:24px; height:24px; flex:none; margin-left:10px; border-radius:7px; border:1.5px solid #99af98; text-align:center; font:700 18px/24px sans-serif; }
+.checked .tick { background:#246449; border-color:#246449; color:white; }
+.choosing[disabled],.incomplete[disabled] { opacity:.58; }
+@media (max-width:775px) { .tools .list-count { display:none; } .tools .presets { margin-right:auto; } .tools .filter-toggle { max-width:26vw; overflow:hidden; padding:0 8px; } }
+@media (max-width:665px) {
+  .combine,.pick-all,.cancel-picks,.count-picks { font-size:12px; }
+  .combine,.pick-all { padding:0 9px; }
+  .tools .filter-toggle { max-width:22vw; padding:0 5px; gap:4px; }
+  .filter-toggle.on .funnel { display:none; }
+}
 .settle-match { flex:none; color:#193e33; background:#ffdc93; font:650 14px/34px sans-serif; border-radius:17px; padding:0 14px; }
 @media (max-width:760px) { .finished { display:none; } .settle-match { font-size:13px; padding:0 10px; } }

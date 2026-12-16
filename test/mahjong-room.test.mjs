@@ -297,7 +297,12 @@ test('开房局数固定，到局自动总结束，重进和回放保留四家�
     const score=ledger.items.reduce((sum,r)=>sum+r.participants.find(p=>p.key===player.key).score,0)
     assert.equal(score,frames.at(-1).players[seat].score)
   }
-  const details=(await call('mjmatchrounds',{id})).items
+  const {items:details,avatars}=await call('mjmatchrounds',{id})
+  assert.equal(avatars.length,4)
+  for(const hand of details) {
+    const recorded=ledger.items.find(r=>r.round===hand.round)
+    assert.deepEqual(hand.points,recorded.participants.map(p=>p.score))
+  }
   assert.deepEqual(details.map(r=>r.round),[1,2,3,4,5,6,7,8])
   assert.equal(details.reduce((sum,r)=>sum+r.delta,0),summary[0].total)
   assert.equal((await call('mjreplay',{id,round:1})).frames[0].phase,'exchange')

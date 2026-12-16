@@ -657,11 +657,21 @@
           </view>
         </view>
       </view>
+      <view wx:if="{{replayChoices}}" class="replay-picker" bindtap="closeReplayPicker">
+        <view class="round-pop" catchtap="noop">
+          <text>选择回放局数</text>
+          <scroll-view scroll-y class="round-options">
+            <button wx:for="{{replayChoices}}" wx:key="*this" class="round-option {{item===replayNumber?'current':''}}" data-round="{{item}}" bindtap="changeReplayRound">第 {{item}} 局</button>
+          </scroll-view>
+        </view>
+      </view>
       <view class="replay-controls" wx:if="{{replayMode}}">
+        <button wx:if="{{!sharedReplay}}" class="replay-pick" bindtap="pickReplayRound" aria-label="选择回放局数">第{{replayNumber}}局 ▴</button>
+        <text wx:else class="shared-label">分享 · 第{{replayNumber}}局</text>
         <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>
           <view class="replay-progress"><slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="12" activeColor="#e8ca87" backgroundColor="#547263" aria-label="回放进度"/><text>{{replayIndex+1}} / {{replayLast+1}}</text></view>
         </view>
-        <button class="replay-vision {{godMode?'vision-on':''}}" bindtap="toggleReplayHands" aria-label="{{godMode?'关闭上帝模式，恢复本人视角':'开启上帝模式，查看四家手牌'}}"><view class="vision-dot"></view>上帝模式</button>
+        <button wx:if="{{!sharedReplay}}" class="replay-vision {{godMode?'vision-on':''}}" bindtap="toggleReplayHands" aria-label="{{godMode?'关闭上帝模式，恢复本人视角':'开启上帝模式，查看四家手牌'}}"><view class="vision-dot"></view>上帝模式</button>
         <button class="replay-key" bindtap="jumpReplay" data-delta="-1" disabled="{{!canJumpBack}}" aria-label="上一个关键动作">‹ 关键</button>
         <button class="replay-step" bindtap="stepReplay" data-delta="-1" disabled="{{replayIndex===0}}" aria-label="上一步">上一步</button>
         <button class="replay-play" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>
@@ -780,7 +790,7 @@
     <view class="result-bar sheet-head">
       <text>{{matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{blood?' · 血战到底':multiWin?' · 一炮多响':''}}</text>
       <button wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" class="share-final" bindtap="shareFinal" disabled="{{sharingFinal}}">{{sharingFinal?'生成中…':'分享成绩图'}}</button>
-      <button wx:if="{{!watchMode}}" class="wall-audit-link" bindtap="showWallProof">{{replayMode?'本局验牌':wallStatus || '本局验牌'}}</button>
+      <button wx:if="{{!watchMode && !sharedReplay}}" class="wall-audit-link" bindtap="showWallProof">{{replayMode?'本局验牌':wallStatus || '本局验牌'}}</button>
       <view bindtap="closeSheet">看牌桌 ›</view>
     </view>
     <canvas wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" type="2d" id="final-image" class="final-canvas" aria-hidden="true"/>

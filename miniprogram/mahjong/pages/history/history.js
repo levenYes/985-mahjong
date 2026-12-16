@@ -2,6 +2,34 @@ const {dayMs, dayStart, historyStart, beijingMinute} = require('../../history-wi
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 
+const {avatarUrl}=require('../../../profile-avatar')
+const favoriteKey='985-history-favorites-v1'
+function favorites() {
+  try {
+    const ids=wx.getStorageSync(favoriteKey)
+    if (Array.isArray(ids)) return new Set(ids)
+  } catch (_) {}
+  return new Set()
+}
+
+function matrix(card,items,avatars,cached) {
+  if (!card) return []
+  const columns=card.seats.map((p,i)=>({...p,photo:avatarUrl(avatars?.[i],i)}))
+  const rounds=new Map((cached||[]).filter(r=>r.id===card.id).map(r=>[r.round,r]))
+  const amounts=items.map(row=>{
+    const source=rounds.get(row.round)
+    if (source?.finished===row.finished && source.participants?.length===4)
+      return columns.map(p=>source.participants.find(v=>v.key===p.key)?.score)
+    return row.points
+  })
+  if (amounts.some((a,i)=>!Array.isArray(a) || a.length!==4 || !a.every(Number.isFinite) || a[0]!==items[i].delta) ||
+      columns.some((p,i)=>amounts.reduce((sum,a)=>sum+a[i],0)!==Number(p.amount))) return []
+  items.forEach((row,i)=>{
+    row.cells=amounts[i].map(n=>({amount:(n>0?'+':'')+n,tone:scoreTone(n)}))
+  })
+  return columns
+}
+
 const tableTypes = [
   {key:'all',label:'全部桌型'}, {key:'solo',label:'单人练习'},
   {key:'mixed',label:'混合桌'}, {key:'human',label:'全真人桌'}
@@ -124,9 +152,10 @@ function entries(items, rounds, cards, now) {
 }
 
 Page({
-  data: {matchId:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
+  data: {matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
+    this.saved=favorites()
     this.setData({matchId:query.id || ''})
     return this.load()
   },
@@ -171,7 +200,10 @@ Page({
             if (current(fresh)) this.card=fresh
           }
         }
-        this.setData({items:entries(items,true),matchScores:this.card?.scores || [],
+        const display=entries(items,true)
+        const stack=getCurrentPages()
+        const columns=matrix(this.card,display,response.avatars,stack[stack.length-2]?.matches)
+        this.setData({items:display,columns,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
           total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
@@ -203,6 +235,7 @@ Page({
     }
     const first = start + ' ' + startTime, last = end + ' ' + endTime
     const filtered = (this.matches || []).filter(row => {
+      if (this.data.favoritesOnly && !this.saved.has(row.id)) return false
       if (this.data.variant && (row.variant || '985')!==this.data.variant) return false
       if (this.data.tableType!=='all' && row.tableType!==this.data.tableType) return false
       const minute = beijingMinute(row.matchFinished ?? row.finished)
@@ -226,13 +259,56 @@ Page({
     const {variant,tableType}=this.data
     const filterLabel=[variant==='sichuan'?'血战':variant,tableType!=='all' && tableTypes.find(t=>t.key===tableType)?.label]
       .filter(Boolean).join(' · ')
-    this.setData({range, start, end, startTime, endTime, today, filterLabel, items:entries(matches,false,this.cards,now),
+    this.setData({range, start, end, startTime, endTime, today, filterLabel, items:entries(matches,false,this.cards,now)
+        .map(item=>({...item,saved:this.saved.has(item.id)})),
       standings, scrollTarget:'', expandedId:'', expandedRounds:[],
       standingsIncomplete:filtered.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
       gainTone:scoreTone(gained), lossTone:scoreTone(lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:matches.length-wins-losses, rounds})
   },
+  favorite(e) {
+    const id=e.currentTarget.dataset.id
+    const next=new Set(this.saved)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    try { wx.setStorageSync(favoriteKey,Array.from(next)) }
+    catch (_) {return wx.showToast({title:'收藏保存失败',icon:'none'})}
+    this.saved=next
+    if (this.data.favoritesOnly) this.applyRange(this.data.range)
+    else this.setData({items:this.data.items.map(row=>row.id===id ? {...row,saved:next.has(id)} : row)})
+  },
+  toggleFavorites() {
+    this.setData({favoritesOnly:!this.data.favoritesOnly,showStandings:false,showTotals:false,filtersOpen:false})
+    this.applyRange(this.data.range)
+  },
+  enterCode() {this.setData({codeDialog:'enter',code:'',codeError:''})},
+  editCode(e) {this.setData({code:e.detail.value.replace(/[\s-]/g,'').toUpperCase(),codeError:''})},
+  closeCode() {if (!this.data.codeBusy) this.setData({codeDialog:'',code:'',codeError:''})},
+  viewCode() {
+    const code=this.data.code
+    if (!/^[0-9A-F]{16}$/.test(code)) return this.setData({codeError:'请输入 16 位回放码'})
+    this.closeCode()
+    wx.navigateTo({url:'/mahjong/pages/table/table?code='+code})
+  },
+  shareRound(e) {
+    this.setData({codeDialog:'share',shareRoundNo:Number(e.currentTarget.dataset.round),code:'',codeError:''})
+  },
+  createCode() {return this.manageCode(false)},
+  revokeCode() {return this.manageCode(true)},
+  async manageCode(revoke) {
+    if (this.data.codeBusy || !this.data.matchId) return
+    this.setData({codeBusy:true,codeError:''})
+    try {
+      const {code,expires}=await api.call('mjreplaycode',{id:this.data.matchId,round:this.data.shareRoundNo,revoke})
+      if (revoke) {
+        this.setData({codeDialog:'',code:''})
+        wx.showToast?.({title:'回放码已撤销',icon:'none'})
+      } else this.setData({codeDialog:'ready',code,codeExpires:timeLabel(expires)})
+    } catch (e) {this.setData({codeError:e.message || '操作失败，请重试'})}
+    finally {this.setData({codeBusy:false})}
+  },
+  copyCode() {wx.setClipboardData({data:this.data.code,fail:()=>wx.showToast({title:'复制失败',icon:'none'})})},
   toggleTotals() { this.setData({showTotals:!this.data.showTotals,filtersOpen:false}) },
   toggleFilters() { this.setData({filtersOpen:!this.data.filtersOpen,showTotals:false}) },
   clearFilters() {
@@ -253,7 +329,9 @@ Page({
     this.applyRange(this.data.range)
   },
   toggleStandings() {
-    this.setData({showStandings:!this.data.showStandings,filtersOpen:false,showTotals:false,scrollTarget:''})
+    const restore=this.data.favoritesOnly
+    this.setData({showStandings:!this.data.showStandings,favoritesOnly:false,filtersOpen:false,showTotals:false,scrollTarget:''})
+    if (restore) this.applyRange(this.data.range)
   },
   copyScores(e) {
     const card=this.data.matchId ? this.card : this.cards.get(e.currentTarget.dataset.id)
@@ -321,6 +399,9 @@ Page({
     }
     this.applyRange('custom',range)
   },
+  fullMatch(e) {
+    wx.navigateTo({url:'/mahjong/pages/history/history?id='+encodeURIComponent(e.currentTarget.dataset.id)})
+  },
   selectMatch(e) {
     const id=e.currentTarget.dataset.id
     const {byRound,playerKey,range,tableType,expandedId}=this.data
@@ -337,7 +418,7 @@ Page({
       this.setData({scrollTarget:id===expandedId?'':'match-'+index,expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
       return
     }
-    wx.navigateTo({url:'/mahjong/pages/history/history?id='+id})
+    this.fullMatch(e)
   },
   replay(e) {
     wx.navigateTo({url:'/mahjong/pages/table/table?id='+(this.data.matchId || this.data.expandedId)+'&replay='+e.currentTarget.dataset.round})

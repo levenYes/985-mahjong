@@ -101,3 +101,76 @@ test('连续看多场时我固定在第一列，复制仍按名次，收起筛�
   assert.equal(ui.page.data.filterLabel,'')
   assert.equal(ui.page.data.scrollTarget,'')
 })
+
+test('固定四人列按身份对齐，头像、跨日逐局和合计一致；收藏可重开且能清除',options,async()=>{
+  const api={call:async()=>({historyNow,byRound:true,items})}
+  const storage=new Map()
+  const wx={getStorageSync:k=>storage.get(k),setStorageSync:(k,v)=>storage.set(k,v)}
+  const list=mounted('history',api,wx)
+  await list.page.onLoad({})
+  await list.use('favorite',{match:{'data-id':'table'}})
+  const back=mounted('history',api,wx)
+  await back.page.onLoad({})
+  await back.use('toggleFavorites')
+  assert.equal(back.page.data.items[0].saved,true)
+  const detail=mounted('history',{call:async()=>({historyNow,avatars:['p3','p2','p1','p0'],
+    items:[{...items[1],delta:30},{...items[0],delta:-20,total:10}]})},wx,back.page)
+  await detail.page.onLoad({id:'table'})
+  assert.ok(detail.page.data.columns[0].photo.endsWith('/3.jpg'))
+  assert.deepEqual(Array.from(detail.page.data.columns,p=>p.amount),['+10','+25','-35','0'])
+  assert.deepEqual(detail.page.data.items.map(r=>Array.from(r.cells,c=>c.amount)),[['+30','-10','-20','0'],['-20','+35','-15','0']])
+  await back.use('favorite',{match:{'data-id':'table'}})
+  assert.equal(back.page.data.items.length,0)
+  await back.use('toggleFavorites')
+  assert.equal(back.page.data.items.length,1)
+})
+
+test('输入回放码只打开共享视角，生成、复制及撤回均由用户操作',options,async()=>{
+  let url,copy
+  const calls=[]
+  const ui=mounted('history',{call:async(a,b)=>{
+    calls.push([a,b])
+    if(a==='mjreplaycode')return {code:'1234567890ABCDEF',expires:historyNow+86400000}
+    return {historyNow,items:[{round:1,total:10,delta:10,finished:historyNow}]}
+  }},{navigateTo:o=>url=o.url,setClipboardData:o=>{copy=o.data}})
+  await ui.page.onLoad({id:'table'})
+  await ui.use('shareRound')
+  assert.ok(!calls.some(([a])=>a==='mjreplaycode'))
+  await ui.use('createCode')
+  await ui.use('copyCode')
+  assert.equal(copy,'1234567890ABCDEF')
+  await ui.use('revokeCode')
+  assert.equal(calls.at(-1)[1].revoke,true)
+  ui.page.setData({matchId:''})
+  await ui.use('enterCode')
+  await ui.use('editCode',{event:'bindinput',value:'1234-5678 90ab cdef'})
+  await ui.use('viewCode')
+  assert.equal(url,'/mahjong/pages/table/table?code=1234567890ABCDEF')
+})
+
+test('持码回放不进入牌桌、不显示选局和验牌，普通回放只切换同房已结算局',options,async t=>{
+  const apiCalls=[]
+  let route
+  const wx={getStorageSync:()=>false,redirectTo:o=>{route=o.url}}
+  const table=mounted('table',{call:async(a,b)=>{
+    apiCalls.push([a,b])
+    if(a==='mjmatchrounds')return {items:[{round:1},{round:3}]}
+    return {frames:[{round:3,phase:'ended',players:[],results:[]}]}
+  }},wx)
+  const p=table.page
+  p.showReplayFrame=()=>{}
+  p.onLoad({code:'1234567890ABCDEF'})
+  await p.loadReplay()
+  assert.equal(p.replayRound,3)
+  assert.equal(p.data.sharedReplay,true)
+  assert.equal(JSON.stringify(apiCalls),JSON.stringify([['mjreplay',{code:'1234567890ABCDEF'}]]))
+  assert.ok(!table.find(table.draw(),'bindtap','pickReplayRound'))
+  await p.pickReplayRound()
+  assert.equal(apiCalls.length,1)
+  p.onLoad({id:'room',replay:'1'})
+  await p.pickReplayRound()
+  await p.changeReplayRound({currentTarget:{dataset:{round:2}}})
+  assert.equal(route,undefined)
+  await p.changeReplayRound({currentTarget:{dataset:{round:3}}})
+  assert.equal(route,'/mahjong/pages/table/table?id=room&replay=3')
+})

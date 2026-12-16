@@ -95,3 +95,9 @@ test('前三活跃倒计时按服务端剩余时间变色，展示本场进度�
   assert.equal(nodes(ui.draw(),'idle-card').length,0)
   assert.equal(nodes(ui.draw(),'idle-history-link').length,1)
 })
+
+test('巅峰背景随段位资源异步加载，保持铺满整个页面',async t=>{
+  const scene=nodes((await standings(t,[])).draw(),'peak-scene')[0]
+  assert.equal(scene.attr.src,'/assets/peak/summit.svg')
+  assert.equal(scene.attr.mode,'scaleToFill')
+})

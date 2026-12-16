@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,readFileSync,realpathSync,writeFileSync} from 'node
 import {createRequire} from 'node:module'
 import {join,resolve,dirname,relative,isAbsolute,sep} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
-import {backgroundRequest,idePort,localPort} from './wechat_background.mjs'
+import {backgroundRequest,idePort,localPort,readReceipt} from './wechat_background.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const args=process.argv.slice(2)
@@ -34,7 +34,10 @@ const wechat=async(action,...options)=>{
     return
   }
   console.log('本次显式允许微信 CLI 打开窗口',action)
+  const info=join(directory,action+'.json')
+  if(action!=='auto')assert.ok(!existsSync(info),'已存在同名回执，请先核实上次结果')
   execFileSync(cli,[action,'--project',project,...options,'--lang','en'],{stdio:'inherit'})
+  if(action!=='auto')readReceipt(info,action==='preview'?join(directory,'qr.png'):null)
 }
 const verify=()=>JSON.parse(run(process.execPath,check,'preview',project))
 const template=join(directory,'template.json')

@@ -23,6 +23,20 @@ export function idePort(){
   return ports[0]
 }
 
+// The IDE can exit successfully after rejecting an oversized package.
+export function readReceipt(info,qr){
+  if(!existsSync(info))throw Error('缺少包大小回执')
+  const receipt=JSON.parse(readFileSync(info,'utf8'))
+  if(!(receipt?.size?.total>0))throw Error('缺少包大小回执')
+  if(qr){
+    const data=existsSync(qr) && readFileSync(qr)
+    const png=data && data.subarray(0,8).toString('hex')==='89504e470d0a1a0a'
+    const jpeg=data && data.subarray(0,3).toString('hex')==='ffd8ff' && data.subarray(-2).toString('hex')==='ffd9'
+    if(!png && !jpeg)throw Error('缺少预览二维码')
+  }
+  return receipt
+}
+
 export async function backgroundRequest({action,port,directory,version,desc}){
   if(!['preview','upload'].includes(action))throw Error('后台仅允许预览或上传')
   const url=new URL('http://127.0.0.1:'+localPort(port)+'/v2/'+action)
@@ -38,12 +52,8 @@ export async function backgroundRequest({action,port,directory,version,desc}){
     const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(30*60*1000)})
     await res.body?.cancel()
     if(res.status!==200)throw Error('HTTP '+res.status)
-    const receipt=JSON.parse(readFileSync(info,'utf8'))
-    if(!(receipt?.size?.total>0))throw Error('缺少包大小回执')
-    if(preview){
-      if(readFileSync(qr).subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('缺少预览二维码')
-      renameSync(qr,join(directory,'qr.png'))
-    }
+    const receipt=readReceipt(info,preview?qr:null)
+    if(preview)renameSync(qr,join(directory,'qr.png'))
     renameSync(info,join(directory,action+'.json'))
     return receipt
   } catch(error){

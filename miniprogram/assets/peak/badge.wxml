@@ -1,1 +1,1 @@
-<image src="{{src}}" mode="aspectFit" style="display:block;width:100%;height:100%"/>
+<image src="{{src}}" mode="{{mode}}" style="display:block;width:100%;height:100%"/>

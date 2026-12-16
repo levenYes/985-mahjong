@@ -1,6 +1,6 @@
 <import src="./stars.wxml"/>
 <view class="pg peak {{clock?'has-clock':''}}">
-  <image class="peak-scene" src="./summit.svg" mode="scaleToFill" aria-hidden="true"/>
+  <rank-badge class="peak-scene" src="/assets/peak/summit.svg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
     <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button wx:if="{{history.length}}" class="idle-history-link" bindtap="toggleHistory">活跃扣分 -{{history.length*10}} · 记录 ›</button><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
     <view class="pg-grid">

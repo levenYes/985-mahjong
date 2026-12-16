@@ -140,3 +140,21 @@ test('模拟器结束后，临时房间的迟到响应不再访问已关闭的�
   await respond(1,'mjcurrent',{})
   assert.equal(late,0)
 })
+
+test('开发工具即使退出码为零也须有本次包大小和预览二维码回执',async t=>{
+  const {readReceipt}=await import('../tools/wechat_background.mjs')
+  const dir=mkdtempSync(join(tmpdir(),'985-cli-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const info=join(dir,'preview.json'),qr=join(dir,'qr.png')
+  assert.throws(()=>readReceipt(info,qr),/缺少包大小回执/)
+  writeFileSync(info,JSON.stringify({size:{total:321}}))
+  assert.throws(()=>readReceipt(info,qr),/缺少预览二维码/)
+  assert.equal(readReceipt(info).size.total,321)
+  writeFileSync(qr,Buffer.from('89504e470d0a1a0a','hex'))
+  assert.equal(readReceipt(info,qr).size.total,321)
+  // DevTools also writes JPEG data under the requested .png filename.
+  writeFileSync(qr,Buffer.from('ffd8ffe000104a4649460001ffd9','hex'))
+  assert.equal(readReceipt(info,qr).size.total,321)
+  writeFileSync(qr,'preview error')
+  assert.throws(()=>readReceipt(info,qr),/缺少预览二维码/)
+})

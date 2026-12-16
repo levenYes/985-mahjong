@@ -30,7 +30,11 @@ button[disabled] { opacity:.48; }
 .result { height:min(var(--line),25%); min-height:34px; font-size:clamp(13px,1.9vw,19px); border-bottom:1px solid #e8e1cf; box-sizing:border-box; }
 .result.size-3 { height:min(16vh,33.33%); }
 .result.size-2,.result.size-1 { height:min(19vh,50%); }
-.stacked { padding:5px var(--edge); border-bottom:1px solid #e8e1cf; }
+.stacked {
+  display:flex; flex-direction:column; justify-content:center; box-sizing:border-box;
+  height:clamp(40px,min(12.6vh,25%),78px); padding:0 var(--edge); line-height:1.2;
+  border-bottom:1px solid #e8e1cf;
+}
 .pair,.identity { display:flex; align-items:center; gap:6px; min-width:0; }
 .pair { justify-content:space-between; font-weight:650; }
 .pair .last { font-size:clamp(17px,2.4vw,25px); }
@@ -106,7 +110,6 @@ button[disabled] { opacity:.48; }
   .question { font-size:14px; }
   .line .last { flex:1.55; }
   .source.long { font-size:12px; }
-  .stacked { padding:3px var(--edge); }
   .chip { font-size:10.5px; }
   .result { font-size:12px; }
   .result .last { font-size:16px; }

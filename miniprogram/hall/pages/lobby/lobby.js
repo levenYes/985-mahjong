@@ -164,7 +164,10 @@ Page({
     this.entering=true
     wx.navigateTo({
       url:'/mahjong/pages/setup/setup',
-      events:{roomCreated:room=>this.setData({room})},
+      events:{roomCreated:room=>{
+        this.verifyOnShow=true
+        this.setData({room})
+      }},
       fail:e=>this.setData({error:e.errMsg || '无法打开开房设置'}),
       complete:()=>{this.entering=false},
     })

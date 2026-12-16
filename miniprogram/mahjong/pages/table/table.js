@@ -620,7 +620,7 @@ Page({
     // Keep receiving later moves once a live update has advanced past our discard.
     // The action itself stays locked until its own reply arrives.
     const advanced=waitForChange && this.discardVersion!=null && this.version>this.discardVersion
-    if (!this.active || this.leftRoom || this.exiting || this.returning || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
+    if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
     this.reading = true
     const epoch=this.visibilityEpoch
     let delay=700, request
@@ -634,7 +634,7 @@ Page({
       request=api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (wait && !previousWait) this.longPoll=request
       const result=await request
-      if (this.leftRoom || epoch!==this.visibilityEpoch) return
+      if (this.leftRoom || this.returning || epoch!==this.visibilityEpoch) return
       if (result.liveWait) {
         this.paceCursor=result.cursor
         delay=0
@@ -934,11 +934,12 @@ Page({
     if (this.leftRoom || this.returning || this.redirecting || this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
     const exiting=action==='mjleave' || action==='mjdissolve'
     if (exiting) {
+      this.cancelFinalShare()
       this.exiting=true
       this.stopReading()
     }
     this.sending=true
-    if (exiting || ['mjready','mjstart','mjnext','mjrematch'].includes(action)) this.setData({roomAction:action})
+    if (exiting || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
     const round=this.g?.round
     let preview,rechecked=false
     if (this.data.waiting) this.setData({roomBusy:true})
@@ -963,7 +964,11 @@ Page({
         if (preview && this.confirmedDiscard===preview) return
         rechecked=true
         const room=await this.resync()
-        if (!this.active || this.leftRoom || this.returning || this.redirecting || !room) return
+        if (!this.active || this.leftRoom || this.returning || this.redirecting) return
+        if (!room) {
+          if (this.data.sheet && this.data.syncError) wx.showToast({title:this.data.syncError,icon:'none'})
+          return
+        }
         if (alreadyApplied(action,room,round,body) || preview && this.confirmedDiscard===preview) return
         const title=stale ? staleAction[action] || '牌桌有变化，请重新确认' : '已重新连接，请确认牌面后再操作'
         return wx.showToast({title,icon:'none'})
@@ -973,7 +978,7 @@ Page({
     } finally {
       this.sending=false
       this.exiting=false
-      if (this.data.roomAction) this.setData({roomAction:''})
+      if (this.data.roomAction && !this.returning) this.setData({roomAction:''})
       this.discardVersion=null
       this.confirmedDiscard=null
       if (preview && this.data.pendingDiscard?.key===preview && !this.data.pendingDiscard.confirmed) {
@@ -992,8 +997,13 @@ Page({
     if (room.id && this.id && room.id!==this.id) {
       if (!this.redirecting) {
         this.redirecting=true
+        this.stopReading()
         wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id),
-          fail:()=>{this.redirecting=false}})
+          fail:()=>{
+            this.redirecting=false
+            if (this.active) wx.showToast({title:'新桌已开，请从大厅回到牌桌',icon:'none'})
+            this.completeExit()
+          }})
       }
       return
     }
@@ -2498,8 +2508,11 @@ Page({
     return submit()
   },
   openReplay() {
-    if (this.replayRound || !this.data.canReplayRound) return
-    wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.id+'&replay='+this.g.round})
+    if (this.replayRound || !this.data.canReplayRound || this.sending || this.returning || this.openingReplay) return
+    this.openingReplay=true
+    wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.id+'&replay='+this.g.round,
+      fail:()=>{ if (this.active) wx.showToast({title:'回放未打开，请重试',icon:'none'}) },
+      complete:()=>{this.openingReplay=false}})
   },
   fourthFrame(seat) {
     return this.frames.findIndex((frame,i)=>i>0 && this.frames[i-1].players[seat]?.melds.length===3 &&
@@ -2554,7 +2567,8 @@ Page({
       this.showReplayFrame(Math.max(0,frame))
       if (frame<0) wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
     } catch (error) {
-      if (this.active) this.setData({syncError:error.message})
+      const expired=error.status===404 && /回放码无效或已过期|回放不存在/.test(error.message)
+      if (this.active) this.setData({syncError:error.message,replayExpired:expired})
     } finally { this.reading=false }
   },
   async pickReplayRound() {
@@ -2764,7 +2778,7 @@ Page({
   },
   async shareFinal() {
     const {sheet,phase,matchFinished,watchMode,replayMode,players}=this.data
-    if (this.finalShare || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
+    if (this.finalShare || this.sending || this.returning || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
     const request={}
     const current=()=>this.finalShare===request && this.data.sheet==='result' && this.data.matchFinished && !this.leftRoom
     this.finalShare=request

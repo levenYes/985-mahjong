@@ -15,7 +15,7 @@ Page({
   onHide() { this.active=false; clearTimeout(this.timer) },
   onUnload() {
     this.onHide()
-    if (!this.entering && this.pendingRequest)
+    if (!this.entering && !this.leaving && this.pendingRequest)
       api.call('mjwatchstop',{id:this.id,request:this.pendingRequest}).catch(()=>{})
   },
   schedule() {

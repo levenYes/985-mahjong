@@ -279,8 +279,11 @@ test('开房和入桌的成功回包丢失，房间客户端只查自己的房�
   const {room}=await api.call('mjcreate',{roundLimit:8})
   assert.deepEqual(host.requests.slice(-2),['mjcreate','mjcurrent'])
   who=guest
+  const tableKey=(await guest.page.call('mjcurrent',{includeTables:true})).tables[room.number].key
   guest.fail('mjjoin','after')
-  assert.equal((await api.call('mjjoin',{number:room.number})).room.id,room.id)
+  assert.equal((await api.call('mjjoin',{number:room.number,tableKey})).room.id,room.id)
+  guest.fail('mjjoin','before')
+  await assert.rejects(api.call('mjjoin',{number:room.number,tableKey:'old'}),/暂时连不上/)
   assert.deepEqual(guest.requests.slice(-2),['mjjoin','mjcurrent'])
   guest.fail('mjjoin','before')
   await assert.rejects(api.call('mjjoin',{number:room.number==='1'?'2':'1'}),/暂时连不上/)
@@ -309,4 +312,31 @@ test('排行榜切回前台后旧响应不能覆盖新进度，过期进桌动�
     assert.deepEqual(calls,['mj'+name,'mj'+name,'mj'+name+'start','mj'+name])
     assert.equal(p.data.error,'')
   }
+})
+
+test('已过期的回放码不再给无效的重试按钮，断网仍可重试',async t=>{
+  for (const expired of [true,false]) {
+    const {p,draw,find}=table(t,async()=>{throw expired?error(404,'回放码无效或已过期'):Error('连接中断')})
+    p.onLoad({code:'expired'})
+    await p.loadReplay()
+    assert.ok(find(draw(),'bindtap','returnToScore'))
+    assert.equal(!!find(draw(),'bindtap','loadReplay'),!expired)
+  }
+})
+
+test('迟到的页面切换期间不允许重复打开回放，失败可再次打开',async t=>{
+  const links=[]
+  const {page:p}=mounted('table',{}, {navigateTo:o=>links.push(o),showToast(){}})
+  p.onLoad({id:'old'})
+  p.g={round:8}
+  p.active=true
+  p.setData({canReplayRound:true})
+  t.after(()=>p.onHide())
+  p.openReplay()
+  p.openReplay()
+  assert.equal(links.length,1)
+  links[0].fail()
+  links[0].complete()
+  p.openReplay()
+  assert.equal(links.length,2)
 })

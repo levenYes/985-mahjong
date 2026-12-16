@@ -95,14 +95,17 @@ function scorecard(match) {
   const people=match?.participants
   if (people?.length!==4 || match.missingScores || (match.lastRound && match.lastRound!==match.round) ||
       people.some(p=>!Number.isFinite(p.score) || (p.rounds!=null && p.rounds!==match.round))) return
-  const scores=people.map((person,seat)=>({...person,mine:seat===0}))
-    .sort((a,b)=>b.score-a.score)
-    .map(({name,score,key,mine})=>({key,name,mine,amount:(score>0?'+':'')+score,tone:scoreTone(score)}))
-  return {id:match.id,finished:match.finished,round:match.round,total:match.total,scores,
+  // The viewer stays in the first column even when the winner changes.
+  const seats=people.map(({name,score,key},seat)=>({key,name,mine:seat===0,
+    amount:(score>0?'+':'')+score,tone:scoreTone(score)}))
+  const scores=seats.slice().sort((a,b)=>Number(b.amount)-Number(a.amount))
+  scores.forEach((p,i)=>{ p.rank=i && p.amount===scores[i-1].amount ? scores[i-1].rank : i+1 })
+  return {id:match.id,finished:match.finished,round:match.round,total:match.total,scores,seats,
     variant:match.variant==='sichuan'?'四川血战':'985麻将'}
 }
 
-function entries(items, rounds, cards) {
+function entries(items, rounds, cards, now) {
+  const today=cards && dateKey(now), yesterday=cards && dateKey(now-dayMs)
   let previousDay
   return items.map(({participants,...row})=>{
     const time=timeLabel(row.finished), [day,clock]=time.split(' ')
@@ -112,14 +115,16 @@ function entries(items, rounds, cards) {
     previousDay=day
     return {...row, entryKey:rounds ? row.round : row.id, time, clock, dayHeading,
       tableLabel:tableTypes.find(type=>type.key===row.tableType)?.label || '',
-      ...(card ? {scores:card.scores,fullRounds:card.round} : {others:rounds ? '' : row.names.slice(1).join('、')}),
+      ...(!rounds && {dayLabel:dateKey(row.finished)===today ? '今天' :
+        dateKey(row.finished)===yesterday ? '昨天' : day.slice(5)}),
+      ...(card ? {scores:card.seats,fullRounds:card.round} : {others:rounds ? '' : row.names.slice(1).join('、')}),
       amount:scoreLabel(score),
       tone:scoreTone(score)}
   })
 }
 
 Page({
-  data: {matchId:'', matchScores:[], showStandings:false, items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
+  data: {matchId:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
@@ -218,12 +223,22 @@ Page({
       if (row.total > 0) { gained += row.total; wins++ }
       if (row.total < 0) { lost += row.total; losses++ }
     }
-    this.setData({range, start, end, startTime, endTime, today, items:entries(matches,false,this.cards),
-      standings, expandedId:'', expandedRounds:[],
+    const {variant,tableType}=this.data
+    const filterLabel=[variant==='sichuan'?'血战':variant,tableType!=='all' && tableTypes.find(t=>t.key===tableType)?.label]
+      .filter(Boolean).join(' · ')
+    this.setData({range, start, end, startTime, endTime, today, filterLabel, items:entries(matches,false,this.cards,now),
+      standings, scrollTarget:'', expandedId:'', expandedRounds:[],
       standingsIncomplete:filtered.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
       gainTone:scoreTone(gained), lossTone:scoreTone(lost), gained:scoreLabel(gained), lost:scoreLabel(lost),
       wins, losses, ties:matches.length-wins-losses, rounds})
+  },
+  toggleTotals() { this.setData({showTotals:!this.data.showTotals,filtersOpen:false}) },
+  toggleFilters() { this.setData({filtersOpen:!this.data.filtersOpen,showTotals:false}) },
+  clearFilters() {
+    this.setData({variant:'',tableType:'all',filtersOpen:false})
+    try { wx.setStorageSync(tableTypeKey,'all') } catch (_) {}
+    this.applyRange(this.data.range)
   },
   filterVariant(e) {
     const variant=e.currentTarget.dataset.variant
@@ -238,7 +253,7 @@ Page({
     this.applyRange(this.data.range)
   },
   toggleStandings() {
-    this.setData({showStandings:!this.data.showStandings})
+    this.setData({showStandings:!this.data.showStandings,filtersOpen:false,showTotals:false,scrollTarget:''})
   },
   copyScores(e) {
     const card=this.data.matchId ? this.card : this.cards.get(e.currentTarget.dataset.id)
@@ -253,7 +268,10 @@ Page({
     this.setData({showStandings:false,playerKey:player?.key || '', playerName:player?.name || ''})
     this.applyRange(this.data.range)
   },
-  selectRange(e) { this.applyRange(e.currentTarget.dataset.range) },
+  selectRange(e) {
+    this.setData({filtersOpen:false,showTotals:false})
+    this.applyRange(e.currentTarget.dataset.range)
+  },
   openRangeWheel(e) {
     const edge = e.currentTarget.dataset.edge
     if (this.data.range !== 'custom' || !rangeLabels[edge]) return
@@ -315,7 +333,8 @@ Page({
           if (delta!=null) rounds.push({round:row.round,finished:row.finished,outcome:row.outcome,delta})
         }
       }
-      this.setData({expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
+      const index=this.data.items.findIndex(item=>item.id===id)
+      this.setData({scrollTarget:id===expandedId?'':'match-'+index,expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
       return
     }
     wx.navigateTo({url:'/mahjong/pages/history/history?id='+id})

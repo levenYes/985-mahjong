@@ -18,7 +18,7 @@ test('场次首屏直接给出四人整场成绩，跨日、同名、改名、�
     {setClipboardData:o=>copies.push(o.data),navigateTo:()=>assert.fail('看分无需跳转')})
   await ui.page.onLoad({})
   const read=()=>Array.from(ui.page.data.items[0].scores,p=>[p.name,p.amount,p.mine])
-  const expected=[['同名','+25',false],['小南','+10',true],['小北','0',false],['同名','-35',false]]
+  const expected=[['小南','+10',true],['同名','+25',false],['同名','-35',false],['小北','0',false]]
   assert.deepEqual(read(),expected)
   assert.ok(ui.find(ui.draw(),'class','match-scores'))
   assert.ok(!ui.find(ui.draw(),'bindtap','replay'))
@@ -71,4 +71,33 @@ test('详情复用列表整场成绩，新结算一局时不用过时的分数',
     assert.ok(copied[0].includes(changed?'小南  +15 分':'小南  +10 分'))
     assert.ok(detail.find(detail.draw(),'bindtap','replay'))
   }
+})
+
+test('连续看多场时我固定在第一列，复制仍按名次，收起筛选后仍能看到生效条件',options,async()=>{
+  const other={...hand(1,[-90,35,30,25]),id:'second'}
+  const ui=mounted('history',{call:async()=>({historyNow,byRound:true,items:[...items,other]})},{})
+  await ui.page.onLoad({})
+  const read=()=>ui.page.data.items.map(r=>r.scores[0])
+  assert.ok(read().every(p=>p.mine))
+  assert.equal(read()[1].amount,'-90')
+  await ui.use('toggleTotals')
+  assert.equal(ui.page.data.showTotals,true)
+  await ui.use('selectRange',{match:{'data-range':'week'}})
+  await ui.use('selectMatch',{match:{'data-id':'second'}})
+  assert.equal(ui.page.data.scrollTarget,'match-1')
+  assert.equal(ui.page.data.showTotals,false)
+  assert.equal(ui.page.data.items[0].dayLabel,'今天')
+  assert.equal(ui.page.data.items[1].dayLabel,'昨天')
+  assert.ok(!ui.find(ui.draw(),'bindtap','selectTableType'))
+  await ui.use('toggleFilters')
+  await ui.use('selectTableType',{match:{'data-type':'human'}})
+  await ui.use('filterVariant',{match:{'data-variant':'985'}})
+  await ui.use('toggleFilters')
+  assert.equal(ui.page.data.filterLabel,'985 · 全真人桌')
+  await ui.use('toggleFilters')
+  await ui.use('clearFilters')
+  assert.equal(ui.page.data.tableType,'all')
+  assert.equal(ui.page.data.variant,'')
+  assert.equal(ui.page.data.filterLabel,'')
+  assert.equal(ui.page.data.scrollTarget,'')
 })

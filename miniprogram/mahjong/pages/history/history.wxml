@@ -6,7 +6,8 @@
     <block wx:if="{{matchId}}">
       <text class="title">全场战绩</text>
       <text class="finished" wx:if="{{time}}">{{time}} · {{items.length}} 局</text>
-      <button wx:if="{{matchScores.length && !loading && !error}}" class="copy-all" bindtap="copyScores">复制全场战绩</button>
+      <button wx:if="{{matchScores.length && !loading && !error}}" class="copy-all" bindtap="copyScores" aria-label="复制全场战绩">复制</button>
+      <button wx:if="{{canSettle && !loading && !error}}" class="settle-match" bindtap="openSettlement">战绩结算图</button>
     </block>
     <block wx:else>
       <button wx:if="{{favoritesOnly}}" class="tab matches-tab" bindtap="toggleFavorites">场次</button>

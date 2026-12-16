@@ -1592,18 +1592,6 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 
 .stone.watch-draw {outline:2px solid #ffe69c;box-shadow:0 0 12px #ffdb74}
 
-.emote-hint {
-  position:absolute; right:-4px; top:-4px; pointer-events:none;
-  width:clamp(14px,4.2vh,20px); aspect-ratio:1; border-radius:50%;
-  background:linear-gradient(#fff596,#ffbe32); border:1.5px solid #392619;
-}
-.emote-hint::before,.emote-hint::after {
-  content:""; position:absolute; top:24%; left:25%; width:13%; height:20%; background:#492519; border-radius:50%;
-}
-.emote-hint::after { left:62%; }
-.emote-hint view {
-  position:absolute; left:21%; top:49%; width:58%; height:31%; background:#492519; border-radius:0 0 50px 50px;
-}
 .emote-shade { background:#031c1899; }
 .emote-sheet { width:min(392px,90vw); --row:clamp(60px,22vh,90px); padding:10px 14px 14px; }
 .emote-sheet .sheet-head { margin:0 0 8px; font-size:15px; position:relative; }
@@ -1692,16 +1680,6 @@ button.watch-prompt {display:flex;align-items:center;gap:4px;top:var(--menu-top)
 .trail-far view { top:20px; left:20px; width:8px; height:8px; }
 @keyframes trail-fade { 0%,8% { opacity:0; } 25%,72% { opacity:.85; } 100% { opacity:0; } }
 .emote-glyph { position:absolute; inset:-2px; }
-.gift-hint {
-  position:absolute; right:-3px; top:-2px; width:12px; height:10px; pointer-events:none;
-  border-radius:3px; border:1px solid #6a3121; box-shadow:0 1px 2px #14201e80;
-  background:linear-gradient(90deg,transparent 39%,#ffdc76 39% 61%,transparent 61%),linear-gradient(#ff6c57 24%,#9a3524 25% 38%,#ed4732 39%);
-}
-.gift-hint::before,.gift-hint::after {
-  content:""; position:absolute; width:4px; height:3px; bottom:100%; border:1.5px solid #ffdf80; border-radius:50% 50% 0 50%;
-  left:0; transform:rotate(12deg);
-}
-.gift-hint::after { left:5px; transform:scaleX(-1) rotate(12deg); }
 .gift-name { max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 button.gift-reply {
   position:absolute; z-index:5; left:calc(100% + 5px); top:0; width:auto; min-width:68px; height:34px;

@@ -24,6 +24,7 @@ button::after { border:0; }
 .summary { display:flex; align-items:center; gap:8px; font:inherit; height:42px; padding-right:4px; }
 .caret { width:6px; height:6px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); margin:-3px 2px 0 1px; }
 .caret.raised { transform:rotate(225deg); margin-top:3px; }
+.short-record { display:none; }
 .breakdown { display:flex; gap:4vw; justify-content:center; padding:9px 0 4px; font-size:14px; }
 .player-filter { min-width:0; max-width:13vw; gap:5px; padding:0 8px; color:#ffeba8; background:#ffffff16; border-radius:6px; font:600 14px/33px sans-serif; }
 .player-filter text,.score-name,.result-name,.round-count { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -84,7 +85,14 @@ button::after { border:0; }
 .ledger-head { gap:9px; }
 
 .match-entry { position:relative; }
-.match-card { padding:0 calc(62px + 2vw) 0 2vw; min-height:clamp(65px,18vh,90px); gap:1.4vw; }
+/* Reserve the mast, safe area, two borders and 49px toolbar. */
+.match-card {
+  padding:0 calc(62px + 2vw) 0 2vw; gap:1.4vw;
+  min-height:clamp(58px,calc((100vh - clamp(48px,14vh,72px) - max(4vh,env(safe-area-inset-bottom)) - 51px) / 4),90px);
+}
+@media (max-height:360px) {
+  .match-card { min-height:calc((100vh - 102px - max(4vh,env(safe-area-inset-bottom))) / 3); }
+}
 .when { text-align:left; flex:none; width:clamp(97px,15vw,165px); }
 .stamp { white-space:nowrap; gap:7px; font-size:clamp(13px,1.8vw,18px); font-weight:650; }
 .match-card .clock { font:inherit; font-variant-numeric:tabular-nums; }
@@ -101,6 +109,7 @@ button::after { border:0; }
 .copy-match { position:absolute; top:50%; right:2vw; width:54px; transform:translateY(-50%); border-radius:7px; box-shadow:inset 0 0 0 1px #c4cbb7; }
 @media (max-width:790px) {
   .record { display:none; }
+  .breakdown .short-record { display:block; }
   .summary { gap:5px; }
   .mast { gap:2vw; }
   .scope-option,.preset,.reset { padding:0 9px; font-size:13px; }

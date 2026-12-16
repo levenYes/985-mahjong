@@ -779,6 +779,36 @@ button.move-win {
 .move-label, .move-tile { position: relative; pointer-events: none; }
 .move-tile { margin-top: 2px; font: 600 clamp(12px,3.6vh,17px)/1.05 sans-serif; }
 button.move-pressed { transform: translateY(2px) scale(.96); }
+.clear-selection { position:absolute; inset:0; }
+.swipe-intent {
+  pointer-events:none; position:absolute; bottom:calc(var(--hand-zone) + 17px); line-height:19px;
+  left:50%; transform:translateX(-50%); z-index:8; color:#fff6d9; font-size:13px;
+  background:#082d29f5; padding:2px 10px; border-radius:10px; border:1px solid #d7b467;
+}
+.swipe-intent text { font-size:16px; font-weight:700; margin-right:8px; color:#ffdd8d; }
+.claim-source {
+  display:flex; flex:none; align-items:center; gap:7px; padding:6px 10px 6px 6px;
+  color:#fff0cc; border:1px solid #d6b779; border-radius:11px;
+  background:linear-gradient(145deg,#16443e,#062624); box-shadow:0 3px 8px #00171977;
+}
+.claim-face {
+  position:relative; width:clamp(28px,7.8vh,44px); height:clamp(38px,10.6vh,60px);
+  border-radius:4px; background:#fff9e9; box-shadow:0 2px 0 #c6b89b;
+}
+.claim-copy { display:flex; flex-direction:column; gap:2px; font-size:clamp(11px,3vh,16px); }
+.claim-copy text+text { color:#ffe096; font-weight:700; font-size:clamp(15px,4.3vh,22px); }
+button.move-sending .move-aura, button.move-sending .move-wave { display:none; }
+.move-pending {
+  position:absolute; bottom:-7px; padding:2px 7px; border-radius:10px;
+  color:#ffe8aa; background:#10352f; border:1px solid #e9ce8e; font:600 12px/1.3 sans-serif;
+}
+@media (max-width:760px) {
+  .tactical.with-claim { gap:clamp(6px,1.35vw,10px); }
+  .tactical.with-claim.many-moves { --move-size:min(17vh,10.6vw); }
+  .claim-source { gap:4px; padding:4px 6px; }
+  .claim-copy { font-size:10px; }
+}
+
 @keyframes move-breathe {
   0%,100% { opacity: .28; transform: scale(.98); }
   40% { opacity: 1; transform: scale(1.045); }
@@ -890,9 +920,16 @@ button.swap-confirm {
 }
 button.swap-confirm::after { border:0; }
 button.swap-confirm[disabled] { background:#344d42; color:#bac4b5; border-color:#728575; box-shadow:none; }
-.swap-slots { display:flex; align-items:center; gap:3px; }
+.swap-heading { display:flex; align-items:center; gap:10px; min-height:34px; }
+button.swap-reset {
+  pointer-events:auto; margin:0; padding:0 12px; line-height:32px; min-width:56px;
+  border:1px solid #bcd5b766; color:#e5f1d8; background:#deffeb12; border-radius:10px;
+  font-size:clamp(13px,3.5vh,17px);
+}
+button.swap-reset::after { border:0; }
+.swap-slots { display:flex; align-items:center; gap:5px; }
 .swap-slot {
-  width:clamp(17px,5.8vh,34px); height:clamp(25px,8vh,46px); box-sizing:border-box;
+  width:clamp(27px,7.6vh,40px); height:clamp(38px,10.6vh,55px); box-sizing:border-box;
   border:1px solid #8a9b80; border-radius:4px; background:#163b32;
   box-shadow:inset 0 2px 4px #0e291f99; overflow:hidden;
 }
@@ -1139,7 +1176,7 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
   position:absolute; right:max(7vw,env(safe-area-inset-right)); bottom:calc(var(--hand-zone) + 6px);
   z-index:5; display:flex; align-items:center; gap:7px;
 }
-.actions.tactical.above-auto { bottom:calc(var(--hand-zone) + 43px); }
+.actions.tactical.above-auto, .actions.tactical.with-claim { bottom:calc(var(--hand-zone) + 49px); }
 .rack-feedback.above-controls { bottom:calc(var(--hand-zone) + 40px); right:max(7vw,env(safe-area-inset-right)); }
 .rack-feedback.above-controls.with-actions { right:50%; transform:translateX(50%); }
 .rack-feedback.honor-risk {
@@ -1181,7 +1218,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .has-wait-markers { --wait-size:clamp(22px,min(3.6vw,7.2vh),38px); }
 .bot-lane { --bot-height:clamp(19px,5.6vh,32px); --bot-clearance:10px; --bot-avatar:clamp(28px,8.4vh,56px); }
 .has-wait-markers .seat-0, .has-wait-markers .rack-feedback, .has-wait-markers .auto-controls,
-.has-wait-markers .actions.tactical, .has-wait-markers .wait-toggle, .has-wait-markers .wait-panel {
+.has-wait-markers .actions.tactical, .has-wait-markers .swipe-intent, .has-wait-markers .wait-toggle, .has-wait-markers .wait-panel {
   --hand-zone:calc(var(--foot) + var(--standing-height) + var(--wait-size) + 20px + var(--bot-clearance,0px));
 }
 .discard-wait {
@@ -1278,7 +1315,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .has-wait-markers .wait-fan, .has-wait-markers .wait-remaining { font-size:clamp(12px,3.6vh,17px); }
 .has-wait-markers .wait-scroll { max-height:39vh; }
 .has-wait-markers .actions.tactical { right:max(12vw,calc(var(--side-edge) + 60px)); }
-.has-wait-markers .rack-feedback.above-controls.with-actions { right:38%; }
+.felt .rack-feedback.with-actions { right:50%; transform:translateX(50%); bottom:calc(var(--hand-zone) + 15px); }
 
 .win-lit .avatar { border-color:#ffe396; box-shadow:0 0 0 2px #e3ba68,0 0 14px #ffcc6a; }
 /* Keep the seal inside the tile face as it lifts, turns or shrinks. */
@@ -2282,6 +2319,7 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .swap-anchor { width:90vw; max-width:390px; }
   .swap-notice { flex-wrap:wrap; gap:12px; padding:14px; justify-content:center; }
   .swap-copy { order:-1; width:100%; min-width:0; text-align:center; white-space:normal; }
+  .swap-heading { justify-content:center; }
   .swap-title { font-size:22px; }
   .swap-detail { font-size:14px; }
   .swap-slot { width:30px; height:42px; }

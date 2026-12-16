@@ -17,9 +17,19 @@ const api = require('../../room')
 const {roomGone,confirmedExit,uncertain}=require('../../../room-state')
 // A delayed write reply can arrive after the live feed has already shown
 // the result. Only a matching snapshot settles the player's intent.
-function alreadyApplied(action,room,round,body) {
-  const g=room?.game
+function alreadyApplied(action,room,before,body) {
+  const g=room?.game, round=before?.round
   switch (action) {
+    case 'mjturn':
+    case 'mjrespond': {
+      if (!g || g.round!==round) return false
+      const tile=body.tile || before.pending?.tile || before.drawn
+      if (body.kind==='win')
+        return g.results.some(w=>w.seat===0 && w.tile===tile && w.source===(before.pending?.source ?? null))
+      if (!['pon','openKan','concealedKan','addedKan'].includes(body.kind)) return false
+      const matches=m=>m.kind===body.kind && m.tile===tile
+      return g.players[0].melds.some(matches) && !before.players[0].melds.some(matches)
+    }
     case 'mjready': return room?.selfReady || !!g
     case 'mjstart': return !!g
     case 'mjnext': return g?.round>round || g?.round===round && room.selfNextReady
@@ -322,6 +332,22 @@ function exchangeChoices(hand, picks, rules) {
   return selectable
 }
 
+function exchangeState(hand,picks,rules) {
+  const exchangeSlots=[0,1,2].map(slot=>{
+    const index=picks[slot],tile=hand[index]
+    return {slot,index,tile:tile || '',label:tile ? tileLabel(tile) : ''}
+  })
+  return {exchangeSlots,exchangeKey:picks.join('/'),picked:picks.length,canExchange:rules.validExchange(picks.map(i=>hand[i]))}
+}
+
+// A position in the button row can become a different command while a
+// finger is down. Other players answering the same win offer may, however,
+// advance the version without changing our decision.
+function moveKey(g,option,riichi) {
+  return [g.round,g.phase,g.pending?.sinceVersion ?? g.eventNumber,g.pending?.source,
+    g.pending?.tile || g.drawn,option.kind,option.tile,riichi || ''].join('/')
+}
+
 function readSetting(key, fallback) {
   try {
     const v = wx.getStorageSync(key)
@@ -555,7 +581,9 @@ Page({
     if (this.data.kokushiFlying) this.setData({kokushiFlying:false})
     rankCeremony.dismiss(this)
     champion.stop(this)
-    this.clearSwipe()
+    this.cancelSwipe()
+    this.pressedMove=null
+    this.clearTileHint()
     this.resumePending=!!this.g && !this.watchMode && !this.replayRound
     this.visibilityEpoch=(this.visibilityEpoch || 0)+1
     if (!this.replayRound) this.reading=false
@@ -929,8 +957,10 @@ Page({
     this.send('mjdrawvote',{proposal,agree:decision==='agree'})
   },
   async send(action, body) {
-    if (this.wallReceipt?.conflict && ['mjexchange','mjdingque','mjturn','mjrespond','mjkokushiroll'].includes(action))
-      return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
+    if (['mjexchange','mjdingque','mjturn','mjrespond','mjkokushiroll'].includes(action)) {
+      if (this.wallReceipt?.conflict) return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
+      if (this.data.syncError || this.resumePending) return this.retryTable()
+    }
     if (this.leftRoom || this.returning || this.redirecting || this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
     const exiting=action==='mjleave' || action==='mjdissolve'
     if (exiting) {
@@ -940,7 +970,13 @@ Page({
     }
     this.sending=true
     if (exiting || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
-    const round=this.g?.round
+    const before=this.g
+    if (action==='mjdingque') this.setData({pendingSuit:body.suit})
+    const move=(action==='mjrespond' || action==='mjturn' && !Number.isInteger(body.index)) &&
+      this.data.actions?.find(o=>o.kind===body.kind && (!body.tile || o.tile===body.tile))
+    const pending=move && setTimeout(()=>{
+      if (this.active && this.data.actions?.some(o=>o.key===move.key)) this.setData({pendingMove:move.key})
+    },220)
     let preview,rechecked=false
     if (this.data.waiting) this.setData({roomBusy:true})
     try {
@@ -969,13 +1005,16 @@ Page({
           if (this.data.sheet && this.data.syncError) wx.showToast({title:this.data.syncError,icon:'none'})
           return
         }
-        if (alreadyApplied(action,room,round,body) || preview && this.confirmedDiscard===preview) return
+        if (alreadyApplied(action,room,before,body) || preview && this.confirmedDiscard===preview) return
         const title=stale ? staleAction[action] || '牌桌有变化，请重新确认' : '已重新连接，请确认牌面后再操作'
         return wx.showToast({title,icon:'none'})
       }
       if (exiting) this.needsSnapshot=true
       wx.showToast({title:error.message,icon:'none'})
     } finally {
+      if (pending) clearTimeout(pending)
+      if (this.data.pendingMove) this.setData({pendingMove:''})
+      if (this.data.pendingSuit) this.setData({pendingSuit:''})
       this.sending=false
       this.exiting=false
       if (this.data.roomAction && !this.returning) this.setData({roomAction:''})
@@ -1008,7 +1047,13 @@ Page({
       return
     }
     if (room.version<this.version) return
-    if (this.handSwipe && this.handSwipe.version!==room.version) this.cancelSwipe()
+    if (this.handSwipe && this.handSwipe.version!==room.version) {
+      const s=this.handSwipe, g=room.game
+      // Another player confirming an exchange does not move our tiles.
+      if (s.exchange && g?.phase==='exchange' && !g.submitted && g.round===s.round &&
+          g.players[0].hand[s.index]===s.tile) s.version=room.version
+      else this.cancelSwipe()
+    }
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
     this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,canDissolve:!!room.canDissolve,practiceRoom:!!room.practice,rematch:room.rematch || null})
@@ -1108,6 +1153,8 @@ Page({
       this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',riichiThrows:{}})
     }
     if (g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
+    if (this.data.tileHint && (g.round!==previous?.round || g.eventNumber!==previous.eventNumber ||
+        g.phase!==previous.phase || g.actor!==previous.actor)) this.clearTileHint()
     if (previous && (previous.phase!==g.phase || previous.actor!==g.actor || previous.eventNumber!==g.eventNumber)) {
       if (this.highlight >= 0 && this.data.sheet === 'waits') this.setData({sheet:''})
       this.highlight=-1
@@ -1489,7 +1536,10 @@ Page({
   },
   toggleNoPon() {
     if (!this.active || !this.data.canToggleNoPon || this.watchMode || this.replayRound) return
+    const regroup=this.data.sevenPairsMode
+    if (regroup) this.cancelSwipe()
     this.setData({noPon:!this.data.noPon,sevenPairsMode:false})
+    if (regroup) this.render()
     this.scheduleAutoResponse()
   },
   toggleSevenPairs() {
@@ -1655,7 +1705,50 @@ Page({
       ...(this.data.sheet==='waits' && !ready ? {sheet:''} : {}),
     }
   },
+  updateExchange() {
+    const g=this.g, hand=g.players[0].hand
+    const rules=g.variant==='sichuan'?require('../../sichuan').get():game
+    const selectable=exchangeChoices(hand,this.picks,rules)
+    this.setData({...exchangeState(hand,this.picks,rules),swapHint:'',
+      hand:this.data.hand.map((c,i)=>({...c,picked:this.picks.includes(i),dim:!selectable.has(i)}))})
+  },
+  resetExchange() {
+    if (this.g?.phase!=='exchange' || this.g.submitted || !this.picks.length ||
+        this.sending || this.replayRound || this.watchMode || this.data.medal) return
+    this.cancelSwipe()
+    this.picks=[]
+    this.updateExchange()
+  },
+  inspectTile(index) {
+    this.inspectedIndex=index
+    const tile=this.g.players[0].hand[index] || ''
+    this.setData({...this.selectionState(tile,'',this.data.sevenPairsMode,true),
+      hand:this.data.hand.map((card,i)=>({...card,picked:i===index}))})
+  },
+  clearSelection() {
+    if (!this.g || this.watchMode || this.replayRound || this.sending || this.winPrompt ||
+        this.data.pendingDiscard || this.data.motionStage || this.data.sheet || this.handSwipe) return
+    if (this.inspectedIndex>=0) return this.inspectTile(-1)
+    if (this.highlight>=0 && this.g.phase==='turn' && this.g.actor===0) {
+      this.highlight=-1
+      this.setData(this.selectionState('','',this.data.sevenPairsMode,true))
+    }
+  },
+  clearTileHint() {
+    if (!this.data.tileHint) return
+    clearTimeout(this.tileHintTimer)
+    this.setData({tileHint:''})
+  },
+  explainDim() {
+    const p=this.g.players[0]
+    const tileHint=this.choosingRiichi ? '选亮着的牌立直' :
+      p.riichi ? '已立直，只能打刚摸的牌' : '请先打完'+suitName[p.missing]+'牌'
+    this.setData({tileHint})
+    clearTimeout(this.tileHintTimer)
+    this.tileHintTimer=setTimeout(()=>this.clearTileHint(),1600)
+  },
   selectDiscard(index) {
+    this.clearTileHint()
     this.highlight=index
     // The accepted turn already has per-tile waits and risks. A selection does
     // not change the hand, the four rivers or the wall.
@@ -1685,6 +1778,10 @@ Page({
       choices.push({ kind: 'riichi' })
       if (!this.choosingRiichi && !blood) choices.push({kind:'openRiichi'})
     }
+    const target=own && awaitingResponse ? g.pending?.tile : own && phase==='turn' && choices.some(o=>o.kind==='win') ? g.drawn : null
+    const claim=target && !this.replayRound && !this.watchMode && choices.length
+      ? {tile:target,label:tileLabel(target),source:awaitingResponse?seatPositions[g.pending.source]+(phase==='rob'?'杠牌':'打出'):'自摸'}
+      : null
     const wins = new Map(g.results.map((win) => [win.seat, win]))
     const publicDora = doraByTile(g.indicators)
     const seatDora = g.players.map((_, seat) => {
@@ -1911,16 +2008,14 @@ Page({
               !options.some((o) => o.kind === 'riichi' && o.tile === t.tile)),
         }),
       ),
-      exchangeSlots: isExchange && !g.submitted ? [0,1,2].map(slot => {
-        const index=this.picks[slot], tile=p.hand[index]
-        return {slot,index,tile:tile || '',label:tile ? tileLabel(tile) : ''}
-      }) : [],
-      picked: this.picks.length,
-      canExchange: rules.validExchange(this.picks.map((i) => p.hand[i])),
+      ...(isExchange && !g.submitted ? exchangeState(p.hand,this.picks,rules) :
+        {exchangeSlots:[],...(this.data.exchangeKey ? {exchangeKey:''} : {}),picked:this.picks.length,canExchange:false}),
+      ...(this.data.swapHint ? {swapHint:''} : {}),
       winOffered: options.some(o=>o.kind==='win'),
       hasChoices: choices.length > 0,
+      ...(claim || this.data.claim ? {claim} : {}),
       actions: choices.map((o) => ({
-        key: o.kind + (o.tile || ''),
+        key: moveKey(g,o,this.choosingRiichi),
         kind: o.kind,
         tile: o.tile || '',
         label:o.kind==='riichi' && this.choosingRiichi ? '取消立直' : labels[o.kind],
@@ -2350,6 +2445,12 @@ Page({
     this.swipeTap=null
     this.offTurnTouch=this.g?.phase!=='turn' || this.g.actor!==0
     const g=this.g, index=Number(e.currentTarget.dataset.index), touch=e.touches?.[0]
+    if (touch && this.active && !this.sending && g?.phase==='exchange' && !g.submitted &&
+        !this.watchMode && !this.replayRound && !this.data.medal && !this.data.sheet) {
+      this.handSwipe={index,exchange:true,x:touch.clientX,y:touch.clientY,finger:touch.identifier,
+        round:g.round,tile:g.players[0].hand[index],version:this.version}
+      return
+    }
     if (!touch || !this.active || this.sending || this.watchMode || this.replayRound ||
         this.winPrompt || this.data.autoWinning || this.data.sheet && this.data.sheet!=='waits' || this.data.motionStage || this.data.exchangeFaces ||
         g?.phase!=='turn' || g.actor!==0 || g.submitted || this.data.hand[index]?.dim) return
@@ -2369,6 +2470,7 @@ Page({
     if (!s) return
     if (e.touches.length!==1 || touch.identifier!==s.finger) return this.cancelSwipe()
     const armed=this.swipePosition(s,touch)
+    if (s.exchange) return
     if (!!this.data.swipeArmed!==armed) {
       const hand=this.g.players[0].hand
       this.setData({swipeArmed:armed,swipeIndex:s.index,
@@ -2387,7 +2489,16 @@ Page({
     if (!touch || touch.identifier!==s.finger || e.touches?.length) return this.cancelSwipe()
     const armed=this.swipePosition(s,touch)
     this.clearSwipe()
+    if (s.exchange) {
+      this.swipeTap={index:s.index,until:Date.now()+400}
+      const width=this.tableSize?.windowWidth || 844
+      if (this.active && !this.leftRoom && this.g?.phase==='exchange' && this.g.round===s.round &&
+          Number(e.currentTarget.dataset.index)===s.index && this.g.players[0].hand[s.index]===s.tile && this.version===s.version && s.drift<=Math.min(16,width*.023))
+        return this.pick(e,true)
+      return
+    }
     if (!this.active || this.leftRoom || this.data.syncError || this.version!==s.version ||
+        Number(e.currentTarget.dataset.index)!==s.index ||
         this.g?.phase!=='turn' || this.g.actor!==0 || this.g.round!==s.round || this.g.eventNumber!==s.event ||
         this.g.players[0].hand[s.index]!==s.tile || this.sending || this.winPrompt || this.data.medal ||
         this.data.autoWinning || this.data.motionStage || this.data.exchangeFaces || this.data.hand[s.index]?.dim ||
@@ -2441,11 +2552,14 @@ Page({
     if (this.watchMode || this.replayRound || this.winPrompt || this.data.autoWinning || !t || (this.data.sheet && !previewOpen) || this.sending || g.submitted || this.data.motionStage || this.data.exchangeFaces) return
     if (g.phase === 'exchange') {
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
-      else if (this.data.hand[i].dim) return
-      else if (this.picks.length < 3) this.picks.push(i)
-      else return wx.showToast({ title: '先放回一张已选牌', icon: 'none' })
+      else if (this.picks.length===3 || this.data.hand[i].dim) {
+        const swapHint=this.picks.length===3?'已选满，点选中的牌撤回':this.picks.length?'选亮着的牌，或点重选':'这张凑不齐三张，换一张试试'
+        return this.setData({swapHint})
+      } else this.picks.push(i)
+      return this.updateExchange()
     } else if (g.phase === 'turn' && g.actor === 0) {
-      if (this.data.hand[i].dim) return
+      if (this.data.hand[i].dim) return this.explainDim()
+      this.clearTileHint()
       this.manualDraw = g.eventNumber
       this.cancelAutoDiscard()
       if (!swiped && this.highlight !== i) return this.selectDiscard(i)
@@ -2458,16 +2572,17 @@ Page({
       if (open) return this.confirmOpenRiichi(i,submit)
       return this.confirmPassWin(submit, (this.choosingRiichi ? '立直打' : '打出') + tileLabel(t))
     } else if (g.phase === 'turn' || g.phase === 'response' || g.phase === 'rob') {
-      this.inspectedIndex = i
-    } else return
-    this.render()
+      return this.inspectTile(i)
+    }
   },
   rollKokushi() {
     if (this.g?.kokushiRoll && this.g.actor === 0 && !this.g.kokushiRoll.dice) return this.send('mjkokushiroll',{})
   },
   chooseSuit(e) {
-    if (this.g?.phase==='dingque' && !this.g.players[0].missing && !this.data.motionStage)
-      return this.send('mjdingque',{suit:e.currentTarget.dataset.suit})
+    const suit=e.currentTarget.dataset.suit
+    if (this.g?.phase==='dingque' && !this.g.players[0].missing && !this.data.motionStage &&
+        !this.sending && !this.watchMode && !this.replayRound && ['m','s','p'].includes(suit))
+      return this.send('mjdingque',{suit})
   },
   showBloodWin(g,wins) {
     clearTimeout(this.bloodTimer)
@@ -2477,19 +2592,31 @@ Page({
   removeExchangeTile(e) {
     const index=e.currentTarget.dataset.index
     if (this.g?.phase!=='exchange' || this.g.submitted || this.sending || this.replayRound || this.watchMode || !this.picks.includes(index)) return
+    const slot=e.currentTarget.dataset.slot
+    if (slot!=null && this.picks[slot]!==index) return
     this.picks=this.picks.filter(i=>i!==index)
-    this.render()
+    this.updateExchange()
   },
-  confirmExchange() {
-    if (this.data.medal) return
+  confirmExchange(e) {
+    if (this.data.medal || this.replayRound || this.watchMode || this.data.sheet) return
+    const choice=e?.currentTarget?.dataset?.choice
+    if (choice!=null && choice!==this.g.round+'/'+this.picks.join('/')) return
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
     return this.send('mjexchange',{indices:this.picks.slice()})
   },
+  actionStart(e) {
+    this.pressedMove=e.currentTarget.dataset.command
+  },
+  cancelAction() { this.pressedMove=null },
   action(e) {
-    if (this.data.autoPassing || this.data.autoWinning) return
+    const {command}=e.currentTarget.dataset, pressed=this.pressedMove
+    this.pressedMove=null
+    if (this.data.medal || this.data.autoPassing || this.data.autoWinning || this.data.sheet || this.data.proofOpen || this.data.choiceCard) return
     if (this.watchMode || this.replayRound || this.winPrompt || this.sending || this.data.motionStage || this.data.exchangeFaces || this.g.actor!==0) return
     const option = this.data.actions[Number(e.currentTarget.dataset.index)]
-    if (!option) return
+    if (!option || command && (command!==option.key || pressed && pressed!==command ||
+        command!==moveKey(this.g,option,this.choosingRiichi))) return
+    this.clearTileHint()
     if (this.g.meldsAfterWin?.length && (option.kind === 'pass' || this.g.meldsAfterWin.includes(option.kind))) {
       const meld = option.kind === 'pass' ? null : option.kind
       return this.confirmPassWin(() => this.send('mjrespond',{kind:option.kind,passWin:true}), meld ? '过胡并'+(meld==='pon'?'碰':'杠') : undefined)

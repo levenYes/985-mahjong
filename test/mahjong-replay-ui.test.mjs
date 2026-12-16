@@ -540,6 +540,10 @@ test('牌友确认后进入空牌桌，统一就绪提示随快照更新，重�
   for(let i=0;i<4;i++) {
     assert.ok(table.find(table.draw(),'ariaLabel',room.game.names[i]+'，'+(i?'自动换牌':'未选好')))
   }
+  const progress=room.game.names[2]+'，自动换牌'
+  const inline=node=>node?.attr?.class?.startsWith('seat-identity') && table.find(node,'ariaLabel',progress) ||
+    node?.children?.some(inline)
+  assert.ok(!inline(table.draw()),'对家换牌状态不可放在头像右侧的微信胶囊下')
   const final={...ended,game:{...ended.game,round:8,matchFinished:true}}
   page.accept(final)
   page.setData({sheet:'result'})

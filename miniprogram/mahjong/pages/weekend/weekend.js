@@ -15,16 +15,17 @@ Page({
   },
   onHide() {
     this.visible=false
+    this.reading=null
     clearTimeout(this.timer)
   },
   onUnload() { this.onHide() },
   async refresh() {
     clearTimeout(this.timer)
     if (!this.visible || this.reading || this.data.busy) return
-    this.reading=true
+    const read=this.reading={}
     try {
       const board=await api.call('mjweekend')
-      if (!this.visible || this.data.busy) return
+      if (!this.visible || read!==this.reading) return
       const mine=board.rows.find(row=>row.mine)
       const close=day(board.endsAt-1)
       const next=day(board.startsAt+7*86400000)
@@ -32,27 +33,33 @@ Page({
         period:day(board.startsAt)+' – '+close,
         schedule:board.open ? close+' 24:00 截止' : next+' 18:00 开赛'})
     } catch(e) {
-      if (this.visible) this.setData({error:e.message})
+      if (this.visible && read===this.reading) this.setData({error:e.message})
     } finally {
-      this.reading=false
-      if (this.visible && !this.data.busy) this.timer=setTimeout(()=>this.refresh(),2000)
+      if (read===this.reading) {
+        this.reading=null
+        if (this.visible && !this.data.busy) this.timer=setTimeout(()=>this.refresh(),2000)
+      }
     }
   },
   toggleRules() { this.setData({rules:!this.data.rules}) },
   async enter(e) {
     const {board,busy}=this.data
     if (busy || !board?.open) return
+    this.reading=null
+    let changed=false
     clearTimeout(this.timer)
-    this.setData({busy:true,error:''})
+    this.setData({busy:true,openingSize:e.currentTarget.dataset.size || 0,error:''})
     try {
       const {room}=await api.call('mjweekendstart',{startsAt:board.startsAt,played:board.played,
         roundLimit:e.currentTarget.dataset.size})
       if (this.visible) await wx.navigateTo({url:'/mahjong/pages/table/table?id='+room.id})
     } catch(e) {
-      if (this.visible) this.setData({error:e.message || e.errMsg || '暂时无法进入牌桌'})
+      changed=e.status===409 && /刷新榜单|本期已完赛/.test(e.message)
+      if (this.visible) this.setData({error:changed?'正在更新榜单…':e.message || '暂时无法进入牌桌'})
     } finally {
-      this.setData({busy:false})
-      if (this.visible) this.timer=setTimeout(()=>this.refresh(),2000)
+      this.setData({busy:false,openingSize:0})
+      if (this.visible && changed) await this.refresh()
+      else if (this.visible) this.timer=setTimeout(()=>this.refresh(),2000)
     }
   },
 })

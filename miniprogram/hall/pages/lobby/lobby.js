@@ -1,5 +1,6 @@
 const {usage}=require('../../../usage')
 const api = require('../../room')
+const {roomGone,confirmedExit}=require('../../../room-state')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
 const transient=new Set(['timeout','dns','proxy','reset','refused','unknown'])
@@ -11,6 +12,11 @@ Page({
     this.showProfile()
     this.showDiagnostic()
     this.active=true
+    // The table can end, be dissolved or move to a rematch while we are away.
+    if (this.verifyOnShow) {
+      this.verifyOnShow=false
+      this.resetRoom()
+    }
     if (!this.networkListener && wx.onNetworkStatusChange && wx.offNetworkStatusChange) {
       this.networkListener=({isConnected})=>{
         if (!isConnected || !this.awaitingNetwork || !this.active || this.reading || this.data.busy) return
@@ -30,6 +36,8 @@ Page({
   },
   onHide() {
     this.active=false
+    this.verifyOnShow=!!this.data.room || this.data.busy
+    this.reading=null
     this.sendGeneration=(this.sendGeneration || 0)+1
     this.closeChoice()
     clearTimeout(this.timer)
@@ -44,6 +52,10 @@ Page({
       this.setData({number,error:''})
       api.prepare?.()
     }
+  },
+  resetRoom() {
+    this.closeChoice()
+    this.setData({room:null,tables:{},number:'',loaded:false,error:''})
   },
   updateTables(tables) {
     const {number,tables:previous}=this.data
@@ -61,7 +73,7 @@ Page({
     if (!this.active || this.reading || this.data.busy) return
     clearTimeout(this.timer)
     this.timer=null
-    this.reading = true
+    const read=this.reading={}
     let fastRetry=false
     const previous = this.data.room, generation=this.sendGeneration
     try {
@@ -80,12 +92,14 @@ Page({
         this.awaitingNetwork=temporary || e.connection==='offline'
         fastRetry=temporary && !this.retried
         if (fastRetry) this.retried=true
-        const gone=previous && [403,404].includes(e.status)
-        this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},number:'',...(gone ? {room:null} : {})})
+        if (previous && roomGone(e)) {
+          this.resetRoom()
+          this.scheduleRefresh(0)
+        } else this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},number:''})
       }
     } finally {
-      this.reading = false
-      if (this.active && !this.data.busy && this.timer==null) {
+      if (read===this.reading) this.reading=null
+      if (this.active && !this.reading && !this.data.busy && this.timer==null && generation===this.sendGeneration) {
         const delay=fastRetry ? 500+Math.floor(Math.random()*250) : this.data.room ? 1300 : 4500
         this.scheduleRefresh(delay)
       }
@@ -95,18 +109,35 @@ Page({
     if (this.data.busy) return
     // A delayed read must not replace a newer join result or start a second poll.
     const generation=this.sendGeneration=(this.sendGeneration || 0)+1
-    this.setData({busy:true,error:''})
+    this.reading=null
+    this.setData({busy:true,error:'',leaving:action==='mjleave'})
+    let refreshNow=action==='mjleave'
     clearTimeout(this.timer)
+    this.timer=null
     try {
       const result = await api.call(action,body,()=>this.active && this.sendGeneration===generation)
       if (this.active && this.sendGeneration===generation && result) {
-        this.setData({room:result.room,number:'',tables:{}})
-        if (result.room && (action==='mjjoin' || action==='mjsolo')) this.enter()
+        if (action==='mjleave') this.resetRoom()
+        else {
+          this.setData({room:result.room,number:'',tables:{}})
+          if (result.room && (action==='mjjoin' || action==='mjsolo')) this.openTable()
+        }
       }
-    } catch (e) { if (this.active && this.sendGeneration===generation) { this.showDiagnostic(); this.setData({error:e.message}) } }
-    finally {
-      this.setData({busy:false})
-      if (this.active) this.scheduleRefresh(action==='mjleave' ? 0 : 1500)
+    } catch (e) {
+      const left=action==='mjleave' && await confirmedExit(api,body.id,e)
+      if (!this.active || this.sendGeneration!==generation) return
+      if (left) return this.resetRoom()
+      this.showDiagnostic()
+      if (action==='mjjoin' && (e.status===409 || e.status===404 && e.message==='没有找到这个麻将房间')) {
+        refreshNow=true
+        const changed=e.message==='房间已变更，请重新选择' || e.status===404
+        this.setData({number:changed?'':this.data.number,loaded:false})
+        wx.showToast?.({title:changed?'房间已变更，请重新选择':e.message,icon:'none'})
+      }
+      this.setData({error:e.message})
+    } finally {
+      this.setData({busy:false,leaving:false})
+      if (this.active) this.scheduleRefresh(refreshNow || this.sendGeneration!==generation ? 0 : 1500)
     }
   },
   openPractice() {
@@ -133,7 +164,10 @@ Page({
     this.entering=true
     wx.navigateTo({
       url:'/mahjong/pages/setup/setup',
-      events:{roomCreated:room=>this.setData({room})},
+      events:{roomCreated:room=>{
+        this.verifyOnShow=true
+        this.setData({room})
+      }},
       fail:e=>this.setData({error:e.errMsg || '无法打开开房设置'}),
       complete:()=>{this.entering=false},
     })
@@ -153,6 +187,9 @@ Page({
     }
   },
   enter() {
+    if (!this.data.busy) this.openTable()
+  },
+  openTable() {
     if (!this.entering && this.data.room) {
       this.entering = true
       wx.navigateTo({
@@ -164,7 +201,7 @@ Page({
   },
   leave() {
     const r=this.data.room
-    if (!r || r.leaveLocked) return
+    if (this.data.busy || !r || r.leaveLocked) return
     const content = !r.started ? '座位将留给其他牌友。' : r.game?.matchFinished ? '本场已结束。' : '退出后，本场对局将结束。'
     this.openChoice({title:'退出麻将房间？',content,confirmText:'退出房间'}, () => {
       const current=this.data.room

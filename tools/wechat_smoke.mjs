@@ -24,12 +24,12 @@ async function isolate(m,device,local) {
     last=now
     let result,error
     try {result=await device.page.call(action,body)}
-    catch(e){error=e.message}
+    catch(e){error={message:e.message,status:e.status,connection:e.connection}}
     if(!active)return // A long poll can finish after the simulator has disconnected.
     await m.evaluate((n,r,e)=>{
       const pending=getApp().trialFixture?.pending
       const cb=pending?.[n]
-      if(cb){delete pending[n];e?cb.reject(new Error(e)):cb.resolve(JSON.parse(r))}
+      if(cb){delete pending[n];e?cb.reject(Object.assign(new Error(e.message),e)):cb.resolve(JSON.parse(r))}
     },n,JSON.stringify(result??null),error||'')
   })
   await m.evaluate(person=>{

@@ -14,6 +14,29 @@ const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint
 const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
+const {roomGone,confirmedExit,uncertain}=require('../../../room-state')
+// A delayed write reply can arrive after the live feed has already shown
+// the result. Only a matching snapshot settles the player's intent.
+function alreadyApplied(action,room,round,body) {
+  const g=room?.game
+  switch (action) {
+    case 'mjready': return room?.selfReady || !!g
+    case 'mjstart': return !!g
+    case 'mjnext': return g?.round>round || g?.round===round && room.selfNextReady
+    case 'mjrematch': return room?.rematch?.mine
+    case 'mjexchange': return g?.round===round && (g.submitted || g.phase!=='exchange')
+    case 'mjdingque': return g?.round===round && g.players[0].missing===body.suit
+    default: return false
+  }
+}
+const staleAction={
+  mjstart:'座位有变化，请重新确认开局',
+  mjrematch:'有牌友离桌，无法原班续桌',
+  mjrespond:'响应时间已过，请看最新牌面',
+  mjturn:'牌面有变化，请看最新牌面',
+  mjdrawvote:'本次流局申请已结束',
+  mjdrawrequest:'流局申请有变化，请重新确认',
+}
 const emoteMotion = require('./emote-motion')
 const {usage,tableGroup,observeMenu}=require('../../../usage')
 const {newMeldWarnings, activeMeldWarning, honorDiscardRisks, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
@@ -358,13 +381,21 @@ Page({
     if (!this.watchMode && !this.replayRound && Number(e.currentTarget.dataset.seat)===0) this.setData({sheet:'watch'})
   },
   async decideWatch(e) {
-    if (this.watchMode || this.watchDeciding) return
+    if (this.watchMode || this.watchDeciding || this.exiting || this.leftRoom) return
     this.watchDeciding=true
     try {
       const {request,decision}=e.currentTarget.dataset
       const info=await api.call('mjwatchdecide',{id:this.id,request,decision})
-      if(this.active) this.updateWatchInfo(info)
-    } catch(error) { if(this.active) wx.showToast({title:error.message,icon:'none'}) }
+      if(this.active && !this.leftRoom && !this.exiting) this.updateWatchInfo(info)
+    } catch(error) {
+      if (!this.active || this.exiting || this.leftRoom) return
+      if (roomGone(error)) return this.problem(error)
+      if (error.status===409) {
+        this.resync()
+        return wx.showToast({title:'观战申请已变更',icon:'none'})
+      }
+      wx.showToast({title:error.message,icon:'none'})
+    }
     finally { this.watchDeciding=false }
   },
   onShareAppMessage() {
@@ -410,21 +441,46 @@ Page({
     this.setData({watchVisible:true,watchName:result.name,watchCounts:this.relativeCounts(result.counts),watchMessage:'',syncError:''})
   },
   async exitWatch() {
-    if (this.watchExiting) return
+    if (this.watchExiting || this.returning) return
     this.watchExiting=true
+    this.stopReading()
     try {
       if (!this.leftRoom) await api.call('mjwatchstop',{id:this.id,request:this.watchRequest})
-      this.leftRoom=true
-      this.returnToScore()
-    } catch(e) { this.setData({watchMessage:e.message});wx.showToast({title:e.message,icon:'none'}) }
-    finally { this.watchExiting=false }
+    } catch(e) {
+      if (!roomGone(e)) {
+        if (this.active) wx.showToast({title:e.message,icon:'none'})
+        this.schedule(0)
+        return
+      }
+    } finally { this.watchExiting=false }
+    this.completeExit()
+  },
+  stopReading() {
+    clearTimeout(this.timer)
+    this.visibilityEpoch=(this.visibilityEpoch || 0)+1
+    this.reading=false
+    if (this.watchMode) this.watchGeneration++
+  },
+  resync() {
+    this.stopReading()
+    this.needsSnapshot=true
+    return this.refresh()
+  },
+  completeExit() {
+    this.leftRoom=true
+    this.stopReading()
+    if (this.active) this.returnToScore()
+    else this.exitOnShow=true
   },
   returnToScore() {
-    if (getCurrentPages().length > 1) {
-      wx.navigateBack()
-    } else {
-      wx.reLaunch({ url: '/hall/pages/lobby/lobby' })
-    }
+    if (this.returning || this.exiting && !this.leftRoom) return
+    this.returning=true
+    const fallback=()=>wx.reLaunch({url:'/hall/pages/lobby/lobby',fail:()=>{
+      this.returning=false
+      if (this.active) wx.showToast({title:'返回失败，请再点一次',icon:'none'})
+    }})
+    if (getCurrentPages().length > 1) wx.navigateBack({fail:fallback})
+    else fallback()
   },
   onLoad(query) {
     this.emoteAfter = 0
@@ -461,6 +517,8 @@ Page({
   onShow() {
     this.needsSnapshot = true
     this.active = true
+    if (this.exitOnShow) return this.returnToScore()
+    if (this.peakDestination) return this.enterPeakTable()
     this.prepareTableAudio()
     if (require.async) require.async('../../../effects/ready.js').catch(()=>{})
     this.syncMusic()
@@ -543,23 +601,26 @@ Page({
     this.setData({flashTile:null,discardFlight:[]})
   },
   onUnload() {
-    if (this.watchMode && !this.leftRoom && this.watchRequest) api.call('mjwatchstop',{id:this.id,request:this.watchRequest}).catch(()=>{})
+    if (this.watchMode && !this.watchExiting && !this.leftRoom && this.watchRequest) api.call('mjwatchstop',{id:this.id,request:this.watchRequest}).catch(()=>{})
     this.onHide()
   },
   schedule(delay=700) {
     clearTimeout(this.timer)
-    if (!this.replayRound && this.active && !this.leftRoom) this.timer = setTimeout(()=>this.refresh(true),this.watchMode && this.watchCatchUp ? 180 : delay)
+    if (!this.replayRound && this.active && !this.leftRoom && !this.exiting && !this.returning) this.timer = setTimeout(()=>this.refresh(true),this.watchMode && this.watchCatchUp ? 180 : delay)
   },
   voiceCursor() {
     if (this.active && this.data.sound && !this.needRiichiBaseline && this.g)
       return {round:this.g.round, voiceAfter:this.g.eventNumber}
     return {}
   },
+  retryTable() {
+    if (!this.reading && this.data.syncError) return this.resync()
+  },
   async refresh(waitForChange=false) {
     // Keep receiving later moves once a live update has advanced past our discard.
     // The action itself stays locked until its own reply arrives.
     const advanced=waitForChange && this.discardVersion!=null && this.version>this.discardVersion
-    if (!this.active || this.leftRoom || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
+    if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
     this.reading = true
     const epoch=this.visibilityEpoch
     let delay=700, request
@@ -573,7 +634,7 @@ Page({
       request=api.call('mjstate',{id:this.id,version,...(wait?{wait:true,cursor:this.paceCursor}:{}),...this.voiceCursor(),drawConsent:true,watchInfo:true,emoteAfter:this.emoteAfter})
       if (wait && !previousWait) this.longPoll=request
       const result=await request
-      if (this.leftRoom || epoch!==this.visibilityEpoch) return
+      if (this.leftRoom || this.returning || epoch!==this.visibilityEpoch) return
       if (result.liveWait) {
         this.paceCursor=result.cursor
         delay=0
@@ -599,6 +660,7 @@ Page({
           },()=>{})
         }
       }
+      return result.room
     } catch (error) {
       if (epoch===this.visibilityEpoch) this.problem(error)
     } finally {
@@ -689,7 +751,10 @@ Page({
       await this.refresh()
     } catch (error) {
       usage.count(cohort,'failed',kind)
-      if (this.active) wx.showToast({title:error.message,icon:'none'})
+      if (this.active && !this.leftRoom && !this.exiting && epoch===this.visibilityEpoch && round===this.g?.round && this.g?.phase!=='ended') {
+        if (roomGone(error)) this.problem(error)
+        else wx.showToast({title:error.message,icon:'none'})
+      }
     } finally {
       this.emoteSending = false
     }
@@ -819,21 +884,18 @@ Page({
     }
   },
   problem(error) {
-    if (!this.active || this.leftRoom) return
+    if (!this.active || this.leftRoom || this.exiting || this.returning) return
     if (this.watchMode) {
-      if ([403,404].includes(error.status)) this.leftRoom=true
-      this.setData({watchVisible:false,sheet:'',watchMessage:error.message || '正在重新连接'})
+      if (roomGone(error)) this.leftRoom=true
+      this.setData({watchVisible:false,sheet:'',watchMessage:this.leftRoom?'本场观战已结束':error.message || '正在重新连接'})
       return
     }
-    if (error.status===403 || error.status===404) {
-      wx.showToast({title:error.message,icon:'none'})
-      if (error.status===404 || error.message.includes('不在')) {
-        try { receipts.abandon(this.id) } catch (_) {}
-        this.leftRoom=true
-        return this.returnToScore()
-      }
+    if (roomGone(error)) {
+      try { receipts.abandon(this.id) } catch (_) {}
+      wx.showToast({title:this.g?.matchFinished?'本桌已结束':'当前牌桌已关闭或座位已失效',icon:'none'})
+      return this.completeExit()
     }
-    this.setData({syncError:error.message})
+    this.setData({syncError:error.connection?'连接中断，正在重连…':error.message})
   },
   updateDrawConsent(consent) {
     const before=this.data.drawConsent
@@ -869,28 +931,56 @@ Page({
   async send(action, body) {
     if (this.wallReceipt?.conflict && ['mjexchange','mjdingque','mjturn','mjrespond','mjkokushiroll'].includes(action))
       return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
-    if (this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
+    if (this.leftRoom || this.returning || this.redirecting || this.watchMode || this.replayRound || this.sending || (!this.g && !this.data.waiting)) return
+    const exiting=action==='mjleave' || action==='mjdissolve'
+    if (exiting) {
+      this.cancelFinalShare()
+      this.exiting=true
+      this.stopReading()
+    }
     this.sending=true
-    let preview
+    if (exiting || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
+    const round=this.g?.round
+    let preview,rechecked=false
     if (this.data.waiting) this.setData({roomBusy:true})
     try {
       if (action==='mjturn' && ['discard','riichi','openRiichi'].includes(body.kind))
         preview=this.startPendingDiscard(body.index)
       if (preview) this.discardVersion=this.version
       const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
-      if (this.active) {
-        if (result.room) this.accept(result.room)
-        else {
-          this.leftRoom=true
-          this.returnToScore()
-        }
-      }
+      if (exiting && result.room===null) return this.completeExit()
+      if (this.active && !this.leftRoom && !this.returning && result.room) this.accept(result.room)
     } catch (error) {
       if (action==='mjnext') this.nextOffer=null
-      if (this.active) wx.showToast({title:error.message,icon:'none'})
+      if (this.leftRoom || this.returning || this.redirecting) return
+      if (exiting && await confirmedExit(api,this.id,error)) {
+        try { receipts.abandon(this.id) } catch (_) {}
+        return this.completeExit()
+      }
+      if (!this.active) return
+      if (roomGone(error)) return this.problem(error)
+      const stale=error.status===409 && /牌桌已更新|入座人数已变|准备阶段已结束|这桌已经开局|换牌已结束|定缺已结束|原班续桌需要|流局申请已/.test(error.message)
+      if (!exiting && (stale || uncertain(error))) {
+        if (preview && this.confirmedDiscard===preview) return
+        rechecked=true
+        const room=await this.resync()
+        if (!this.active || this.leftRoom || this.returning || this.redirecting) return
+        if (!room) {
+          if (this.data.sheet && this.data.syncError) wx.showToast({title:this.data.syncError,icon:'none'})
+          return
+        }
+        if (alreadyApplied(action,room,round,body) || preview && this.confirmedDiscard===preview) return
+        const title=stale ? staleAction[action] || '牌桌有变化，请重新确认' : '已重新连接，请确认牌面后再操作'
+        return wx.showToast({title,icon:'none'})
+      }
+      if (exiting) this.needsSnapshot=true
+      wx.showToast({title:error.message,icon:'none'})
     } finally {
       this.sending=false
+      this.exiting=false
+      if (this.data.roomAction && !this.returning) this.setData({roomAction:''})
       this.discardVersion=null
+      this.confirmedDiscard=null
       if (preview && this.data.pendingDiscard?.key===preview && !this.data.pendingDiscard.confirmed) {
         this.clearPendingDiscard()
         this.needsSnapshot=true
@@ -899,7 +989,7 @@ Page({
       // The wait may have delivered our discard before the action reply.
       // Resume it directly instead of polling once and falling back to 700 ms.
       if (preview && !this.needsSnapshot && !this.data.syncError) this.schedule(0)
-      else this.refresh()
+      else if (!rechecked) this.refresh()
     }
   },
   accept(room) {
@@ -907,8 +997,13 @@ Page({
     if (room.id && this.id && room.id!==this.id) {
       if (!this.redirecting) {
         this.redirecting=true
+        this.stopReading()
         wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id),
-          fail:()=>{this.redirecting=false}})
+          fail:()=>{
+            this.redirecting=false
+            if (this.active) wx.showToast({title:'新桌已开，请从大厅回到牌桌',icon:'none'})
+            this.completeExit()
+          }})
       }
       return
     }
@@ -1253,6 +1348,13 @@ Page({
     this.openChoice({title:'解散这个房间？',content:'所有玩家将立即离桌。已结算的战绩保留，进行中的一局不计分。',
       confirmText:'解散房间',danger:true}, () => {
       if (this.active && this.data.canDissolve) return this.send('mjdissolve',{})
+    })
+  },
+  endPractice() {
+    if (!this.data.practiceRoom || this.sending || this.watchMode || this.replayRound || this.g?.matchFinished) return
+    const round=this.g?.round
+    this.openChoice({title:'结束这场练习？',content:'已结算的战绩保留，结束后不能继续本场。',confirmText:'结束练习',danger:true},()=>{
+      if (this.active && this.data.practiceRoom && this.g?.round===round) return this.send('mjleave',{})
     })
   },
   leaveWaitingRoom() {
@@ -1897,6 +1999,7 @@ Page({
     if (pending && !pending.confirmed && (g.eventNumber!==pending.number || g.round!==pending.round)) {
       if (g.round===pending.round && g.eventNumber===pending.number+1 && discarded &&
           g.event.seat===0 && g.event.tile===pending.tile) {
+        this.confirmedDiscard=pending.key
         output.pendingDiscard={...pending,confirmed:true}
         output.flashTile=null
       } else output.pendingDiscard=null
@@ -2405,8 +2508,11 @@ Page({
     return submit()
   },
   openReplay() {
-    if (this.replayRound || !this.data.canReplayRound) return
-    wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.id+'&replay='+this.g.round})
+    if (this.replayRound || !this.data.canReplayRound || this.sending || this.returning || this.openingReplay) return
+    this.openingReplay=true
+    wx.navigateTo({url:'/mahjong/pages/table/table?id='+this.id+'&replay='+this.g.round,
+      fail:()=>{ if (this.active) wx.showToast({title:'回放未打开，请重试',icon:'none'}) },
+      complete:()=>{this.openingReplay=false}})
   },
   fourthFrame(seat) {
     return this.frames.findIndex((frame,i)=>i>0 && this.frames[i-1].players[seat]?.melds.length===3 &&
@@ -2461,7 +2567,8 @@ Page({
       this.showReplayFrame(Math.max(0,frame))
       if (frame<0) wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
     } catch (error) {
-      if (this.active) this.setData({syncError:error.message})
+      const expired=error.status===404 && /回放码无效或已过期|回放不存在/.test(error.message)
+      if (this.active) this.setData({syncError:error.message,replayExpired:expired})
     } finally { this.reading=false }
   },
   async pickReplayRound() {
@@ -2671,7 +2778,7 @@ Page({
   },
   async shareFinal() {
     const {sheet,phase,matchFinished,watchMode,replayMode,players}=this.data
-    if (this.finalShare || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
+    if (this.finalShare || this.sending || this.returning || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
     const request={}
     const current=()=>this.finalShare===request && this.data.sheet==='result' && this.data.matchFinished && !this.leftRoom
     this.finalShare=request
@@ -2704,24 +2811,40 @@ Page({
   },
 
   dismissRankCeremony() { rankCeremony.dismiss(this) },
+  async enterPeakTable() {
+    const id=this.peakDestination
+    this.peakDestination=null
+    try { await wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(id)}) }
+    catch (_) {
+      if (this.active) wx.showToast({title:'新桌已开，请重试进入',icon:'none'})
+    }
+  },
   async nextPeak() {
     const peak=this.data.peak
     if (!this.active || !peak?.result || !this.g?.matchFinished || this.data.openingPeak) return
     // Starting the next hand retires the old room, including outstanding state polls.
-    this.leftRoom=true
-    clearTimeout(this.timer)
+    this.stopReading()
     this.setData({openingPeak:true})
     try {
       const {room}=await api.call('mjpeakstart',{season:peak.season,played:peak.number,roundLimit:4})
-      if (this.active) await wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id)})
+      this.leftRoom=true
+      this.peakDestination=room.id
+      if (this.active) await this.enterPeakTable()
     } catch (error) {
-      if (this.active) wx.showToast({title:error.message || '未能进入下一局，请重试',icon:'none'})
+      if (!this.active) return
+      if (error.status===409 && /刷新榜单/.test(error.message)) {
+        wx.showToast({title:'赛季或进度有变化，已返回榜单',icon:'none'})
+        return this.completeExit()
+      }
+      wx.showToast({title:error.message || '未能进入下一局，请重试',icon:'none'})
     } finally {
       this.setData({openingPeak:false})
+      if (!this.leftRoom) this.schedule()
     }
   },
   finishMatch() {
-    if (this.data.weekend || this.data.peak) return this.returnToScore()
+    if (this.data.openingPeak) return
+    if (this.leftRoom || this.data.weekend || this.data.peak) return this.returnToScore()
     if (this.g?.matchFinished) return this.send('mjleave',{})
   },
   rematch() {

@@ -14,7 +14,7 @@ Page({
   onShow(){
     usage.feature('peak')
     this.visible=true;this.refresh()},
-  onHide(){this.visible=false;clearTimeout(this.timer);clearTimeout(this.tick)},
+  onHide(){this.visible=false;this.reading=null;clearTimeout(this.timer);clearTimeout(this.tick)},
   toggleHistory(){this.setData({historyOpen:!this.data.historyOpen})},
   countdown(){
     clearTimeout(this.tick)
@@ -29,10 +29,10 @@ Page({
   async refresh(){
     clearTimeout(this.timer)
     if(!this.visible || this.reading || this.data.busy)return
-    this.reading=true
+    const read=this.reading={}
     try{
       const board=await api.call('mjpeak')
-      if(this.visible){
+      if(this.visible && read===this.reading){
         const activity=board.activity
         const history=(activity?.history||[]).map(h=>({...h,stamp:stamp(h.at)}))
         this.deadline=activity?.dueAt ? Date.now()+activity.dueAt-activity.now : null
@@ -40,10 +40,12 @@ Page({
           history,historyOpen:this.data.historyOpen && history.length>0,...(!this.deadline?{clock:null}:{})})
         this.countdown()
       }
-    }catch(error){if(this.visible)this.setData({error:error.message})}
+    }catch(error){if(this.visible && read===this.reading)this.setData({error:error.message})}
     finally{
-      this.reading=false
-      if(this.visible && !this.data.busy)this.timer=setTimeout(()=>this.refresh(),5000)
+      if(read===this.reading){
+        this.reading=null
+        if(this.visible && !this.data.busy)this.timer=setTimeout(()=>this.refresh(),5000)
+      }
     }
   },
   toggleStats(){this.setData({stats:!this.data.stats})},
@@ -51,15 +53,20 @@ Page({
   async enter(){
     const {board,busy}=this.data
     if(!board || busy)return
+    this.reading=null
+    let changed=false
     clearTimeout(this.timer)
     this.setData({busy:true,error:''})
     try{
       const {room}=await api.call('mjpeakstart',{season:board.season,played:board.mine.played,roundLimit:4})
       if(this.visible)await wx.navigateTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id)})
-    }catch(error){if(this.visible)this.setData({error:error.message || '暂时无法进入牌桌'})}
-    finally{
+    } catch(error) {
+      changed=error.status===409 && error.message.includes('刷新榜单')
+      if(this.visible)this.setData({error:changed?'正在更新榜单…':error.message || '暂时无法进入牌桌'})
+    } finally {
       this.setData({busy:false})
-      if(this.visible)this.timer=setTimeout(()=>this.refresh(),1500)
+      if(this.visible && changed) await this.refresh()
+      else if(this.visible)this.timer=setTimeout(()=>this.refresh(),1500)
     }
   }
 })

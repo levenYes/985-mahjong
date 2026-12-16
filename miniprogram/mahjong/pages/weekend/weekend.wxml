@@ -30,10 +30,10 @@
         </view>
         <view class="buttons" wx:if="{{board.open}}">
           <text wx:if="{{board.played===board.total}}" class="done">等待周日揭榜</text>
-          <button wx:elif="{{board.target>board.played}}" class="pg-primary resume" disabled="{{busy}}" bindtap="enter">继续挑战 · 本场还剩 {{board.target-board.played}} 局</button>
+          <button wx:elif="{{board.target>board.played}}" class="pg-primary resume" disabled="{{busy}}" bindtap="enter">{{busy?'正在进桌…':'继续挑战 · 本场还剩 '+(board.target-board.played)+' 局'}}</button>
           <block wx:else>
-            <button class="pg-primary" disabled="{{busy}}" data-size="{{8}}" bindtap="enter">打 8 局</button>
-            <button wx:if="{{board.played+16<=board.total}}" class="pg-primary longer" disabled="{{busy}}" data-size="{{16}}" bindtap="enter">打 16 局</button>
+            <button class="pg-primary" disabled="{{busy}}" data-size="{{8}}" bindtap="enter">{{openingSize===8?'正在进桌…':'打 8 局'}}</button>
+            <button wx:if="{{board.played+16<=board.total}}" class="pg-primary longer" disabled="{{busy}}" data-size="{{16}}" bindtap="enter">{{openingSize===16?'正在进桌…':'打 16 局'}}</button>
           </block>
         </view>
         <text wx:if="{{error}}" class="warning">{{error}}</text>

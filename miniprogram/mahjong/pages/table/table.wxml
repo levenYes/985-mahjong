@@ -83,16 +83,16 @@
 </template>
 <template name="next-round-control">
   <text wx:if="{{selfNextReady}}" class="next-wait">已确认 · {{nextReadyLabel}}</text>
-  <button wx:else class="next-round-button" bindtap="next" hover-class="next-round-pressed"
+  <button wx:else class="next-round-button" disabled="{{!!roomAction}}" bindtap="next" hover-class="next-round-pressed"
     aria-label="下一局，{{nextReadyLabel}}">
-    <text>下一局</text><text class="next-round-count">{{nextReadyLabel}}</text>
+    <text>{{roomAction==='mjnext'?'准备中…':'下一局'}}</text><text class="next-round-count">{{nextReadyLabel}}</text>
   </button>
 </template>
 <template name="match-end-control">
   <button wx:if="{{peak.result}}" class="primary peak-next" disabled="{{openingPeak}}" bindtap="nextPeak">{{openingPeak?'进桌中…':'再开一场'}}</button>
-  <button class="secondary" disabled="{{openingPeak}}" bindtap="finishMatch">{{weekend || peak?'查看排名':'离桌'}}</button>
-  <button wx:if="{{rematch}}" class="secondary" bindtap="rematch" disabled="{{rematch.mine}}">
-    <text>{{rematch.mine?'已确认续桌':'原班再来一场'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
+  <button class="secondary leave-action" disabled="{{openingPeak || !!roomAction}}" bindtap="finishMatch">{{weekend || peak?'查看排名':roomAction==='mjleave'?'离桌中…':'离桌'}}</button>
+  <button wx:if="{{rematch}}" class="secondary rematch-action" bindtap="rematch" disabled="{{rematch.mine || !!roomAction}}">
+    <text>{{rematch.mine?'已确认':roomAction==='mjrematch'?'续桌中…':practiceRoom?'再练一场':'原班续桌'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
   </button>
 </template>
 <template name="loading-table">
@@ -112,6 +112,7 @@
     </view>
     <view class="intro-actions">
       <button wx:if="{{retry}}" class="intro-retry" bindtap="loadReplay">重试</button>
+      <button wx:if="{{retryLive}}" class="intro-retry" bindtap="retryTable">立即重连</button>
       <button wx:if="{{spectating}}" bindtap="exitWatch">退出观战</button>
       <button wx:else bindtap="returnToScore">返回</button>
     </view>
@@ -122,7 +123,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}} {{phase==='ended' && matchFinished && !replayMode && !watchMode?'show-final':''}}">
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{medalTarget}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
         style="--offset:-{{medalTarget.age}}ms;--landing-x:{{medalTarget.x}}px;--landing-y:{{medalTarget.y}}px;">
@@ -256,21 +257,25 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/rules.png"/>
                 <text>规则</text>
               </button>
-              <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" bindtap="dissolveRoom">
+              <button wx:if="{{canDissolve && !watchMode && !replayMode}}" class="drawer-row" disabled="{{!!roomAction}}" bindtap="dissolveRoom">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/dissolve.png"/>
-                <text>强制解散房间</text>
+                <text>{{roomAction==='mjdissolve'?'解散中…':'强制解散房间'}}</text>
+              </button>
+              <button wx:if="{{practiceRoom && !matchFinished && !watchMode && !replayMode}}" class="drawer-row" disabled="{{!!roomAction}}" bindtap="endPractice">
+                <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
+                <text>{{roomAction==='mjleave'?'结束中…':'结束练习'}}</text>
               </button>
               <button wx:if="{{watchMode}}" class="drawer-row" bindtap="exitWatch">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
                 <text>退出观战</text>
               </button>
-              <button wx:elif="{{waiting}}" class="drawer-row" bindtap="leaveWaitingRoom">
+              <button wx:elif="{{waiting}}" class="drawer-row" disabled="{{!!roomAction}}" bindtap="leaveWaitingRoom">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/exit.png"/>
-                <text>退出房间</text>
+                <text>{{roomAction==='mjleave'?'退出中…':'退出房间'}}</text>
               </button>
               <button wx:else class="drawer-row" bindtap="returnToScore">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/{{replayMode?'exit':'home'}}.png"/>
-                <text>{{replayMode?'退出回放':(weekend || peak)?'返回排行榜':'返回大厅'}}</text>
+                <text>{{replayMode?'退出回放':(weekend || peak)?'返回排行榜':practiceRoom && !matchFinished?'保留进度，回大厅':'返回大厅'}}</text>
               </button>
             </scroll-view>
           </view>
@@ -306,8 +311,8 @@
               <text wx:elif="{{selfReady}}">{{allReady ? (host?'全员已准备':'等待房主开局') : '等待牌友准备'}}</text>
               <text wx:if="{{emptySeats && host && !syncError}}">开局时机器人补齐 {{emptySeats}} 席</text>
             </view>
-            <button wx:if="{{!watchMode && !selfReady}}" class="ready-action" disabled="{{roomBusy}}" bindtap="prepare">准备</button>
-            <button wx:elif="{{!watchMode && host}}" class="ready-action" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">开始对局</button>
+            <button wx:if="{{!watchMode && !selfReady}}" class="ready-action" disabled="{{roomBusy}}" bindtap="prepare">{{roomAction==='mjready'?'准备中…':'准备'}}</button>
+            <button wx:elif="{{!watchMode && host}}" class="ready-action" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">{{roomAction==='mjstart'?'开局中…':'开始对局'}}</button>
           </view>
         </view>
       </view>
@@ -326,7 +331,7 @@
           <text class="wait-hint">{{syncError || nextReadyLabel}}</text>
         </view>
       </block>
-      <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError}}"/>
+      <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError, retryLive:!!syncError}}"/>
       <block wx:else>
       <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/{{weekend.total || 48}}
         <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时 {{weekend.timeouts}} 次
@@ -628,7 +633,7 @@
         </view>
         <template is="seat-melds" data="{{player:players[0],selectedRiverTile}}"/>
       </view>
-      <button wx:if="{{!replayMode && !peak && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
+      <button wx:if="{{watchMode && phase==='ended' && dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张 ›</button>
       <view wx:if="{{kokushiRoll}}" class="kokushi-backdrop" aria-hidden="true"></view>
       <view wx:if="{{kokushiRoll}}" class="kokushi-stage" catchtap="noop" aria-live="polite">
         <image wx:if="{{!kokushiFlying}}" class="kokushi-dragon" src="/mahjong/assets/table/kokushi-dragon.jpg" mode="scaleToFill" aria-hidden="true"/>
@@ -694,10 +699,10 @@
       <view class="actions end-actions{{peak?' peak-actions':''}}" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal' && !peak.summary)}}">
         <view wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/><text> · 巅峰分 {{peak.result.delta>0?'+':''}}{{peak.result.delta}}</text><block wx:if="{{!matchFinished}}"><template is="peak-distance" data="{{peak}}"/></block></view>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
-        <button wx:if="{{peak && dealerMa.count && !sheet && !winStage}}" class="secondary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
-        <view class="secondary" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</view>
-        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak}}"/>
-        <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
+        <button wx:if="{{dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
+        <button class="secondary summary-action" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</button>
+        <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak,roomAction,practiceRoom}}"/>
+        <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel,roomAction}}"/>
       </view>
       <view class="actions tactical {{canToggleNoPon || autoDiscardAvailable || autoWinAvailable?'above-auto':''}} {{actions.length > 4 ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing && !autoWinning}}">
         <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}} {{item.kind==='riichi' && choosingRiichi?'move-cancel-riichi':''}}" bindtap="action" data-index="{{index}}"
@@ -867,9 +872,9 @@
       </view>
     </scroll-view>
     <view wx:if="{{!replayMode && !watchMode}}" class="result-footer">
-      <view wx:if="{{canReplayRound}}" class="secondary" bindtap="openReplay">回放本局</view>
-      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak}}"/>
-      <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel}}"/>
+      <button wx:if="{{canReplayRound}}" class="secondary" disabled="{{!!roomAction}}" bindtap="openReplay">回放本局</button>
+      <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak,roomAction,practiceRoom}}"/>
+      <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel,roomAction}}"/>
     </view>
   </view>
   <view wx:elif="{{sheet==='rules' || sheet==='record'}}" class="shade" bindtap="closeSheet"><view class="sheet" catchtap="noop">

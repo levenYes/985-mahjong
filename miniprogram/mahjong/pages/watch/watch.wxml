@@ -12,7 +12,7 @@
       <text class="pg-note" wx:if="{{message}}">{{message}}</text>
       <text class="pg-note" wx:if="{{status==='pending'}}">申请已发出，等牌友同意后进入牌桌</text>
       <text class="pg-note" wx:if="{{!targets.length && !message && status!=='pending'}}">{{number?'暂无可观战的牌友':'正在查找牌友…'}}</text>
-      <button wx:if="{{status==='pending'}}" class="watch-action pg-outline" bindtap="back">撤回申请</button>
+      <button wx:if="{{status==='pending'}}" class="watch-action pg-outline" bindtap="back" disabled="{{busy}}">{{busy?'撤回中…':'撤回申请'}}</button>
       <button wx:elif="{{targets.length}}" class="watch-action pg-primary" bindtap="request" disabled="{{!target || busy}}">{{status==='active'?'进入观战':'申请看手牌'}}</button>
     </view>
   </view>

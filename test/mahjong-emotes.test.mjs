@@ -2,6 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
+import motion from '../miniprogram/mahjong/pages/table/emote-motion.js'
+
+test('刘海屏四个座位的表情在头像内侧，配字不压本人昵称',()=>{
+  // Avatar rectangles from a landscape 844 × 390 viewport.
+  const seats=[[33,215,32],[771,131,39],[634,8,39],[33,131,39]]
+  seats.forEach(([left,top,width],seat)=>{
+    const rect={left,top,width,height:width}
+    const style=motion.effectStyle(rect,rect,true,seat)
+    const [,x,y]=style.match(/left:clamp\(34px,([\d.]+)px,.*top:([\d.]+)px/) || []
+    assert.ok(+x-34>=33 && +x+34<=844-33,style)
+    assert.ok(seat===0||seat===3 ? +x-34>left+width : +x+34<left,style)
+    assert.ok(+y>=34 && (seat===2 || +y+34<=top+width),style)
+  })
+})
 
 test('牌桌表情按各自座位投递，兼容旧客户端，和牌局操作独立', async t => {
   let file

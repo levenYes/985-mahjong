@@ -666,7 +666,10 @@ Page({
     }
     if (this.phraseQueue?.length && !this.phraseTimer) this.nextQuickPhrase()
     if (!animated.length) return
-    wx.createSelectorQuery().in(this).selectAll('.avatar').boundingClientRect(rects=>{
+    const query=wx.createSelectorQuery().in(this)
+    query.selectAll('.avatar').boundingClientRect()
+    if (animated.some(e=>e.from===2 && e.to===2)) query.select('.seat-2').boundingClientRect()
+    query.exec(([rects,farSeat])=>{
       if (!this.active || this.g?.round!==fresh[0].round || this.g.phase==='ended' || rects?.length!==4) return
       const effects = []
       const now = Date.now()
@@ -677,7 +680,7 @@ Page({
         const duration=option.animated ? emoteMotion.animatedDuration
           : event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
         effects.push({...option,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
-          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated,event.to)})
+          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated,event.to,farSeat)})
       }
       if (!effects.length) return
       this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
@@ -685,7 +688,7 @@ Page({
         for (const effect of effects) this.playSocialAudio('/effects/emotes/'+effect.kind+'.mp3',effect.sender)
       })
       this.scheduleEmoteCleanup()
-    }).exec()
+    })
   },
   scheduleEmoteCleanup() {
     clearTimeout(this.emoteTimer)

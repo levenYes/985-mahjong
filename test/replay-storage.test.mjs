@@ -62,6 +62,12 @@ test('同样打出摸牌也能区分来源，旧端和无效标记不猜测，�
   if(entry) assert.ok(archiveView(db,entry,now))
   assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_replay_archives').get().n,1)
   assert.deepEqual((await call('mjreplay',{id,round:1})).frames,frames)
+  const {code}=await call('mjreplaycode',{id,round:1})
+  const guest=h.device()
+  await guest.boot()
+  const shared=await guest.page.call('mjreplay',{code})
+  assert.equal(shared.frames.length,frames.length)
+  assert.ok(shared.frames.every(f=>!f.ownDiscard && !f.wallProof && f.names[0]==='牌手一'))
   assert.equal(audit.replayHands(frames,id,1).length,frames.length)
 })
 

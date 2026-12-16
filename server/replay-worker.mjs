@@ -28,12 +28,12 @@ export function replayService(filename) {
   schedule.unref()
   return {
     start,
-    read(room, round, person) {
+    read(room, round, person, shared=false) {
       const id = ++sequence
       const thread = start()
       return new Promise((resolve,reject) => {
         pending.set(id,{resolve,reject})
-        thread.postMessage({id,room,round,person})
+        thread.postMessage({id,room,round,person,shared})
       })
     },
     close() {
@@ -45,10 +45,10 @@ export function replayService(filename) {
 
 if (!isMainThread && workerData?.replayFile) {
   const db = new DatabaseSync(workerData.replayFile)
-  parentPort.on('message', ({id,room,round,person}) => {
+  parentPort.on('message', ({id,room,round,person,shared}) => {
     try {
       db.exec('BEGIN')
-      const result = readReplay(db,room,round,person)
+      const result = readReplay(db,room,round,person,shared)
       db.exec('COMMIT')
       parentPort.postMessage({id,json:JSON.stringify(result)})
     } catch (error) {

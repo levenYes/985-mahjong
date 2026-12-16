@@ -427,8 +427,9 @@ Page({
     this.watchMode=query.watch==='1'
     this.watchGeneration=0
     this.setData({watchMode:this.watchMode,watchVisible:false,watchCounts:[],watchPending:[],watchViewers:[]})
-    this.replayRound = this.watchMode ? 0 : Number(query.replay)
-    this.setData({replayMode:!!this.replayRound,godMode:false})
+    this.replayCode=this.watchMode ? '' : query.code
+    this.replayRound = this.watchMode ? 0 : this.replayCode ? 1 : Number(query.replay)
+    this.setData({replayMode:!!this.replayRound,sharedReplay:!!this.replayCode,godMode:false})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
     const botMode=readSetting('985-bot-mode','compare')
@@ -2364,17 +2365,36 @@ Page({
     this.reading = true
     this.setData({syncError:''})
     try {
-      const {frames} = await api.call('mjreplay',{id:this.id,round:this.replayRound})
+      const {frames} = await api.call('mjreplay',this.replayCode ? {code:this.replayCode} : {id:this.id,round:this.replayRound})
+      this.replayRound=frames[0].round
       this.frames = frames
       this.replayHands = null
       this.landmarks = replayLandmarks(frames)
-      this.setData({replayReady:true, godMode:false, replayLast:frames.length-1})
+      this.setData({replayReady:true, replayNumber:this.replayRound, godMode:false, replayLast:frames.length-1})
       const frame=Number.isInteger(this.reviewSeat) ? this.fourthFrame(this.reviewSeat) : 0
       this.showReplayFrame(Math.max(0,frame))
       if (frame<0) wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
     } catch (error) {
       if (this.active) this.setData({syncError:error.message})
     } finally { this.reading=false }
+  },
+  async pickReplayRound() {
+    if (!this.replayRound || this.replayCode || this.reading) return
+    this.pauseReplay()
+    if (this.data.replayChoices) return this.closeReplayPicker()
+    this.reading=true
+    try {
+      const {items}=await api.call('mjmatchrounds',{id:this.id})
+      this.setData({replayChoices:items.map(r=>r.round)})
+    } catch (e) {wx.showToast({title:e.message,icon:'none'})}
+    finally {this.reading=false}
+  },
+  closeReplayPicker() {this.setData({replayChoices:null})},
+  changeReplayRound(e) {
+    const n=Number(e.currentTarget.dataset.round)
+    if (this.replayCode || !this.data.replayChoices?.includes(n)) return
+    this.closeReplayPicker()
+    if (n!==this.replayRound) wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(this.id)+'&replay='+n})
   },
   toggleReplayHands() {
     if (!this.replayRound || this.watchMode || !this.data.replayReady || !this.frames?.length) return

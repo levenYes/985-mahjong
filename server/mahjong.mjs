@@ -3,7 +3,7 @@ import {peakContest} from './mahjong-peak.mjs'
 export {takePeakDeal} from './mahjong-peak.mjs'
 import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
@@ -273,7 +273,7 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     }
   }
 }
-export function readReplay(db, room, round, person) {
+export function readReplay(db, room, round, person, shared=false) {
   const rows = replayRows(db,room,round,person)
   const frames = rows.map(row => JSON.parse(row.frame))
   // Older recordings have no declaration index. Recover it only from a recorded discard.
@@ -311,6 +311,22 @@ export function readReplay(db, room, round, person) {
       WHERE room=? AND round=? AND version=? AND json_extract(frame,'$.viewSeat')=?`).get(room,round,version,owner)
     return row?.hand && JSON.parse(row.hand)
   })
+  if (shared) {
+    // Only this settled view is shared. Keep the proof (including its room id),
+    // private discard labels and identity data out of the recipient's copy.
+    if (frames.at(-1)?.phase!=='ended') throw Error('牌局未结算')
+    for (const frame of frames) {
+      delete frame.ownDiscard
+      delete frame.wallProof
+      delete frame.seatSpeakers
+      delete frame.seatVoicePacks
+      frame.names=['牌手一','牌手二','牌手三','牌手四']
+      for (const player of frame.players) {
+        delete player.avatar
+        delete player.stars
+      }
+    }
+  }
   return {frames}
 }
 
@@ -349,6 +365,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       room TEXT, round INTEGER, person TEXT, version INTEGER, frame TEXT NOT NULL,
       finished INTEGER, outcome TEXT, PRIMARY KEY(room,round,person,version));
     CREATE INDEX IF NOT EXISTS mahjong_settled_seats ON mahjong_frames(room,round,version) WHERE finished IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS mahjong_replay_codes(
+      room TEXT NOT NULL, round INTEGER NOT NULL, person TEXT NOT NULL,
+      code TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(room,round,person));
+    CREATE INDEX IF NOT EXISTS mahjong_code_expiry ON mahjong_replay_codes(expires);
     CREATE INDEX IF NOT EXISTS mahjong_match_finished ON mahjong_frames(person,room,finished) WHERE finished IS NOT NULL;
     CREATE INDEX IF NOT EXISTS mahjong_finished ON mahjong_frames(person,finished DESC) WHERE finished IS NOT NULL;`)
   initializeSpeakerPreferences(db)
@@ -575,6 +595,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (action==='mjmatchrounds') {
       requireRecentMatch(me.id,body.id,now)
       const items=all(`SELECT f.round,f.finished,f.outcome,
+        (SELECT json_group_array(json_extract(p.value,'$.avatar')) FROM json_each(f.frame,'$.players') p) AS avatars,
+        (SELECT json_group_array(json_extract(p.value,'$.score')-json_extract(f.frame,'$.openingScores['||p.key||']'))
+          FROM json_each(f.frame,'$.players') p) AS points,
         json_extract(f.frame,'$.players[0].score') AS total,
         json_extract(f.frame,'$.players[0].score')-json_extract(f.frame,'$.openingScores[0]') AS delta
         FROM mahjong_frames f JOIN (
@@ -584,16 +607,44 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         WHERE f.person=? AND f.room=? ORDER BY f.round`,me.id,body.id,me.id,body.id)
       if (!items.length) fail('回放不存在',404)
       const opening = items[0].total - items[0].delta
-      return {historyNow:now,items:items.map(row=>({...row,total:row.total-opening}))}
+      return {historyNow:now,avatars:JSON.parse(items.at(-1).avatars),
+        items:items.map(({points,avatars,...row})=>({...row,points:JSON.parse(points),total:row.total-opening}))}
     }
     if (action==='mjreplays') return {items:all(`SELECT room AS id,round,finished,outcome FROM mahjong_frames
       WHERE person=? AND finished IS NOT NULL AND room IN (${recentRooms})
       ORDER BY finished DESC,rowid DESC LIMIT 5`,me.id,me.id,historyWindow.historyStart(now))}
-    if (action==='mjreplay') {
+    if (action==='mjreplay' && body.code!==undefined) {
+      const invalid=()=>fail('回放码无效或已过期',404)
+      if (typeof body.code!=='string' || !/^[0-9A-F]{16}$/.test(body.code) ||
+          body.id!==undefined || body.round!==undefined) invalid()
+      const ref=one('SELECT room,round,person FROM mahjong_replay_codes WHERE code=? AND expires>?',body.code,now)
+      if (!ref) invalid()
+      const {room,round,person}=ref
+      requireRecentMatch(person,room,now)
+      if (!one('SELECT 1 FROM mahjong_frames WHERE room=? AND round=? AND person=? AND finished IS NOT NULL',room,round,person)) invalid()
+      return replay ? replay.read(room,round,person,true) : readReplay(db,room,round,person,true)
+    }
+    if (action==='mjreplay' || action==='mjreplaycode') {
       requireRecentMatch(me.id,body.id,now)
       if (!Number.isSafeInteger(body.round)) fail('回放不存在',404)
       if (!one('SELECT 1 FROM mahjong_frames WHERE person=? AND room=? AND round=? AND finished IS NOT NULL',me.id,body.id,body.round))
         fail('回放不存在',404)
+      if (action==='mjreplaycode') {
+        const key=[body.id,body.round,me.id]
+        run('DELETE FROM mahjong_replay_codes WHERE expires<=?',now)
+        if (body.revoke===true) {
+          run('DELETE FROM mahjong_replay_codes WHERE room=? AND round=? AND person=?',...key)
+          return {revoked:true}
+        }
+        const previous=one('SELECT code,expires FROM mahjong_replay_codes WHERE room=? AND round=? AND person=?',...key)
+        if (previous) return previous
+        const code=randomBytes(8).toString('hex').toUpperCase()
+        const expires=Math.min(now+historyWindow.dayMs,historyWindow.dayStart(
+          one('SELECT MAX(finished) AS last FROM mahjong_frames WHERE room=? AND person=?',body.id,me.id).last
+        )+30*historyWindow.dayMs)
+        run('INSERT INTO mahjong_replay_codes(room,round,person,code,expires) VALUES(?,?,?,?,?)',...key,code,expires)
+        return {code,expires}
+      }
       if (replay) return replay.read(body.id,body.round,me.id)
       return readReplay(db,body.id,body.round,me.id)
     }

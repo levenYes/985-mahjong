@@ -797,7 +797,9 @@ button.move-pressed { transform: translateY(2px) scale(.96); }
 }
 .claim-copy { display:flex; flex-direction:column; gap:2px; font-size:clamp(11px,3vh,16px); }
 .claim-copy text+text { color:#ffe096; font-weight:700; font-size:clamp(15px,4.3vh,22px); }
-button.move-sending .move-aura, button.move-sending .move-wave { display:none; }
+button.move-sending .move-aura, button.move-sending .move-wave,
+button.move-waiting .move-aura, button.move-waiting .move-wave { display:none; }
+button.move-waiting { opacity:.62; }
 .move-pending {
   position:absolute; bottom:-7px; padding:2px 7px; border-radius:10px;
   color:#ffe8aa; background:#10352f; border:1px solid #e9ce8e; font:600 12px/1.3 sans-serif;
@@ -1178,13 +1180,11 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 }
 .actions.tactical.above-auto, .actions.tactical.with-claim { bottom:calc(var(--hand-zone) + 49px); }
 .rack-feedback.above-controls { bottom:calc(var(--hand-zone) + 40px); right:max(7vw,env(safe-area-inset-right)); }
-.rack-feedback.above-controls.with-actions { right:50%; transform:translateX(50%); }
 .rack-feedback.honor-risk {
   z-index:8; right:max(7vw,env(safe-area-inset-right)); bottom:calc(var(--hand-zone) + 21px);
   background:#721f1b; border-color:#ff9d7b; color:#fff4dc; padding:4px 9px;
 }
 .rack-feedback.honor-risk.above-controls { bottom:calc(var(--hand-zone) + 40px); }
-.rack-feedback.honor-risk.with-actions { right:50%; transform:translateX(50%); bottom:calc(var(--hand-zone) + 46px); }
 button.auto-discard {
   display:flex; align-items:center; justify-content:center; gap:5px;
   width:auto; height:30px; margin:0; padding:0 10px; border:1px solid #dac18c; border-radius:18px;
@@ -1316,6 +1316,25 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .has-wait-markers .wait-scroll { max-height:39vh; }
 .has-wait-markers .actions.tactical { right:max(12vw,calc(var(--side-edge) + 60px)); }
 .felt .rack-feedback.with-actions { right:50%; transform:translateX(50%); bottom:calc(var(--hand-zone) + 15px); }
+.felt.has-wait-markers .rack-feedback.with-actions { bottom:calc(var(--hand-zone) + 7px); }
+/* Leave a gap between the wait count, the selected tile and up to three switches. */
+.multiple-switches .rack-feedback.with-actions { right:56%; }
+.multiple-switches .swipe-intent { left:44%; }
+@media (max-width:960px) {
+  .multiple-switches .auto-controls { gap:4px; }
+  .multiple-switches button.auto-discard { font-size:12px; padding:0 5px; gap:3px; }
+}
+@media (max-width:800px) {
+  .multiple-switches .auto-track { display:none; }
+  .multiple-switches button.auto-discard { padding:0 6px; }
+  .multiple-switches .rack-feedback { font-size:12px; padding:2px 4px; }
+  .multiple-switches .wait-toggle { padding:0 5px; gap:3px; }
+}
+@media (max-width:600px) {
+  .multiple-switches button.auto-discard { padding:0 3px; }
+  .multiple-switches .rack-feedback { font-size:11px; }
+  .multiple-switches .wait-toggle { font-size:14px; }
+}
 
 .win-lit .avatar { border-color:#ffe396; box-shadow:0 0 0 2px #e3ba68,0 0 14px #ffcc6a; }
 /* Keep the seal inside the tile face as it lifts, turns or shrinks. */

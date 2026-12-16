@@ -123,7 +123,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError && !replayExpired}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}} {{phase==='ended' && matchFinished && !replayMode && !watchMode?'show-final':''}}">
+    <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{canToggleNoPon && (noPon || autoDiscardAvailable)?'multiple-switches':''}} {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}} {{phase==='ended' && matchFinished && !replayMode && !watchMode?'show-final':''}}">
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <view wx:if="{{selectedRiverTile && !sheet && !watchMode && !replayMode && !pendingDiscard}}" class="clear-selection" bindtap="clearSelection" aria-label="取消选牌"></view>
       <view wx:if="{{medalTarget}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
@@ -621,8 +621,8 @@
       </view>
       <template is="wait-preview" data="{{readyHint:swipeArmed ? swipeWait : readyHint, selectedWait, choosingRiichi, sheet, pendingDiscard, publicDora, hasChoices,
         expanded:!pendingDiscard && (sheet==='waits' || swipeArmed || selectedWait && !waitCollapsed)}}"/>
-      <view wx:if="{{swipeArmed && !pendingDiscard && !hand[swipeIndex].risk && !swipeWait}}" class="swipe-intent" aria-live="polite">
-        <text>{{hand[swipeIndex].label}}</text>{{winOffered || choosingRiichi==='open'?'松手确认':choosingRiichi?'松手立直':'松手打出'}}
+      <view wx:if="{{swipeArmed && !pendingDiscard && !hand[swipeIndex].risk && !swipeWait && !(sevenPairsMode && swipePairHint)}}" class="swipe-intent" aria-live="polite">
+        <text>{{hand[swipeIndex].label}}</text>{{winOffered || choosingRiichi==='open'?'松手后确认':choosingRiichi?'松手立直':'松手打出'}}
       </view>
       <view wx:if="{{returnNotice && !sheet && !motionStage && !swipeArmed && !claim}}" class="return-notice">{{returnNotice}}</view>
       <view class="{{sheet==='waits' && phase==='turn' && own?'hand hand-wait-preview':'hand'}}" aria-label="{{hint}}" data-rack-seat="{{0}}">
@@ -717,7 +717,7 @@
           <view class="claim-face"><template is="tile-face" data="{{tile:claim.tile}}"/><text wx:if="{{publicDora[claim.tile]}}" class="dora-badge">宝</text></view>
           <view class="claim-copy"><text>{{claim.source}}</text><text>{{claim.label}}</text></view>
         </view>
-        <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}} {{item.kind==='riichi' && choosingRiichi?'move-cancel-riichi':''}} {{pendingMove===item.key?'move-sending':''}}" bindtap="action" data-index="{{index}}" data-command="{{item.key}}"
+        <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}} {{item.kind==='riichi' && choosingRiichi?'move-cancel-riichi':''}} {{pendingMove===item.key?'move-sending':pendingMove?'move-waiting':''}}" bindtap="action" data-index="{{index}}" data-command="{{item.key}}"
           bindtouchstart="actionStart" bindtouchcancel="cancelAction" hover-class="move-pressed" hover-start-time="{{0}}" hover-stay-time="90" aria-label="{{item.kind==='win'?(phase==='rob'?'抢杠胡':phase==='turn'?'自摸':'胡牌'):item.label}} {{item.tileName || (claim && item.kind!=='pass'?claim.label:'')}}">
           <view class="move-wave"></view>
           <view class="move-aura"></view>

@@ -1509,7 +1509,12 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 
 /* Settlement places the portraits higher, leaving more room toward the edge. */
 .table-ended { --side-inset-trim:min(7vh,28px); }
-.table-ended .seat-1,.table-ended .seat-3 { top:31%; }
+.table-ended .seat-1,.table-ended .seat-3 {
+  top:max(19vh,calc(var(--menu-top) + var(--menu-size) + 26px)); transform:none;
+}
+@media (max-height:340px) {
+  .table-ended .seat:not(.seat-2) { --avatar-size:clamp(23px,8vh,27px); }
+}
 .table-ended .seat-2 { --avatar-size:min(7vh,4vw); left:67vw; right:calc(var(--rack-right) + 5.5vh + 2vw); }
 .table-ended .seat-2 .seat-id { box-sizing:border-box; max-width:100%; padding:1px 2px; }
 .table-ended .seat-2 .seat-net { font-size:min(4.2vh,2.6vw); }

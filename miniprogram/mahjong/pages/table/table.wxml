@@ -515,7 +515,7 @@
               <view class="riichi-stick" aria-hidden="true"></view>
               <text class="riichi-label">{{player.openRiichi?'明立直':'立直'}}</text>
             </view>
-            <template is="seat-progress" data="{{player}}"/>
+            <template wx:if="{{player.seat!==2}}" is="seat-progress" data="{{player}}"/>
             <block wx:if="{{!sheet && !winOffered && !passWinDialog && !pendingDiscard && !watchMode && !replayMode && phase!=='ended' && emotesAvailable}}">
               <block wx:for="{{emoteReplies}}" wx:key="id" wx:for-item="gift">
                 <button wx:if="{{gift.seat===player.seat && gift.round===round}}" class="gift-reply" catchtap="replyEmote" disabled="{{emoteCooldownSeconds>0}}" data-id="{{gift.id}}" aria-label="给{{player.name}}{{gift.label}}">
@@ -529,6 +529,7 @@
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
           <view class="seat-id"><text>{{player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
+          <template wx:if="{{player.seat===2}}" is="seat-progress" data="{{player}}"/>
           <view wx:if="{{player.fourthPayer}}" class="risk-badge payer-badge fourth-payer" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.fourthPayer.label}}，{{player.fourthPayer.detail}}，查看详情">
             <text>{{player.fourthPayer.label}}</text><text class="payer-detail">{{player.fourthPayer.detail}}</text>
           </view>

@@ -190,3 +190,28 @@ test('场外牌友跨座汇总，删除一人并重新编辑，后续的份额�
   await ui.use('reset')
   assert.deepEqual(scores(ui.page.data.card),{阿乐:'+60',小乔:'-60',老陈:'-60',小周:'+60'})
 })
+
+test('长昵称按实测字宽换行，分数与排名居中，分配比例完整，名字不横向缩放',()=>{
+  const {draw}=require('../miniprogram/settlement/poster')
+  const seats=players([402,-526,92,32],4)
+  seats[0].name='一二三四五六七八九十甲'
+  seats[1].name='春夏秋冬'.repeat(5)
+  const card=model().settle(seats,{1:{0:4000,3:4000}})
+  const labels=[]
+  const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
+    measureText(t){return {width:Array.from(t).reduce((w,c)=>w+(c.charCodeAt(0)<128?0.5:1),0)*parseInt(this.font.match(/\d+/)[0])}},
+    fillText(text,x,y,max){labels.push({text,x,y,max,font:this.font,width:this.measureText(text).width})}
+  },{get:(obj,k)=>obj[k]||(()=>{})})
+  draw({getContext:()=>ctx},card,'好友桌')
+  const name=labels.filter(p=>p.x===76 && p.y<280)
+  assert.equal(name.length,2)
+  assert.equal(name.map(p=>p.text).join(''),seats[0].name)
+  assert.equal(name[0].y+name[1].y,2*labels.find(p=>p.x===554).y)
+  assert.ok(name.every(p=>p.font==='bold 24px sans-serif' && p.max===undefined && p.x+p.width<240))
+  const source=labels.filter(p=>p.x===45 && /春|秋/.test(p.text))
+  assert.equal(source.length,2)
+  assert.ok(source[1].text.endsWith('…'))
+  const share=labels.filter(p=>p.x===264 && /一|占 40%/.test(p.text))
+  assert.ok(share.some(p=>p.text.endsWith('占 40%')))
+  assert.ok([...source,...share].every(p=>p.max===undefined && p.width<=(p.x===45?121:175)))
+})

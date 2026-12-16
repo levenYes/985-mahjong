@@ -7,15 +7,15 @@ function draw(canvas,card,detail,raw=false) {
     const even=n.bot && n.detail.length===card.sources.length-card.robots && n.detail.length>1 && n.detail.every(d=>d.ratio==='平分' && d.amount===n.detail[0].amount)
     if (even) lines.push({source:n,text:n.summary,amount:'每人 '+n.detail[0].amount})
     else n.detail.forEach((d,i)=>lines.push({source:i?null:n,
-      text:d.name+(d.ratio==='平分'?' 平分':' 占 '+d.ratio),amount:d.amount}))
+      text:d.name,suffix:(d.ratio==='平分'?' 平分':' 占 '+d.ratio),amount:d.amount}))
   }
   const showBot=!raw && card.robots>0, showChange=!raw && card.shared
   const bottom=203+rows.length*78
   const games=card.batch?.games || []
   const same=card.sources.length===4
   const matrix=games.length>0 && games.length<=12
-  const gameTop=bottom+(lines.length?74+lines.length*45:16)
-  const gameHeight=matrix? (same?95:56)+games.length*(same?42:66) : 0
+  const gameTop=bottom+(lines.length?74+lines.length*56:16)
+  const gameHeight=matrix? (same?112:56)+games.length*(same?42:84) : 0
   const height=gameTop+gameHeight+65
   const scale=Math.min(2,4000/height)
   canvas.width=Math.round(600*scale)
@@ -29,6 +29,35 @@ function draw(canvas,card,detail,raw=false) {
     ctx.textBaseline='middle'
     ctx.fillStyle=color
     ctx.fillText(String(text),x,y,max)
+  }
+  // Canvas fillText(maxWidth) squashes glyphs. Fit whole characters before drawing.
+  const segmenter=typeof Intl!=='undefined' && Intl.Segmenter ? new Intl.Segmenter() : null
+  function width(text) {
+    return ctx.measureText(text)?.width ?? Array.from(text).length*parseInt(ctx.font.replace('bold ',''))
+  }
+  function nickname(name,x,y,size,max,bold=true,align='left',suffix='') {
+    ctx.font=(bold?'bold ':'')+size+'px sans-serif'
+    ctx.fillStyle=align==='right'?muted:ink
+    ctx.textAlign=align
+    ctx.textBaseline='middle'
+    if (width(name+suffix)<=max) return ctx.fillText(name+suffix,x,y)
+    const chars=segmenter?Array.from(segmenter.segment(name),s=>s.segment):Array.from(name)
+    let first=''
+    while (chars.length) {
+      const next=first+chars[0]
+      if (width(next)>max) break
+      // Prefer two balanced lines over a single orphan character.
+      if (width(first)>width(chars.slice(1).join('')+suffix) && width(chars.join('')+suffix)<=max) break
+      first+=chars.shift()
+    }
+    let second=chars.join('')+suffix
+    if (width(second)>max) {
+      while (chars.length && width(chars.join('')+'…'+suffix)>max) chars.pop()
+      second=chars.join('')+'…'+suffix
+    }
+    const offset=(size+4)/2
+    ctx.fillText(first,x,y-offset)
+    ctx.fillText(second.trimStart(),x,y+offset)
   }
   function box(x,y,w,h,r,fill) {
     if (!r) {ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);return}
@@ -70,8 +99,10 @@ function draw(canvas,card,detail,raw=false) {
     if (win) box(29,y-38,542,76,9,'#fae9c3')
     else box(40,y-39,520,1,0,'#e7e1d0')
     label(p.rank,51,y,19,win?'#956126':muted,true,'center')
-    const nameWidth=columns.length===3?104:columns.length===2?132:286
-    label(p.name,76,y,24,ink,true,'left',nameWidth)
+    ctx.font='20px sans-serif'
+    const rawWidth=Math.min(columns.length===3?66:84,width(p.guest?'—':p.raw))
+    const nameWidth=columns.length?columns[0][2]-rawWidth-88:266
+    nickname(p.name,76,y,24,nameWidth)
     for (const [,key,x] of columns) {
       const empty=p.guest && key==='raw' || key!=='raw' && p[key]==='0'
       label(empty?'—':p[key],x,y,20,empty?'#adae9d':muted,false,'right',columns.length===3?66:84)
@@ -82,13 +113,13 @@ function draw(canvas,card,detail,raw=false) {
     box(40,bottom,520,2,0,'#d8cfb7')
     label('分配明细',45,bottom+35,21,ink,true)
     label('按各家原分计算',553,bottom+35,16,muted,false,'right')
-    lines.forEach(({source,text,amount},i)=>{
-      const y=bottom+80+i*45
+    lines.forEach(({source,text,suffix,amount},i)=>{
+      const y=bottom+84+i*56
       if (source) {
-        label(source.name,45,y,19,ink,true,'left',121)
+        nickname(source.name,45,y,19,121)
         label(source.raw,237,y,18,muted,false,'right',66)
       }
-      label(text,264,y,19,ink,false,'left',175)
+      nickname(text,264,y,19,175,false,'left',suffix)
       label(amount,554,y,19,ink,true,'right',109)
     })
   }
@@ -97,14 +128,14 @@ function draw(canvas,card,detail,raw=false) {
     label('各场原分',45,gameTop+32,21,ink,true)
     label('结算时间 · 局数',554,gameTop+32,16,muted,false,'right')
     const x=i=>290+i*88
-    if (same) card.sources.forEach((p,i)=>label(p.name,x(i),gameTop+71,17,muted,true,'right',80))
+    if (same) card.sources.forEach((p,i)=>nickname(p.name,x(i),gameTop+77,17,80,true,'right'))
     games.forEach((g,i)=>{
-      const y=gameTop+(same?110+i*42:74+i*66)
+      const y=gameTop+(same?127+i*42:81+i*84)
       label(g.time+' · '+g.round+' 局',45,y,17,muted,false,'left',164)
       const points=g.points.slice().sort((a,b)=>a.id-b.id)
       points.forEach(({id,score},j)=>{
-        if (!same) label(card.sources[id].name,x(j),y,16,muted,false,'right',80)
-        label((score>0?'+':'')+score,x(j),same?y:y+26,19,ink,true,'right',80)
+        if (!same) nickname(card.sources[id].name,x(j),y,16,80,false,'right')
+        label((score>0?'+':'')+score,x(j),same?y:y+35,19,ink,true,'right',80)
       })
     })
   }

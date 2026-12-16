@@ -74,6 +74,8 @@ function groupRounds(rows) {
       matches.set(row.id,match)
     }
     if (match.tableType!==row.tableType) match.tableType=''
+    match.lastRound=Math.max(match.lastRound || 0,row.round)
+    if (row.participants?.some(p=>!Number.isFinite(p.score))) match.missingScores=true
     match.round++
     match.total += row.total
     for (const person of row.participants || []) {
@@ -87,25 +89,41 @@ function groupRounds(rows) {
     .sort((a,b)=>b.finished-a.finished)
 }
 
-function entries(items, rounds) {
+// Build the four scores before table/player filters. The first seat is the
+// viewer. Identity keys keep namesakes apart, even across a name change.
+function scorecard(match) {
+  const people=match?.participants
+  if (people?.length!==4 || match.missingScores || (match.lastRound && match.lastRound!==match.round) ||
+      people.some(p=>!Number.isFinite(p.score) || (p.rounds!=null && p.rounds!==match.round))) return
+  const scores=people.map((person,seat)=>({...person,mine:seat===0}))
+    .sort((a,b)=>b.score-a.score)
+    .map(({name,score,key,mine})=>({key,name,mine,amount:(score>0?'+':'')+score,tone:scoreTone(score)}))
+  return {id:match.id,finished:match.finished,round:match.round,total:match.total,scores,
+    variant:match.variant==='sichuan'?'四川血战':'985麻将'}
+}
+
+function entries(items, rounds, cards) {
   let previousDay
   return items.map(({participants,...row})=>{
     const time=timeLabel(row.finished), [day,clock]=time.split(' ')
     const score=rounds ? row.delta : row.total
+    const card=cards?.get(row.id)
     const dayHeading=day===previousDay ? '' : day
     previousDay=day
     return {...row, entryKey:rounds ? row.round : row.id, time, clock, dayHeading,
       tableLabel:tableTypes.find(type=>type.key===row.tableType)?.label || '',
-      others:rounds ? '' : row.names.slice(1).join('、'), amount:scoreLabel(score),
+      ...(card ? {scores:card.scores,fullRounds:card.round} : {others:rounds ? '' : row.names.slice(1).join('、')}),
+      amount:scoreLabel(score),
       tone:scoreTone(score)}
   })
 }
 
 Page({
-  data: {matchId:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
+  data: {matchId:'', matchScores:[], showStandings:false, items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
+    if (query.id) this.getOpenerEventChannel?.()?.on('matchScores',card=>{this.openingCard=card})
     return this.load()
   },
   now() { return Date.now() + (this.clockOffset || 0) },
@@ -133,12 +151,28 @@ Page({
         const rounds=response.items
         const items=rounds.length && rounds[rounds.length-1].finished>=historyStart(now) ? rounds : []
         const last = items[items.length-1]
-        this.setData({items:entries(items,true), total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
+        const current=card=>card && card.id===id && card.round===items.length &&
+          card.finished===last.finished && card.total===last.total
+        this.card=null
+        if (last && items.length===last.round) {
+          if (current(this.openingCard)) this.card=this.openingCard
+          else {
+            // Direct entry or another hand settled since the list was opened.
+            // A missing summary must not prevent access to individual replays.
+            const summary=await api.call('mjmatches',{}).catch(()=>null)
+            const fresh=scorecard(summary?.items.find(row=>row.id===id))
+            if (current(fresh)) this.card=fresh
+          }
+        }
+        this.setData({items:entries(items,true),matchScores:this.card?.scores || [],
+          total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
         const {byRound,items} = response
         this.setData({byRound:byRound===true,tableType:byRound===true ? savedTableType() : 'all'})
         this.matches = byRound ? matchRounds(items) : items
+        this.sessions=byRound ? groupRounds(this.matches) : items
+        this.cards=new Map(this.sessions.map(match=>[match.id,scorecard(match)]))
         this.applyRange(this.data.range)
       }
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
@@ -167,7 +201,8 @@ Page({
       const minute = beijingMinute(row.matchFinished ?? row.finished)
       return minute >= first && minute <= last
     })
-    const allMatches = this.data.byRound ? groupRounds(filtered) : filtered
+    const allMatches = !this.data.byRound ? filtered :
+      filtered.length===this.matches.length ? this.sessions : groupRounds(filtered)
     const standings = playerStandings(allMatches.filter(row=>Array.isArray(row.participants)))
     const key = this.data.playerKey
     const matches = key ? allMatches.flatMap(row=>{
@@ -181,7 +216,7 @@ Page({
       if (row.total > 0) { gained += row.total; wins++ }
       if (row.total < 0) { lost += row.total; losses++ }
     }
-    this.setData({range, start, end, startTime, endTime, today, items:entries(matches,false),
+    this.setData({range, start, end, startTime, endTime, today, items:entries(matches,false,this.cards),
       standings, expandedId:'', expandedRounds:[],
       standingsIncomplete:filtered.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
@@ -200,10 +235,20 @@ Page({
     try { wx.setStorageSync(tableTypeKey,tableType) } catch (_) {}
     this.applyRange(this.data.range)
   },
+  toggleStandings() {
+    this.setData({showStandings:!this.data.showStandings})
+  },
+  copyScores(e) {
+    const card=this.data.matchId ? this.card : this.cards.get(e.currentTarget.dataset.id)
+    if (!card) return
+    const title=card.variant+' · '+timeLabel(card.finished)+' · '+card.round+' 局'
+    const data=[title,...card.scores.map(p=>p.name+'  '+p.amount+' 分')].join('\n')
+    wx.setClipboardData({data,fail:()=>wx.showToast({title:'复制失败，请重试',icon:'none'})})
+  },
   selectPlayer(e) {
     const key=e.currentTarget.dataset.key
     const player=this.data.standings.find(p=>p.key===key)
-    this.setData({playerKey:player?.key || '', playerName:player?.name || ''})
+    this.setData({showStandings:false,playerKey:player?.key || '', playerName:player?.name || ''})
     this.applyRange(this.data.range)
   },
   selectRange(e) { this.applyRange(e.currentTarget.dataset.range) },
@@ -271,7 +316,9 @@ Page({
       this.setData({expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
       return
     }
-    wx.navigateTo({url:'/mahjong/pages/history/history?id='+id})
+    const card=this.cards.get(id)
+    wx.navigateTo({url:'/mahjong/pages/history/history?id='+id,
+      success:res=>{if (card) res.eventChannel?.emit('matchScores',card)}})
   },
   replay(e) {
     wx.navigateTo({url:'/mahjong/pages/table/table?id='+(this.data.matchId || this.data.expandedId)+'&replay='+e.currentTarget.dataset.round})

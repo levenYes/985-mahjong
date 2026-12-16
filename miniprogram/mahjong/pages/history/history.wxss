@@ -8,7 +8,7 @@ page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC
 .chevron,.next { width:7px; height:7px; border-top:1.5px solid; border-right:1.5px solid; transform:rotate(-135deg); }
 .layout { position:absolute; top:max(46px,12vh); bottom:max(5vh,env(safe-area-inset-bottom)); left:max(5vw,env(safe-area-inset-left)); right:max(5vw,env(safe-area-inset-right)); display:flex; gap:4vw; align-items:stretch; max-width:1100px; margin:auto; }
 .cover { flex:0 0 27%; min-width:0; align-self:center; }
-.title { display:block; font:700 clamp(26px,4.9vw,56px)/1.2 "Songti SC",STSong,serif; letter-spacing:.04em; white-space:nowrap; }
+.title { display:block; font:700 clamp(22px,4.5vw,51px)/1.2 "Songti SC",STSong,serif; letter-spacing:.04em; white-space:nowrap; }
 .cover-tiles { position:relative; height:min(24vh,110px); width:85%; margin-top:5vh; }
 .illustration-tile { position:absolute; width:34%; height:95%; max-width:65px; filter:drop-shadow(2px 5px 3px #092c24aa); }
 .tile-a { left:3%; transform:rotate(-15deg); }.tile-b { left:32%; top:-6%; transform:rotate(-3deg); }.tile-c { left:61%; transform:rotate(11deg); }
@@ -38,7 +38,6 @@ page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC
 .score-detail { color:#f0e9d1; font-size:clamp(11px,1.5vw,15px); line-height:1.5; }
 
 .standings { padding:10px clamp(12px,2vw,25px); border-bottom:1px solid #cec5af; }
-.standings-heading { font-size:16px; font-weight:650; }
 .player-line { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)); gap:4px; align-items:center; padding:5px 0; font-size:13px; text-align:right; font-variant-numeric:tabular-nums; }
 .player-name { text-align:left; }
 .column-labels { color:#5c695e; font-size:12px; border-bottom:1px solid #ded8c8; }
@@ -57,3 +56,48 @@ page { background:#103c32; color:#f8f0d6; font-family:-apple-system,"PingFang SC
 .round-detail { padding-left:22px; background:#f0eddf; font-size:13px; }
 
 .endpoint button.date::after { border:0; }
+
+/* Each match keeps its four scores together above the per-hand replays. */
+.ledger-head { gap:9px; }
+.ledger-head .count { margin-left:auto; white-space:nowrap; }
+.standings-toggle,.copy-match,.copy-all {
+  flex:none; margin:0; padding:0 10px; color:#265c45;
+  font:600 13px/30px -apple-system,"PingFang SC",sans-serif;
+  background:transparent; border:0; border-radius:6px; white-space:nowrap;
+}
+.standings-toggle { background:#fffaf0; box-shadow:inset 0 0 0 1px #d7cdb8; }
+.standings-toggle::after,.copy-match::after,.copy-all::after { border:0; }
+.match-entry { position:relative; }
+.match-card { display:block; padding:0 clamp(10px,1.7vw,20px) 9px; }
+.match-card .match-title { min-height:32px; padding-right:52px; }
+.match-card .clock { font:650 16px/1.2 -apple-system,sans-serif; font-variant-numeric:tabular-nums; }
+.match-card .round-count { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.round-link { margin-left:auto; color:#306447; font-size:13px; white-space:nowrap; }
+.copy-match { position:absolute; top:0; right:4px; line-height:32px; padding:0 12px; }
+.match-scores { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.score-cell { min-width:0; padding:0 6px; text-align:center; }
+.score-cell + .score-cell { border-left:1px solid #ded8c8; }
+.score-cell.focused { background:#dcead8; border-radius:5px; }
+.score-name,.result-line { display:flex; align-items:center; gap:4px; }
+.score-name { justify-content:center; font-size:13px; color:#384b3d; }
+.mine { flex:none; padding:1px 4px; border-radius:4px; background:#2e6049; color:#fff3cd; font:600 10px/14px sans-serif; }
+.result-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.match-points { display:block; margin-top:2px; font:700 clamp(16px,2.35vw,23px)/1.1 -apple-system,sans-serif; font-variant-numeric:tabular-nums; }
+.match-cover { margin-top:6px; }
+.match-cover .finished { display:block; margin:0 0 6px; }
+.result-line { border-top:1px solid #d2bd8040; min-height:clamp(30px,9vh,46px); font:700 clamp(16px,2.3vw,24px)/1.1 -apple-system,sans-serif; }
+.result-line .result-name { flex:1; font:500 clamp(13px,1.8vw,18px)/1.35 -apple-system,"PingFang SC",sans-serif; }
+.match-cover .mine { color:#204e39; background:#ebd399; }
+.copy-all { margin-top:8px; width:100%; color:#ffe6a2; background:#ffffff0d; box-shadow:inset 0 0 0 1px #d2bd8077; }
+@media (max-width:710px) {
+  .layout { gap:2.5vw; }
+  .ledger-head { padding:0 9px; gap:5px; }
+  .player-filter { max-width:38%; }
+  .scope-options { gap:2px; }
+  .scope-option { padding:0 2px; }
+  .score-cell { padding:0 3px; }
+  .score-name { font-size:12px; }
+  .match-card { padding:0 7px 7px; }
+  .dates { gap:3px; }
+  .endpoint button.date { padding:3px 2px; }
+}

@@ -37,7 +37,9 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   assert.equal(room.game.phase,'ended')
   const requests=[],api={call:(a,b)=>{requests.push(a);return call(a,b)}}
   let route,back=false
-  const wx={navigateTo:o=>{route=o.url},getStorageSync:()=>'',navigateBack:()=>{back=true}}
+  const events=new Map()
+  const wx={navigateTo:o=>{route=o.url;o.success?.({eventChannel:{emit:(key,value)=>events.set(key,value)}})},
+    getStorageSync:()=>'',navigateBack:()=>{back=true}}
   const lobby=mounted('lobby',api,wx)
   lobby.page.active=true;lobby.page.setData({loaded:true})
   await lobby.use('history')
@@ -53,8 +55,11 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   const matchURL=new URL(route,'https://test.invalid')
   assert.equal(matchURL.searchParams.get('id'),id)
   const rounds=mounted('history',api,wx)
+  rounds.page.getOpenerEventChannel=()=>({on:(key,fn)=>fn(events.get(key))})
   await rounds.page.onLoad(Object.fromEntries(matchURL.searchParams))
   assert.equal(rounds.page.data.items[0].round,1)
+  assert.deepEqual(Array.from(rounds.page.data.matchScores,p=>Number(p.amount)),
+    room.game.players.map((p,i)=>p.score-room.game.openingScores[i]).sort((a,b)=>b-a))
   assert.ok(!rounds.find(rounds.draw(),'bindtap','shareImage'))
   assert.ok(!rounds.find(rounds.draw(),'id','history-image'))
   assert.equal(rounds.page.data.items[0].amount,signed(room.game.players[0].score-room.game.openingScores[0]))
@@ -1516,6 +1521,7 @@ test('时段内按玩家身份累计赢分、输分和净分，同名、改名�
   assert.equal(h.page.data.standings.length,5)
   assert.deepEqual([player('a').name,player('a').gainLabel,player('a').lossLabel,player('a').netLabel],['新名','+5 分','-3 分','+2 分'])
   assert.equal(player('c').netLabel,'0 分')
+  await h.use('toggleStandings')
   assert.ok(h.find(h.draw(),'ariaLabel','新名，赢分 +5 分，输分 -3 分，净得失 +2 分'))
   h.page.applyRange('custom',{start:'2020-01-01',end:'2020-01-01',startTime:'12:00',endTime:'12:00'})
   assert.equal(h.page.data.standings.length,4)
@@ -1586,16 +1592,19 @@ test('跨午夜按末局结算分钟整场归属，同桌牌友按场统计并�
   const ui=mounted('history',{call:async()=>({historyNow:Date.parse('2026-12-10T10:00:00+08:00'),byRound:true,items})},{navigateTo:o=>{url=o.url}})
   await ui.page.onLoad({})
   await ui.use('selectTableType',{match:{'data-type':'human'}})
+  await ui.use('toggleStandings')
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
   const data=ui.page.data
   assert.deepEqual([data.gained,data.lost,data.net,data.wins,data.losses,data.ties,data.rounds],
     ['0 分','-3 分','-3 分',0,1,0,2])
   assert.deepEqual(Array.from(data.items,row=>row.amount),['-3 分'])
   assert.equal(data.standings.find(p=>p.key==='me').gainLabel,'+3 分')
+  await ui.use('toggleStandings')
   await ui.use('selectPlayer',{match:{'data-key':'me'}})
   await ui.use('selectTableType',{match:{'data-type':'all'}})
   ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:00',endTime:'00:09'})
   await ui.use('selectTableType',{match:{'data-type':'human'}})
+  await ui.use('toggleStandings')
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
   assert.deepEqual([ui.page.data.net,ui.page.data.rounds,ui.page.data.items.length],['-3 分',2,1])
   await ui.use('selectMatch',{match:{'data-id':'human'}})

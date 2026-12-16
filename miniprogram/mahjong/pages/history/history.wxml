@@ -5,8 +5,17 @@
   <navigator class="back" open-type="navigateBack" aria-label="{{matchId?'返回场次':'返回大厅'}}"><text class="chevron"></text>{{matchId?'返回场次':'返回大厅'}}</navigator>
   <view class="layout">
     <view class="cover">
-      <text class="title">{{matchId?'本场牌局':'战绩与回放'}}</text>
-      <view wx:if="{{matchId && !loading && !error && items.length}}" class="cover-score">
+      <text class="title">{{matchId?(matchScores.length?'全场战绩':'本场牌局'):'战绩与回放'}}</text>
+      <view wx:if="{{matchId && !loading && !error && matchScores.length}}" class="match-cover">
+        <text class="finished">{{time}} · {{items.length}} 局</text>
+        <view wx:for="{{matchScores}}" wx:key="key" class="result-line">
+          <text wx:if="{{item.mine}}" class="mine">我</text>
+          <text class="result-name">{{item.name}}</text>
+          <text class="score-{{item.tone}}">{{item.amount}}</text>
+        </view>
+        <button class="copy-all" bindtap="copyScores">复制全场战绩</button>
+      </view>
+      <view wx:elif="{{matchId && !loading && !error && items.length}}" class="cover-score">
         <text class="label">本场净得失分</text><text class="total score-{{totalTone}}">{{total}}</text>
         <text class="finished">末局结算 {{time}}</text>
       </view>
@@ -14,7 +23,7 @@
         <text class="label">{{playerName?playerName+'的':'我的'}}净得失分</text><text class="total score-{{netTone}}">{{net}}</text>
         <text class="score-detail">赢分 <text class="score-{{gainTone}}">{{gained}}</text> · 输分 <text class="score-{{lossTone}}">{{lost}}</text></text>
         <text class="score-detail">按场 · {{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text>
-        <text class="finished">近30天 · 按末局结算时间</text>
+        <text class="finished">{{range==='today'?'今天':range==='week'?'近7天':range==='month'?'近30天':'自选时间'}} · 按末局结算时间</text>
       </view>
       <view wx:else class="cover-tiles" aria-hidden="true">
         <view class="illustration-tile tile-a"><template is="tile-face" data="{{tile:'9m'}}"/></view>
@@ -25,8 +34,9 @@
     <view class="ledger score-light">
       <view class="ledger-head">
         <button wx:if="{{playerKey}}" class="scope-option on player-filter" bindtap="selectPlayer" aria-label="清除牌友筛选，{{playerName}}"><text>{{playerName}}</text> ×</button>
-        <text wx:else>{{matchId?'逐局回放':'我的牌局'}}</text>
-        <text wx:if="{{!loading && !error}}" class="count">{{items.length}} {{matchId?'局可回看':'场'}}{{matchId?'':' · '+rounds+' 局'}}</text>
+        <text wx:else>{{matchId?'逐局回放':showStandings?'牌友汇总':'场次战绩'}}</text>
+        <text wx:if="{{!loading && !error}}" class="count">{{showStandings?standings.length+' 人':matchId?items.length+' 局可回看':items.length+' 场 · '+rounds+' 局'}}</text>
+        <button wx:if="{{!matchId && !loading && !error && (standings.length || showStandings)}}" class="standings-toggle" bindtap="toggleStandings">{{showStandings?'返回场次':'牌友汇总'}}</button>
       </view>
       <view wx:if="{{!matchId && !loading && !error}}" class="filters">
         <view class="presets"><button wx:for="{{ranges}}" wx:key="key" class="preset {{range===item.key?'selected':''}}" data-range="{{item.key}}" bindtap="selectRange" aria-label="{{item.label}}{{range===item.key?'，已选择':''}}">{{item.label}}</button></view>
@@ -50,12 +60,11 @@
       </view>
       <view wx:if="{{loading}}" class="state"><view class="spinner"></view><text>正在读取牌谱…</text></view>
       <view wx:elif="{{error}}" class="state"><text>{{error}}</text><button class="retry" bindtap="load">重新读取</button></view>
-      <view wx:elif="{{!items.length && !matchId && (tableType!=='all' || playerKey || variant)}}" class="state">暂无符合筛选条件的牌局</view>
-      <view wx:elif="{{!items.length}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='month'?'近30天的牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='month'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
+      <view wx:elif="{{!items.length && !(showStandings && standings.length) && !matchId && (tableType!=='all' || playerKey || variant)}}" class="state">暂无符合筛选条件的牌局</view>
+      <view wx:elif="{{!items.length && !(showStandings && standings.length)}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='month'?'近30天的牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='month'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
       <scroll-view wx:else scroll-y class="entries">
         <text wx:if="{{matchId && partial}}" class="partial">本场部分牌局缺少回放</text>
-        <view wx:if="{{!matchId}}" class="standings">
-          <text class="standings-heading">参与人得失分</text>
+        <view wx:if="{{!matchId && showStandings}}" class="standings">
           <view wx:if="{{standings.length}}" class="player-line column-labels">
             <text class="player-name">参与人</text><text>赢分</text><text>输分</text><text>净得失</text>
           </view>
@@ -65,17 +74,33 @@
           </view>
           <text wx:if="{{standingsIncomplete}}" class="hint">部分场次的同桌分数暂未取得</text>
         </view>
-        <block wx:for="{{items}}" wx:key="entryKey">
+        <block wx:for="{{showStandings?[]:items}}" wx:key="entryKey">
           <view wx:if="{{item.dayHeading}}" class="day">{{item.dayHeading}}</view>
           <button wx:if="{{matchId}}" class="entry" hover-class="pressed" bindtap="replay" data-round="{{item.round}}" aria-label="回放第{{item.round}}局，{{item.outcome}}，我的本局盈亏 {{item.amount}}">
             <view class="round-no"><text>{{item.round}}</text><text>局</text></view>
             <view class="identity"><text class="main-line">{{item.outcome}}</text><text class="sub">{{item.clock}} 结算</text></view>
             <view class="money"><text class="sub">本局盈亏</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="play-icon"></view>
           </button>
+          <view wx:elif="{{item.scores}}" class="match-entry">
+            <button class="entry match-card" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}">
+              <view class="match-title">
+                <text class="clock">{{item.clock}}</text>
+                <text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{tableType==='all' && item.tableLabel?item.tableLabel+' · ':''}}{{item.fullRounds}} 局{{item.fullRounds!==item.round?' · 筛选 '+item.round+' 局':''}}</text>
+                <text class="round-link">{{expandedId===item.id?'收起':'逐局'}} {{expandedId===item.id?'⌃':'›'}}</text>
+              </view>
+              <view class="match-scores">
+                <view wx:for="{{item.scores}}" wx:for-item="person" wx:key="key" class="score-cell {{person.key===playerKey?'focused':''}}" aria-label="{{person.name}}{{person.mine?'，我':''}}，全场 {{person.amount}} 分">
+                  <view class="score-name"><text wx:if="{{person.mine}}" class="mine">我</text><text class="result-name">{{person.name}}</text></view>
+                  <text class="match-points score-{{person.tone}}">{{person.amount}}</text>
+                </view>
+              </view>
+            </button>
+            <button class="copy-match" bindtap="copyScores" data-id="{{item.id}}" aria-label="复制{{item.time}}的全场战绩">复制</button>
+          </view>
           <button wx:else class="entry" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}">
             <view class="identity">
               <view class="match-title"><text class="clock">{{item.clock}}</text><text class="round-count">{{item.variant==='sichuan'?'血战 · ':''}}{{tableType==='all' && item.tableLabel?item.tableLabel+' · ':''}}已打 {{item.round}} 局</text></view>
-              <text class="sub names">同桌 {{item.others}}</text>
+              <text class="sub names">同桌 {{item.others}} · 全场分数不全</text>
             </view>
             <view class="money"><text class="sub">{{playerName?'净得失':'我的得失'}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text></view><view class="next"></view>
           </button>

@@ -38,7 +38,12 @@ export async function localTable(t,seed) {
   async function stop() {
     if (server?.listening) await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve()))
   }
-  t.after(async () => { await stop(); await rm(dir, {recursive:true, force:true}) })
+  t.after(async () => {
+    await stop()
+    // The worker may finish opening SQLite after the HTTP close event.
+    // Retry transient ENOTEMPTY only during teardown of this test's own directory.
+    await rm(dir, {recursive:true, force:true, maxRetries:4, retryDelay:50})
+  })
   if(seed) await seed(join(dir,'rooms.sqlite'))
   await start()
   function device(storage = new Map(), identity = identities.get(storage) || randomUUID()) {

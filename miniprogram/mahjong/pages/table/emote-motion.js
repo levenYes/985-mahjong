@@ -1,14 +1,5 @@
 // Each particle set is shared by all instances of the same emote.
 const palettes = {
-  clap:   {symbols:['✦','✧'], colors:['#ffd35a','#fff6b4'], reach:45},
-  giggle: {symbols:['哈','♪'], colors:['#ffe88e','#ff9dc3'], reach:42},
-  sweat:  {symbols:['💧','·'], colors:['#b3f9ff','#69dfff'], reach:40},
-  angry:  {symbols:['ϟ','✦'], colors:['#ff6845','#ffd169'], reach:48},
-  ponder: {symbols:['?','·'], colors:['#f6e6ad','#fff7d8'], reach:30},
-  startled: {symbols:['!','ϟ'], colors:['#ffdc6b','#ff965c'], reach:47},
-  wish: {symbols:['✧','✦'], colors:['#fff2b7','#ddbb69'], reach:37},
-  confident: {symbols:['✦','✧'], colors:['#aeeaff','#fff5ce'], reach:42},
-  peek: {symbols:['·','?'], colors:['#f6ce9e','#ffe8c7'], reach:28},
   tea: {symbols:['♨','·'], colors:['#d6f2dc','#fff2bd'], reach:30},
   'high-five': {symbols:['✦','!'], colors:['#fff391','#ffb066'], reach:49},
   clover: {symbols:['☘','✧'], colors:['#a4e991','#e3f9a9'], reach:45},

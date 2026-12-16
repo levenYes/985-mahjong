@@ -602,7 +602,7 @@ Page({
     if (this.data.winOffered || this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
     const target = Number(e.currentTarget.dataset.seat)
     if (!this.g?.names[target]) return
-    this.setData({sheet:'emotes', emoteTab:target===0 ? 'phrases' : 'expressions', emoteTarget:target, emoteName:this.g.names[target],
+    this.setData({sheet:'emotes', emoteTarget:target, emoteName:this.g.names[target],
       emotePlayerId:target ? this.socialSeats?.[target] || '' : '',
       emoteMuted:this.isMuted(this.socialSeats?.[target]),
       emoteOptions:target===0 ? expressions : interactions})
@@ -633,11 +633,9 @@ Page({
       }
     }
   },
-  selectEmoteTab(e) {
-    if (this.data.sheet==='emotes' && this.data.emoteTarget===0) this.setData({emoteTab:e.currentTarget.dataset.tab})
-  },
   async sendEmote(e) {
-    if (this.data.winOffered || this.data.sheet!=='emotes' || this.data.emoteCooldownSeconds || this.emoteSending || this.watchMode || this.replayRound) return
+    if (!this.data.emotesAvailable || this.g?.phase==='ended' || this.data.winOffered || this.data.sheet!=='emotes' ||
+        this.data.emoteCooldownSeconds || this.emoteSending || this.watchMode || this.replayRound) return
     this.emoteSending = true
     const {kind} = e.currentTarget.dataset
     this.setData({sheet:''})

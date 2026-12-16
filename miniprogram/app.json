@@ -15,8 +15,7 @@
       "root": "pages",
       "pages": [
         "table/table",
-        "profile/profile",
-        "accelerator/accelerator"
+        "profile/profile"
       ]
     },
     {

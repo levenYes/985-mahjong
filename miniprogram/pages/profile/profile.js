@@ -24,18 +24,10 @@ function thumbnail(page,path) {
   })
 }
 Page({
-  data:{manageGA:false,name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
+  data:{name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
   async onLoad() {
     this.account=getApp().account
     await this.load()
-  },
-  async loadCapability() {
-    if (this.data.loaded) {
-      try {
-        const result=await this.account.call('gacontrol',{action:'access'})
-        this.setData({manageGA:result.allowed===true})
-      } catch {} // Optional controls must never block profile editing.
-    }
   },
   async load() {
     this.setData({error:''})
@@ -43,7 +35,6 @@ Page({
       const {name,gender,avatar}=await this.account.call('myprofile')
       this.originalName=name
       this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
-      await this.loadCapability()
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
   },
   nameInput(e) {

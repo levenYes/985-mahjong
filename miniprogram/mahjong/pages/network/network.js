@@ -54,12 +54,11 @@ Page({
     this.setData({running:true,rows:[],summary:'正在检测服务器连接…',env:''})
     const [get,post,type]=await Promise.all([probe('GET'),probe('POST'),networkType()])
     if (this.closed) return
-    const rows=[get,post],route=getApp().account.routeName?.() || '直连'
-    const env='牌桌线路 '+route+' · '+environment(type)
+    const rows=[get,post]
+    const env=environment(type)
     let summary='直连检测失败，可切换网络后再试'
     if (get.ok && post.ok) summary='直连正常，可返回大厅重试'
     else if (get.ok || post.ok) summary=(post.ok?'GET':'POST')+' 请求异常，请复制结果反馈'
-    else if (route==='新加坡加速') summary='直连暂不可用，当前使用新加坡加速'
     else if (type==='none') summary='微信显示离线，请检查网络连接'
     this.report=['985 麻将 · 网络诊断',env,
       this.data.last?'最近异常  '+line(this.data.last):'本次运行暂无异常记录',

@@ -211,3 +211,16 @@ test('大厅读取和入桌交错返回，仍只保留一个刷新定时器',asy
   assert.equal(h.timers.size,1)
   assert.equal(h.page.data.error,'房间已满')
 })
+
+test('连续读取超时后仍只向主站发起原来的请求，恢复时照常读到牌桌',async()=>{
+  const calls=[]
+  const account=accountWith({request(o){
+    calls.push(o.url)
+    if(calls.length<=2)o.fail({errMsg:'request:fail timeout'})
+    else o.success({statusCode:200,data:{ok:true}})
+  }})
+  account.profile={id:'local',token:'example'}
+  for(let i=0;i<2;i++)await assert.rejects(account.call('mjstate'),/暂时连不上/)
+  assert.equal((await account.call('mjstate')).ok,true)
+  assert.deepEqual(calls,Array(3).fill(require('./config').api+'mjstate'))
+})

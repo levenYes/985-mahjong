@@ -87,11 +87,11 @@ test('个人资料页编译后能完整保留长旧名，超长新名立即提�
   const template='pages/profile/profile.wxml',ctx={window:{},console}
   vm.runInNewContext(execFileSync(compiler,[template],{cwd:mini,encoding:'utf8'}),ctx)
   const draw=ctx.$gwx(template)
-  const sent=[]
+  const sent=[],requests=[]
   const account={
     call:async(action,body)=>{
+      requests.push(action)
       if(action==='myprofile') return {...profile,name:oldName}
-      if(action==='gacontrol' && body.action==='access')return {allowed:false}
       assert.equal(action,'saveprofile')
       sent.push(body)
       return body
@@ -103,6 +103,7 @@ test('个人资料页编译后能完整保留长旧名，超长新名立即提�
   vm.runInNewContext(readFileSync(file,'utf8'),{wx,require:createRequire(file),getApp:()=>({account}),Page:x=>{page=x}})
   page.setData=patch=>Object.assign(page.data,patch)
   await page.onLoad()
+  assert.deepEqual(requests,['myprofile'])
   function find(node,field,handler){
     if(node?.attr?.[field]===handler) return node.attr
     for(const child of node?.children || []){

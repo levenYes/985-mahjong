@@ -47,7 +47,7 @@
         <view wx:if="{{showTotals}}" class="breakdown">
           <text>赢分 <text class="score-{{gainTone}}">{{gained}}</text></text>
           <text>输分 <text class="score-{{lossTone}}">{{lost}}</text></text>
-          <text>{{wins}} 胜　{{losses}} 负　{{ties}} 平</text>
+          <text class="short-record">{{wins}} 胜　{{losses}} 负　{{ties}} 平</text>
         </view>
         <view wx:if="{{byRound && filtersOpen}}" class="scope-options">
           <button class="scope-option {{variant==='985'?'on':''}}" bindtap="filterVariant" data-variant="985" aria-label="985{{variant==='985'?'，已选择':''}}">985</button>

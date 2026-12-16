@@ -52,9 +52,7 @@ test('缺局或缺同桌分数时仍可看回放，不拼出虚假的四人总�
 })
 
 test('详情复用列表整场成绩，新结算一局时不用过时的分数',options,async()=>{
-  let card
-  const ui=mounted('history',{call:async()=>({historyNow,byRound:true,items})},
-    {navigateTo:opts=>opts.success({eventChannel:{emit:(name,data)=>{card=data}}})})
+  const ui=mounted('history',{call:async()=>({historyNow,byRound:true,items})},{navigateTo:()=>{}})
   await ui.page.onLoad({})
   await ui.use('selectMatch')
   const rounds=[{...items[1],delta:30},{...items[0],delta:-20,total:10}]
@@ -65,8 +63,7 @@ test('详情复用列表整场成绩，新结算一局时不用过时的分数',
       calls.push(a)
       if(a==='mjmatches')return {historyNow,items:[{...hand(3,[15,25,-35,-5]),finished:historyNow}]}
       return {historyNow,items:changed?[...rounds,last]:rounds}
-    }},{setClipboardData:o=>copied.push(o.data)})
-    detail.page.getOpenerEventChannel=()=>({on:(name,receive)=>receive(card)})
+    }},{setClipboardData:o=>copied.push(o.data)},ui.page)
     await detail.page.onLoad({id:'table'})
     assert.equal(detail.page.data.matchScores.find(p=>p.mine).amount,changed?'+15':'+10')
     assert.deepEqual(calls,changed?['mjmatchrounds','mjmatches']:['mjmatchrounds'])

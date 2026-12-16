@@ -123,7 +123,6 @@ Page({
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     this.setData({matchId:query.id || ''})
-    if (query.id) this.getOpenerEventChannel?.()?.on('matchScores',card=>{this.openingCard=card})
     return this.load()
   },
   now() { return Date.now() + (this.clockOffset || 0) },
@@ -155,7 +154,10 @@ Page({
           card.finished===last.finished && card.total===last.total
         this.card=null
         if (last && items.length===last.round) {
-          if (current(this.openingCard)) this.card=this.openingCard
+          // The detail response can beat the navigation success callback.
+          const pages=getCurrentPages()
+          const cached=pages[pages.length-2]?.cards?.get?.(id)
+          if (current(cached)) this.card=cached
           else {
             // Direct entry or another hand settled since the list was opened.
             // A missing summary must not prevent access to individual replays.
@@ -316,9 +318,7 @@ Page({
       this.setData({expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
       return
     }
-    const card=this.cards.get(id)
-    wx.navigateTo({url:'/mahjong/pages/history/history?id='+id,
-      success:res=>{if (card) res.eventChannel?.emit('matchScores',card)}})
+    wx.navigateTo({url:'/mahjong/pages/history/history?id='+id})
   },
   replay(e) {
     wx.navigateTo({url:'/mahjong/pages/table/table?id='+(this.data.matchId || this.data.expandedId)+'&replay='+e.currentTarget.dataset.round})

@@ -37,9 +37,7 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   assert.equal(room.game.phase,'ended')
   const requests=[],api={call:(a,b)=>{requests.push(a);return call(a,b)}}
   let route,back=false
-  const events=new Map()
-  const wx={navigateTo:o=>{route=o.url;o.success?.({eventChannel:{emit:(key,value)=>events.set(key,value)}})},
-    getStorageSync:()=>'',navigateBack:()=>{back=true}}
+  const wx={navigateTo:o=>{route=o.url},getStorageSync:()=>'',navigateBack:()=>{back=true}}
   const lobby=mounted('lobby',api,wx)
   lobby.page.active=true;lobby.page.setData({loaded:true})
   await lobby.use('history')
@@ -54,8 +52,7 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   await matches.use('selectMatch')
   const matchURL=new URL(route,'https://test.invalid')
   assert.equal(matchURL.searchParams.get('id'),id)
-  const rounds=mounted('history',api,wx)
-  rounds.page.getOpenerEventChannel=()=>({on:(key,fn)=>fn(events.get(key))})
+  const rounds=mounted('history',api,wx,matches.page)
   await rounds.page.onLoad(Object.fromEntries(matchURL.searchParams))
   assert.equal(rounds.page.data.items[0].round,1)
   assert.deepEqual(Array.from(rounds.page.data.matchScores,p=>Number(p.amount)),

@@ -9,10 +9,12 @@ test('刘海屏四个座位的表情在头像内侧，配字不压本人昵称',
   const seats=[[33,215,32],[771,131,39],[634,8,39],[33,131,39]]
   seats.forEach(([left,top,width],seat)=>{
     const rect={left,top,width,height:width}
-    const style=motion.effectStyle(rect,rect,true,seat)
+    const farSeat={left:600} // A wide dealer nameplate starts before the centered avatar.
+    const style=motion.effectStyle(rect,rect,true,seat,farSeat)
     const [,x,y]=style.match(/left:clamp\(34px,([\d.]+)px,.*top:([\d.]+)px/) || []
     assert.ok(+x-34>=33 && +x+34<=844-33,style)
     assert.ok(seat===0||seat===3 ? +x-34>left+width : +x+34<left,style)
+    if(seat===2)assert.ok(+x+34<farSeat.left,style)
     assert.ok(+y>=34 && (seat===2 || +y+34<=top+width),style)
   })
 })

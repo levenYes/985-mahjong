@@ -1100,8 +1100,8 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     const wx={createInnerAudioContext:()=>({
       onEnded(){},onError(){},destroy(){},play(){played.push(this.src)},
     }), getStorageSync:key=>stored.get(key) || '', setStorageSync:(key,value)=>stored.set(key,value), createSelectorQuery:()=>({
-      in(){return this},select(){return this},selectAll(){return this},
-      boundingClientRect(cb){this.cb=cb;return this},exec(cb){this.cb?.(rects);cb?.([null,null])},
+      in(){return this},select(){return this},selectAll(selector){this.avatars=selector==='.avatar';return this},
+      boundingClientRect(){return this},exec(cb){cb?.(this.avatars?[rects,{left:270}]:[null,null])},
     })}
     const screen=mounted('table',{call:(a,b)=>d.page.call(a,b)},wx)
     screen.page.onLoad({id})
@@ -1263,6 +1263,8 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await b.use('openEmotes',{match:{'data-seat':0}})
   assert.equal(b.page.data.sheet,'')
   b.page.setData({winOffered:false})
+  b.page.showEmoteEffects([{kind:'giggle',from:2,to:2,id:b.page.emoteAfter+1,round:b.page.g.round}])
+  assert.equal(b.page.data.emoteEffects.at(-1).style,'left:clamp(34px,233px,calc(100vw - 34px));top:34px')
   for (const [key,value] of [['winOffered',true],['emotesAvailable',false],['phase','ended'],['watchMode',true],['replayMode',true]]) {
     const old=b.page.data[key]
     b.page.setData({[key]:value})

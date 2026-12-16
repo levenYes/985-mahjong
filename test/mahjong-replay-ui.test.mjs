@@ -1548,6 +1548,7 @@ test('战绩按每局真人数区分桌型，记住桌型并与玩法、回放�
     return ui
   }
   const ui=await mount()
+  await ui.use('toggleFilters')
   const choose=type=>ui.use('selectTableType',{match:{'data-type':type}})
   const data=ui.page.data
   assert.deepEqual([data.rounds,data.net],[5,'+31 分'])
@@ -1588,6 +1589,7 @@ test('跨午夜按末局结算分钟整场归属，同桌牌友按场统计并�
   let url
   const ui=mounted('history',{call:async()=>({historyNow:Date.parse('2026-12-10T10:00:00+08:00'),byRound:true,items})},{navigateTo:o=>{url=o.url}})
   await ui.page.onLoad({})
+  await ui.use('toggleFilters')
   await ui.use('selectTableType',{match:{'data-type':'human'}})
   await ui.use('toggleStandings')
   await ui.use('selectPlayer',{match:{'data-key':'peer'}})
@@ -1598,6 +1600,7 @@ test('跨午夜按末局结算分钟整场归属，同桌牌友按场统计并�
   assert.equal(data.standings.find(p=>p.key==='me').gainLabel,'+3 分')
   await ui.use('toggleStandings')
   await ui.use('selectPlayer',{match:{'data-key':'me'}})
+  await ui.use('toggleFilters')
   await ui.use('selectTableType',{match:{'data-type':'all'}})
   ui.page.applyRange('custom',{start:'2026-12-09',end:'2026-12-09',startTime:'00:00',endTime:'00:09'})
   await ui.use('selectTableType',{match:{'data-type':'human'}})

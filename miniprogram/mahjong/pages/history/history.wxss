@@ -1,3 +1,5 @@
 @import "../../../hall/pages/choice/cards.wxss";
 @import "../../score-tone.wxss";
 @import "../../../hall/pages/history-ledger.wxss";
+.settle-match { flex:none; color:#193e33; background:#ffdc93; font:650 14px/34px sans-serif; border-radius:17px; padding:0 14px; }
+@media (max-width:760px) { .finished { display:none; } .settle-match { font-size:13px; padding:0 10px; } }

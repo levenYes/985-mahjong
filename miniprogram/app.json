@@ -36,6 +36,12 @@
       ]
     },
     {
+      "root": "settlement",
+      "pages": [
+        "index"
+      ]
+    },
+    {
       "root": "sichuan",
       "name": "sichuan",
       "pages": [

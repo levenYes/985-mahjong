@@ -798,11 +798,10 @@
   <view wx:elif="{{sheet==='result'}}" class="settlement">
     <view class="result-bar sheet-head">
       <text>{{matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{blood?' · 血战到底':multiWin?' · 一炮多响':''}}</text>
-      <button wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" class="share-final" bindtap="shareFinal" disabled="{{sharingFinal}}">{{sharingFinal?'生成中…':'分享成绩图'}}</button>
+      <button wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" class="share-final" bindtap="shareFinal" disabled="{{sharingFinal}}">{{sharingFinal?'核对中…':'战绩结算图'}}</button>
       <button wx:if="{{!watchMode && !sharedReplay}}" class="wall-audit-link" bindtap="showWallProof">{{replayMode?'本局验牌':wallStatus || '本局验牌'}}</button>
       <view bindtap="closeSheet">看牌桌 ›</view>
     </view>
-    <canvas wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" type="2d" id="final-image" class="final-canvas" aria-hidden="true"/>
     <view class="scoreboard">
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>

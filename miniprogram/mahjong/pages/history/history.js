@@ -4,6 +4,7 @@ const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 
 const {avatarUrl}=require('../../../profile-avatar')
+const settlement=require('../settlement')
 const favoriteKey='985-history-favorites-v1'
 function favorites() {
   try {
@@ -205,7 +206,7 @@ Page({
         const display=entries(items,true)
         const stack=getCurrentPages()
         const columns=matrix(this.card,display,response.avatars,stack[stack.length-2]?.matches)
-        this.setData({items:display,columns,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
+        this.setData({items:display,columns,canSettle:!!settlement.roles(this.card?.seats) && columns.length===4,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
           total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
@@ -409,6 +410,16 @@ Page({
       }
     }
     this.applyRange('custom',range)
+  },
+  openSettlement() {
+    const {loading,error,canSettle,time}=this.data
+    if (!this.card || loading || error || !canSettle || this.openingScores) return
+    const {variant,round,seats}=this.card
+    const bots=settlement.roles(seats)
+    if (!bots) return
+    this.openingScores=true
+    settlement.open(wx,variant+'  ·  '+time+'  ·  已结算 '+round+' 局',
+      seats.map((p,i)=>({name:p.name,score:Number(p.amount),bot:bots[i]})),()=>{this.openingScores=false})
   },
   fullMatch(e) {
     wx.navigateTo({url:'/mahjong/pages/history/history?id='+encodeURIComponent(e.currentTarget.dataset.id)})

@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 export const mini=new URL('../miniprogram/',import.meta.url)
 export const compiler=(process.env.WECHAT_COMPILERS || '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec')+'/wcc'
 export function mounted(name,api,wx,previous={}) {
-  const path=(name==='lobby'?'hall':'mahjong')+'/pages/'+name+'/'+name
+  const path=name==='settlement'?'settlement/index':(name==='lobby'?'hall':'mahjong')+'/pages/'+name+'/'+name
   const file=new URL(path+'.js',mini)
   const relative=path+'.wxml'
   const context={window:{},console}

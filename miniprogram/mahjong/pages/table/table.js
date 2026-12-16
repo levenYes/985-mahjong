@@ -2,6 +2,7 @@ const kokushiStage=require('./kokushi-stage')
 const rankCeremony=require('./peak-ceremony')
 const champion=require('./champion')
 const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
+const settlement=require('../settlement')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
 const {avatarUrl}=require('../../../profile-avatar')
@@ -930,6 +931,12 @@ Page({
     }
     this.viewSeat=self
     this.socialSeats=room.seats.map((_,i)=>room.seats[(self+i)%4]?.playerId || '')
+    // Final seats can be vacated. Capture roles only while the original
+    // roster is intact (rematch disappears as soon as a player leaves).
+    if (room.game && !this.watchMode && !this.replayRound &&
+        (!room.game.matchFinished || room.rematch || room.peak || room.weekend || room.practice)) {
+      this.scoreBots=this.socialSeats.map((id,i)=>!id && !room.seats[(self+i)%4].name)
+    }
     const owner=this.socialSeats[0]
     if (owner && this.muteStorageKey!=='mahjong-muted-'+owner) {
       this.muteStorageKey='mahjong-muted-'+owner
@@ -2657,7 +2664,6 @@ Page({
       this.setData({ winnerAnchor: 'winner-' + seat })
     }
   },
-  makeFinalImage() { return require('./final-image').exportFinal(this) },
   cancelFinalShare() {
     if (!this.finalShare) return
     this.finalShare=null
@@ -2670,21 +2676,22 @@ Page({
     const current=()=>this.finalShare===request && this.data.sheet==='result' && this.data.matchFinished && !this.leftRoom
     this.finalShare=request
     this.setData({sharingFinal:true})
+    const finish=()=>{if (this.finalShare===request) this.cancelFinalShare()}
     try {
-      const path=await this.makeFinalImage()
-      if (!current()) return
-      await new Promise((resolve,reject)=>{
-        const preview=()=>wx.previewImage({current:path,urls:[path],success:resolve,fail:reject})
-        if (!wx.showShareImageMenu) return preview()
-        wx.showShareImageMenu({path,needShowEntrance:false,success:resolve,fail:error=>{
-          if (!current() || /cancel/i.test(error.errMsg || '')) return resolve()
-          preview()
-        }})
-      })
+      let bots=this.scoreBots
+      if (!bots) {
+        const {items}=await api.call('mjmatches',{})
+        const match=items.find(m=>m.id===this.id && m.round===this.data.round)
+        if (match?.participants?.every((p,i)=>p.score===Number(players[i]?.score) && p.name===players[i]?.name))
+          bots=settlement.roles(match.participants)
+      }
+      if (!current()) return finish()
+      if (!bots) throw Error()
+      const seats=players.map(({name,score},i)=>({name,score:Number(score),bot:bots[i]}))
+      settlement.open(wx,settlement.tableDetail(this.data),seats,finish)
     } catch (_) {
-      if (current()) wx.showToast({title:'无法打开成绩图，请重试',icon:'none'})
-    } finally {
-      if (this.finalShare===request) this.cancelFinalShare()
+      if (current()) wx.showToast({title:'未能核对座位，请重试',icon:'none'})
+      finish()
     }
   },
   closeSheet() {

@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const {api}=require('../../../config')
 const {sample,timeout}=require('../../../network-diagnostic')
 
@@ -45,6 +46,7 @@ function line(r) {
 Page({
   data:{running:false,rows:[],last:null},
   onLoad() {
+    usage.feature('network')
     this.setData({last:getApp().account.lastFailure || null})
     return this.retry()
   },

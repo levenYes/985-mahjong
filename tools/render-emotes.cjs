@@ -185,10 +185,10 @@ function paint(pose,t,size=pixels) {
   return new Resvg(svg,{font:{loadSystemFonts:false}}).render()
 }
 
-function render(kind,pose,folder) {
+function render(kind,pose,folder,preview=previews[kind],count=24) {
   // A single palette keeps the gradients stable from frame to frame.
-  const frames=Array.from({length:24},(_,n)=>{
-    const pixels=paint(pose,n/24).pixels
+  const frames=Array.from({length:count},(_,n)=>{
+    const pixels=paint(pose,n/count).pixels
     // resvg supplies premultiplied channels. Undo the matte before binary transparency.
     for(let i=0;i<pixels.length;i+=4) {
       const a=pixels[i+3]
@@ -211,11 +211,11 @@ function render(kind,pose,folder) {
   }
   gif.finish()
   writeFileSync(join(folder,kind+'.gif'),gif.bytes())
-  writeFileSync(join(folder,kind+'.png'),paint(pose,previews[kind]).asPng())
+  writeFileSync(join(folder,kind+'.png'),paint(pose,preview).asPng())
 }
 
 if(require.main===module) {
   const folder=process.argv[2] || join(__dirname,'../miniprogram/effects/emotes')
   for(const [kind,pose] of Object.entries(stickers)) render(kind,pose,folder)
 }
-module.exports={stickers,paint,previews}
+module.exports={stickers,paint,previews,render,ink,white,gloss,skin,palm,star,shape,place,pair,dot,ellipse,line,pulse,ease,beat}

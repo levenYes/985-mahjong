@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const {chapters,rack} = require('./scenes')
 const {validExchange,sorted} = require('../../engine/table')
 const {tileLabel,isTileId} = require('../../engine/tiles')
@@ -14,6 +15,7 @@ function save(key,value) {
 Page({
   data:{scene:null,finish:null,total:course.length,chapter:0,step:0,completed:0,chapters:[]},
   onLoad() {
+    usage.feature('learn')
     const saved=read(progressKey)
     this.done=new Set(Array.isArray(saved)?saved.filter(i=>Number.isInteger(i) && course[i]):[])
     this.setData({sound:read('985-learn-sound')!==false && read('practice-sound')!==false})

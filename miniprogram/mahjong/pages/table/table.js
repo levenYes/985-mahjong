@@ -14,8 +14,12 @@ const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
 const emoteMotion = require('./emote-motion')
+const {usage,tableGroup,observeMenu}=require('../../../usage')
 const {newMeldWarnings, activeMeldWarning, honorDiscardRisks, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
 const {expressions, interactions, quickPhrases} = require('../../emotes')
+// Promote popular lines without hiding new recordings or moving targets mid-game.
+const featured=['inspect','bad-draw','bad-swap','pass-hu','regret','going-home','heartburn']
+const phraseOrder=kind=>featured.includes(kind)?featured.indexOf(kind):featured.length
 const {
   tileLabel,
   isTileId,
@@ -336,8 +340,9 @@ Page({
     riichiThrows: {},
     meldNotice: null,
     emoteEffects: [],
+    emoteReplies: [],
     emoteCooldownSeconds: 0,
-    quickPhrases,
+    quickPhrases:[...quickPhrases].sort((a,b)=>phraseOrder(a.kind)-phraseOrder(b.kind)),
     quickBubble: null,
   },
   updateWatchInfo(info) {
@@ -429,6 +434,7 @@ Page({
     this.setData({watchMode:this.watchMode,watchVisible:false,watchCounts:[],watchPending:[],watchViewers:[]})
     this.replayCode=this.watchMode ? '' : query.code
     this.replayRound = this.watchMode ? 0 : this.replayCode ? 1 : Number(query.replay)
+    if(!this.watchMode)usage.feature(this.replayRound?'replay':'table')
     this.setData({replayMode:!!this.replayRound,sharedReplay:!!this.replayCode,godMode:false})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
@@ -507,10 +513,11 @@ Page({
     this.closePassWin()
     this.closeChoice()
     this.clearMeldWarnings()
-    clearTimeout(this.emoteTimer)
+    this.clearReplies()
+    usage.flush()
     this.clearQuickPhrases()
     this.stopSocialAudio()
-    this.setData({emoteEffects:[], ...(this.data.sheet==='emotes' ? {sheet:''} : {})})
+    if(this.data.sheet==='emotes')this.setData({sheet:''})
     if (this.watchMode) {
       this.watchGeneration++
       clearTimeout(this.watchActionTimer)
@@ -575,9 +582,11 @@ Page({
       if (this.active) {
         if (result.unchanged && this.version===version) this.updateDrawConsent(result.drawConsent)
         this.updateWatchInfo(result.watchInfo)
+        const cooling=this.data.emoteCooldownSeconds
         this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes),
           ...(sendCount===this.emoteSendCount && Number.isFinite(result.emoteCooldownMs)
             ? {emoteCooldownSeconds:Math.ceil(result.emoteCooldownMs/1000)} : {})})
+        if (cooling && !this.data.emoteCooldownSeconds && this.data.sheet==='emotes') this.observeEmotes()
         if (result.emotes?.length) this.showEmoteEffects(result.emotes)
         if (snapshot && result.room?.game && this.version && !this.redirecting) delay=0
         // A pre-hide wait may still own the server's one slot for this seat.
@@ -603,10 +612,15 @@ Page({
     if (this.data.winOffered || this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
     const target = Number(e.currentTarget.dataset.seat)
     if (!this.g?.names[target]) return
+    usage.count(tableGroup(this.socialSeats,target),'panel',target?'other':'self')
     this.setData({sheet:'emotes', emoteTarget:target, emoteName:this.g.names[target],
       emotePlayerId:target ? this.socialSeats?.[target] || '' : '',
       emoteMuted:this.isMuted(this.socialSeats?.[target]),
-      emoteOptions:target===0 ? expressions : interactions})
+      emoteOptions:target===0 ? expressions : interactions},()=>this.observeEmotes())
+  },
+  observeEmotes(){
+    if(this.data.sheet!=='emotes' || this.data.emoteCooldownSeconds || this.releaseObserver)return
+    this.releaseObserver=observeMenu(this,usage,tableGroup(this.socialSeats,this.data.emoteTarget))
   },
   isMuted(playerId) {
     return !!playerId && !!this.mutedPlayers?.has(playerId)
@@ -624,7 +638,9 @@ Page({
     this.setData({emoteMuted:muted})
     if (muted) {
       this.stopSocialAudio(id)
-      this.setData({emoteEffects:this.data.emoteEffects.filter(effect=>effect.sender!==id)})
+      this.setData({emoteEffects:this.data.emoteEffects.filter(effect=>effect.sender!==id),
+        emoteReplies:this.data.emoteReplies.filter(r=>r.sender!==id)})
+      this.recentGifts=this.recentGifts?.filter(r=>r.from!==seat && r.target!==seat)
       this.scheduleEmoteCleanup()
       this.phraseQueue=(this.phraseQueue || []).filter(phrase=>phrase.sender!==id)
       if (this.data.quickBubble?.sender===id) {
@@ -635,21 +651,77 @@ Page({
     }
   },
   async sendEmote(e) {
-    if (!this.data.emotesAvailable || this.g?.phase==='ended' || this.data.winOffered || this.data.sheet!=='emotes' ||
-        this.data.emoteCooldownSeconds || this.emoteSending || this.watchMode || this.replayRound) return
+    const {emoteTarget:target,emotePlayerId,sheet}=this.data
+    if(sheet!=='emotes' || (target && emotePlayerId!==(this.socialSeats?.[target]||'')))return
+    const {kind}=e.currentTarget.dataset
+    const menu=target ? interactions : [...expressions,...quickPhrases]
+    if(menu.some(o=>o.kind===kind))await this.transmitEmote(kind,target)
+  },
+  async replyEmote(e) {
+    const id=Number(e.currentTarget.dataset.id)
+    const reply=this.data.emoteReplies.find(r=>r.id===id)
+    if(!reply || this.data.sheet || this.data.pendingDiscard || this.data.passWinDialog ||
+       reply.expires<=Date.now() || reply.round!==this.g?.round || !reply.seat || !reply.sender ||
+       this.socialSeats?.[reply.seat]!==reply.sender || this.isMuted(reply.sender) ||
+       !interactions.some(o=>o.kind===reply.kind))return
+    await this.transmitEmote(reply.kind,reply.seat,reply)
+  },
+  async transmitEmote(kind,target,reply) {
+    if (!this.active || this.leftRoom || !this.data.emotesAvailable || !this.g || this.g.phase==='ended' ||
+        this.data.winOffered || this.data.nextSeatWait || this.data.emoteCooldownSeconds ||
+        this.emoteSending || this.watchMode || this.replayRound) return
     this.emoteSending = true
-    const {kind} = e.currentTarget.dataset
-    this.setData({sheet:''})
+    const round=this.g.round, epoch=this.visibilityEpoch, cohort=tableGroup(this.socialSeats,target)
+    const answered=reply || this.data.emoteReplies.find(r=>r.seat===target)
+    usage.count(cohort,reply?'replyTap':'tap',kind)
+    if(!reply){
+      this.stopEmoteObserver()
+      this.setData({sheet:''})
+    }
     try {
-      const result=await api.call('mjemote',{id:this.id,round:this.g.round,kind,target:this.data.emoteTarget})
+      const result=await api.call('mjemote',{id:this.id,round,kind,target})
+      usage.count(cohort,reply?'reply':'sent',kind)
+      if(!this.active || epoch!==this.visibilityEpoch || round!==this.g?.round)return
       this.emoteSendCount++
-      this.setData({emoteCooldownSeconds:Math.ceil((result.cooldownMs || 0)/1000)})
-      if (this.active) await this.refresh()
+      this.setData({emoteCooldownSeconds:Math.ceil((result.cooldownMs || 0)/1000),
+        ...(answered?{emoteReplies:this.data.emoteReplies.filter(r=>r.id!==answered.id)}:{})})
+      await this.refresh()
     } catch (error) {
+      usage.count(cohort,'failed',kind)
       if (this.active) wx.showToast({title:error.message,icon:'none'})
     } finally {
       this.emoteSending = false
     }
+  },
+  stopEmoteObserver(){
+    this.releaseObserver?.()
+    this.releaseObserver=null
+  },
+  clearReplies(){
+    this.stopEmoteObserver()
+    this.recentGifts=[]
+    clearTimeout(this.emoteTimer)
+    this.setData({emoteReplies:[],emoteEffects:[]})
+  },
+  noteGifts(effects,now){
+    const alive=r=>r.expires>now && r.round===this.g.round
+    const recent=(this.recentGifts||[]).filter(alive)
+    let replies=this.data.emoteReplies.filter(alive)
+    for(const e of effects){
+      if(!e.travel)continue
+      const {from,target,kind,id,round,sender}=e
+      const expires=now+8000
+      e.paired=recent.some(r=>r.from===target && r.target===from && r.kind===kind && r.id<id)
+      recent.push({from,target,kind,expires,round,id})
+      if(target!==0 || !sender || this.socialSeats?.[from]!==sender)continue
+      usage.count(tableGroup(this.socialSeats,0),'received',kind)
+      const old=replies.find(r=>r.seat===from)
+      if(old && old.id>=id)continue
+      replies=replies.filter(r=>r.seat!==from)
+      replies.push({id,seat:from,sender,kind,round,expires,label:e.reply})
+    }
+    this.recentGifts=recent
+    return replies
   },
   showEmoteEffects(events) {
     const fresh = events.filter(e=>e.id>this.emoteAfter && e.round===this.g?.round)
@@ -667,11 +739,12 @@ Page({
     }
     if (this.phraseQueue?.length && !this.phraseTimer) this.nextQuickPhrase()
     if (!animated.length) return
+    const epoch=this.visibilityEpoch
     const query=wx.createSelectorQuery().in(this)
     query.selectAll('.avatar').boundingClientRect()
     if (animated.some(e=>e.from===2 && e.to===2)) query.select('.seat-2').boundingClientRect()
     query.exec(([rects,farSeat])=>{
-      if (!this.active || this.g?.round!==fresh[0].round || this.g.phase==='ended' || rects?.length!==4) return
+      if (!this.active || this.visibilityEpoch!==epoch || this.g?.round!==fresh[0].round || this.g.phase==='ended' || rects?.length!==4) return
       const effects = []
       const now = Date.now()
       for (const event of animated) {
@@ -680,11 +753,12 @@ Page({
         if (!option || !from || !to || this.isMuted(event.sender)) continue
         const duration=option.animated ? emoteMotion.animatedDuration
           : event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
-        effects.push({...option,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
+        effects.push({...option,from:event.from,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
           particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated,event.to,farSeat)})
       }
       if (!effects.length) return
-      this.setData({emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
+      const emoteReplies=this.noteGifts(effects,now)
+      this.setData({emoteReplies,emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
         if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
         for (const effect of effects) this.playSocialAudio('/effects/emotes/'+effect.kind+'.mp3',effect.sender)
       })
@@ -693,11 +767,13 @@ Page({
   },
   scheduleEmoteCleanup() {
     clearTimeout(this.emoteTimer)
-    if (!this.data.emoteEffects.length) return
-    const nextExpiry=Math.min(...this.data.emoteEffects.map(effect=>effect.expires))
+    const pending=[...this.data.emoteEffects,...this.data.emoteReplies]
+    if (!pending.length) return
+    const nextExpiry=Math.min(...pending.map(effect=>effect.expires))
     this.emoteTimer=setTimeout(()=>{
       const now=Date.now()
-      this.setData({emoteEffects:this.data.emoteEffects.filter(effect=>effect.expires>now)})
+      this.setData({emoteEffects:this.data.emoteEffects.filter(effect=>effect.expires>now),
+        emoteReplies:this.data.emoteReplies.filter(r=>r.expires>now)})
       this.scheduleEmoteCleanup()
     },Math.max(0,nextExpiry-Date.now()))
   },
@@ -865,6 +941,8 @@ Page({
     this.seatSpeakers=room.seats.map((s,i)=>tableSpeaker(s.speaker, i))
     this.setData({mySpeaker:this.seatSpeakers[self]})
     if (this.g && (room.game?.round!==this.g.round || (room.game.phase==='ended' && this.g.phase!=='ended'))) {
+      this.clearReplies()
+      usage.flush()
       this.clearQuickPhrases()
       this.clearMeldWarnings()
       this.stopSocialAudio()
@@ -1816,7 +1894,7 @@ Page({
         output.flashTile=null
       } else output.pendingDiscard=null
     }
-    if (output.winOffered && this.data.sheet==='emotes') output.sheet=''
+    if (output.winOffered && this.data.sheet==='emotes') {this.stopEmoteObserver();output.sheet=''}
     if (phase === 'ended' && this.lastPhase !== 'ended') output.sheet = blood?'result':firstWin ? 'winReveal' : this.data.peak?.summary ? 'result' : ''
     this.lastPhase = phase
     const newEvent = g.eventNumber !== this.lastEvent
@@ -2339,6 +2417,7 @@ Page({
     }
   },
   showWallProof() {
+    usage.feature('proof')
     if (this.watchMode) return
     let record=this.wallReceipt
     if (this.replayRound) {
@@ -2385,6 +2464,7 @@ Page({
     this.reading=true
     try {
       const {items}=await api.call('mjmatchrounds',{id:this.id})
+      usage.feature('rounds')
       this.setData({replayChoices:items.map(r=>r.round)})
     } catch (e) {wx.showToast({title:e.message,icon:'none'})}
     finally {this.reading=false}
@@ -2408,6 +2488,7 @@ Page({
         return wx.showToast({title:'牌谱校验未通过，保留本人视角',icon:'none'})
       }
     }
+    if(!this.data.godMode)usage.feature('overview')
     this.setData({godMode:!this.data.godMode})
     // Keep the current step, timers and sound untouched when changing views.
     this.render(true)
@@ -2494,9 +2575,13 @@ Page({
   toggleMenu() {
     if (this.data.sheet) return this.closeSheet()
     if (this.replayRound) this.pauseReplay()
+    usage.feature('menu')
     this.setData({sheet:'menu'})
   },
-  openSettings() { this.setData({sheet:'settings'}) },
+  openSettings() {
+    usage.feature('settings')
+    this.setData({sheet:'settings'})
+  },
   openHandGuide() {
     if (this.data.sheet!=='rules') return
     const variant=this.data.blood?'&variant=sichuan&cap='+this.data.cap+'&bloodVersion='+(this.data.bloodVersion||2):''
@@ -2603,6 +2688,7 @@ Page({
     }
   },
   closeSheet() {
+    this.stopEmoteObserver()
     this.cancelFinalShare()
     this.cancelWinShow()
     this.setData({ sheet: '', winnerAnchor: '' },()=>rankCeremony.present(this))

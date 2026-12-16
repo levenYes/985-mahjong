@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const {dayMs, dayStart, historyStart, beijingMinute} = require('../../history-window')
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
@@ -155,6 +156,7 @@ Page({
   data: {matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
+    usage.feature(query.id?'detail':'history')
     this.saved=favorites()
     this.setData({matchId:query.id || ''})
     return this.load()
@@ -274,6 +276,7 @@ Page({
     else next.add(id)
     try { wx.setStorageSync(favoriteKey,Array.from(next)) }
     catch (_) {return wx.showToast({title:'收藏保存失败',icon:'none'})}
+    if(next.has(id))usage.feature('favorite')
     this.saved=next
     if (this.data.favoritesOnly) this.applyRange(this.data.range)
     else this.setData({items:this.data.items.map(row=>row.id===id ? {...row,saved:next.has(id)} : row)})
@@ -292,6 +295,7 @@ Page({
     wx.navigateTo({url:'/mahjong/pages/table/table?code='+code})
   },
   shareRound(e) {
+    usage.feature('share')
     this.setData({codeDialog:'share',shareRoundNo:Number(e.currentTarget.dataset.round),code:'',codeError:''})
   },
   createCode() {return this.manageCode(false)},
@@ -309,8 +313,14 @@ Page({
     finally {this.setData({codeBusy:false})}
   },
   copyCode() {wx.setClipboardData({data:this.data.code,fail:()=>wx.showToast({title:'复制失败',icon:'none'})})},
-  toggleTotals() { this.setData({showTotals:!this.data.showTotals,filtersOpen:false}) },
-  toggleFilters() { this.setData({filtersOpen:!this.data.filtersOpen,showTotals:false}) },
+  toggleTotals() {
+    if(!this.data.showTotals)usage.feature('totals')
+    this.setData({showTotals:!this.data.showTotals,filtersOpen:false})
+  },
+  toggleFilters() {
+    if(!this.data.filtersOpen)usage.feature('filter')
+    this.setData({filtersOpen:!this.data.filtersOpen,showTotals:false})
+  },
   clearFilters() {
     this.setData({variant:'',tableType:'all',filtersOpen:false})
     try { wx.setStorageSync(tableTypeKey,'all') } catch (_) {}
@@ -329,6 +339,7 @@ Page({
     this.applyRange(this.data.range)
   },
   toggleStandings() {
+    if(!this.data.showStandings)usage.feature('people')
     const restore=this.data.favoritesOnly
     this.setData({showStandings:!this.data.showStandings,favoritesOnly:false,filtersOpen:false,showTotals:false,scrollTarget:''})
     if (restore) this.applyRange(this.data.range)

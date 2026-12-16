@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const api = require('../../room')
 
 function day(stamp) {
@@ -8,6 +9,7 @@ function day(stamp) {
 Page({
   data:{board:null,rules:false,busy:false,error:''},
   onShow() {
+    usage.feature('weekend')
     this.visible=true
     this.refresh()
   },

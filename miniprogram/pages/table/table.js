@@ -1,3 +1,4 @@
+const {usage}=require('../../usage')
 const {local}=require('../../account')
 const chart=require('./score-trend')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
@@ -99,6 +100,7 @@ Page({
     selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
   },
   onLoad(query) {
+    usage.feature('ledger')
     if (query?.watchRoom) {
       this.forwardWatch=true
       wx.redirectTo({url:'/mahjong/pages/watch/watch?id='+encodeURIComponent(query.watchRoom)+'&target='+encodeURIComponent(query.watchTarget || ''),
@@ -279,6 +281,7 @@ Page({
     })
   },
   async invitation() {
+    usage.feature('invite')
     this.setData({sheet:'invite',qr:''})
     const {qr}=await this.call('invite',{code:this.data.room.code})
     this.setData({qr})

@@ -1,3 +1,4 @@
+import {counters} from './usage.mjs'
 import {replayService} from './replay-worker.mjs'
 import { tablePace } from './table-pace.mjs'
 import { createServer } from 'node:http'
@@ -71,6 +72,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       WHERE rooms.code=latest.code AND rooms.active_at<>latest.stamp`)
     db.exec('COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
+  const usage=counters(db.location() ? db.location()+'.usage' : ':memory:',fail)
   const replay = db.location() ? replayService(db.location()) : null
   const mahjong = mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const pace=tablePace(db,mahjong,now)
@@ -387,6 +389,12 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       try { body=JSON.parse(raw) } catch { fail('请求格式无效') }
       if(!body || typeof body!=='object' || Array.isArray(body)) fail('请求格式无效')
       const action=req.url.slice(5), token=req.headers['x-demo-session']
+      // Read-only authentication, outside the game transaction and all turn/expiry processing.
+      if(action==='usage'){
+        const stamp=now(), session=digest(token)
+        if(!one('SELECT 1 FROM wechat_sessions WHERE digest=? AND expires>?',session,stamp))fail('请先登录',401)
+        return res.end(JSON.stringify(usage.write(body,stamp,session)))
+      }
       let openid
       if (action === 'login') {
         if (typeof body.code !== 'string' || !body.code.trim() || body.code.length > 256) fail('微信登录凭证无效')
@@ -442,6 +450,6 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     scheduleExpiry()
     replay?.start()
   })
-  server.on('close',()=>{clearInterval(peakTimer);clearTimeout(expiryTimer);pace.close();replay?.close();db.close()})
+  server.on('close',()=>{clearInterval(peakTimer);clearTimeout(expiryTimer);pace.close();replay?.close();usage.close();db.close()})
   return server
 }

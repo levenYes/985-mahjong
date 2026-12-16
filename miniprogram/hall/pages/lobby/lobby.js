@@ -1,3 +1,4 @@
+const {usage}=require('../../../usage')
 const api = require('../../room')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
@@ -6,6 +7,7 @@ Page({
   ...require('../choice/cards'),
   data:{room:null, numbers:Array.from('123456789'), number:'', tables:{}, loaded:false, busy:false, error:''},
   onShow() {
+    usage.feature('lobby')
     this.showProfile()
     this.showDiagnostic()
     this.active=true
@@ -110,6 +112,7 @@ Page({
   openPractice() {
     if (this.data.busy || this.data.room) return
     api.prepare?.()
+    usage.feature('practice')
     this.openChoice({title:'教学与练习',options:[
       {value:'learn',label:'985 新手入门'},
       {value:'985',label:'985 人机练习'},
@@ -144,7 +147,10 @@ Page({
   join() {
     const {number,tables,busy,room}=this.data
     const table=tables[number]
-    if (table?.state==='open' && !room && !busy) return this.send('mjjoin',{number,tableKey:table.key})
+    if (table?.state==='open' && !room && !busy) {
+      usage.feature('join')
+      return this.send('mjjoin',{number,tableKey:table.key})
+    }
   },
   enter() {
     if (!this.entering && this.data.room) {

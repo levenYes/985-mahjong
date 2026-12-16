@@ -1116,31 +1116,43 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   }
   const [a,b]=screens
   await Promise.all(screens.map(s=>s.page.refresh()))
-  await a.use('openEmotes',{match:{'data-seat':0}})
-  assert.equal(a.page.data.emoteTab,'phrases')
-  assert.ok(a.find(a.draw(),'data-kind','bad-swap'))
-  await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
-  assert.equal(a.page.data.emoteOptions.length,12)
-  for (const kind of ['incense','rose']) {
-    assert.ok(a.find(a.draw(),'src','/effects/emotes/'+kind+'.png'))
+  const ownPanel=()=>{
+    const panel=a.draw()
+    for(const kind of ['bad-swap','inspect','pass-hu'])
+      assert.ok(a.find(panel,'bindtap','sendEmote',{'data-kind':kind}))
+    assert.equal(a.page.data.emoteOptions.length,12)
+    for(const item of a.page.data.emoteOptions) {
+      const button=a.find(panel,'bindtap','sendEmote',{'data-kind':item.kind})
+      assert.ok(button,'一次点头像可选 '+item.kind)
+      assert.ok(a.find(button,'src','/effects/emotes/'+item.kind+'.png'))
+      assert.equal(button.attr.ariaLabel,item.label)
+      for(const ext of ['png','gif'])assert.ok(existsSync(new URL('../miniprogram/effects/emotes/'+item.kind+'.'+ext,import.meta.url)))
+    }
+    assert.ok(!a.find(panel,'data-kind','bomb'))
   }
+  assert.ok(a.find(a.draw(),'class','emote-hint'))
+  await a.use('openEmotes',{match:{'data-seat':0}})
+  ownPanel()
   await a.use('sendEmote',{match:{'data-kind':'clap'}})
   await a.use('openEmotes',{match:{'data-seat':0}})
   assert.equal(a.page.data.emoteCooldownSeconds,4)
-  assert.ok(a.find(a.draw(),'data-kind','pass-hu').attr.disabled)
+  ownPanel()
+  for(const kind of ['pass-hu','clap']) assert.ok(a.find(a.draw(),'data-kind',kind).attr.disabled)
   await a.use('sendEmote',{match:{'data-kind':'pass-hu'}})
   assert.equal(a.page.data.sheet,'emotes')
   await a.use('closeSheet')
   await b.page.refresh()
   assert.equal(b.page.data.emoteEffects[0].travel,false)
-  assert.match(b.page.data.emoteEffects[0].style,/left:30px;top:120px/)
-  assert.ok(b.find(b.draw(),'class','emote-glyph glyph-clap'))
+  assert.match(b.page.data.emoteEffects[0].style,/left:clamp\(34px,30px,.*top:max\(34px,120px\)/)
+  assert.ok(b.find(b.draw(),'src','/effects/emotes/clap.gif'))
   assert.deepEqual(b.played,['/effects/emotes/clap.mp3'])
   await b.page.refresh()
   assert.equal(b.played.length,1)
   await b.use('openEmotes',{match:{'data-seat':3}})
   assert.equal(b.page.data.emoteName,b.page.g.names[3])
   assert.equal(b.page.data.emoteOptions.length,8)
+  assert.ok(!b.find(b.draw(),'data-kind','clap'))
+  assert.ok(!b.find(b.draw(),'data-kind','inspect'))
   await b.use('sendEmote',{match:{'data-kind':'flower'}})
   await a.page.refresh()
   const effect=a.page.data.emoteEffects.find(e=>e.kind==='flower')
@@ -1164,7 +1176,6 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   }
   await advanceCooldown()
   await b.use('openEmotes',{match:{'data-seat':0}})
-  assert.equal(b.page.data.emoteTab,'phrases')
   assert.ok(b.find(b.draw(),'data-kind','key-tile'))
   assert.ok(b.find(b.draw(),'data-kind','chocolate'))
   await b.use('sendEmote',{match:{'data-kind':'mystery-code'}})
@@ -1187,26 +1198,20 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
     assert.equal(a.page.data.quickBubble.seat,1)
     assert.equal(a.played.at(-1),'/table-audio/quick-voice/movie/'+kind+'.mp3')
   }
-  for (const [kind,decoration] of [['angry','anger-steam'],['speechless','quiet-dots'],
-    ...['ponder','startled','wish','confident','peek'].map(k=>[k,'emote-glyph glyph-'+k])]) {
+  for(const kind of ['angry','speechless','ponder','startled','wish','confident','peek','sweat','giggle','incense','rose']) {
     await advanceCooldown()
     await a.use('openEmotes',{match:{'data-seat':0}})
-    assert.equal(a.page.data.emoteTab,'phrases')
-    await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
     await a.use('sendEmote',{match:{'data-kind':kind}})
     await b.page.refresh()
-    assert.ok(b.find(b.draw(),'class',decoration))
-    assert.equal(b.played.at(-1),'/effects/emotes/'+kind+'.mp3')
-  }
-  for (const kind of ['incense','rose']) {
-    await advanceCooldown()
-    await a.use('openEmotes',{match:{'data-seat':0}})
-    await a.use('selectEmoteTab',{match:{'data-tab':'expressions'}})
-    await a.use('sendEmote',{match:{'data-kind':kind}})
-    await b.page.refresh()
-    const gif='/effects/emotes/'+kind+'.gif'
-    assert.ok(b.find(b.draw(),'src',gif))
-    assert.ok(existsSync(new URL('../miniprogram'+gif,import.meta.url)))
+    const sticker=b.page.data.emoteEffects.at(-1)
+    assert.equal(sticker.kind,kind)
+    assert.equal(sticker.target,3)
+    const effect=b.find(b.draw(),'ariaLabel',sticker.label)
+    for (const ext of ['gif','png']) {
+      const src='/effects/emotes/'+kind+'.'+ext
+      assert.ok(b.find(effect,'src',src))
+    }
+    assert.equal(b.find(effect,'class','emote-caption').children.join(''),sticker.label)
     assert.equal(b.played.at(-1),'/effects/emotes/'+kind+'.mp3')
   }
   for (const kind of ['tea','high-five','clover','trophy']) {
@@ -1250,6 +1255,19 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await b.use('openEmotes',{match:{'data-seat':3}})
   await b.use('togglePlayerMute')
   assert.equal(b.page.data.quickBubble,null)
+
+  await b.use('closeSheet')
+  await advanceCooldown()
+  b.page.setData({winOffered:true})
+  await b.use('openEmotes',{match:{'data-seat':0}})
+  assert.equal(b.page.data.sheet,'')
+  b.page.setData({winOffered:false})
+  for (const [key,value] of [['winOffered',true],['emotesAvailable',false],['phase','ended'],['watchMode',true],['replayMode',true]]) {
+    const old=b.page.data[key]
+    b.page.setData({[key]:value})
+    assert.ok(!b.find(b.draw(),'class','emote-hint'),key)
+    b.page.setData({[key]:old})
+  }
 
 })
 

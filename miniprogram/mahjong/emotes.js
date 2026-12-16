@@ -1,16 +1,17 @@
+// Keep the room protocol's original kinds. Only the client chooses the artwork.
 const expressions = [
-  {kind:'clap', label:'鼓掌', icon:'👏'},
-  {kind:'giggle', label:'偷笑', icon:'🤭'},
-  {kind:'sweat', label:'流汗', icon:'😅'},
-  {kind:'angry', label:'愤怒', icon:'😡'},
-  {kind:'speechless', label:'无语', icon:'😑'},
-  {kind:'ponder', label:'想一想', icon:'🤔'},
-  {kind:'startled', label:'吓一跳', icon:'😱'},
-  {kind:'wish', label:'求好牌', icon:'🙏'},
-  {kind:'confident', label:'拿捏了', icon:'😎'},
-  {kind:'peek', label:'不敢看', icon:'🙈'},
+  {kind:'ponder', label:'我查查', animated:true},
+  {kind:'startled', label:'这也行？', animated:true},
+  {kind:'giggle', label:'笑发财了', animated:true},
+  {kind:'angry', label:'掀桌了', animated:true},
   {kind:'incense', label:'拜一拜', animated:true},
-  {kind:'rose', label:'叼花笑', animated:true},
+  {kind:'wish', label:'来张好的', animated:true},
+  {kind:'peek', label:'不敢看', animated:true},
+  {kind:'speechless', label:'我没了', animated:true},
+  {kind:'sweat', label:'好险啊', animated:true},
+  {kind:'clap', label:'打得好', animated:true},
+  {kind:'confident', label:'拿捏了', animated:true},
+  {kind:'rose', label:'承让了', animated:true},
 ]
 const interactions = [
   {kind:'flower', label:'送花', icon:'🌹'},

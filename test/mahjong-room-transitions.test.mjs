@@ -71,16 +71,14 @@ test('离桌途中切后台，回前台只返回一次，不再读旧桌或重�
   assert.match(busy.children.join(''),/离桌中/)
 })
 
-test('退出和解散碰上已结束的房间，原地成功退出。权限、锁座和网关错误不能伪装成成功',async t=>{
-  for(const action of ['mjleave','mjdissolve']){
-    for(const e of [gone(),error(404,'房间已结束'),error(403,'只有房主可以解散房间'),error(409,'多人对局已开局，请在整场结束后退出'),error(404,'请求失败')]){
-      const {p,nav,notices}=table(t,async a=>{if(a==='mjstate')return {unchanged:true};throw e})
-      await p.send(action,{})
-      const ended=e.message==='房间已结束'||e.message===gone().message
-      assert.deepEqual(nav,ended?['back']:[])
-      assert.deepEqual(notices,ended?[]:[e.message])
-      assert.equal(p.sending,false)
-    }
+test('退出碰上已结束的房间，原地成功退出。权限、锁座和网关错误不能伪装成成功',async t=>{
+  for(const e of [gone(),error(404,'房间已结束'),error(403,'当前席位无权操作'),error(409,'多人对局已开局，请在整场结束后退出'),error(404,'请求失败')]){
+    const {p,nav,notices}=table(t,async a=>{if(a==='mjstate')return {unchanged:true};throw e})
+    await p.send('mjleave',{})
+    const ended=e.message==='房间已结束'||e.message===gone().message
+    assert.deepEqual(nav,ended?['back']:[])
+    assert.deepEqual(notices,ended?[]:[e.message])
+    assert.equal(p.sending,false)
   }
 })
 

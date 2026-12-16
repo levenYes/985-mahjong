@@ -37,7 +37,7 @@ async function call(action,data={},prefetch) {
   }
   const first=result.room || result.frames?.[0]
   if (first?.variant==='sichuan' || first?.game?.variant==='sichuan') await require('./sichuan').load()
-  if (action==='mjdissolve' || action==='mjleave') {
+  if (action==='mjleave') {
     try {receipts.abandon(data.id)} catch (_) {}
   }
   if (offer && result.room && (action==='mjsolo' || result.room.id!==data.id)) {

@@ -147,7 +147,7 @@ function drawConsent(room, self) {
   if (room.weekend || room.peak || !canRequestDraw(room.game)) return null
   const vote = room.drawVote
   const state = {privateDraw:privateDrawFor(room,self), round:room.game.round,revision:vote?.revision || 0}
-  if (!vote) return state
+  if (!vote?.id && !vote?.rejected) return state
   if (vote.rejected) return {...state,rejected:true}
   return {...state,proposal:vote.id,requester:seatName(room,vote.seat),
     agreed:vote.yes.filter(Boolean).length,mine:vote.yes[self]}
@@ -476,7 +476,51 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     }
     return null
   }
-  function nextDue(r) { return automaticMove(r) ? r.due : null }
+  // Ballots live for the whole match, independently of a hand or turn.
+  // Use the room alarm so a disconnected table also closes after a restart.
+  function nextDue(r) {
+    const move=automaticMove(r) ? r.due : null
+    const deadline=r.dissolveVote?.deadline
+    return deadline==null ? move : move==null ? deadline : Math.min(move,deadline)
+  }
+  function dissolve(id,r) {
+    const g=r.game
+    if (g && g.phase!=='ended') run('DELETE FROM mahjong_frames WHERE room=? AND round=?',id,g.round)
+    run('DELETE FROM mahjong_members WHERE room=?',id)
+    run('DELETE FROM mahjong_rooms WHERE id=?',id)
+    return {room:null,dissolved:true}
+  }
+  function endBallot(r,reason) {
+    if (r.dissolveVote?.proposal)
+      r.dissolveVote={revision:r.dissolveVote.revision+1,[reason]:true}
+  }
+  function dissolveConsent(r,self,now) {
+    if (r.practice || r.weekend || r.peak || !multiplayerMatch(r)) return null
+    const vote=r.dissolveVote
+    if (!vote?.proposal) return vote || {revision:0}
+    return {revision:vote.revision,proposal:vote.proposal,requester:seatName(r,vote.seat),
+      mine:vote.yes[self],owner:self===vote.seat,agreed:vote.yes.filter(Boolean).length,
+      remainingMs:Math.max(0,vote.deadline-now)}
+  }
+  function ballot(r,self,action,body,now) {
+    const consent=dissolveConsent(r,self,now)
+    if (!consent) fail('仅多人好友桌可申请解散',409)
+    if (action==='mjdissolverequest') {
+      if (consent.proposal || body.revision!==consent.revision) fail('解散申请已更新',409)
+      // A pending draw must not still be actionable behind the new ballot.
+      if (r.drawVote?.id && !r.drawVote.rejected) r.drawVote={revision:r.drawVote.revision+1}
+      r.dissolveVote={proposal:randomUUID(),seat:self,revision:consent.revision+1,
+        deadline:now+180000,yes:r.people.map((p,i)=>!p || i===self)}
+    } else {
+      if (!consent.proposal || body.proposal!==consent.proposal) fail('解散申请已结束',409)
+      if (typeof body.agree!=='boolean') fail('请选择同意或拒绝')
+      if (!body.agree) endBallot(r,'rejected')
+      else if (!consent.mine) {
+        r.dissolveVote.yes[self]=true
+        r.dissolveVote.revision++
+      }
+    }
+  }
   function tick(row,now) {
     const r=JSON.parse(row.data), g=r.game
     if (r.peak && now>=r.peak.endsAt) {peak.expire(now);return}
@@ -484,6 +528,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       weekend.expire(now)
       return
     }
+    if (r.dissolveVote?.deadline<=now) return dissolve(row.id,r)
     if (!g || now<r.due) return
     const move=automaticMove(r)
     if (!move) return
@@ -494,6 +539,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   }
   function saveChange(row,r,now,before,{respondingSeat,action,self,kind,discard}) {
     const g=r.game
+    if (matchFinished(r)) delete r.dissolveVote
     row.version++
     if (g?.pending) g.pending.sinceVersion ??= row.version
     if (r.peak) {
@@ -706,6 +752,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
     if (r.previousMatch && r.roundLimit===1 && !r.weekend && !r.peak) r.practice=true
     r.minDealerMa ??= match.legacyMinDealerMa
+    // A command may reach the server before the already-due timer runs.
+    if (r.dissolveVote?.deadline<=now) return dissolve(id,r)
     let self = r.people.findIndex(p => p?.id===me.id)
     if (action==='mjjoin' && self===-1) {
       if (r.variant==='sichuan' && (body.supportsSichuan!==true || r.bloodVersion===2 && body.bloodVersion!==2 ||
@@ -715,6 +763,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       watch.joining(id,me.id)
       self = r.people.indexOf(null)
       if (self<0) fail('房间已满',409)
+      endBallot(r,'rosterChanged')
       r.people[self] = memberWithSpeaker(me)
       run('INSERT INTO mahjong_members VALUES(?,?)',me.id,id)
       changed = true
@@ -755,7 +804,12 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       fail('正在颁奖，请稍后换牌',409)
     const before = {phase:g?.phase,pending:g?.pending, round:g?.round, turn:g?.turn, discards:g?.discards}
     let respondingSeat, discard
-    if (action==='mjprivatedraw') {
+    if (action==='mjdissolverequest' || action==='mjdissolvevote') {
+      ballot(r,self,action,body,now)
+      if (r.dissolveVote.yes?.every(Boolean)) return dissolve(id,r)
+      // Wake long polls without invalidating a discard or recording a replay frame.
+      run('UPDATE mahjong_rooms SET data=?,updated=? WHERE id=?',JSON.stringify(r),now,id)
+    } else if (action==='mjprivatedraw') {
       if (!canRequestDraw(g) || body.round!==g.round) fail('这一局已结束或已有玩家确认胡牌',409)
       if (typeof body.enabled!=='boolean') fail('请选择开启或关闭')
       const prior=privateDrawFor(r,self)
@@ -774,13 +828,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       }
     } else if (action==='mjdrawrequest' || action==='mjdrawvote') {
       if (!canRequestDraw(g) || body.round!==g.round) fail('本局已结束或已有玩家确认胡牌',409)
+      if (r.dissolveVote?.proposal) fail('正在表决是否解散房间',409)
       let vote=r.drawVote
       if (action==='mjdrawrequest') {
-        if (body.revision!==(vote?.revision || 0) || (vote && !vote.rejected)) fail('流局申请已更新',409)
+        if (body.revision!==(vote?.revision || 0) || (vote?.id && !vote.rejected)) fail('流局申请已更新',409)
         vote=r.drawVote={id:randomUUID(),seat:self,revision:(vote?.revision || 0)+1,
           yes:r.people.map((person,i)=>!person || i===self)}
       } else {
-        if (!vote || vote.rejected || body.proposal!==vote.id) fail('这次流局申请已结束',409)
+        if (!vote?.id || vote.rejected || body.proposal!==vote.id) fail('这次流局申请已结束',409)
         if (typeof body.agree!=='boolean') fail('请选择同意或拒绝')
         if (!vote.yes[self]) {
           if (body.agree) vote.yes[self]=true
@@ -795,16 +850,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         // Ballot updates do not invalidate a discard or create extra replay frames.
         run('UPDATE mahjong_rooms SET data=? WHERE id=?',JSON.stringify(r),id)
       }
-    } else if (action==='mjdissolve') {
-      if (self!==r.host) fail('只有房主可以解散房间',403)
-      if (!multiplayerMatch(r)) fail('当前房间不能强制解散',409)
-      if (g && g.phase!=='ended') run('DELETE FROM mahjong_frames WHERE room=? AND round=?',id,g.round)
-      run('DELETE FROM mahjong_members WHERE room=?',id)
-      run('DELETE FROM mahjong_rooms WHERE id=?',id)
-      return {room:null}
     } else if (action==='mjleave') {
       if (g && multiplayerMatch(r)) fail('多人对局已开局，请在整场结束后退出',409)
       if (r.drawVote && !r.drawVote.rejected) { r.drawVote.rejected=true; r.drawVote.revision++ }
+      endBallot(r,'rosterChanged')
       watch.leaving(id,me.id)
       if (g) r.formerPlayers=[...new Set([...(r.formerPlayers || []),me.id])]
       run('DELETE FROM mahjong_members WHERE person=?',me.id)
@@ -979,9 +1028,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         .map(e=>({id:e.id,round:r.game.round,kind:e.kind,from:(e.from-self+4)%4,to:(e.to-self+4)%4}))
       : undefined
     const cooldown = emotes && remainingEmoteCooldown(r, self, now)
-    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
+    if (action==='mjstate' && body.version===row.version) return {unchanged:true,watchInfo,emotes,emoteCooldownMs:cooldown,
+      dissolveConsent:body.dissolveConsent ? dissolveConsent(r,self,now) : undefined,drawConsent:body.drawConsent ? drawConsent(r,self) : undefined}
     return {emotes,emoteCooldownMs:cooldown,room:{...variantOf(r),weekend:r.weekend,peak:peak.view(id,r),practice:!!r.practice,missedVoices:missedVoices(r,body,self,now),watchInfo,drawConsent:drawConsent(r,self),id,number:row.number,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,version:row.version,host:self===r.host,started:!!r.game,
-      leaveLocked:!!r.game && multiplayerMatch(r),canDissolve:self===r.host && multiplayerMatch(r),
+      leaveLocked:!!r.game && multiplayerMatch(r),dissolveConsent:dissolveConsent(r,self,now),
       replayAvailable:!!r.recordReplay && r.game?.phase==='ended',
       ...(!r.weekend && !r.peak && matchFinished(r) && !r.formerPlayers?.length ? {rematch:{mine:!!r.people[self].rematchReady,
         count:r.people.filter(p=>p?.rematchReady).length,total:r.people.filter(Boolean).length}} : {}),

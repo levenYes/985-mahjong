@@ -4,6 +4,11 @@ import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
 
 const hour=3600000, friday=Date.UTC(2026,11,11,10)
+async function dissolve(call,id) {
+  const {room}=await call(0,'mjdissolverequest',{id,revision:0})
+  for (const seat of [1,2,3]) if (room.seats[seat].playerId)
+    await call(seat,'mjdissolvevote',{id,proposal:room.dissolveConsent.proposal,agree:true})
+}
 async function setup(t) {
   let file
   const h=await localTable(t,path=>{file=path})
@@ -34,16 +39,16 @@ test('结榜后仅冠军首把全真人局颁星，按视角定位，重连和�
   entry(friday,ids[0],47,500,null)
   entry(friday,ids[1],48,386,2)
   entry(friday,ids[2],48,386,1)
-  await call(0,'mjdissolve',{id:first.id})
+  await dissolve(call,first.id)
   h.advance(54*hour-1)
   const early=await start(4)
   assert.ok(!early.ceremony)
   h.advance(1)
   assert.ok(!(await call(0,'mjstate',{id:early.id})).room.ceremony)
-  await call(0,'mjdissolve',{id:early.id})
+  await dissolve(call,early.id)
   const mixed=await start(3)
   assert.ok(!mixed.ceremony)
-  await call(0,'mjdissolve',{id:mixed.id})
+  await dissolve(call,mixed.id)
   const solo=(await call(2,'mjsolo')).room
   assert.ok(!solo.ceremony)
   await call(2,'mjleave',{id:solo.id})
@@ -61,7 +66,7 @@ test('结榜后仅冠军首把全真人局颁星，按视角定位，重连和�
   assert.equal((await call(2,'mjstate',{id})).room.ceremony.age,1800)
   h.advance(1800)
   assert.ok(!(await call(2,'mjstate',{id})).room.ceremony)
-  await call(0,'mjdissolve',{id})
+  await dissolve(call,id)
   const after=await start(4)
   assert.ok(!after.ceremony)
   assert.deepEqual(after.game.players.map(p=>p.stars||0),[0,0,1,0])
@@ -81,7 +86,7 @@ test('同桌多位历史冠军一次颁完，跨周累计；未完赛不发星',
   assert.equal(next.game.round,2)
   assert.deepEqual(next.ceremony.awards.map(a=>[a.seat,a.stars,a.added,a.score]),[[1,1,1,-1],[3,4,4,-2]])
   h.advance(7200)
-  await call(0,'mjdissolve',{id:room.id})
+  await dissolve(call,room.id)
   const later=await start(4)
   assert.ok(!later.ceremony)
   assert.deepEqual(later.game.players.map(p=>p.stars||0),[0,1,0,4])
@@ -90,7 +95,7 @@ test('同桌多位历史冠军一次颁完，跨周累计；未完赛不发星',
 test('64 局专场不会给只完成 48 局的最高分玩家发星',async t=>{
   const {h,call,start,entry}=await setup(t)
   const {seats,id}=await start(4)
-  await call(0,'mjdissolve',{id})
+  await dissolve(call,id)
   entry(friday+168*hour,seats[0].playerId,48,999,null)
   entry(friday+168*hour,seats[1].playerId,64,30,1)
   h.advance((168+54)*hour)

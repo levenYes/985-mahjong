@@ -2173,6 +2173,24 @@ button.ready-action[disabled] {background:#536b59;color:#d0d5c4;}
 .emote-sheet .player-mute { display:block; width:100%; margin:10px 0 0; padding:4px 8px; line-height:28px; font-size:13px; color:#553d29; background:#f0e5c9; border-radius:6px; }
 
 .draw-vote { position:absolute; z-index:6; top:var(--menu-top); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:6px; max-width:64%; padding:4px 8px; border:1px solid #ac986b; border-radius:8px; background:#193d36; color:#fff4df; }
+.draw-vote.room-ballot {
+  z-index:9; box-sizing:border-box; gap:8px; padding:5px 8px;
+  background:linear-gradient(130deg,#163f37,#082c29); border-color:#e5c885;
+  border-radius:12px; box-shadow:0 3px 12px #061e1c66; max-width:min(64vw,450px);
+}
+.room-ballot.settled-vote { top:40%; transform:translate(-50%,-50%); }
+.wait-seat-2.voting-seat { top:calc(var(--menu-top) + 58px); }
+.room-ballot .vote-subject { font-size:14px; font-weight:600; }
+.room-ballot .draw-vote-status > text:last-child { font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.draw-vote.room-ballot button { min-width:58px; line-height:36px; border-radius:8px; font-size:14px; }
+.room-ballot button.vote-no { background:#683832; color:#ffe4d4; border:1px solid #db9480; }
+.room-ballot button[disabled] { opacity:.72; }
+@media (max-width:650px) {
+  .draw-vote.room-ballot { gap:5px; padding:3px 6px; max-width:62vw; }
+  .room-ballot .vote-subject { font-size:12px; }
+  .room-ballot .draw-vote-status > text:last-child { font-size:11px; }
+  .draw-vote.room-ballot button { padding:0 6px; min-width:49px; line-height:32px; font-size:13px; }
+}
 .draw-vote-status { display:flex; flex-direction:column; min-width:0; font-size:12px; line-height:1.35; }
 .vote-subject { display:flex; gap:3px; white-space:nowrap; }
 .prompt-name { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

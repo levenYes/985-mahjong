@@ -122,6 +122,8 @@ function evaluateStandard(counts, decomposition, concealedCounts, winTile, melds
     }
     else if (windTriplets.length === 3 && [27, 28, 29, 30].includes(decomposition.pair)) {
         qualifications.push(qualification("small-four-winds", "小四喜", 15));
+        // 三副风牌加风将，只剩一副牌，混一色不再另计。
+        removeQualification(qualifications, "half-flush", absorbed);
     }
     const sequences = sequenceKeys(decomposition);
     for (let suit = 0; suit < 3; suit += 1) {

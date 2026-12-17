@@ -568,6 +568,7 @@ var require_scoring = __commonJS({
         qualifications.push(qualification("big-four-winds", "\u5927\u56DB\u559C", 20));
       } else if (windTriplets.length === 3 && [27, 28, 29, 30].includes(decomposition.pair)) {
         qualifications.push(qualification("small-four-winds", "\u5C0F\u56DB\u559C", 15));
+        removeQualification(qualifications, "half-flush", absorbed);
       }
       const sequences = sequenceKeys(decomposition);
       for (let suit = 0; suit < 3; suit += 1) {

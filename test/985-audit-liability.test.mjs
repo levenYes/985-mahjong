@@ -79,10 +79,10 @@ test('第三种风牌明杠补摸小四喜，余两张可杠，余一张不可�
       assert.deepEqual(draw.kongPayments,[])
       checkTable(draw)
       game.takeTurn(g,{kind:'win'})
-      // 小四喜 15 + 混一色 3 + 杠开 2 + 海捞 2，三份共 132，另付明杠 3。
+      // 小四喜 15 已包含混一色，加杠开 2 和海捞 2，三份共 114，另付明杠 3。
       assert.deepEqual(g.results[0].liability,{reason:'fourWinds',payer:0})
-      assert.equal(g.results[0].result.totalFan,22)
-      assert.deepEqual(scores(g),[-135,135,0,0])
+      assert.equal(g.results[0].result.totalFan,19)
+      assert.deepEqual(scores(g),[-117,117,0,0])
     }
     checkTable(g)
   }

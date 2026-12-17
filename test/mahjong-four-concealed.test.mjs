@@ -50,3 +50,34 @@ test('大四喜遇四暗刻只收三十番，明碰大四喜仍计对对胡', ()
     assert.ok(result.qualifications.every(q => !result.absorbed.includes(q.label)))
   }
 })
+
+test('小四喜自摸西风，混一色已包含，明碰的对对胡仍加三番', () => {
+  const result = scoring.scoreWinningHand({
+    concealedTiles: ['east','east','east','west','west','west','south','south'],
+    melds: [{kind:'pon',tile:'north'},{kind:'pon',tile:'4p'}],
+    winTile: 'west', doraIndicators: ['6p'], context: {winMethod:'tsumo'}
+  })
+  assert.equal(result.totalFan, 18)
+  assert.deepEqual(result.qualifications.map(q=>q.code), ['all-triplets','small-four-winds'])
+  assert.deepEqual(result.absorbed, ['混一色'])
+  assert.equal(result.pointsPerPayer, 36)
+})
+
+test('小四喜余一顺只计十五番，字一色与普通混一色独立判断', () => {
+  function winds(last, pair='north') {
+    return scoring.scoreWinningHand({
+      concealedTiles: ['west','west','west', ...last, pair,pair],
+      melds: [{kind:'pon',tile:'east'},{kind:'openKan',tile:'south'}],
+      winTile:'west',context:{winMethod:'ron'}
+    })
+  }
+  const run = winds(['4p','5p','6p'])
+  assert.equal(run.totalFan, 15)
+  assert.deepEqual(run.absorbed, ['混一色'])
+  const honors = winds(['red','red','red'])
+  assert.deepEqual(honors.qualifications.map(q=>q.code), ['all-honors','small-four-winds'])
+  assert.equal(honors.totalFan, 35)
+  const ordinary = winds(['4p','5p','6p'],'3p')
+  assert.deepEqual(ordinary.qualifications.map(q=>q.code), ['half-flush'])
+  assert.equal(ordinary.totalFan, 3)
+})

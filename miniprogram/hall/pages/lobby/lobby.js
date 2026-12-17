@@ -1,5 +1,6 @@
 const {usage}=require('../../../usage')
 const api = require('../../room')
+const {showInLobby}=require('../../../weekend-notice')
 const {roomGone,confirmedExit}=require('../../../room-state')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
@@ -73,6 +74,8 @@ Page({
     if (!this.active || this.reading || this.data.busy) return
     clearTimeout(this.timer)
     this.timer=null
+    const announceWeekend=showInLobby(Date.now())
+    if (this.data.announceWeekend!==announceWeekend) this.setData({announceWeekend})
     const read=this.reading={}
     let fastRetry=false
     const previous = this.data.room, generation=this.sendGeneration

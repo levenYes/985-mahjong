@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
 import audit from '../miniprogram/mahjong/fair/verify.js'
+import announcement from '../miniprogram/weekend-notice.js'
 
 const hour = 3600000
 const friday = Date.UTC(2026,0,2,10)
@@ -333,4 +334,27 @@ test('周末赛按第 64 局结算顺序一次性奖励前三位，技术加扣�
   const final=await call('mjweekend')
   assert.ok(final.rows[0].mine && final.rows[0].champion)
   assert.deepEqual(final.rows.map(r=>r.score),live.rows.map(r=>r.score))
+})
+
+test('本期预选牌提前就绪，周五北京时间 18:00 才能开桌，周日 24:00 停止开桌',async t=>{
+  const {h,db,call,start,other}=await event(t,featured)
+  seedDeals(db,featured,64)
+  h.advance(24*hour-1)
+  const closed=await call('mjweekend')
+  assert.equal(closed.open,false)
+  assert.equal(closed.startsAt+7*24*hour,featured)
+  assert.equal(announcement.showInLobby(featured-1),true)
+  assert.equal(announcement.showInLobby(featured),false)
+  await assert.rejects(start(),e=>e.status===409 && /未开放/.test(e.message))
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mahjong_weekend_entries').get().n,0)
+  h.advance(1)
+  const live=await call('mjweekend')
+  assert.deepEqual([live.open,live.startsAt,live.endsAt,live.total,live.preselected,live.timed],
+    [true,featured,Date.UTC(2026,11,20,16),64,true,true])
+  for (const [field,value] of Object.entries(announcement.notice)) assert.equal(live[field],value,field)
+  assert.equal((await start(8)).room.weekend.startsAt,featured)
+  assert.equal((await other('mjweekendstart',{startsAt:featured,played:0,roundLimit:16})).room.roundLimit,16)
+  h.advance(54*hour)
+  assert.equal((await call('mjweekend')).open,false)
+  await assert.rejects(start(),e=>e.status===409)
 })

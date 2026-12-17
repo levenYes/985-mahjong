@@ -46,7 +46,8 @@ test('实时榜显示前三名、本人进度和有符号的技术分，暂列�
 test('结榜尊重服务端授冠和完赛名次，高分未完赛不颁牌，没人完赛不设冠军',async t=>{
   const first={name:'完赛者',rank:1,position:0,played:48,score:-25,champion:true}
   const partial={name:'未完赛者',rank:null,position:1,played:40,score:800,mine:true}
-  const ui=await contest(t,{open:false,rows:[first,partial],played:40})
+  const ui=await contest(t,{open:false,rows:[first,partial],played:40,
+    startsAt:Date.UTC(2026,11,4,10),endsAt:Date.UTC(2026,11,6,16)})
   assert.equal(ui.all('medal').length,1)
   assert.match(label(ui.all('champion')[0]),/冠军/)
   assert.match(label(ui.all('personal')[0]),/未完赛/)
@@ -77,4 +78,33 @@ test('空榜、续打、仅剩八局和已完赛均保留正确入口',async t=>
   await ui.page.refresh()
   assert.equal(ui.all('pg-primary').length,0)
   assert.match(label(ui.draw()),/已完赛/)
+})
+
+test('12 月 18 日赛前默认展示本期规则，切回上期仍按 48 局，开赛自动切到实时榜',async t=>{
+  const startsAt=Date.UTC(2026,11,18,10)
+  const ui=await contest(t,{open:false,rows:[{name:'上期牌友',rank:1,position:0,played:48,score:30,mine:true,champion:true}],played:48})
+  const announcement=label(ui.draw())
+  for (const phrase of ['12月18日 18:00 开赛','12月18日 – 12月20日','64 副预选牌','10 秒','20、16、12','上期成绩'])
+    assert.ok(announcement.includes(phrase),phrase)
+  assert.doesNotMatch(announcement,/48 局|上期牌友|打 8 局|打 16 局/)
+  assert.equal(ui.all('pg-primary').length,0)
+  await ui.page.enter({currentTarget:{dataset:{size:8}}})
+  assert.equal(ui.calls.length,0)
+  await ui.use('toggleRules')
+  await ui.page.refresh()
+  assert.match(label(ui.draw()),/12月11日 – 12月13日/)
+  assert.match(label(ui.all('mine')[0]),/上期牌友.*48\/48/)
+  assert.doesNotMatch(label(ui.draw()),/技术分|64 副/)
+  await ui.use('toggleRules')
+  Object.assign(ui.board,{startsAt,endsAt:startsAt+54*3600000,open:true,total:64,timed:true,preselected:true,rows:[],played:0})
+  await ui.page.refresh()
+  assert.match(label(ui.draw()),/实时排行榜/)
+  assert.doesNotMatch(label(ui.draw()),/上期成绩|上期牌友|18:00 开赛/)
+  assert.equal(ui.all('pg-primary').length,2)
+  await ui.use('enter',{match:{'data-size':8}})
+  assert.deepEqual(ui.calls,[['mjweekendstart',{startsAt,played:0,roundLimit:8}]])
+  ui.board.open=false
+  await ui.page.refresh()
+  assert.match(label(ui.draw()),/12月25日 18:00 开赛/)
+  assert.equal(ui.all('pg-primary').length,0)
 })

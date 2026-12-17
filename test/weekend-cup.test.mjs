@@ -121,7 +121,7 @@ test('第二期首屏可看升级、奖金和训练提示，点播独立于参�
   assert.equal(ui.all('trailer').length,0)
   await ui.use('playFilm')
   const video=ui.all('trailer')[0]
-  assert.equal(video.attr.src,'https://www.liwenye.cn/985-score/media/20261218-fce755f18d3d.mp4')
+  assert.equal(video.attr.src,'https://www.liwenye.cn/985-score/media/20261218-18bf9d7ad434.mp4')
   assert.equal(video.attr.muted,true)
   await ui.page.refresh()
   assert.equal(ui.all('trailer').length,1)

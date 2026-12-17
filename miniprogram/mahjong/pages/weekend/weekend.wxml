@@ -116,7 +116,7 @@
   </view>
   <view wx:if="{{film}}" class="screening">
     <button class="film-close" bindtap="closeFilm">返回赛事</button>
-    <video wx:if="{{film==='playing'}}" class="trailer" src="https://www.liwenye.cn/985-score/media/20261218-fce755f18d3d.mp4"
+    <video wx:if="{{film==='playing'}}" class="trailer" src="https://www.liwenye.cn/985-score/media/20261218-18bf9d7ad434.mp4"
       autoplay="{{true}}" muted="{{muted}}" controls="{{true}}" show-mute-btn="{{true}}" object-fit="contain"
       bindended="closeFilm" binderror="filmError"/>
     <view wx:else class="film-error">预告片暂时无法播放<button bindtap="retryFilm">重试播放</button></view>

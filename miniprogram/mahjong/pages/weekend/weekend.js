@@ -8,13 +8,14 @@ function day(stamp) {
 }
 
 Page({
-  data:{board:null,rules:false,busy:false,error:''},
+  data:{board:null,rules:false,busy:false,error:'',film:'',muted:true},
   onShow() {
     usage.feature('weekend')
     this.visible=true
     this.refresh()
   },
   onHide() {
+    this.closeFilm()
     this.visible=false
     this.reading=null
     clearTimeout(this.timer)
@@ -32,8 +33,11 @@ Page({
       const next=board.startsAt+7*86400000
       const preview=!board.open && next===notice.startsAt
       const {startsAt,endsAt,total,timed,preselected}=preview ? notice : board
+      const featured=preview || (board.open && startsAt===notice.startsAt)
+      const rules=preview===!!this.data.preview ? this.data.rules : preview
       this.setData({board,hasEntries:board.rows.length>0,mine:mine || null,error:'',
-        preview, rules:preview===!!this.data.preview ? this.data.rules : preview,
+        preview,rules,featured,
+        ...(!featured || !rules ? {film:''} : {}),
         details:{total,timed,preselected,period:day(startsAt)+' – '+day(endsAt-1)},
         period:day(board.startsAt)+' – '+close,
         schedule:board.open ? close+' 24:00 截止' : day(next)+' 18:00 开赛'})
@@ -51,10 +55,18 @@ Page({
       }
     }
   },
-  toggleRules() { this.setData({rules:!this.data.rules}) },
+  toggleRules() { this.setData({rules:!this.data.rules,film:''}) },
+  playFilm() {
+    if (!this.data.featured || !this.data.rules || this.data.busy) return
+    const muted=wx.getStorageSync?.('practice-sound')===false || wx.getStorageSync?.('practice-effects-volume')===0
+    this.setData({film:'playing',muted})
+  },
+  closeFilm() { if (this.data.film) this.setData({film:''}) },
+  filmError() { if (this.data.film==='playing') this.setData({film:'error'}) },
+  retryFilm() { this.playFilm() },
   async enter(e) {
     const {board,busy}=this.data
-    if (busy || !board?.open) return
+    if (busy || this.data.film || !board?.open) return
     this.reading=null
     let changed=false
     clearTimeout(this.timer)

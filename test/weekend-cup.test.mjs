@@ -10,7 +10,7 @@ function findAll(node,cls) {
   ]
 }
 const label=node=>typeof node==='string'?node:node.children.map(label).join('')
-async function contest(t,patch) {
+async function contest(t,patch,wx={}) {
   const board={startsAt:Date.UTC(2026,11,11,10),endsAt:Date.UTC(2026,11,13,16),total:48,
     rows:[],open:true,played:0,target:0,...patch}
   const calls=[]
@@ -18,7 +18,7 @@ async function contest(t,patch) {
     if (action==='mjweekend') return board
     calls.push([action,{...body}])
     return {room:{id:'fixture'}}
-  }},{navigateTo:async()=>{}})
+  }},{navigateTo:async()=>{},...wx})
   ui.page.visible=true
   t.after(()=>ui.page.onHide())
   await ui.page.refresh()
@@ -86,7 +86,7 @@ test('12 月 18 日赛前默认展示本期规则，切回上期仍按 48 局，
   const announcement=label(ui.draw())
   for (const phrase of ['12月18日 18:00 开赛','12月18日 – 12月20日','64 副预选牌','10 秒','20、16、12','上期成绩'])
     assert.ok(announcement.includes(phrase),phrase)
-  assert.doesNotMatch(announcement,/48 局|上期牌友|打 8 局|打 16 局/)
+  assert.doesNotMatch(announcement,/48\/48|上期牌友|打 8 局|打 16 局/)
   assert.equal(ui.all('pg-primary').length,0)
   await ui.page.enter({currentTarget:{dataset:{size:8}}})
   assert.equal(ui.calls.length,0)
@@ -107,4 +107,61 @@ test('12 月 18 日赛前默认展示本期规则，切回上期仍按 48 局，
   await ui.page.refresh()
   assert.match(label(ui.draw()),/12月25日 18:00 开赛/)
   assert.equal(ui.all('pg-primary').length,0)
+})
+
+const featured=Date.UTC(2026,11,18,10)
+const liveEdition={startsAt:featured,endsAt:featured+54*3600000,open:true,played:0,total:64,timed:true,preselected:true,rows:[]}
+
+test('第二期首屏可看升级、奖金和训练提示，点播独立于参赛，失败和离开时能关闭',async t=>{
+  const ui=await contest(t,{open:false},{getStorageSync:key=>key==='practice-sound'?false:''})
+  const copy=label(ui.draw())
+  for(const words of ['第二期','全新升级','第 48 局','16 局的机会翻盘','54 小时','奖金提高至 288 元','每场可选 8 局或 16 局',
+    '巅峰单排','每场 4 局','人机练习','跟打','对照','青色箭头','周五下午六点，到你出牌了']) assert.ok(copy.includes(words),words)
+  assert.equal(ui.all('film-cover').length,1)
+  assert.equal(ui.all('trailer').length,0)
+  await ui.use('playFilm')
+  const video=ui.all('trailer')[0]
+  assert.equal(video.attr.src,'https://www.liwenye.cn/985-score/media/20261218-fce755f18d3d.mp4')
+  assert.equal(video.attr.muted,true)
+  await ui.page.refresh()
+  assert.equal(ui.all('trailer').length,1)
+  ui.page.filmError()
+  assert.equal(ui.all('trailer').length,0)
+  assert.match(label(ui.draw()),/重试/)
+  await ui.use('retryFilm')
+  assert.equal(ui.all('trailer').length,1)
+  await ui.use('closeFilm')
+  assert.equal(ui.all('trailer').length,0)
+  await ui.use('playFilm')
+  ui.page.onHide()
+  assert.equal(ui.all('trailer').length,0)
+  assert.deepEqual(ui.calls,[])
+})
+
+test('预告随开赛回到实时榜，只在当期规则中出现，结榜和下周不再预告或承诺本期奖金',async t=>{
+  const ui=await contest(t,{open:false})
+  await ui.use('playFilm')
+  Object.assign(ui.board,liveEdition)
+  await ui.page.refresh()
+  assert.equal(ui.all('trailer').length,0)
+  assert.equal(ui.all('film-cover').length,0)
+  assert.equal(ui.all('pg-primary').length,2)
+  await ui.use('toggleRules')
+  assert.match(label(ui.draw()),/288 元/)
+  assert.equal(ui.all('film-cover').length,1)
+  assert.equal(ui.all('pg-primary').length,2)
+  await ui.use('playFilm')
+  assert.equal(ui.all('trailer')[0].attr.muted,false)
+  ui.board.open=false
+  await ui.page.refresh()
+  assert.equal(ui.all('trailer').length,0)
+  assert.equal(ui.all('film-cover').length,0)
+  assert.doesNotMatch(label(ui.draw()),/288 元|全新升级/)
+  Object.assign(ui.board,{startsAt:featured+7*86400000,endsAt:featured+7*86400000+54*3600000,open:true,total:48,preselected:false})
+  await ui.page.refresh()
+  if(!ui.page.data.rules) await ui.use('toggleRules')
+  assert.match(label(ui.draw()),/打满 48 局/)
+  assert.doesNotMatch(label(ui.draw()),/288 元|第二期|本期预告|64 副/)
+  assert.equal(ui.all('film-cover').length,0)
+  assert.deepEqual(ui.calls,[])
 })

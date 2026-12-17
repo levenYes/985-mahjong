@@ -10,11 +10,15 @@
       <view class="pg-hero">
         <text class="pg-title">周末挑战赛</text>
         <text class="schedule" wx:if="{{board}}">{{board.open || preview?'':'下期 '}}{{schedule}}</text>
-        <view class="trophy" aria-hidden="true">
-          <view class="halo"/><image class="cup" src="./cup.svg" mode="aspectFit"/><view class="glint"/>
+        <button wx:if="{{featured && rules}}" class="film-cover" bindtap="playFilm" aria-label="播放本期预告片，到你出牌了，18 秒">
+          <image src="/assets/weekend-1218.jpg" mode="aspectFill"/>
+          <view class="film-play"><view class="play-icon"/>看预告 · 00:18</view>
+        </button>
+        <view wx:else class="trophy" aria-hidden="true">
+          <view class="halo"/><image class="cup" src="/assets/weekend-cup.svg" mode="aspectFit"/><view class="glint"/>
         </view>
         <view wx:if="{{preview && rules}}" class="intro">
-          <text>{{details.total}} 局 · 同牌挑战</text>
+          <text>{{details.total}} 局 · 54 小时同牌挑战</text>
           <text>每场可选 8 局或 16 局</text>
         </view>
         <view class="personal" wx:elif="{{mine}}">
@@ -42,7 +46,33 @@
         </view>
         <text wx:if="{{error}}" class="warning">{{error}}</text>
       </view>
-      <view wx:if="{{rules}}" class="pg-card board">
+      <view wx:if="{{featured && rules}}" class="pg-card board">
+        <view class="head"><text class="heading">第二期 · 全新升级</text><text>{{details.period}}</text></view>
+        <scroll-view scroll-y class="rules special" show-scrollbar="{{true}}">
+          <view class="opener">上周打到第 48 局，比赛就结束了。<text>这周，你还有整整 16 局的机会翻盘！</text></view>
+          <view class="upgrades">
+            <text>48 局升级到 64 局</text><text>奖金提高至 288 元</text>
+          </view>
+          <view class="topic">同样的起手牌，能打出多大的分差？</view>
+          <view>一人对战三个机器人。大家共用 64 副预选牌，每人的顺序单独打乱。每局独立定庄，庄买 20 码。</view>
+          <view>北京时间 12 月 18 日周五 18:00 至 12 月 20 日周日 24:00。共 54 小时，每场可选 8 局或 16 局。中途离桌，下次从原局继续。</view>
+          <view class="topic">谁能摘下这颗冠军星？</view>
+          <view>每局结算后更新排名。截止前打满 64 局，净分最高者夺冠，同分先完赛者胜。赛后，冠军参加的第一场四人真人对局将颁发冠军星。</view>
+          <view class="topic">抢先完赛，还有额外加分</view>
+          <view>最先打满 64 局的三位牌友，依次加 20、16、12 分。</view>
+          <view>出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。完赛奖励减去超时扣分就是技术分，已计入净分。</view>
+          <view class="topic">这一周，我们也没闲着</view>
+          <view>这周边打边改，换三张可以一键重选，出牌前能看清要打哪张，战绩里也能直接对比四家的输赢。想练练手？试试大厅里的这两种玩法。</view>
+          <view class="topic">巅峰单排 · 看看自己能打到哪一段</view>
+          <view>每场 4 局，拿你和机器人打同一手牌的表现作比较。段位越高，遇到的对手也越强。</view>
+          <view class="topic">人机练习 · 给自己找个陪练</view>
+          <view>在「985 人机练习」里点牌桌左上角，随时切换提示。</view>
+          <view><text class="mode">跟打</text>　轮到你出牌，青色箭头直接指向机器人会打的那一张。</view>
+          <view><text class="mode">对照</text>　你先选牌，再看机器人怎么选。最值得琢磨的，往往是你们意见不一样的那一手。</view>
+          <view class="signoff">{{preview?'周五下午六点，到你出牌了。':'到你出牌了。'}}</view>
+        </scroll-view>
+      </view>
+      <view wx:elif="{{rules}}" class="pg-card board">
         <view class="head"><text class="heading">{{preview?'本期规则':'赛事规则'}}</text><text>{{details.period}}</text></view>
         <scroll-view scroll-y class="rules">
           <view>一人对战三个机器人。共用 {{details.total}} 副{{details.preselected?'预选':''}}牌，顺序随机。每局独立定庄，庄买 20 码。</view>
@@ -83,5 +113,12 @@
         </view>
       </view>
     </view>
+  </view>
+  <view wx:if="{{film}}" class="screening">
+    <button class="film-close" bindtap="closeFilm">返回赛事</button>
+    <video wx:if="{{film==='playing'}}" class="trailer" src="https://www.liwenye.cn/985-score/media/20261218-fce755f18d3d.mp4"
+      autoplay="{{true}}" muted="{{muted}}" controls="{{true}}" show-mute-btn="{{true}}" object-fit="contain"
+      bindended="closeFilm" binderror="filmError"/>
+    <view wx:else class="film-error">预告片暂时无法播放<button bindtap="retryFilm">重试播放</button></view>
   </view>
 </view>

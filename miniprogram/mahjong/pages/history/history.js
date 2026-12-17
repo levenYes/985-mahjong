@@ -58,6 +58,7 @@ function roundTableType({humansOnly,participants}) {
 
 const ranges = [
   {key:'today', label:'今天'},
+  {key:'yesterday', label:'昨天'},
   {key:'week', label:'近7天'}, {key:'month', label:'近30天'}, {key:'custom', label:'自选时间'}
 ]
 const pad = n => String(n).padStart(2, '0')
@@ -232,7 +233,8 @@ Page({
     const now = this.now(), today = dateKey(now), earliest=dateKey(historyStart(now))
     if (!ranges.some(option=>option.key===range)) range='month'
     let startTime='00:00', endTime='23:59', end=today
-    let start=dateKey(dayStart(now)-({today:0,week:6,month:29,custom:6}[range])*dayMs)
+    let start=dateKey(dayStart(now)-({today:0,yesterday:1,week:6,month:29,custom:6}[range])*dayMs)
+    if (range==='yesterday') end=start
     if (range==='custom') {
       const clamp=date=>date<earliest ? earliest : date>today ? today : date
       if (custom) {

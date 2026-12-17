@@ -3,17 +3,21 @@
   <view class="pg-inner">
     <view class="pg-bar">
       <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
-      <text class="pg-bar-title">每周五 18:00 至周日 24:00</text>
-      <button wx:if="{{board}}" class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛事规则'}}</button>
+      <text class="pg-bar-title">北京时间 周五 18:00 至周日 24:00</text>
+      <button wx:if="{{board}}" class="pg-link" bindtap="toggleRules">{{preview?(rules?'上期成绩':'本期规则'):(rules?'查看排行':'赛事规则')}}</button>
     </view>
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">周末挑战赛</text>
-        <text class="schedule" wx:if="{{board}}">{{board.open?'':'下期 '}}{{schedule}}</text>
+        <text class="schedule" wx:if="{{board}}">{{board.open || preview?'':'下期 '}}{{schedule}}</text>
         <view class="trophy" aria-hidden="true">
           <view class="halo"/><image class="cup" src="./cup.svg" mode="aspectFit"/><view class="glint"/>
         </view>
-        <view class="personal" wx:if="{{mine}}">
+        <view wx:if="{{preview && rules}}" class="intro">
+          <text>{{details.total}} 局 · 同牌挑战</text>
+          <text>每场可选 8 局或 16 局</text>
+        </view>
+        <view class="personal" wx:elif="{{mine}}">
           <view class="personal-score">
             <text>{{mine.champion?'上期冠军':mine.rank?'我 · 第 '+mine.rank+' 名':'我 · 未完赛'}}</text>
             <text class="points">{{mine.score>0?'+':''}}{{mine.score}} 分</text>
@@ -39,13 +43,13 @@
         <text wx:if="{{error}}" class="warning">{{error}}</text>
       </view>
       <view wx:if="{{rules}}" class="pg-card board">
-        <view class="head"><text class="heading">赛事规则</text><text>{{period}}</text></view>
+        <view class="head"><text class="heading">{{preview?'本期规则':'赛事规则'}}</text><text>{{details.period}}</text></view>
         <scroll-view scroll-y class="rules">
-          <view>一人对战三个机器人。共用 {{board.total}} 副{{board.preselected?'预选':''}}牌，顺序随机。每局独立定庄，庄买 20 码。</view>
-          <view>每局结算后更新排名。打满 {{board.total}} 局，净分最高者夺冠，同分先完赛者胜。结榜后首局全真人对局颁发冠军星。</view>
-          <block wx:if="{{board.timed}}">
+          <view>一人对战三个机器人。共用 {{details.total}} 副{{details.preselected?'预选':''}}牌，顺序随机。每局独立定庄，庄买 20 码。</view>
+          <view>每局结算后更新排名。打满 {{details.total}} 局，净分最高者夺冠，同分先完赛者胜。结榜后首局全真人对局颁发冠军星。</view>
+          <block wx:if="{{details.timed}}">
             <view>出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。</view>
-            <view>最先打满 {{board.total}} 局的前三人依次加 20、16、12 分。技术分为完赛奖励减去超时扣分，已计入净分。</view>
+            <view>最先打满 {{details.total}} 局的前三人依次加 20、16、12 分。技术分为完赛奖励减去超时扣分，已计入净分。</view>
           </block>
         </scroll-view>
       </view>

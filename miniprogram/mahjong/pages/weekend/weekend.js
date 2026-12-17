@@ -1,5 +1,6 @@
 const {usage}=require('../../../usage')
 const api = require('../../room')
+const {notice}=require('../../../weekend-notice')
 
 function day(stamp) {
   const date = new Date(stamp+8*3600000)
@@ -28,16 +29,25 @@ Page({
       if (!this.visible || read!==this.reading) return
       const mine=board.rows.find(row=>row.mine)
       const close=day(board.endsAt-1)
-      const next=day(board.startsAt+7*86400000)
+      const next=board.startsAt+7*86400000
+      const preview=!board.open && next===notice.startsAt
+      const {startsAt,endsAt,total,timed,preselected}=preview ? notice : board
       this.setData({board,hasEntries:board.rows.length>0,mine:mine || null,error:'',
+        preview, rules:preview===!!this.data.preview ? this.data.rules : preview,
+        details:{total,timed,preselected,period:day(startsAt)+' – '+day(endsAt-1)},
         period:day(board.startsAt)+' – '+close,
-        schedule:board.open ? close+' 24:00 截止' : next+' 18:00 开赛'})
+        schedule:board.open ? close+' 24:00 截止' : day(next)+' 18:00 开赛'})
     } catch(e) {
       if (this.visible && read===this.reading) this.setData({error:e.message})
     } finally {
       if (read===this.reading) {
         this.reading=null
-        if (this.visible && !this.data.busy) this.timer=setTimeout(()=>this.refresh(),2000)
+        if (this.visible && !this.data.busy) {
+          // 手机时间只用于对齐一次刷新，能否开桌由服务端判定。
+          const untilStart=notice.startsAt-Date.now()
+          const delay=this.data.preview && untilStart>0 ? Math.min(untilStart,2000) : 2000
+          this.timer=setTimeout(()=>this.refresh(),delay)
+        }
       }
     }
   },

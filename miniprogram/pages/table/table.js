@@ -99,7 +99,7 @@ Page({
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
     categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
-    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
+    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false
   },
   onLoad(query) {
     usage.feature('ledger')
@@ -109,8 +109,7 @@ Page({
         fail:()=>{this.forwardWatch=false;this.setData({error:'无法打开观战邀请，请重试'});this.bootstrap()}})
       return
     }
-    this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true,
-      opponentsOnly: wx.getStorageSync(local.opponentsOnly) === true})
+    this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true})
     this.invite = query && query.room || ''
     this.inviteNumber = query && query.number || ''
     this.bootstrap()
@@ -209,7 +208,7 @@ Page({
     return true
   },
   showName(name) {this.setData({name,initial:Array.from(name)[0]})},
-  showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly, opponentsOnly = this.data.opponentsOnly) {
+  showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly) {
     const members = raw.seats.map((seat, index) => ({
        ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
@@ -226,16 +225,15 @@ Page({
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      ownScores:self && {score:self.score,scoreTone:self.scoreTone,settlementScore:self.settlementScore,settlementTone:self.settlementTone,uncapWin:self.uncapWin},
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
-      multiPlayer:seats.length>1,seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
+      multiPlayer:seats.length>1,seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}
     const previous=this.lastSnapshot
     if(previous!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
     const seconds=raw.handGapMs/1000
     const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
-    const patch={room,opponentsOnly,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
+    const patch={room,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
       const expense=pending.mode==='expense'
@@ -394,11 +392,6 @@ Page({
     const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
     if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
     this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
-  },
-  toggleOpponents(event) {
-    const opponentsOnly = event.detail.value
-    this.showRoom(this.lastSnapshot,this.data.abnormalTeaOnly,opponentsOnly)
-    wx.setStorageSync(local.opponentsOnly, opponentsOnly)
   },
   toggleSettlement(event) {
     const showSettlement = event.detail.value

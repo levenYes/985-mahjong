@@ -95,7 +95,11 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   assert.equal(sourceScores().length,5)
   await host.use('bindtap','toggleSources')
   assert.equal(sourceScores().length,4)
+  assert.ok(!host.all().some(n=>n.attr?.['data-sheet']==='invite' || n.children?.includes('邀请好友')))
+  await host.use('bindtap','openSheet',{'data-sheet':'settings'})
   await host.use('bindtap','openSheet',{'data-sheet':'invite'})
+  assert.ok(host.all().some(n=>n.attr?.class==='qr'))
+  await host.use('bindtap','closeSheet')
   await host.use('bindtap','openSheet',{'data-sheet':'settings'})
   await host.use('bindtap','end')
   await host.use('bindtap','home')
@@ -124,7 +128,7 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   assert.equal(devices[1].page.data.wins,0)
 })
 
-test('解封提示跟随显示结算分，隐藏本人时移到顶部，正 920 和已结束场次不提示',{
+test('解封提示跟随显示结算分，仅在本人分数旁显示，正 920 和已结束场次不提示',{
   skip:existsSync(join(tools,'wcc')) ? false : '未安装微信开发者工具编译器'
 },async t=>{
   const context={window:{},console}
@@ -141,9 +145,10 @@ test('解封提示跟随显示结算分，隐藏本人时移到顶部，正 920 
   const inArea=cls=>flatten(ui.all().find(n=>n.attr?.class===cls)).find(n=>n.attr?.class==='capHint')
   const label=n=>typeof n==='string' ? n : (n.children || []).map(label).join('')
   assert.equal(label(inArea('seatScores')),'再净赢 201 分可解除封顶')
-  await ui.use('bindchange','toggleOpponents',{},true)
-  assert.equal(hints().length,1)
-  assert.equal(label(inArea('tableTools')),'再净赢 201 分可解除封顶')
+  const toolbar=flatten(ui.all().find(n=>n.attr?.class==='tableTools'))
+  assert.deepEqual(toolbar.filter(n=>n.attr?.bindchange).map(n=>n.attr.bindchange),['toggleSettlement'])
+  assert.equal(inArea('tableTools'),undefined)
+  assert.equal(ui.all().filter(n=>n.attr?.class==='playerRow').length,4)
   await ui.use('bindchange','toggleSettlement',{},false)
   assert.equal(hints().length,0)
   await ui.use('bindchange','toggleSettlement',{},true)
@@ -153,7 +158,7 @@ test('解封提示跟随显示结算分，隐藏本人时移到顶部，正 920 
   assert.equal(hints().length,0)
 })
 
-test('得分曲线从零逐把累加，原分和结算分独立，筛选、隐藏本人和结场不截断历史',{
+test('得分曲线从零逐把累加，原分和结算分独立，筛选和结场不截断历史',{
   skip:existsSync(join(tools,'wcc')) ? false : '未安装微信开发者工具编译器'
 },async t=>{
   const context={window:{},console}
@@ -167,7 +172,6 @@ test('得分曲线从零逐把累加，原分和结算分独立，筛选、隐�
   await a.pay(b.page.profile.id,'1200')
   await b.pay('tea','80')
   await a.page.refresh()
-  await ui.use('bindchange','toggleOpponents',{},true)
   await ui.use('bindchange','filterTea',{},true)
   await tap('openTrend')
   assert.deepEqual(scores(),['-1200','+1120','0','0'])
@@ -190,7 +194,7 @@ test('得分曲线从零逐把累加，原分和结算分独立，筛选、隐�
   assert.deepEqual(scores(),['0','0','0','0'])
   await tap('closeTrend')
   assert.equal(a.page.data.sheet,'')
-  assert.equal(a.page.data.opponentsOnly,true)
+  assert.equal(a.page.data.room.seats.length,4)
   assert.equal(a.page.data.abnormalTeaOnly,true)
   await a.page.end();await idle(a.page)
   await a.page.home()

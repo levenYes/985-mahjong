@@ -596,7 +596,7 @@ test('旧版已绑定的茶水记录迁移后保留归属和原有付款方式',
   } finally {db.close()}
 })
 
-test('解封目标按茶水补零后实亏计算，尾差按座次分，隐藏自己不改变分摊',async t=>{
+test('解封目标按茶水补零后实亏计算，尾差按座次分，本人行跟随茶水实时更新',async t=>{
   const table=await localTable(t), [a,b,c,d]=await table.four()
   const target=d.page.profile.id
   await a.pay(target,'1200')
@@ -607,18 +607,29 @@ test('解封目标按茶水补零后实亏计算，尾差按座次分，隐藏�
   const targets=()=>plain(current(a).seats.map(s=>s.uncapWin))
   // 先补足 3 分，再分别补 80.01 和 80 分。-1119.99 需 200，-920 需 1。
   assert.deepEqual(targets(),[200,1,0,0])
-  a.page.toggleOpponents(toggle(true))
-  assert.equal(current(a).ownScores.uncapWin,200)
-  assert.deepEqual(targets(),[1,0,0])
+  const self=()=>current(a).seats.find(s=>s.isMe)
+  assert.equal(self().uncapWin,200)
   await d.pay('tea','0.01','refund')
   await a.page.refresh()
-  assert.equal(current(a).ownScores.uncapWin,201)
+  assert.equal(self().uncapWin,201)
   await d.pay(a.page.profile.id,'200')
   await a.page.refresh()
-  assert.equal(current(a).ownScores.uncapWin,1)
+  assert.equal(self().uncapWin,1)
   await d.pay(a.page.profile.id,'0.01')
   await a.page.refresh()
-  assert.equal(current(a).ownScores.uncapWin,0)
-  assert.equal(current(a).ownScores.settlementScore,'-919.99')
-  assert.deepEqual(targets(),[1,0,0])
+  assert.equal(self().uncapWin,0)
+  assert.equal(self().settlementScore,'-919.99')
+  assert.deepEqual(targets(),[0,1,0,0])
+})
+
+test('旧设备曾开启隐藏本人，重新进房仍显示全部在桌成员和本人分数',async t=>{
+  const table=await localTable(t),[a,b]=await table.four()
+  await a.pay(b.page.profile.id,'1200')
+  a.storage.set('score985-opponents-only',true)
+  const restored=table.device(a.storage)
+  await restored.boot()
+  const seats=current(restored).seats
+  assert.equal(seats.length,4)
+  assert.equal(seats.filter(s=>s.isMe).length,1)
+  assert.equal(seats.find(s=>s.isMe).settlementScore,'-920')
 })

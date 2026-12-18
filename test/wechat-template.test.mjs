@@ -80,7 +80,6 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const subtotals=host.all().filter(n=>n.attr?.class==='subtotal')
   assert.equal(subtotals.length,1,'只给净赢玩家显示汇总')
   for(const subtotal of subtotals) assert.equal(subtotal.children.length,2,'未交水的其他玩家显示姓名和本把净赢')
-  await host.use('bindchange','toggleSettlement',{},true)
   const cells=host.all().filter(n=>n.attr?.class?.startsWith('settledScore '))
   assert.deepEqual(Array.from(cells,n=>[n.attr.class,n.children.join('')]),[
     ['settledScore scoreNegative','（-3）'],['settledScore scorePositive','（+3）'],
@@ -134,7 +133,7 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   assert.equal(devices[1].page.data.wins,0)
 })
 
-test('解封提示跟随显示结算分，仅在本人分数旁显示，正 920 和已结束场次不提示',{
+test('结算分常显，解封提示仅在本人分数旁显示，正 920 和已结束场次不提示',{
   skip:existsSync(join(tools,'wcc')) ? false : '未安装微信开发者工具编译器'
 },async t=>{
   const context={window:{},console}
@@ -145,23 +144,25 @@ test('解封提示跟随显示结算分，仅在本人分数旁显示，正 920 
   await a.pay(b.page.profile.id,'1200')
   await b.pay('tea','80')
   await a.page.refresh()
-  assert.equal(hints().length,0)
-  await ui.use('bindchange','toggleSettlement',{},true)
   assert.equal(hints().length,1)
   const inArea=cls=>flatten(ui.all().find(n=>n.attr?.class===cls)).find(n=>n.attr?.class==='capHint')
   const label=n=>typeof n==='string' ? n : (n.children || []).map(label).join('')
   assert.equal(label(inArea('seatScores')),'再净赢 201 分可解除封顶')
   const toolbar=flatten(ui.all().find(n=>n.attr?.class==='tableTools'))
-  assert.deepEqual(toolbar.filter(n=>n.attr?.bindchange).map(n=>n.attr.bindchange),['toggleSettlement'])
+  assert.ok(!toolbar.some(n=>n.attr?.bindchange))
+  assert.ok(toolbar.some(n=>n.attr?.class==='tea'))
+  assert.ok(toolbar.some(n=>n.attr?.class==='addExpense'))
+  assert.equal(ui.all().filter(n=>n.attr?.class==='addExpense').length,1)
+  const countSettled=()=>ui.all().filter(n=>n.attr?.class?.startsWith('settledScore ')).length
+  assert.equal(countSettled(),4)
   assert.equal(inArea('tableTools'),undefined)
   assert.equal(ui.all().filter(n=>n.attr?.class==='playerRow').length,4)
-  await ui.use('bindchange','toggleSettlement',{},false)
-  assert.equal(hints().length,0)
-  await ui.use('bindchange','toggleSettlement',{},true)
   await a.page.end()
   await idle(a.page)
   assert.equal(a.page.data.room.closed,true)
   assert.equal(hints().length,0)
+  assert.equal(countSettled(),4)
+  assert.ok(!ui.all().some(n=>n.attr?.class==='addExpense'))
 })
 
 test('得分曲线从零逐把累加，原分和结算分独立，筛选和结场不截断历史',{
@@ -180,11 +181,13 @@ test('得分曲线从零逐把累加，原分和结算分独立，筛选和结�
   await a.page.refresh()
   await ui.use('bindchange','filterTea',{},true)
   await tap('openTrend')
+  assert.deepEqual(scores(),['-920','+920','0','0'])
+  await tap('trendMode',{'data-mode':'raw'})
   assert.deepEqual(scores(),['-1200','+1120','0','0'])
   assert.equal(a.page.data.trend.index,1)
   await tap('trendMode',{'data-mode':'settled'})
   assert.deepEqual(scores(),['-920','+920','0','0'])
-  assert.equal(a.page.data.showSettlement,false)
+  assert.equal(a.page.data.trend.mode,'settled')
   table.advance(140001)
   await b.pay(a.page.profile.id,'300.25')
   await a.page.refresh()
@@ -206,7 +209,7 @@ test('得分曲线从零逐把累加，原分和结算分独立，筛选和结�
   await a.page.home()
   await a.page.past({currentTarget:{dataset:{code}}})
   await tap('openTrend')
-  assert.deepEqual(scores(),['-899.75','+819.75','0','0'])
+  assert.deepEqual(scores(),['-819.75','+819.75','0','0'])
   assert.equal(a.page.data.trend.focus,'')
   assert.ok(ui.all().some(n=>n.attr?.id==='scoreTrend'))
 })

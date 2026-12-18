@@ -2,8 +2,7 @@ const config=require('./config')
 const {sample,timeout}=require('./network-diagnostic')
 const local = {
   profile: 'score985-cloud-profile-v1', room: 'score985-cloud-code-v1',
-  create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1',
-  showSettlement: 'score985-show-settlement'
+  create: 'score985-cloud-create-v1', transfer: 'score985-cloud-transfer-v1'
 }
 // Count Unicode code points, not UTF-16 units. An unchanged legacy name
 // can still be submitted with an avatar or gender change.

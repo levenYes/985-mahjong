@@ -14,7 +14,7 @@ const appid=JSON.parse(readFileSync(new URL('../project.config.json',import.meta
 const lobby='hall/pages/lobby/lobby'
 function simulator({sound,platform='devtools',ignoreMute=false,other=false}={}){
   const store=new Map(sound===undefined?[]:[['practice-sound',sound]])
-  const app={account:{local:{profile:'p',room:'r',create:'c',transfer:'t',showSettlement:'s'}}}
+  const app={account:{local:{profile:'p',room:'r',create:'c',transfer:'t'}}}
   const wx={
     getSystemInfoSync:()=>({platform}),getAccountInfoSync:()=>({miniProgram:{appId:other?'other':appid}}),
     getStorageSync:k=>store.get(k)??'',removeStorageSync:k=>store.delete(k),

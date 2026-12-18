@@ -162,7 +162,7 @@ const actions={
   openTrend(){
     if(!this.data.room?.handCount || this.data.pending || this.data.busy)return
     usage.feature('trend')
-    const trend=refreshTrend(this,this.lastSnapshot,this.data.showSettlement?'settled':'raw')
+    const trend=refreshTrend(this,this.lastSnapshot,'settled')
     this.setData({sheet:'trend',trend,trendError:false},()=>mount(this))
   },
   closeTrend(){

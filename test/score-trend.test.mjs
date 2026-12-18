@@ -22,6 +22,7 @@ test('曲线补交归原把，退款归操作把，回看前一把不被新一�
   await c.pay(b.page.profile.id,'1200')
   await a.page.refresh()
   a.page.openTrend()
+  a.page.trendMode(event({mode:'raw'}))
   a.page.trendStep(event({step:-1}))
   await b.page.call('supplementtea',{code,handId,key:randomUUID(),to:'tea',amount:'5'})
   await a.page.refresh()

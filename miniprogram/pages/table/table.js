@@ -99,7 +99,7 @@ Page({
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
     categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
-    selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false
+    selected:'',selectedName:'',abnormalTeaOnly:false
   },
   onLoad(query) {
     usage.feature('ledger')
@@ -109,7 +109,6 @@ Page({
         fail:()=>{this.forwardWatch=false;this.setData({error:'无法打开观战邀请，请重试'});this.bootstrap()}})
       return
     }
-    this.setData({showSettlement: wx.getStorageSync(local.showSettlement) === true})
     this.invite = query && query.room || ''
     this.inviteNumber = query && query.number || ''
     this.bootstrap()
@@ -390,11 +389,6 @@ Page({
     const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
     if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
     this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
-  },
-  toggleSettlement(event) {
-    const showSettlement = event.detail.value
-    this.setData({showSettlement})
-    wx.setStorageSync(local.showSettlement, showSettlement)
   },
   toggleSources(event) {
     const groupId = event.currentTarget.dataset.id

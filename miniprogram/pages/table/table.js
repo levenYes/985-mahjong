@@ -216,8 +216,20 @@ Page({
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints), uncapWin: 0
     }))
-    if (!raw.closed) setUncapTargets(members, raw.tea)
-    const seats = members.filter(seat=>!seat.spectator)
+    const units=expenses.billSeats(raw,members)
+    if (!raw.closed) setUncapTargets(units, raw.tea)
+    const seats=[]
+    const byId=new Map(members.map(s=>[s.id,s]))
+    for(const unit of units){
+      const active=(unit.ids || [unit.id]).map(id=>byId.get(id)).filter(s=>!s.spectator)
+      if(unit.ids?.length===2 && active.length){
+        for(const seat of active)seat.paired=true
+        active[0].joint={score:points(unit.points),scoreTone:scoreTone(unit.points),
+          settlementScore:points(unit.settledPoints),settlementTone:scoreTone(unit.settledPoints),
+          uncapWin:unit.uncapWin||0,label:active.length===2?'两人合计':unit.name+' 合计'}
+      }else if(active.length)active[0].uncapWin=unit.uncapWin||0
+      seats.push(...active)
+    }
     const self = members.find(seat=>seat.isMe)
     const accounts = new Map(members.map(seat => [seat.id, seat]))
     accounts.set('tea', {name: '茶水'})
@@ -226,7 +238,7 @@ Page({
       abnormalTeaOnly = false
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
-    const room = {bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed,
+    const room = {joint:!!raw.groups,bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed,
       host:!!self?.host,spectator:!!self?.spectator,tea: raw.tea, teaScore: String(raw.tea / 100),
       seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}
@@ -259,7 +271,7 @@ Page({
     if(this.data.sheet==='trend' && !pending){
       const changed=previous.entries.length!==raw.entries.length ||
         raw.entries.some((e,i)=>e.id!==previous.entries[i].id || e.handId!==previous.entries[i].handId || e.value!==previous.entries[i].value) ||
-        previous.seats.length!==raw.seats.length ||
+        previous.seats.length!==raw.seats.length || previous.groups?.length!==raw.groups?.length ||
         raw.seats.some((p,i)=>p.id!==previous.seats[i].id || p.name!==previous.seats[i].name || p.spectator!==previous.seats[i].spectator)
       if(changed)patch.trend=chart.refreshTrend(this,raw,this.data.trend.mode,this.data.trend)
     } else if((room.closed && this.data.sheet!=='history' || room.spectator) && this.data.sheet!=='bill' ||

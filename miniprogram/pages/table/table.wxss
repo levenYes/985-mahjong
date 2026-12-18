@@ -234,3 +234,10 @@ button::after {border:0}
 .estimate text:first-child {text-align:left}
 .estimate.labels {margin:14rpx 0 4rpx;font-size:23rpx;color:#57705f}
 .expenseForm {padding:28rpx;max-height:62vh;overflow-y:auto}
+
+.paired {background:#f6faf7;border-left:6rpx solid #80b098}
+.jointTotal {display:flex;align-items:center;justify-content:space-between;gap:10rpx;padding:10rpx 94rpx 10rpx 18rpx;background:#e5f2e9;color:#26583e;font-size:26rpx;font-weight:600;word-break:break-all}
+.jointTotal .score {font-size:34rpx}
+.paired .seatMain {min-height:98rpx}
+.paired .seatMain .score {font-size:29rpx;font-weight:500}
+.jointRule {font-size:24rpx;color:#26583e;margin:8rpx 0}

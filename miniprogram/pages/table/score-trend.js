@@ -1,4 +1,5 @@
 const {usage}=require('../../usage')
+const {billSeats}=require('./expenses')
 const {settlementScores}=require('./settlement')
 const colors=['#2062c7','#d35425','#00826b','#8c47b8','#b72e64','#926419','#347886','#63752e','#5643bc','#a34238']
 const score=n=>(n>0?'+':'')+String(n/100)
@@ -20,8 +21,10 @@ function orderedHands(entries) {
 }
 
 function series(raw,mode) {
-  const index=new Map(raw.seats.map((p,i)=>[p.id,i]))
-  const balances=raw.seats.map(()=>({points:0}))
+  const units=raw.groups || raw.seats
+  const index=new Map()
+  units.forEach((p,i)=>{for(const id of p.ids || [p.id])index.set(id,i)})
+  const balances=units.map(()=>({points:0}))
   const rows=[balances.map(()=>0)]
   let tea=0
   for(const hand of orderedHands(raw.entries)){
@@ -41,13 +44,14 @@ function createTrend(raw,myId,mode,previous) {
   const last=rows.length-1
   const index=previous && previous.index<previous.last ? Math.min(previous.index,last) : last
   const names=new Map()
-  for(const p of raw.seats)names.set(p.name,(names.get(p.name)||0)+1)
-  const players=raw.seats.map((p,i)=>{
-    const label=p.id===myId?'我':names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
+  const units=billSeats(raw)
+  for(const p of units)names.set(p.name,(names.get(p.name)||0)+1)
+  const players=units.map((p,i)=>{
+    const label=p.ids?.length===2 && p.ids.includes(myId)?'我家':p.id===myId?'我':names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
     return {id:p.id,name:label,color:colors[i] || 'hsl('+Math.round(i*137.508%360)+',60%,40%)',
       score:score(rows[index][i])}
   })
-  return {rows, view:{players,mode,index,last,focus:previous?.focus || ''}}
+  return {rows, view:{players,mode,index,last,focus:players.some(p=>p.id===previous?.focus)?previous.focus:''}}
 }
 
 // Limit data sent across the WeChat view bridge to a single selected row.

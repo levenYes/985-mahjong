@@ -1,3 +1,4 @@
+import {scoreGrouping} from './score-pairs.mjs'
 import {counters} from './usage.mjs'
 import {replayService} from './replay-worker.mjs'
 import { tablePace } from './table-pace.mjs'
@@ -34,6 +35,7 @@ function nickname(value,current) {
 }
 
 export function roomServer(filename, now = Date.now, exchange = exchangeLoginCode) {
+  const groupSeats=scoreGrouping(filename)
   const db = new DatabaseSync(filename)
   db.exec(`PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, token TEXT UNIQUE, name TEXT NOT NULL);
@@ -317,15 +319,17 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     if(scores.get('tea')<0)fail('茶水已退回，余额不足以冲正，请先核对茶水',409)
     const players = seats.map(p=>({...p,spectator:!!p.spectator,host:p.id===room.opener,points:scores.get(p.id)}))
-    const settled = settlementScores(players,scores.get('tea'))
     const expenses=all(`SELECT key AS id,author,payer,category,note,value,stamp,cancelled FROM score_expenses
       WHERE code=? ORDER BY rowid DESC`,room.code)
     const advances=new Map()
     for(const e of expenses) if(e.cancelled===null) advances.set(e.payer,(advances.get(e.payer)||0)+e.value)
     for(const p of players) p.reimbursement=advances.get(p.id)||0
+    const groups=groupSeats(players,room.active_at)
+    const units=groups || players
+    const settled=settlementScores(units,scores.get('tea'))
     let final=settled
     if(advances.size) {
-      try { final=settlementScores(players,scores.get('tea'),true) }
+      try { final=settlementScores(units,scores.get('tea'),true) }
       catch(error) {
         if(error instanceof RangeError) fail(error.message,409)
         throw error
@@ -334,16 +338,24 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const changes=all(`SELECT c.key AS id,c.status,c.split_by AS splitBy,c.tea_credit AS credit,c.stamp,
       e.sender,e.recipient,e.value FROM score_changes c JOIN entries e ON e.code=c.code AND e.key=c.key
       WHERE c.code=? ORDER BY c.stamp DESC,c.rowid DESC`,room.code)
-    const billVersion=digest(JSON.stringify(players.map(p=>[p.id,p.spectator,p.points,p.reimbursement])))
+    const inputs=players.map(p=>[p.id,p.spectator,p.points,p.reimbursement])
+    if(groups)inputs.push(groups.map(g=>g.ids))
+    const billVersion=digest(JSON.stringify(inputs))
+    // Older clients sum seat fields. Carry each total once at its first seat.
+    const posted=new Map(units.map((unit,i)=>[unit.id,{settledPoints:settled[i],finalPoints:final[i]}]))
+    const seatsWithScores=players.map(p=>({...p,...(posted.get(p.id)||{settledPoints:0,finalPoints:0})}))
     return {expenses,billVersion,changes,undoMs,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
-      seats:players.map((p,i)=>({...p,settledPoints:settled[i],finalPoints:final[i]})),tea:scores.get('tea'),entries}
+      groups:groups?.map(g=>({...g,...posted.get(g.id)})),seats:seatsWithScores,tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
       SELECT sender AS id,-value AS change FROM score_values WHERE code=?
       UNION ALL SELECT recipient AS id,value AS change FROM score_values WHERE code=?
     ), balances AS (SELECT id,SUM(change) AS points FROM movements GROUP BY id)
-    SELECT s.id,COALESCE(b.points,0) AS points FROM seats s LEFT JOIN balances b ON b.id=s.id
-    WHERE s.code=? ORDER BY s.rowid`)
+    SELECT s.id,s.spectator,COALESCE(b.points,0) AS points,
+      CASE WHEN s.spectator THEN EXISTS(SELECT 1 FROM score_expenses e
+        WHERE e.code=s.code AND e.payer=s.id AND e.cancelled IS NULL) ELSE 0 END AS reimbursement
+    FROM score_room_members s LEFT JOIN balances b ON b.id=s.id
+    WHERE s.code=? ORDER BY s.seat_order`)
   function personalHistory(person,stamp) {
     const rooms=all(`SELECT r.code,COALESCE(r.number,r.code) AS number,r.active_at AS stamp
       FROM rooms r JOIN seats s ON s.code=r.code AND s.id=?
@@ -354,8 +366,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       const seats=historyBalances.all(room.code,room.code,room.code)
       // Every transfer balances to zero across the seats and the tea account.
       const tea=-seats.reduce((sum,seat)=>sum+seat.points,0)
-      const settled=settlementScores(seats,tea)
-      return {...room,points:settled[seats.findIndex(seat=>seat.id===person)]}
+      const groups=groupSeats(seats,room.stamp)
+      const units=groups || seats
+      const i=units.findIndex(s=>groups?s.ids.includes(person):s.id===person)
+      return {...room,points:settlementScores(units,tea)[i],joint:groups?.[i].ids.length===2 || undefined}
     })
     // Bind a clear confirmation to the exact list shown, including when a request is retried.
     return {list,serverTime:stamp,historyExpiry:list.length?historyExpiry(list[list.length-1].stamp):null,version:digest(JSON.stringify([person,...list.map(row=>row.code)]))}

@@ -10,6 +10,11 @@ function labels(members) {
   for(const s of members)counts.set(s.name,(counts.get(s.name)||0)+1)
   return new Map(members.map((s,i)=>[s.id,counts.get(s.name)>1?(i+1)+'·'+s.name:s.name]))
 }
+function billSeats(raw,members=raw.seats) {
+  if(!raw.groups)return members
+  const names=labels(members)
+  return raw.groups.map(g=>({...g,name:g.ids.map(id=>names.get(id)).join('＋')}))
+}
 function transferPlan(members,names,myId) {
   const debtors=[],creditors=[],transfers=[]
   for(const s of members){
@@ -34,8 +39,10 @@ function transferPlan(members,names,myId) {
 function preview(raw,payer,input){
   if(!raw || !/^\d{1,7}(\.\d{1,2})?$/.test(input) || Number(input)<=0)return null
   const value=Math.round(Number(input)*100)
-  const seats=raw.seats.map(s=>({...s,reimbursement:(s.reimbursement||0)+(s.id===payer?value:0)}))
-  const index=seats.findIndex(s=>s.id===payer && !s.spectator)
+  const units=billSeats(raw)
+  const index=raw.seats.some(s=>s.id===payer && !s.spectator)
+    ? units.findIndex(s=>s.ids?s.ids.includes(payer):s.id===payer) : -1
+  const seats=units.map((s,i)=>({...s,reimbursement:(s.reimbursement||0)+(i===index?value:0)}))
   if(index<0)return {error:'请重新选择在桌垫付人'}
   const total=seats.reduce((n,s)=>n+s.reimbursement,0)
   const balance=raw.tea-total
@@ -48,9 +55,10 @@ function preview(raw,payer,input){
   let rule='剩余茶水 '+amount(balance)+' 分'
   if(balance<0){
     const even=-balance/active.length
+    const count=active.length+(raw.groups?' 家':' 人')
     const shares=seats.some(s=>s.points<=-92000)?'赢家按比例承担':
       active.some(s=>s.points-even < -92000)?'平摊至 920，超出由赢家承担':
-      Number.isInteger(even)?active.length+' 人各摊 '+amount(even)+' 分':active.length+' 人平摊，尾差按座次分配'
+      Number.isInteger(even)?count+'各摊 '+amount(even)+' 分':count+'平摊，尾差按座次分配'
     rule='累计差额 '+amount(-balance)+' 分，'+shares
   }
   const rows=seats.map((s,i)=>{
@@ -67,16 +75,19 @@ function summary(raw,members,self,timestamp) {
   }))
   const total=entries.reduce((n,e)=>e.cancelled===null?n+e.value:n,0)
   const balance=raw.tea-total
-  const rows=members.filter(s=>!s.spectator || s.points || s.reimbursement || s.finalPoints).map(s=>{
+  const units=billSeats(raw,members)
+  const unitNames=labels(units)
+  const mine=units.find(s=>s.ids?s.ids.includes(self?.id):s.id===self?.id)
+  const rows=units.filter(s=>!s.spectator || s.points || s.reimbursement || s.finalPoints).map(s=>{
     const paid=s.reimbursement||0,final=s.finalPoints??s.settledPoints
-    return {id:s.id,name:names.get(s.id),game:signed(s.settledPoints),change:signed(final-paid-s.settledPoints),
+    return {id:s.id,name:unitNames.get(s.id),game:signed(s.settledPoints),change:signed(final-paid-s.settledPoints),
       paid:signed(paid),final:signed(final),tone:final>0?'scorePositive':final<0?'scoreNegative':'scoreZero'}
   })
   return {entries,total:amount(total),balance:amount(Math.abs(balance)),short:balance<0,rows,
-    myResult:self?'我'+payment(self.finalPoints??self.settledPoints):'',
-    transfers:raw.closed?transferPlan(members,names,self?.id):[],
+    myResult:mine?(mine.ids?.length===2?'我家':'我')+payment(mine.finalPoints??mine.settledPoints):'',
+    transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),
-    rule:balance>=0?'余下茶水补给输家':members.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':'在桌玩家平摊，超过 920 的部分由赢家承担'}
+    rule:balance>=0?'余下茶水补给输家':members.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
 }
 const actions={
   chooseCategory(e) {
@@ -87,4 +98,4 @@ const actions={
     if(payer && !this.data.pending)this.setData({preview:preview(this.lastSnapshot,payer.id,this.data.amount),payer:payer.id,payerIndex:Number(e.detail.value),payerName:payer.name})
   }
 }
-module.exports={categories,summary,actions,preview}
+module.exports={billSeats,categories,summary,actions,preview}

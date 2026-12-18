@@ -87,7 +87,7 @@ function summary(raw,members,self,timestamp) {
     myResult:mine?(mine.ids?.length===2?'我家':'我')+payment(mine.finalPoints??mine.settledPoints):'',
     transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),
-    rule:balance>=0?'余下茶水补给输家':members.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
+    rule:balance>=0?'余下茶水补给输家':units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
 }
 const actions={
   chooseCategory(e) {

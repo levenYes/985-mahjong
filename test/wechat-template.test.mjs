@@ -50,6 +50,8 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
     assert.ok(flatten(joinRoom).some(n=>n.children?.includes('加入记分房')))
   }
   await host.use('bindtap','create')
+  const noSettings=()=>assert.ok(!host.all().some(n=>n.attr?.['data-sheet']==='settings' || n.children?.includes('房间设置')))
+  noSettings()
   assert.ok(host.all().some(n=>n.tag==='wx-image' && n.attr.src.startsWith('data:image/png;')))
   await host.use('bindtap','closeSheet')
   const room=devices[0].page.data.room
@@ -96,12 +98,16 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   await host.use('bindtap','toggleSources')
   assert.equal(sourceScores().length,4)
   assert.ok(!host.all().some(n=>n.attr?.['data-sheet']==='invite' || n.children?.includes('邀请好友')))
-  await host.use('bindtap','openSheet',{'data-sheet':'settings'})
-  await host.use('bindtap','openSheet',{'data-sheet':'invite'})
-  assert.ok(host.all().some(n=>n.attr?.class==='qr'))
-  await host.use('bindtap','closeSheet')
-  await host.use('bindtap','openSheet',{'data-sheet':'settings'})
+  noSettings()
+  assert.equal(host.all().filter(n=>n.attr?.bindtap==='end').length,1)
+  assert.ok(!watching.some(n=>n.attr?.bindtap==='end'))
+  devices[0].confirm=false
   await host.use('bindtap','end')
+  assert.equal(devices[0].page.data.room.closed,false)
+  devices[0].confirm=true
+  await host.use('bindtap','end')
+  assert.equal(devices[0].page.data.room.closed,true)
+  assert.ok(!host.all().some(n=>n.attr?.bindtap==='end'))
   await host.use('bindtap','home')
   await host.use('bindtap','openSheet',{'data-sheet':'history'})
   await host.use('bindtap','past',{'data-code':code})

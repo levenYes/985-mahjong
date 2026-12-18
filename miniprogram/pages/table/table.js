@@ -224,9 +224,9 @@ Page({
       abnormalTeaOnly = false
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
-    const room = {bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
-      host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
-      multiPlayer:seats.length>1,seats, handCount: hands.length,
+    const room = {bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed,
+      host:!!self?.host,spectator:!!self?.spectator,tea: raw.tea, teaScore: String(raw.tea / 100),
+      seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}
     const previous=this.lastSnapshot
     if(previous!==raw) this.serverClockOffset=raw.serverTime-Date.now()
@@ -334,9 +334,8 @@ Page({
   openSheet(e) {
     if(this.data.busy || this.data.pending) return
     const sheet=e.currentTarget.dataset.sheet
-    if(this.data.room?.spectator && ['settings','invite','profile'].includes(sheet)) return
+    if(this.data.room?.spectator && sheet==='profile') return
     if(sheet==='profile') return wx.navigateTo({url:'/pages/profile/profile'})
-    if(sheet==='invite') return this.act(()=>this.invitation())
     const patch={sheet,error:''}
     if(sheet==='history'){
       this.historyCache=new Map()
@@ -348,7 +347,6 @@ Page({
       Object.assign(patch,{category:expenses.categories[0],amount:'',payer:this.profile.id,payerIndex:this.data.room.bill.payers.findIndex(p=>p.id===this.profile.id),payerName:this.profile.name,note:''})
     }
     if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
-    if(sheet==='settings') Object.assign(patch,{limit:this.data.room.capacity,locked:this.data.room.locked})
     this.setData(patch)
     if(sheet==='history') return this.act(()=>this.loadHistory())
   },
@@ -457,8 +455,6 @@ Page({
       await this.submitPayment({...body,to:selected,...(teaHand ? {handId:teaHand.id} : {})})
     })
   },
-  lockChange(e) {this.setData({locked:e.detail.value})},
-  settings() {if(this.data.room?.spectator) return; return this.act(async()=>{this.showRoom(await this.call('settings',{code:this.data.room.code,locked:this.data.locked,capacity:Number(this.data.limit)}));this.setData({sheet:''})})},
   end() {
     if(this.data.room?.spectator) return
     wx.showModal({title:'结束本房间？',content:'所有成员将停止记分。有记分的房间会保留在战绩里。',confirmText:'结束房间',

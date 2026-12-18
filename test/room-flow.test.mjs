@@ -19,12 +19,6 @@ async function end(d,confirm=true) {
   d.page.end()
   await idle(d.page)
 }
-async function settings(d,capacity,locked) {
-  d.page.openSheet(event({sheet:'settings'}))
-  d.page.lockChange(toggle(locked))
-  d.page.input({...event({field:'limit'}),detail:{value:String(capacity)}})
-  await d.page.settings()
-}
 test('四人从建房、邀请和扫码进入，到记分、结算、结束和历史回看', async t=>{
   const table=await localTable(t)
   const ds=Array.from({length:4},()=>table.device())
@@ -98,19 +92,20 @@ test('四人从建房、邀请和扫码进入，到记分、结算、结束和�
     assert.equal(current(client).closed,true)
   }
 })
-test('房间人数、锁房、重复加入、最后一个座位并发加入',async t=>{
+test('兼容旧版房间人数、锁房、重复加入、最后一个座位并发加入',async t=>{
   const table=await localTable(t), [a,b,c,d]=Array.from({length:4},()=>table.device())
   await Promise.all([a,b,c,d].map(x=>x.boot()))
   await a.page.create(); a.page.closeSheet()
   const code=current(a).code
-  await settings(a,2,true)
+  const settings=(capacity,locked)=>a.page.call('settings',{code,capacity,locked})
+  await settings(2,true)
   await b.join(code);assert.match(b.page.data.error,/锁/)
-  await settings(a,2,false)
+  await settings(2,false)
   await Promise.all([b.join(code),c.join(code)])
   assert.equal([b,c].filter(x=>x.page.data.error.includes('满')).length,1)
-  await settings(a,4,false)
+  await settings(4,false)
   await Promise.all([b.join(code),c.join(code),d.join(code)])
-  await settings(a,2,false);assert.match(a.page.data.error,/当前在桌人数/)
+  await assert.rejects(settings(2,false),/当前在桌人数/)
   await sync([a,b,c,d])
   assert.equal(current(a).seats.length,4)
 })

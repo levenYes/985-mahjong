@@ -82,11 +82,11 @@ test('手动分把保留第一把已交的茶水，第二把单独交，其他�
   await assert.rejects(api(a,'splithand',{code,key}),e=>e.status===409)
 })
 
-test('快捷分数只填不发，分摊预览和最终转账相符，其他人收到散场弹窗且关闭后不重弹',async t=>{
+test('手输分数确认后才发送，分摊预览和最终转账相符，其他人收到散场弹窗且关闭后不重弹',async t=>{
   const table=await localTable(t),[a,b,c,d]=await table.four()
   const p=a.page
   p.score(event({id:id(b),name:'乙'}))
-  p.chooseScore(event({amount:'80'}))
+  p.input({...event({field:'amount'}),detail:{value:'80'}})
   assert.equal(p.data.amount,'80')
   assert.equal(p.lastSnapshot.entries.length,0)
   await p.send(event({mode:'give'}))

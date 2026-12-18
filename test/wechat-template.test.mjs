@@ -72,6 +72,7 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const recipient=devices[1].page.profile.id
   for(const [to,amount] of [[recipient,'3'],['tea','5']]){
     await host.use('bindtap','score',{'data-id':to})
+    assert.ok(!host.all().some(n=>n.attr?.bindtap==='chooseScore'),'记分弹窗只保留手动输入')
     await host.use('bindinput','input',{'data-field':'amount'},amount)
     await host.use('bindtap','send',{'data-mode':'give'})
   }

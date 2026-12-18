@@ -100,7 +100,7 @@ Page({
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
-    quickScores:[10,20,40,80,160,320],categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
+    categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
     selected:'',selectedName:'',abnormalTeaOnly:false
   },
   onLoad(query) {

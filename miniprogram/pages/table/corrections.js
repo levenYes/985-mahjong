@@ -19,11 +19,6 @@ function corrections(raw,accounts,self,clock) {
 }
 
 const actions={
-  chooseScore(e){
-    const {amount}=e.currentTarget.dataset
-    if(this.data.sheet==='score' && !this.data.busy && !this.data.pending && this.data.quickScores.includes(Number(amount)))
-      this.setData({amount:String(amount),error:''})
-  },
   editLine(e){
     const {room,busy,pending,sheet}=this.data
     if(!room || busy || pending || sheet || room.closed || room.spectator)return

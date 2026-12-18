@@ -206,9 +206,8 @@ button::after {border:0}
 .expenseForm .inputRow {margin-top:18rpx;font-size:28rpx}
 .expenseForm .expenseNote {text-align:left}
 
-.scoreChoices {display:grid;grid-template-columns:repeat(3,1fr);gap:12rpx;margin-top:20rpx}
-.chooseScore,.correction button {background:#edf3ee;color:#24523e;font-weight:600;line-height:74rpx;border-radius:12rpx}
-.chooseScore.chosen,.closedResult,.undoBar {background:#24523e;color:white}
+.correction button {background:#edf3ee;color:#24523e;font-weight:600;line-height:74rpx;border-radius:12rpx}
+.closedResult,.undoBar {background:#24523e;color:white}
 .closedResult,.undoBar,.undoRequest,.planRow {display:flex;align-items:center;gap:12rpx;justify-content:space-between}
 .closedResult,.undoBar,.undoRequest {padding:0 22rpx;min-height:78rpx;border-radius:15rpx;margin:0 0 12rpx;font-size:27rpx;flex:none}
 .closedResult {width:100%;font-weight:600}

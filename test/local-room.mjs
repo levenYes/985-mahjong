@@ -52,6 +52,7 @@ export async function localTable(t,seed) {
     const driver = {storage, confirm:true, scanResult:'', faults:[], requests:[]}
     const wx = {
       setNavigationBarTitle({title}) {driver.navigationTitle=title},
+      navigateTo(options) {driver.navigateTo(options)},
       login(options) {
         const code = randomUUID()
         codes.set(code,identity)

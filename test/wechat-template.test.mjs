@@ -305,3 +305,41 @@ test('线下记分房通过报销控件代记、查看实结和撤销', {
   assert.ok(ui.all().some(n=>n.children?.includes('已撤销')))
   assert.equal(a.page.data.room.bill.total,'0')
 })
+
+test('本人头像和昵称共用独立的资料按钮，不能被整行记分拦截，其他牌友仍能记分', {
+  skip:!existsSync(join(tools,'wcc'))
+},async t=>{
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(join(tools,'wcc'),[template],options),context)
+  const table=await localTable(t),[a,b]=await table.four()
+  const ui=screen(context.$gwx(template),b)
+  const calls=[]
+  b.navigateTo=opts=>calls.push(opts)
+  for(const avatar of ['','p1']){
+    await b.page.call('saveprofile',{name:'本人',gender:'private',avatar})
+    await b.page.refresh()
+    const seat=ui.all().filter(n=>n.attr?.class==='seat')[1]
+    assert.ok(!flatten(seat).some(n=>n.attr?.bindtap==='score'))
+    const button=flatten(seat).find(n=>n.tag==='wx-button' && n.attr?.['data-sheet']==='profile')
+    assert.ok(button)
+    assert.ok(flatten(button).some(n=>n.attr?.class?.startsWith('avatar')))
+    assert.ok(flatten(button).some(n=>n.children?.includes('本人')))
+    await ui.use('bindtap','openSheet',{'data-sheet':'profile'})
+    assert.equal(calls.at(-1).url,'/pages/profile/profile')
+    assert.equal(b.page.data.sheet,'')
+  }
+  assert.equal(calls.length,2)
+  calls[1].fail()
+  assert.match(b.page.data.error,/个人资料/)
+  await ui.use('bindtap','score',{'data-id':a.page.profile.id})
+  assert.equal(b.page.data.sheet,'score')
+  b.page.closeSheet()
+  await a.page.end()
+  await idle(a.page)
+  await b.page.refresh()
+  assert.ok(b.page.data.room.closed)
+  await ui.use('bindtap','openSheet',{'data-sheet':'profile'})
+  assert.equal(calls.length,3)
+  assert.equal(calls[2].url,'/pages/profile/profile')
+  assert.ok(!ui.all().some(n=>n.attr?.class==='giveScore'))
+})

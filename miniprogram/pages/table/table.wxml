@@ -1,3 +1,10 @@
+<template name="seatScores">
+  <view class="seatScores">
+    <text class="score {{item.scoreTone}}">{{item.score}}</text>
+    <text class="settledScore {{item.settlementTone}}">（{{item.settlementScore}}）</text>
+    <view wx:if="{{item.uncapWin}}" class="capHint">再净赢 <text>{{item.uncapWin}}</text> 分可解除封顶</view>
+  </view>
+</template>
 <view wx:if="{{screen==='home'}}" class="home home-wechat">
   <view class="profile">
     <button class="hallBack" bindtap="backToHall">‹ 麻将馆</button>
@@ -28,18 +35,20 @@
     <view class="seats panel">
       <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
         <view class="seat">
-          <button class="seatMain" bindlongpress="{{room.host && !item.isMe && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
-            <view wx:if="{{item.isMe && !room.closed}}" class="editAvatar" catchtap="openSheet" data-sheet="profile" aria-label="修改个人资料">
-              <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
-              <text class="editMark">✎</text>
-            </view>
-            <block wx:else><image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text></block>
+          <view wx:if="{{item.isMe}}" class="seatMain">
+            <button class="editProfile" bindtap="openSheet" data-sheet="profile" aria-label="修改个人资料">
+              <view class="editAvatar">
+                <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
+                <text class="editMark">✎</text>
+              </view>
+              <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
+            </button>
+            <template is="seatScores" data="{{item}}"/>
+          </view>
+          <button wx:else class="seatMain" bindlongpress="{{room.host && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
+            <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
             <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
-            <view class="seatScores">
-              <text class="score {{item.scoreTone}}">{{item.score}}</text>
-              <text class="settledScore {{item.settlementTone}}">（{{item.settlementScore}}）</text>
-              <view wx:if="{{item.uncapWin}}" class="capHint">再净赢 <text>{{item.uncapWin}}</text> 分可解除封顶</view>
-            </view>
+            <template is="seatScores" data="{{item}}"/>
           </button>
         <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
         <button wx:if="{{item.isMe}}" class="billLink" data-sheet="bill" bindtap="openSheet" aria-label="结算明细"><text>明细</text></button>

@@ -53,6 +53,7 @@ button::after {border:0}
 .capHint {flex:0 0 100%;min-width:0;font-size:22rpx;line-height:1.4;font-weight:400;color:#a64a0d;word-break:normal;overflow-wrap:anywhere}
 .capHint text {font-weight:700;font-size:25rpx}
 .score {font-weight:650;font-size:38rpx}
+.editProfile {display:flex;align-items:center;align-self:stretch;gap:14rpx;flex:1;min-width:0;text-align:left}
 .editAvatar {position:relative;display:flex;flex:none}
 .editMark {position:absolute;right:-4rpx;bottom:-4rpx;width:26rpx;line-height:26rpx;border-radius:50%;background:#fff;color:#655e56;font-size:21rpx;text-align:center}
 .c1 {background:#dce6f2;color:#425e7e}.c2 {background:#e4e7d6;color:#556237}.c3 {background:#ecdeec;color:#765479}.c4 {background:#f1e5cf;color:#6c552b}

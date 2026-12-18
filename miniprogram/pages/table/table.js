@@ -118,7 +118,8 @@ Page({
     this.syncProfile()
     clearInterval(this.poll)
     this.poll = setInterval(()=>this.refresh(),2000)
-    this.refresh()
+    // A profile edit may change the name or photo even in a finished room.
+    this.refresh(true)
   },
   onHide() { clearInterval(this.poll) },
   onUnload() { clearInterval(this.poll);this.previewTicket=null },
@@ -263,8 +264,8 @@ Page({
     if(patch.trend) chart.draw(this)
     if(!room.closed) {this.resumeNumber=room.number;wx.setStorageSync(local.room,room.code)}
   },
-  async refresh() {
-    if(this.data.screen!=='room' || !this.data.room || this.data.room.closed || this.data.busy || this.reading) return
+  async refresh(onShow=false) {
+    if(this.data.screen!=='room' || !this.data.room || (this.data.room.closed && !onShow) || this.data.busy || this.reading) return
     const gen=this.generation, code=this.data.room.code
     this.reading=true
     try {
@@ -334,7 +335,13 @@ Page({
     if(this.data.busy || this.data.pending) return
     const sheet=e.currentTarget.dataset.sheet
     if(this.data.room?.spectator && sheet==='profile') return
-    if(sheet==='profile') return wx.navigateTo({url:'/pages/profile/profile'})
+    if(sheet==='profile'){
+      this.setData({error:''})
+      return wx.navigateTo({
+        url:'/pages/profile/profile',
+        fail:()=>this.setData({error:'无法打开个人资料，请稍后重试'})
+      })
+    }
     const patch={sheet,error:''}
     if(sheet==='history'){
       this.historyCache=new Map()

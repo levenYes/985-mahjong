@@ -13,6 +13,14 @@ import { exchangeLoginCode } from './wechat.mjs'
 const quickTeaPoints = netCents => Math.floor(Math.max(0,netCents) / 1000)
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
+// Keep entire rooms, using the same Beijing calendar as the replay history.
+const dayMs=86400000
+const beijingDay=stamp=>Math.floor((stamp+28800000)/dayMs)*dayMs-28800000
+const historyStart=stamp=>beijingDay(stamp)-29*dayMs
+const historyExpiry=stamp=>beijingDay(stamp)+30*dayMs
+function checkHistory(room,stamp) {
+  if(room.closed && room.active_at<historyStart(stamp)) fail('仅可查看近 30 天的线下战绩',404)
+}
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }) }
 function nickname(value,current) {
   if (typeof value !== 'string' || !value.trim()) fail('请填写名字')
@@ -244,7 +252,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         throw error
       }
     }
-    return {expenses,quickTea,teaDue,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+    return {expenses,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       seats:players.map((p,i)=>({...p,settledPoints:settled[i],finalPoints:final[i]})),tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
@@ -253,12 +261,12 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     ), balances AS (SELECT id,SUM(change) AS points FROM movements GROUP BY id)
     SELECT s.id,COALESCE(b.points,0) AS points FROM seats s LEFT JOIN balances b ON b.id=s.id
     WHERE s.code=? ORDER BY s.rowid`)
-  function personalHistory(person) {
+  function personalHistory(person,stamp) {
     const rooms=all(`SELECT r.code,COALESCE(r.number,r.code) AS number,r.active_at AS stamp
       FROM rooms r JOIN seats s ON s.code=r.code AND s.id=?
-      WHERE r.closed=1 AND EXISTS (SELECT 1 FROM entries e WHERE e.code=r.code)
+      WHERE r.closed=1 AND r.active_at>=? AND EXISTS (SELECT 1 FROM entries e WHERE e.code=r.code)
         AND NOT EXISTS (SELECT 1 FROM hidden_history h WHERE h.person=s.id AND h.code=r.code)
-      ORDER BY r.active_at DESC,r.code`,person)
+      ORDER BY r.active_at DESC,r.code`,person,historyStart(stamp))
     const list=rooms.map(room=>{
       const seats=historyBalances.all(room.code,room.code,room.code)
       // Every transfer balances to zero across the seats and the tea account.
@@ -267,7 +275,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       return {...room,points:settled[seats.findIndex(seat=>seat.id===person)]}
     })
     // Bind a clear confirmation to the exact list shown, including when a request is retried.
-    return {list,version:digest(JSON.stringify([person,...list.map(row=>row.code)]))}
+    return {list,serverTime:stamp,historyExpiry:list.length?historyExpiry(list[list.length-1].stamp):null,version:digest(JSON.stringify([person,...list.map(row=>row.code)]))}
   }
   function handle(action, token, body, preparedDeal) {
     const stamp = now()
@@ -285,13 +293,13 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       updateRoomIdentity(me.id,name,personalProfile(me.id).avatar)
       return {name}
     }
-    if(action==='history') return personalHistory(me.id)
+    if(action==='history') return personalHistory(me.id,stamp)
     if(action==='clearhistory') {
-      const current=personalHistory(me.id)
+      const current=personalHistory(me.id,stamp)
       if(body.version!==current.version) fail('战绩已更新，请核对列表后再清空。',409)
       const hide=db.prepare('INSERT OR IGNORE INTO hidden_history(person,code) VALUES(?,?)')
       for(const room of current.list) hide.run(me.id,room.code)
-      return personalHistory(me.id)
+      return personalHistory(me.id,stamp)
     }
     if(action==='create') {
       if(!/^[\w-]{16,80}$/.test(body.key || '')) fail('开房请求无效')
@@ -303,6 +311,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         run('INSERT INTO seats VALUES(?,?)',code,me.id)
         room=one('SELECT * FROM rooms WHERE code=?',code)
       }
+      checkHistory(room,stamp)
       return snapshot(room)
     }
     const requested=String(body.code || '')
@@ -310,6 +319,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       ? one('SELECT * FROM rooms WHERE closed=0 AND number=?',requested)
       : one('SELECT * FROM rooms WHERE code=?',requested)
     if(!room) fail('没有找到这个房间',404)
+    checkHistory(room,stamp)
     const member=one('SELECT spectator FROM score_room_members WHERE code=? AND id=?',room.code,me.id)
     if(action==='join' && !member) {
       if(room.closed || room.locked) fail(room.closed?'房间已结束':'房间已锁定',409)
@@ -320,7 +330,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       if(!room.closed) fail('房间进行中，结束后才能删除战绩。',409)
       if(!one('SELECT 1 FROM entries WHERE code=? LIMIT 1',room.code)) fail('这场没有记分记录',404)
       run('INSERT OR IGNORE INTO hidden_history(person,code) VALUES(?,?)',me.id,room.code)
-      return personalHistory(me.id)
+      return personalHistory(me.id,stamp)
     }
     if(['join','state'].includes(action)) return snapshot(room)
     if(member?.spectator) fail('当前为观战者，只能查看本房间',403)
@@ -406,7 +416,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)
     } else if(action==='end') {
       if(!room.closed) run('UPDATE rooms SET closed=1,active_at=? WHERE code=?',stamp,room.code)
-      return snapshot({...room,closed:1})
+      return snapshot(room.closed?room:{...room,closed:1,active_at:stamp})
     } else if(action==='settings') {
       if(room.closed) fail('房间已结束',409)
       if(typeof body.locked!=='boolean' || !Number.isInteger(body.capacity) || body.capacity<2 || body.capacity>100) fail('人数范围为 2 到 100')

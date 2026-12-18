@@ -4,11 +4,11 @@ const labels={all:'全部',win:'胜',loss:'负',draw:'平'}
 const pad=v=>String(v).padStart(2,'0')
 
 function formatRow(row) {
-  const d=new Date(row.stamp)
-  const day=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'
-  const time=pad(d.getHours())+':'+pad(d.getMinutes())
+  const d=new Date(row.stamp+8*3600000)
+  const day=d.getUTCFullYear()+'年'+(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日'
+  const time=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())
   const result=row.points>0?'win':row.points<0?'loss':'draw'
-  return {...row,number:row.number || row.code,day:day+'  周'+'日一二三四五六'[d.getDay()],time,
+  return {...row,number:row.number || row.code,day:day+'  周'+'日一二三四五六'[d.getUTCDay()],time,
     label:day+' '+time,score:score(row.points),result,badge:labels[result]}
 }
 
@@ -88,12 +88,21 @@ function display(page,filter,limit,patch={}) {
 
 const actions={
   async loadHistory(){this.showHistory(await this.call('history'))},
-  showHistory({list,version}){
+  showHistory({list,version,serverTime,historyExpiry}){
+    this.historyDeadline=historyExpiry ? Date.now()+historyExpiry-serverTime : 0
     this.historyVersion=version
     const state=summary(list.map(formatRow))
     state.managingHistory=this.data.managingHistory && !!list.length
     if(this.data.sheet!=='history')return this.setData(state)
     display(this,'all',Math.max(batchSize,this.data.historyRows.length),state)
+  },
+  expireHistory(){
+    if(!this.historyDeadline || Date.now()<this.historyDeadline)return false
+    this.historyDeadline=0
+    this.previewTicket=null
+    this.historyCache?.clear()
+    this.setData({...summary([]),historyRows:[],managingHistory:false,moreHistory:false})
+    return true
   },
   filterHistory(e){
     const filter=e.currentTarget.dataset.filter
@@ -118,7 +127,12 @@ const actions={
     const code=e.currentTarget.dataset.code
     if(this.data.managingHistory || !this.data.history.some(row=>row.code===code))return
     return this.act(async()=>{
-      const room=await this.call('state',{code})
+      let room
+      try { room=await this.call('state',{code}) }
+      catch(e){
+        if(e.status===404)await this.loadHistory()
+        throw e
+      }
       this.previewTicket=null
       this.historyCache?.set(code,preview(room,this.profile.id))
       this.setData({sheet:'',fromHistory:true})
@@ -128,6 +142,10 @@ const actions={
   backToHistory(){
     if(!this.data.fromHistory || this.data.busy)return
     this.updateRoomTitle()
+    if(this.expireHistory()){
+      this.setData({screen:'home',room:null,sheet:'history',fromHistory:false,historyTop:0})
+      return this.act(()=>this.loadHistory())
+    }
     display(this,this.data.historyFilter,this.data.historyRows.length,{screen:'home',room:null,sheet:'history',error:'',syncError:'',fromHistory:false,historyTop:this.historyOffset || 0})
   }
 }

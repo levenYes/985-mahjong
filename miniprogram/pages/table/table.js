@@ -265,13 +265,29 @@ Page({
     if(!room.closed) {this.resumeNumber=room.number;wx.setStorageSync(local.room,room.code)}
   },
   async refresh(onShow=false) {
-    if(this.data.screen!=='room' || !this.data.room || (this.data.room.closed && !onShow) || this.data.busy || this.reading) return
+    if(this.data.busy || this.reading)return
+    if(this.data.screen==='home'){
+      if(this.expireHistory())return this.act(()=>this.loadHistory())
+      return
+    }
+    if(!this.data.room)return
+    if(this.data.room.closed){
+      const expiry=this.lastSnapshot?.historyExpiry
+      if(expiry && Date.now()+this.serverClockOffset>=expiry)return this.home()
+      if(!onShow)return
+    }
     const gen=this.generation, code=this.data.room.code
     this.reading=true
     try {
       const room=await this.call('state',{code})
       if(gen===this.generation && this.data.screen==='room') this.showRoom(room)
-    } catch(e) {if(gen===this.generation)this.showFailure(e, true)}
+    } catch(e) {
+      if(gen===this.generation && e.status===404 && !this.data.pending){
+        if(wx.getStorageSync(local.room)===code)wx.removeStorageSync(local.room)
+        await this.home()
+      }
+      if(gen===this.generation)this.showFailure(e, true)
+    }
     finally {this.reading=false}
   },
   create() {
@@ -279,7 +295,12 @@ Page({
     return this.act(async()=>{
       const creation=wx.getStorageSync(local.create) || key()
       wx.setStorageSync(local.create,creation)
-      const room=await this.call('create',{key:creation})
+      let room
+      try {room=await this.call('create',{key:creation})}
+      catch(e){
+        if(e.status===404)wx.removeStorageSync(local.create)
+        throw e
+      }
       wx.removeStorageSync(local.create)
       this.showRoom(room)
       if (!room.closed) await this.invitation()
@@ -326,6 +347,7 @@ Page({
     const resume=saved && (saved===this.data.room?.code ? this.data.room.number : this.resumeNumber || saved)
     this.updateRoomTitle()
     this.historyCache=this.previewTicket=null
+    this.expireHistory()
     this.setData({screen:'home',room:null,sheet:'',error:'',syncError:'',resume,fromHistory:false,historyRows:[]})
     await this.act(()=>this.loadHistory())
     this.openInvite()
@@ -470,9 +492,9 @@ Page({
     const version=this.historyVersion
     return this.act(async()=>{
       const confirmed=await new Promise(resolve=>wx.showModal({
-        title:row?'删除这场战绩？':'清空我的战绩？',
+        title:row?'删除这场战绩？':'清空近 30 天战绩？',
         content:row ? row.label+' · 房间 '+row.number+' · '+row.score+' 分。仅从你的战绩中删除。'
-                    : '将清空你当前的 '+history.length+' 场战绩，仅对你自己生效。',
+                    : '将清空你近 30 天的 '+history.length+' 场战绩，仅对你自己生效。',
         confirmText:row?'删除':'清空',confirmColor:'#ad392c',cancelText:'取消',
         success:result=>resolve(result.confirm),fail:()=>resolve(false)
       }))

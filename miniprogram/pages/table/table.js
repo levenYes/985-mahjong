@@ -1,5 +1,6 @@
 const {usage}=require('../../usage')
 const {local}=require('../../account')
+const expenses=require('./expenses')
 const chart=require('./score-trend')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
@@ -92,11 +93,12 @@ function buildHands(entries, accounts, expandedSources, myId, teaDue) {
 Page({
   ...chart.actions,
   ...require('./history').actions,
+  ...expenses.actions,
   onResize(){if(this.data.sheet==='trend') chart.mount(this)},
   data: {
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
-    amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
+    categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
     selected:'',selectedName:'',abnormalTeaOnly:false,showSettlement:false,opponentsOnly:false
   },
   onLoad(query) {
@@ -187,7 +189,7 @@ Page({
         if (pending) {
           if (!room) {
             this.setData({error:'无法读取旧房间，请与同桌核对上次记分。'})
-          } else if (!room.entries.some(entry => entry.id === pending.key)) {
+          } else if (!(pending.mode==='expense' ? room.expenses||[] : room.entries).some(entry => entry.id === pending.key)) {
             this.setData({error:'房间已结束，上次记分未入账。'})
           }
           wx.removeStorageSync(local.transfer)
@@ -223,7 +225,7 @@ Page({
       abnormalTeaOnly = false
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
-    const room = {code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
+    const room = {bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed, locked: raw.locked,
       ownScores:self && {score:self.score,scoreTone:self.scoreTone,settlementScore:self.settlementScore,settlementTone:self.settlementTone,uncapWin:self.uncapWin},
       host:!!self?.host,spectator:!!self?.spectator,capacity: raw.capacity, tea: raw.tea, teaScore: String(raw.tea / 100),
       multiPlayer:seats.length>1,seats:opponentsOnly ? seats.filter(seat=>!seat.isMe) : seats, handCount: hands.length,
@@ -236,11 +238,16 @@ Page({
     const patch={room,opponentsOnly,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
-      const recorded = raw.entries.some(e=>e.id===pending.key)
+      const expense=pending.mode==='expense'
+      const recorded = (expense ? raw.expenses||[] : raw.entries).some(e=>e.id===pending.key)
       const unavailable=room.spectator || accounts.get(pending.to)?.spectator
       if(recorded || room.closed || unavailable) {
         wx.removeStorageSync(local.transfer)
         Object.assign(patch,{pending:false,sheet:'',error: recorded ? '' : unavailable ? '成员已转为观战，上次记分未入账。' : '房间已结束，上次记分未入账。'})
+        if(recorded && expense) patch.sheet='bill'
+      } else if(expense) {
+        Object.assign(patch,{pending:true,sheet:'expense',amount:pending.amount,payer:pending.to,payerName:accounts.get(pending.to)?.name,
+          category:pending.category,note:pending.note})
       } else {
         Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick',topup:pending.mode==='topup'} : null,...(pending.handId ? {scorePlayer:null} : {})})
       }
@@ -249,7 +256,7 @@ Page({
       const changed=previous.entries.length!==raw.entries.length || previous.seats.length!==raw.seats.length ||
         raw.seats.some((p,i)=>p.id!==previous.seats[i].id || p.name!==previous.seats[i].name || p.spectator!==previous.seats[i].spectator)
       if(changed)patch.trend=chart.refreshTrend(this,raw,this.data.trend.mode,this.data.trend)
-    } else if(room.closed && this.data.sheet!=='history' || room.spectator ||
+    } else if((room.closed && this.data.sheet!=='history' || room.spectator) && this.data.sheet!=='bill' ||
         this.data.sheet==='score' && accounts.get(this.data.selected)?.spectator ||
         this.data.sheet==='spectate' && !seats.some(p=>p.id===this.data.spectateId)) patch.sheet=''
     const targetId = patch.selected || this.data.selected
@@ -338,6 +345,10 @@ Page({
       this.historyOffset=0
       Object.assign(patch,{managingHistory:false,historyFilter:'all',historyRows:[],historyTop:0})
     }
+    if(sheet==='expense'){
+      if(this.data.room.closed || this.data.room.spectator)return
+      Object.assign(patch,{category:expenses.categories[0],amount:'',payer:this.profile.id,payerIndex:this.data.room.bill.payers.findIndex(p=>p.id===this.profile.id),payerName:this.profile.name,note:''})
+    }
     if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
     if(sheet==='settings') Object.assign(patch,{limit:this.data.room.capacity,locked:this.data.room.locked})
     this.setData(patch)
@@ -414,10 +425,21 @@ Page({
     if(!due || Number(amount)!==due) return
     return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:topup?'topup':'quick'}))
   },
+  cancelExpense(e) {
+    const {room,busy,pending}=this.data
+    const entry=room.bill.entries.find(x=>x.id===e.currentTarget.dataset.id)
+    if(!entry?.canCancel || busy || pending)return
+    wx.showModal({title:'撤销这笔报销？',content:entry.payerName+' · '+entry.category+' '+entry.valueText+' 分',
+      confirmText:'撤销',success:r=>{
+        if(r.confirm && this.data.room?.code===room.code)this.act(async()=>{
+          this.showRoom(await this.call('cancelexpense',{code:room.code,key:entry.id}))
+        })
+      }})
+  },
   async submitPayment(body) {
     wx.setStorageSync(local.transfer,body)
     this.setData({pending:true})
-    const action=body.mode==='quick' ? 'quicktea' : body.handId ? 'supplementtea' : 'transfer'
+    const action=body.mode==='expense' ? 'expense' : body.mode==='quick' ? 'quicktea' : body.handId ? 'supplementtea' : 'transfer'
     try {this.showRoom(await this.call(action,body))}
     catch(e) {
       if(e.status>=400 && e.status<500) {
@@ -433,8 +455,13 @@ Page({
       if(this.data.pending) return this.submitPayment(wx.getStorageSync(local.transfer))
       const {amount,selected,room,teaHand}=this.data
       if(!/^\d{1,7}(\.\d{1,2})?$/.test(amount) || Number(amount)<=0) throw new Error('请输入大于零的分数，最多两位小数')
-      const body={code:room.code,to:selected,amount,key:key(),...(teaHand ? {handId:teaHand.id} : {}),mode:event.currentTarget.dataset.mode || 'give'}
-      await this.submitPayment(body)
+      const mode=event.currentTarget.dataset.mode || 'give'
+      const body={code:room.code,amount,key:key(),mode}
+      if(mode==='expense'){
+        const {payer,category,note}=this.data
+        return this.submitPayment({...body,to:payer,category,note})
+      }
+      await this.submitPayment({...body,to:selected,...(teaHand ? {handId:teaHand.id} : {})})
     })
   },
   lockChange(e) {this.setData({locked:e.detail.value})},

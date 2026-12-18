@@ -42,6 +42,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
     CREATE TABLE IF NOT EXISTS tea_supplements(code TEXT NOT NULL, hand_id TEXT NOT NULL, entry_key TEXT NOT NULL,
       quick INTEGER NOT NULL DEFAULT 0, topup INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
+    CREATE TABLE IF NOT EXISTS score_expenses(
+      code TEXT NOT NULL, key TEXT NOT NULL, author TEXT NOT NULL, payer TEXT NOT NULL,
+      category TEXT NOT NULL, note TEXT NOT NULL, value INTEGER NOT NULL, stamp INTEGER NOT NULL,
+      cancelled INTEGER, PRIMARY KEY(code,key));
     CREATE TABLE IF NOT EXISTS entries(code TEXT, key TEXT, sender TEXT, recipient TEXT, value INTEGER, stamp INTEGER, PRIMARY KEY(code,key));`)
   const one = (sql,...args) => db.prepare(sql).get(...args)
   const all = (sql,...args) => db.prepare(sql).all(...args)
@@ -67,7 +71,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS active_room_number ON rooms(number) WHERE closed=0')
     // Older releases also touched active_at on joins and settings changes.
     db.exec(`UPDATE rooms SET active_at=latest.stamp
-      FROM (SELECT e.code,MAX(e.stamp) AS stamp FROM entries e JOIN rooms r ON r.code=e.code
+      FROM (SELECT e.code,MAX(e.stamp) AS stamp FROM (
+              SELECT code,stamp FROM entries UNION ALL
+              SELECT code,COALESCE(cancelled,stamp) FROM score_expenses
+            ) e JOIN rooms r ON r.code=e.code
             WHERE r.closed=0 GROUP BY e.code) AS latest
       WHERE rooms.code=latest.code AND rooms.active_at<>latest.stamp`)
     db.exec('COMMIT')
@@ -224,8 +231,21 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     const players = seats.map(p=>({...p,spectator:!!p.spectator,host:p.id===room.opener,points:scores.get(p.id)}))
     const settled = settlementScores(players,scores.get('tea'))
-    return {quickTea,teaDue,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
-      seats:players.map((p,i)=>({...p,settledPoints:settled[i]})),tea:scores.get('tea'),entries}
+    const expenses=all(`SELECT key AS id,author,payer,category,note,value,stamp,cancelled FROM score_expenses
+      WHERE code=? ORDER BY rowid DESC`,room.code)
+    const advances=new Map()
+    for(const e of expenses) if(e.cancelled===null) advances.set(e.payer,(advances.get(e.payer)||0)+e.value)
+    for(const p of players) p.reimbursement=advances.get(p.id)||0
+    let final=settled
+    if(advances.size) {
+      try { final=settlementScores(players,scores.get('tea'),true) }
+      catch(error) {
+        if(error instanceof RangeError) fail(error.message,409)
+        throw error
+      }
+    }
+    return {expenses,quickTea,teaDue,handGapMs,serverTime:now(),code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+      seats:players.map((p,i)=>({...p,settledPoints:settled[i],finalPoints:final[i]})),tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
       SELECT sender AS id,-value AS change FROM entries WHERE code=?
@@ -311,6 +331,34 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       if(typeof body.target!=='string' || !one('SELECT 1 FROM seats WHERE code=? AND id=?',room.code,body.target))
         fail('找不到这位桌上成员',404)
       run('INSERT OR IGNORE INTO score_spectators(code,id) VALUES(?,?)',room.code,body.target)
+      return snapshot(room)
+    }
+    if(action==='expense' || action==='cancelexpense') {
+      const {key,category,amount,to,note=''}=body
+      if(typeof key!=='string' || !/^[\w-]{16,80}$/.test(key)) fail('报销请求无效')
+      const prior=one('SELECT * FROM score_expenses WHERE code=? AND key=?',room.code,key)
+      if(action==='cancelexpense') {
+        if(!prior) fail('未找到这笔报销',404)
+        if(prior.author!==me.id && room.opener!==me.id) fail('仅登记人或房主可撤销',403)
+        if(prior.cancelled!==null) return snapshot(room)
+        if(room.closed) fail('房间已结束',409)
+        run('UPDATE score_expenses SET cancelled=? WHERE code=? AND key=?',stamp,room.code,key)
+      } else {
+        if(!['房费','外卖','饮料','其他'].includes(category) || typeof note!=='string' || note.length>60) fail('请核对报销项目和备注')
+        if(typeof amount!=='string' || !/^\d{1,7}(\.\d{1,2})?$/.test(amount) || Number(amount)<=0) fail('请输入正数，最多两位小数')
+        const value=Math.round(Number(amount)*100)
+        if(prior) {
+          if(prior.author!==me.id || prior.payer!==to || prior.value!==value || prior.category!==category || prior.note!==note.trim())
+            fail('请重新发起报销',409)
+          return snapshot(room)
+        }
+        if(room.closed) fail('房间已结束',409)
+        if(typeof to!=='string' || !one('SELECT 1 FROM score_room_members WHERE code=? AND id=? AND spectator=0',room.code,to))
+          fail('请选择在桌垫付人')
+        run('INSERT INTO score_expenses(code,key,author,payer,category,note,value,stamp) VALUES(?,?,?,?,?,?,?,?)',
+          room.code,key,me.id,to,category,note.trim(),value,stamp)
+      }
+      run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)
       return snapshot(room)
     }
     if(action==='invite') return {code:room.code}

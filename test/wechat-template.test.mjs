@@ -259,3 +259,25 @@ test('线下战绩按天列出同桌、把数和结算，筛选后从详情回�
   assert.equal(count('clearHistory'),0)
   assert.equal((await b.page.call('history')).list.length,3)
 })
+
+test('线下记分房通过报销控件代记、查看实结和撤销', {
+  skip:!existsSync(join(tools,'wcc'))
+},async t=>{
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(join(tools,'wcc'),[template],options),context)
+  const table=await localTable(t),[a,b,c,d]=await table.four()
+  const ui=screen(context.$gwx(template),a)
+  await ui.use('bindtap','openSheet',{'data-sheet':'expense'})
+  await ui.use('bindtap','chooseCategory',{'data-category':'外卖'})
+  await ui.use('bindinput','input',{'data-field':'amount'},'200')
+  await ui.use('bindchange','choosePayer',{},3)
+  await ui.use('bindtap','send',{'data-mode':'expense'})
+  assert.equal(a.page.data.sheet,'bill')
+  const [entry]=a.page.data.room.bill.entries
+  assert.equal(entry.payer,d.page.profile.id)
+  assert.equal(entry.category,'外卖')
+  assert.ok(ui.all().some(n=>n.children?.includes('+150')))
+  await ui.use('bindtap','cancelExpense',{'data-id':entry.id})
+  assert.ok(ui.all().some(n=>n.children?.includes('已撤销')))
+  assert.equal(a.page.data.room.bill.total,'0')
+})

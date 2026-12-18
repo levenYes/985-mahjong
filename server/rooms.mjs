@@ -11,6 +11,7 @@ import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
 
 const quickTeaPoints = netCents => Math.floor(Math.max(0,netCents) / 1000)
+const undoMs = 15000
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
 // Keep entire rooms, using the same Beijing calendar as the replay history.
@@ -54,6 +55,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       code TEXT NOT NULL, key TEXT NOT NULL, author TEXT NOT NULL, payer TEXT NOT NULL,
       category TEXT NOT NULL, note TEXT NOT NULL, value INTEGER NOT NULL, stamp INTEGER NOT NULL,
       cancelled INTEGER, PRIMARY KEY(code,key));
+    CREATE TABLE IF NOT EXISTS score_changes(
+      code TEXT NOT NULL, key TEXT NOT NULL, status TEXT, split_by TEXT,
+      tea_credit INTEGER NOT NULL DEFAULT 0, stamp INTEGER NOT NULL, PRIMARY KEY(code,key));
     CREATE TABLE IF NOT EXISTS entries(code TEXT, key TEXT, sender TEXT, recipient TEXT, value INTEGER, stamp INTEGER, PRIMARY KEY(code,key));`)
   const one = (sql,...args) => db.prepare(sql).get(...args)
   const all = (sql,...args) => db.prepare(sql).all(...args)
@@ -72,7 +76,14 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
           SELECT code,hand_id,entry_key,${columns.includes('quick') ? 'quick' : '0'} FROM old_tea_supplements;
         DROP TABLE old_tea_supplements;`)
     }
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS first_attached_tea ON tea_supplements(code,hand_id) WHERE topup=0')
+    if (!columns.includes('released')) {
+      db.exec('ALTER TABLE tea_supplements ADD COLUMN released INTEGER NOT NULL DEFAULT 0; DROP INDEX IF EXISTS first_attached_tea')
+    }
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS first_attached_tea ON tea_supplements(code,hand_id) WHERE topup=0 AND released=0;
+      CREATE VIEW IF NOT EXISTS score_values AS
+      SELECT e.rowid AS seq,e.code,e.key,e.sender,e.recipient,e.stamp,c.split_by,
+        CASE WHEN c.status='cancelled' THEN 0 ELSE e.value-COALESCE(c.tea_credit,0) END AS value
+      FROM entries e LEFT JOIN score_changes c ON c.code=e.code AND c.key=e.key`)
     if (!all('PRAGMA table_info(rooms)').some(column => column.name === 'number')) {
       db.exec('ALTER TABLE rooms ADD COLUMN number TEXT')
     }
@@ -80,7 +91,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     // Older releases also touched active_at on joins and settings changes.
     db.exec(`UPDATE rooms SET active_at=latest.stamp
       FROM (SELECT e.code,MAX(e.stamp) AS stamp FROM (
-              SELECT code,stamp FROM entries UNION ALL
+              SELECT code,stamp FROM entries UNION ALL SELECT code,stamp FROM score_changes UNION ALL
               SELECT code,COALESCE(cancelled,stamp) FROM score_expenses
             ) e JOIN rooms r ON r.code=e.code
             WHERE r.closed=0 GROUP BY e.code) AS latest
@@ -194,24 +205,27 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return {...account,token:session}
   }
   function ledgerHands(code) {
-    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,s.hand_id AS supplementFor,s.quick,s.topup
-      FROM entries e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
-      WHERE e.code=? ORDER BY e.rowid`,code)
+    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,e.split_by,s.hand_id AS supplementFor,s.quick,s.topup
+      FROM score_values e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
+      WHERE e.code=? ORDER BY e.seq`,code)
     const hands = new Map()
     let current
-    for (const {supplementFor,quick,topup,...entry} of rows) {
+    for (const {supplementFor,quick,topup,split_by,...entry} of rows) {
       if (supplementFor) {
+        if (!entry.value) continue
         const hand = hands.get(supplementFor)
         // Old clients group by stamp. Present this payment at the end of its original hand.
         hand.entries.push({...entry,handId:hand.id,recordedAt:entry.stamp,...(quick ? {quickTea:true} : {}),...(topup ? {topup:true} : {}),stamp:hand.lastStamp})
         hand.teaPaid = true
         continue
       }
-      if (!current || entry.stamp-current.lastStamp>handGapMs) {
+      if (!current || split_by || entry.stamp-current.lastStamp>handGapMs) {
         current = {id:entry.id,entries:[],teaPaid:false,netPoints:new Map()}
         hands.set(current.id,current)
       }
       current.lastStamp = entry.stamp
+      // A void first row still anchors attached tea and manual boundaries.
+      if (!entry.value) continue
       current.entries.push({...entry,handId:current.id})
       if (entry.recipient==='tea') current.teaPaid = true
       else if (entry.sender!=='tea') {
@@ -220,7 +234,71 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         net.set(entry.sender,(net.get(entry.sender) || 0)-entry.value)
       }
     }
+    for(const [id,h] of hands) if(!h.entries.length)hands.delete(id)
     return hands
+  }
+
+  // Return only the excess caused by this correction. Never charge a player
+  // automatically. Leave any increased amount for the normal tea controls.
+  function reconcileTea(code,original) {
+    const hands=ledgerHands(code)
+    const byEntry=new Map()
+    for(const hand of hands.values())for(const e of hand.entries)byEntry.set(e.id,hand)
+    const affected=new Set(original.entries.map(e=>byEntry.get(e.id)).filter(Boolean))
+    for(const hand of affected){
+      for(const [person,net] of original.netPoints){
+        const oldDue=quickTeaPoints(net)*100
+        const due=quickTeaPoints(hand.netPoints.get(person)||0)*100
+        if(due>=oldDue)continue
+        const paid=hand.entries.filter(e=>e.sender===person && e.recipient==='tea')
+        const refunds=hand.entries.filter(e=>e.sender==='tea' && e.recipient===person)
+        const paidNet=paid.reduce((n,e)=>n+e.value,0)-refunds.reduce((n,e)=>n+e.value,0)
+        let excess=Math.min(oldDue-due,paidNet-due)
+        for(const e of paid.reverse()){
+          if(excess<=0)break
+          const credit=Math.min(e.value,excess)
+          run(`INSERT INTO score_changes(code,key,tea_credit,stamp) VALUES(?,?,?,?)
+            ON CONFLICT(code,key) DO UPDATE SET tea_credit=tea_credit+excluded.tea_credit,stamp=excluded.stamp`,
+            code,e.id,credit,now())
+          if(credit===e.value)run('UPDATE tea_supplements SET released=1 WHERE code=? AND entry_key=?',code,e.id)
+          excess-=credit
+        }
+      }
+    }
+  }
+  function changeScore(action,me,room,body,stamp) {
+    if(room.closed)fail('房间已结束',409)
+    const {code}=room,{key}=body
+    if(typeof key!=='string')fail('请选择记分流水')
+    const entry=one(`SELECT e.*,c.status,c.split_by FROM entries e LEFT JOIN score_changes c
+      ON e.code=c.code AND e.key=c.key WHERE e.code=? AND e.key=?`,code,key)
+    if(!entry || entry.sender==='tea' || entry.recipient==='tea')fail('请选择牌友之间的记分')
+    const original=[...ledgerHands(code).values()].find(h=>h.entries.some(e=>e.id===key))
+    let status=entry.status,split=entry.split_by
+    if(action==='splithand'){
+      if(!original)fail('这笔记分已撤销',409)
+      if(split)return snapshot(room)
+      if(original.entries.find(e=>e.sender!=='tea' && e.recipient!=='tea').id===key)fail('已经是本把第一笔',409)
+      split=me.id
+    }else if(action==='undoscore'){
+      if(entry.sender!==me.id)fail('只能撤销本人给出的分数',403)
+      if(status==='rejected')fail('对方已拒绝撤销',409)
+      if(status)return snapshot(room)
+      status=stamp-entry.stamp<=undoMs?'cancelled':'pending'
+    }else{
+      if(entry.recipient!==me.id)fail('仅收分人可以处理',403)
+      if(typeof body.accept!=='boolean')fail('请选择同意或拒绝')
+      const next=body.accept?'cancelled':'rejected'
+      if(status===next)return snapshot(room)
+      if(status!=='pending')fail('没有待确认的撤销申请',409)
+      status=next
+    }
+    run(`INSERT INTO score_changes(code,key,status,split_by,stamp) VALUES(?,?,?,?,?)
+      ON CONFLICT(code,key) DO UPDATE SET status=excluded.status,split_by=excluded.split_by,stamp=excluded.stamp`,
+      code,key,status,split,stamp)
+    if(action==='splithand' || status==='cancelled')reconcileTea(code,original)
+    run('UPDATE rooms SET active_at=? WHERE code=?',stamp,code)
+    return snapshot(room)
   }
   function snapshot(room) {
     const seats = all('SELECT p.id,p.name,pr.avatar,s.spectator FROM score_room_members s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE s.code=? ORDER BY s.seat_order',room.code)
@@ -237,6 +315,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       scores.set(e.sender,scores.get(e.sender)-e.value)
       scores.set(e.recipient,scores.get(e.recipient)+e.value)
     }
+    if(scores.get('tea')<0)fail('茶水已退回，余额不足以冲正，请先核对茶水',409)
     const players = seats.map(p=>({...p,spectator:!!p.spectator,host:p.id===room.opener,points:scores.get(p.id)}))
     const settled = settlementScores(players,scores.get('tea'))
     const expenses=all(`SELECT key AS id,author,payer,category,note,value,stamp,cancelled FROM score_expenses
@@ -252,12 +331,16 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         throw error
       }
     }
-    return {expenses,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+    const changes=all(`SELECT c.key AS id,c.status,c.split_by AS splitBy,c.tea_credit AS credit,c.stamp,
+      e.sender,e.recipient,e.value FROM score_changes c JOIN entries e ON e.code=c.code AND e.key=c.key
+      WHERE c.code=? ORDER BY c.stamp DESC,c.rowid DESC`,room.code)
+    const billVersion=digest(JSON.stringify(players.map(p=>[p.id,p.spectator,p.points,p.reimbursement])))
+    return {expenses,billVersion,changes,undoMs,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       seats:players.map((p,i)=>({...p,settledPoints:settled[i],finalPoints:final[i]})),tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
-      SELECT sender AS id,-value AS change FROM entries WHERE code=?
-      UNION ALL SELECT recipient AS id,value AS change FROM entries WHERE code=?
+      SELECT sender AS id,-value AS change FROM score_values WHERE code=?
+      UNION ALL SELECT recipient AS id,value AS change FROM score_values WHERE code=?
     ), balances AS (SELECT id,SUM(change) AS points FROM movements GROUP BY id)
     SELECT s.id,COALESCE(b.points,0) AS points FROM seats s LEFT JOIN balances b ON b.id=s.id
     WHERE s.code=? ORDER BY s.rowid`)
@@ -334,6 +417,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     if(['join','state'].includes(action)) return snapshot(room)
     if(member?.spectator) fail('当前为观战者，只能查看本房间',403)
+    if(['undoscore','decideundo','splithand'].includes(action))return changeScore(action,me,room,body,stamp)
     if(action==='spectate') {
       if(me.id!==room.opener) fail('只有房主可以调整桌上成员',403)
       if(room.closed) fail('房间已结束',409)
@@ -365,6 +449,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         if(room.closed) fail('房间已结束',409)
         if(typeof to!=='string' || !one('SELECT 1 FROM score_room_members WHERE code=? AND id=? AND spectator=0',room.code,to))
           fail('请选择在桌垫付人')
+        if(body.billVersion!==undefined && body.billVersion!==snapshot(room).billVersion)
+          fail('分摊已变化，请核对最新预览后再确认',409)
         run('INSERT INTO score_expenses(code,key,author,payer,category,note,value,stamp) VALUES(?,?,?,?,?,?,?,?)',
           room.code,key,me.id,to,category,note.trim(),value,stamp)
       }

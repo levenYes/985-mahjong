@@ -585,8 +585,8 @@ test('旧版已绑定的茶水记录迁移后保留归属和原有付款方式',
   const db=new DatabaseSync(path)
   try {
     assert.deepEqual({...db.prepare("SELECT hand_id,quick,topup FROM tea_supplements WHERE entry_key='first'").get()},{hand_id:'hand',quick:1,topup:0})
-    assert.throws(()=>db.exec("INSERT INTO tea_supplements VALUES('room','hand','manual',0,0)"),/UNIQUE/)
-    db.exec("INSERT INTO tea_supplements VALUES('room','hand','delta',0,1)")
+    assert.throws(()=>db.exec("INSERT INTO tea_supplements(code,hand_id,entry_key,quick,topup) VALUES('room','hand','manual',0,0)"),/UNIQUE/)
+    db.exec("INSERT INTO tea_supplements(code,hand_id,entry_key,quick,topup) VALUES('room','hand','delta',0,1)")
   } finally {db.close()}
 })
 

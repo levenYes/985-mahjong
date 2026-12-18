@@ -31,7 +31,20 @@
     <button wx:if="{{room.spectator}}" class="billLink" bindtap="openSheet" data-sheet="bill" aria-label="结算明细"><text>明细</text></button>
     <button wx:if="{{!room.closed && !room.spectator}}" class="addExpense" data-sheet="expense" bindtap="openSheet">＋ 报销</button>
   </view>
+  <view class="undoBar" wx:if="{{undo && !pending}}">
+    <text>{{undo.label}}</text><button disabled="{{busy}}" data-action="undoscore" data-id="{{undo.key}}" bindtap="correct">撤销</button>
+  </view>
+  <button class="closedResult" wx:if="{{room.closed && !room.spectator}}" data-sheet="bill" bindtap="openSheet">
+    <text>{{room.bill.myResult}}</text><text>最终结算 ›</text>
+  </button>
   <scroll-view class="roomContent" scroll-y enhanced bounces="{{false}}">
+    <view wx:for="{{room.requests}}" wx:key="id" class="undoRequest panel">
+      <text>{{item.label}}</text>
+      <block wx:if="{{item.decide}}">
+        <button disabled="{{busy}}" data-id="{{item.id}}" data-action="decideundo" data-decision="no" bindtap="correct">拒绝</button>
+        <button class="acceptUndo" disabled="{{busy}}" data-id="{{item.id}}" data-action="decideundo" data-decision="yes" bindtap="correct">同意</button>
+      </block>
+    </view>
     <view class="seats panel">
       <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
         <view class="seat">
@@ -60,6 +73,7 @@
       <text>每把流水</text>
       <label class="filterControl"><text>只看异常茶水</text><switch checked="{{abnormalTeaOnly}}" bindchange="filterTea" color="#bd4c3c" aria-label="只看异常茶水"/></label>
     </view>
+    <view class="editHint" wx:if="{{room.handCount && !room.closed && !room.spectator && !abnormalTeaOnly}}">长按流水可撤销或另起一把</view>
     <view wx:if="{{abnormalTeaOnly && room.handCount && !room.hands.length}}" class="emptyHands">没有异常茶水</view>
     <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="offerTea">
       <view class="handTitle">
@@ -69,7 +83,7 @@
       </view>
       <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
         <view class="sources">
-          <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine">
+          <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine" data-id="{{item.id}}" data-hand="{{hand.id}}" catchlongpress="editLine">
             <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text>{{item.topup ? ' · 补足' : item.supplement ? ' · 补交' : ''}}</text><text class="flowAmount">{{item.score}} 分</text>
           </view>
           <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
@@ -80,6 +94,10 @@
           <button wx:if="{{!room.closed && !room.spectator && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
         </view>
       </view>
+    </view>
+    <view class="editLog panel" wx:if="{{room.archive.length && !abnormalTeaOnly}}">
+      <text class="flowTitle">更正记录</text>
+      <view wx:for="{{room.archive}}" wx:key="id">{{item.label}}</view>
     </view>
   </scroll-view>
   <view class="bar">
@@ -171,6 +189,16 @@
       <image wx:if="{{qr}}" class="qr" mode="aspectFit" src="{{qr}}"/><text class="inviteCode">房间号 {{room.number}}</text>
       <button class="primary" open-type="share">分享给微信好友</button>
     </view><button class="dismiss" bindtap="closeSheet">关闭</button></block>
+    <block wx:elif="{{sheet==='correction'}}">
+      <view class="pad correction">
+        <text class="heading">{{correction.label}}</text>
+        <button wx:if="{{correction.split}}" class="splitHand" disabled="{{busy}}" data-action="splithand" data-id="{{correction.id}}" bindtap="correct">从这笔开始新的一把</button>
+        <button wx:if="{{correction.undo}}" class="undoLine" disabled="{{busy}}" data-action="undoscore" data-id="{{correction.id}}" bindtap="correct">{{undo.key===correction.id?'撤销这笔记分':'申请撤销'}}</button>
+        <button wx:if="{{correction.tea}}" bindtap="correctionTea">补交本把茶水</button>
+        <text class="muted">更正后重算茶水，多退少补。{{correction.undo?'15 秒后撤销需收分人同意。':''}}</text>
+      </view>
+      <button class="dismiss" disabled="{{busy}}" bindtap="closeSheet">取消</button>
+    </block>
     <block wx:elif="{{sheet==='expense'}}">
       <view class="pad expenseForm">
         <view class="billHead"><text>登记报销</text><text class="muted">茶水 {{room.teaScore}} · 已报销 {{room.bill.total}}</text></view>
@@ -182,12 +210,30 @@
           <view class="inputRow"><text>垫付人</text><text>{{payerName}} ›</text></view>
         </picker>
         <view class="inputRow"><input class="expenseNote" maxlength="60" value="{{note}}" disabled="{{pending}}" placeholder="备注（选填）" data-field="note" bindinput="input"/></view>
+        <view class="expensePreview" wx:if="{{preview && !pending}}">
+          <text class="error" wx:if="{{preview.error}}">{{preview.error}}</text>
+          <block wx:else>
+            <text>本次茶水抵扣 {{preview.used}} 分</text>
+            <view>{{preview.rule}}</view>
+            <view class="estimate labels"><text>牌友</text><text>本次变化</text><text>预计实结</text></view>
+            <view class="estimate" wx:for="{{preview.rows}}" wx:key="id"><text>{{item.name}}</text><text>{{item.delta}}</text><text>{{item.result}}</text></view>
+          </block>
+        </view>
       </view>
-      <view class="actions"><button disabled="{{busy || pending}}" bindtap="closeSheet">取消</button><button class="accent saveExpense" disabled="{{busy}}" data-mode="expense" bindtap="send">{{pending?'重试':'确认报销'}}</button></view>
+      <view class="actions"><button disabled="{{busy || pending}}" bindtap="closeSheet">取消</button><button class="accent saveExpense" disabled="{{busy || (!pending && preview.error)}}" data-mode="expense" bindtap="send">{{pending?'重试':'确认报销'}}</button></view>
     </block>
     <block wx:elif="{{sheet==='bill'}}">
       <view class="billPad">
         <view class="billHead"><text>{{room.closed?'最终结算':'当前结算'}}</text><text class="muted">正数收 · 负数付</text></view>
+        <block wx:if="{{room.closed}}">
+          <view wx:if="{{!room.spectator || room.bill.transfers.length}}" class="settlePlan">
+            <text class="myResult" wx:if="{{!room.spectator}}">{{room.bill.myResult}}</text>
+            <view class="planLabel" wx:if="{{room.bill.transfers.length}}">建议转账</view>
+            <view class="planRow {{item.mine?'involved':''}}" wx:for="{{room.bill.transfers}}" wx:key="index">
+              <text>{{item.from}} → {{item.to}}</text><text>{{item.amount}} 分</text>
+            </view>
+          </view>
+        </block>
         <view class="billTotals"><text>茶水 {{room.teaScore}}</text><text>报销 {{room.bill.total}}</text><text>{{room.bill.short?'差额':'结余'}} {{room.bill.balance}}</text></view>
         <text class="muted">{{room.bill.rule}}</text>
         <view class="billRow billLabels"><text>牌友</text><text>战绩</text><text>调整</text><text>报销</text><text>实结</text></view>
@@ -214,12 +260,16 @@
           <image wx:if="{{scorePlayer.photo}}" class="avatar" src="{{scorePlayer.photo}}" mode="aspectFill"/><text wx:else class="avatar {{scorePlayer.color}}">{{scorePlayer.initial}}</text>
           <text class="recipient-name">给{{scorePlayer.name}}记分</text>
         </view>
-        <view class="inputRow"><text>{{selected==='tea' ? '茶水' : '分数'}}</text><input focus type="digit" value="{{amount}}" disabled="{{busy || pending}}" maxlength="10" placeholder="请输入" data-field="amount" bindinput="input"/></view></view>
+        <view class="inputRow"><text>{{selected==='tea' ? '茶水' : '分数'}}</text><input focus type="digit" value="{{amount}}" disabled="{{busy || pending}}" maxlength="10" placeholder="请输入" data-field="amount" bindinput="input"/></view>
+        <view class="scoreChoices" wx:if="{{scorePlayer && !pending}}">
+          <button wx:for="{{quickScores}}" wx:key="*this" class="chooseScore {{amount==item?'chosen':''}}" disabled="{{busy}}" bindtap="chooseScore" data-amount="{{item}}">{{item}}</button>
+        </view>
+      </view>
       <view class="actions"><button disabled="{{busy || pending}}" bindtap="closeSheet">取消</button><button wx:if="{{selected==='tea' && !pending && !teaHand}}" disabled="{{busy || room.tea===0}}" data-mode="refund" bindtap="send">退</button><button class="accent" disabled="{{busy}}" data-mode="give" bindtap="send">{{pending ? '重试' : (teaHand ? '补交茶水' : selected==='tea' ? '付' : amount ? '给'+selectedName+' '+amount+' 分' : '给'+selectedName+'记分')}}</button></view>
     </block>
     <block wx:elif="{{sheet==='join'}}"><view class="pad"><text class="heading">加入房间</text><view class="inputRow"><text>房间号</text><input type="number" value="{{codeInput}}" maxlength="6" placeholder="两位房间号" data-field="codeInput" bindinput="input"/></view><button class="textBtn" bindtap="scan">扫码加入</button></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="join">加入</button></view></block>
     <block wx:elif="{{sheet==='spectate'}}"><view class="pad"><text class="heading">将{{spectateName}}转为观战者？</text><text class="help">转为观战后可继续查看本房间，已有积分和流水保留，不能继续记分。</text></view><view class="actions"><button disabled="{{busy}}" bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="confirmSpectator">转为观战者</button></view></block>
-    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入分数，再点「确认」。自己的分数会减少，对方的分数会增加。</text><text class="help">同桌相邻两笔记分间隔超过分把时限{{gapLabel ? '（'+gapLabel+'）' : ''}}，后一笔自动归入新的一把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。长按已超过该间隔且未交茶水的牌局，可以补交到那一把。</text><text class="help">茶水独立记分，可从余额中退给自己。原始分旁的括号里是结算分。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。结算分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。战绩和首页总分只统计近 30 天（含今天，按北京时间）的结算分，结算分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，按实结分收付，战绩和曲线保留原分。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
+    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入或点选分数，确认收分人和分数后提交。自己的分数会减少，对方的分数会增加。记分后 15 秒内可直接撤销，之后长按本人给出的流水申请撤销，由收分人确认。长按同一把的后续流水可从该笔另起一把。更正后多交的茶水自动退回，少交的按提示补交。</text><text class="help">同桌相邻两笔记分间隔超过分把时限{{gapLabel ? '（'+gapLabel+'）' : ''}}，后一笔自动归入新的一把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。长按已超过该间隔且未交茶水的牌局，可以补交到那一把。</text><text class="help">茶水独立记分，可从余额中退给自己。原始分旁的括号里是结算分。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。结算分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。战绩和首页总分只统计近 30 天（含今天，按北京时间）的结算分，结算分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，散场后按实结分和建议转账清单收付，战绩和曲线保留原分。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
     <text wx:if="{{error || syncError}}" class="error">{{error || syncError}}</text>
   </view>
 </view>

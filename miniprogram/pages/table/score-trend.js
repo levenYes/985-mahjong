@@ -39,7 +39,7 @@ function series(raw,mode) {
 function createTrend(raw,myId,mode,previous) {
   const rows=series(raw,mode)
   const last=rows.length-1
-  const index=previous && previous.index<previous.last ? previous.index : last
+  const index=previous && previous.index<previous.last ? Math.min(previous.index,last) : last
   const names=new Map()
   for(const p of raw.seats)names.set(p.name,(names.get(p.name)||0)+1)
   const players=raw.seats.map((p,i)=>{

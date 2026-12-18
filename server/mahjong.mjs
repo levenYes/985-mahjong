@@ -8,7 +8,7 @@ import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
-import {classic,botName,versionFor,exchangeBot,chooseBot,playBot,practiceDiscard} from './peak-bots.mjs'
+import {classic,botName,exchangeBot,chooseBot,playBot,practiceDiscard} from './peak-bots.mjs'
 import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
 const standard=auditEngine(engine), blood=auditEngine(sichuan)
 const rulesFor=g=>g?.variant==='sichuan'?blood:standard
@@ -925,7 +925,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
       if (r.peak) {
-        const version=versionFor(r.peak.tier)
+        const version=peak.nextVersion(id,r.peak)
         if (!preparedDeal) return {preparePeak:version}
         if (preparedDeal.botVersion!==version) fail('段位已更新，请重新开始下一局',409)
       }

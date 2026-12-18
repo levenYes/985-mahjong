@@ -23,7 +23,7 @@ function fixture(t){
 test('同牌评分与赛季模拟一致，定位十局不变，之后只封顶预期',()=>{
   for(const played of [0,9,10,20,300])for(const rating of [900,1000,1040,1041,1060,1300,1540]){
     for(const score of [-1000,-50,-1,0,1,50,1000])for(const reference of [-200,0,200]){
-      assert.equal(peakDelta(score,reference,rating,played),change(score,reference,rating,played,1040))
+      assert.equal(peakDelta(score,reference,rating,played),change(score,reference,rating,played,rating<1280?1000:1040))
     }
   }
   assert.equal(peakDelta(80,0,1420,10),7)
@@ -93,4 +93,61 @@ test('完整赛季按单局净分逐局累计，未定段的峰值不能成为�
   assert.ok(b.mine.best>1060)
   assert.deepEqual([b.mine.net,b.mine.recorded,b.mine.partialHistory,b.mine.highestTier],[total,20,false,'白银'])
   assert.equal(b.rows[0].net,b.mine.net)
+})
+
+test('新段距与旧积分衔接，保段、升段和跨线时的计分按实际段位处理',t=>{
+  const {api,now,me,add}=fixture(t)
+  add('me',20,1120,{number:20,level:2,rankVersion:2,rating:1120})
+  add('kept',20,938,{number:20,level:1,rankVersion:2,rating:938})
+  const b=api.board(me,now)
+  assert.deepEqual(b.thresholds.map(x=>x.rating),[960,1040,1120,1200,1280,1360])
+  assert.deepEqual([b.mine.rating,b.mine.tier,b.mine.remaining,b.rows[1].tier],[1120,'铂金',80,'白银'])
+  assert.equal(b.last.level,2)
+  const event={rankVersion:2,tier:'黄金',botVersion:'classic-v1'}
+  assert.equal(api.view('me',{peak:event}).botVersion,'classic-v1')
+  assert.equal(api.nextVersion('me',event),'terminator-v14')
+  assert.equal(api.nextVersion('me',{...event,rankVersion:3}),'classic-v1')
+  assert.equal(peakDelta(-20,-20,1282,20,4),0)
+  assert.equal(peakDelta(-20,-20,1252,20,5),-1)
+})
+
+test('四局净赢 280 即使逐局积分为负也补到 +4，末局独立封顶，重启与重复结算安全',t=>{
+  const {api,now,me,add,make}=fixture(t)
+  add('me',100,1038)
+  let room={peakStart:{rating:1038,level:1},roundLimit:4,game:{players:[{score:0}],openingScores:[0]}}
+  let subtotal=0
+  for(const [i,[score,ref]] of [[-48,0],[238,344],[132,118],[-42,0]].entries()){
+    room.game.round=i+1
+    room.peak={number:101+i}
+    room.game.openingScores[0]=room.game.players[0].score
+    room.game.players[0].score+=score
+    room.peakReference=ref
+    ;(i===3?make():api).settle('me',room,now+i)
+    const r=room.peak.result
+    assert.ok(Math.abs(r.delta)<=10)
+    subtotal+=r.delta
+    if(i<3)assert.equal(r.bonus,undefined)
+    room=JSON.parse(JSON.stringify(room))
+  }
+  assert.ok(subtotal<0)
+  assert.equal(room.peak.summary.bonus,4-subtotal)
+  assert.equal(room.peak.summary.delta,4)
+  assert.equal(room.peak.result.bonus,4-subtotal)
+  assert.throws(()=>api.settle('me',room,now+4))
+  const b=make().board(me,now+5)
+  assert.deepEqual([b.mine.rating,b.mine.best,b.mine.net,b.mine.tier,b.mine.played],[1042,1042,280,'黄金',104])
+})
+
+test('四局净赢额外 +4 仅到钻石，场末晋王者仍奖励，定位期、旧单局和整场持平不奖',t=>{
+  const {api,add}=fixture(t)
+  for(const [id,played,rating,net,round,bonus] of [
+    ['a',23,1279,10,4,4],['b',23,1280,10,4,0],['c',7,1000,10,4,0],
+    ['d',23,1000,0,4,0],['e',23,1000,-3,4,0],['f',23,1000,10,1,0]]){
+    add(id,played,rating)
+    const room={peakStart:{rating},roundLimit:round,game:{round,players:[{score:net}],openingScores:[0]},peak:{number:played+1},peakReference:net}
+    api.settle(id,room)
+    assert.equal(room.peak.result.bonus||0,bonus,id)
+    assert.equal(room.peak.summary.delta,room.peak.result.delta+bonus)
+    if(id==='a')assert.equal(room.peak.result.tier,'王者')
+  }
 })

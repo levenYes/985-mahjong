@@ -107,10 +107,10 @@ function crossPlacement(t,rating) {
 test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与整场星数字段',t=>{
   const {results,room,board}=crossPlacement(t,1049)
   const {mine}=board()
-  assert.deepEqual(results.map(r=>r.rating),[1046,1062,1069,1076])
-  assert.deepEqual(results.map(r=>r.starsEarned),[0,0,0,0])
-  assert.deepEqual([mine.rating,mine.stars,mine.tier,mine.rank],[1076,0,'黄金',null])
-  assert.deepEqual([room.peak.summary.delta,room.peak.result.stars],[27,0])
+  assert.deepEqual(results.map(r=>r.rating),[1046,1062,1070,1082])
+  assert.deepEqual(results.map(r=>r.starsEarned),[0,0,0,1])
+  assert.deepEqual([mine.rating,mine.stars,mine.tier,mine.rank],[1082,2,'黄金',null])
+  assert.deepEqual([room.peak.summary.delta,room.peak.result.stars],[33,2])
   // Observe this legacy summary field without freezing a discrepancy as a rule.
   const earned=results.reduce((sum,r)=>sum+r.starsEarned,0)
   t.diagnostic('跨定段，逐局 starsEarned 合计 '+earned+'，summary.starsEarned '+room.peak.summary.starsEarned)
@@ -119,10 +119,10 @@ test('第 9–12 局跨首次定段，分别核对巅峰分、榜单段内星与
 test('跨定段汇总随新版房间返回，旧版会重算，榜单独立读取末局与当前积分',t=>{
   const {room,results,board,save,view}=crossPlacement(t,1070)
   const original=structuredClone(view()), snapshot=board()
-  assert.deepEqual(results.map(r=>r.stars),[0,0,1,1])
+  assert.deepEqual(results.map(r=>r.stars),[0,2,3,3])
   assert.deepEqual(results.map(r=>r.starsEarned),[0,0,1,0])
-  assert.deepEqual([snapshot.mine.rating,snapshot.mine.stars,snapshot.last.starsEarned],[1094,1,0])
-  t.diagnostic('定段起始 0 星，末局 1 星，逐局净增 1，场汇总 '+original.summary.starsEarned)
+  assert.deepEqual([snapshot.mine.rating,snapshot.mine.stars,snapshot.last.starsEarned],[1100,3,0])
+  t.diagnostic('定段起始 2 星，末局 3 星，逐局净增 1，场汇总 '+original.summary.starsEarned)
   room.peak.summary.starsEarned=987
   save()
   assert.equal(view().summary.starsEarned,987)
@@ -148,32 +148,32 @@ test('离线渲染跨定段结算与榜单，单改获星字段不影响文字�
     const end=()=>rendered(table,{phase:'ended',matchFinished:true,round:4,sheet:'result',peak})
     const list=()=>rendered(ranking,{board:data})
     const bill=end(), summary=list()
-    assert.match(bill,/本场巅峰分 \+24（1070 → 1094）定位中 → 黄金 · 段内 1 星/)
-    assert.match(summary,/1094 巅峰分黄金段内 1 星/)
-    assert.match(summary,/上局巅峰分 \+7/)
+    assert.match(bill,/本场巅峰分 \+30（1070 → 1100）四局净赢奖励 \+4定位中 → 黄金 · 段内 3 星/)
+    assert.match(summary,/1100 巅峰分黄金段内 3 星/)
+    assert.match(summary,/上局巅峰分 \+8/)
     peak.summary.starsEarned=987
     assert.equal(end(),bill)
     peak.result.starsEarned=-987
     data.last.starsEarned=-987
     assert.equal(end(),bill)
     assert.equal(list(),summary)
-    peak.result.stars=3
-    data.mine.stars=3
-    assert.match(end(),/段内 3 星/)
-    assert.match(list(),/段内 3 星/)
+    peak.result.stars=4
+    data.mine.stars=4
+    assert.match(end(),/段内 4 星/)
+    assert.match(list(),/段内 4 星/)
   })
 
-test('场中越线不换段，场末 1060 晋升，1030 保住黄金，1029 才降，同分仍并列',t=>{
+test('场中越线不换段，场末 1040 晋升，1010 保住黄金，1009 才降，同分仍并列',t=>{
   const {api,add,board,run}=fixture(t)
-  add('me',1059,20)
-  add('peer',1030,20)
+  add('me',1039,20)
+  add('peer',1010,20)
   const room={game:{players:[{}],openingScores:[0]},roundLimit:4,peak:{number:20},peakReference:0}
   function hand(delta) {
     const {rating,level}=board().mine
     room.game.round=room.peak.number++%4+1
     if (room.game.round===1) room.peakStart={rating,level}
     room.peakReference=-80
-    const score=Array.from({length:401},(_,i)=>i-200).find(s=>peakDelta(s,room.peakReference,rating,room.peak.number-1)===delta)
+    const score=Array.from({length:601},(_,i)=>i-300).find(s=>peakDelta(s,room.peakReference,rating,room.peak.number-1)===delta)
     assert.ok(Number.isFinite(score))
     room.game.players[0].score=score
     api.settle('me',room)
@@ -184,16 +184,16 @@ test('场中越线不换段，场末 1060 晋升，1030 保住黄金，1029 才�
     assert.ok(b.mine.remaining>=0 && b.mine.stars<=4)
     return [result.rating,result.tier,result.change?.kind]
   }
-  assert.deepEqual(hand(1),[1060,'白银',undefined])
+  assert.deepEqual(hand(1),[1040,'白银',undefined])
   hand(0);hand(0)
-  assert.deepEqual(hand(-1),[1059,'白银',undefined])
+  assert.deepEqual(hand(-1),[1039,'白银',undefined])
   hand(1);hand(0);hand(0)
-  assert.deepEqual(hand(0),[1060,'黄金','up'])
+  assert.deepEqual(hand(0),[1040,'黄金','up'])
   hand(-10);hand(-10);hand(-10)
-  assert.deepEqual(hand(0),[1030,'黄金',undefined])
+  assert.deepEqual(hand(0),[1010,'黄金',undefined])
   assert.deepEqual(board().rows.map(r=>[r.rank,r.tier]),[[1,'黄金'],[1,'白银']])
   hand(0);hand(0);hand(0)
-  assert.deepEqual(hand(-1),[1029,'白银','down'])
+  assert.deepEqual(hand(-1),[1009,'白银','down'])
   assert.equal(room.peak.summary.previousTier,'黄金')
   run("UPDATE mahjong_peak_entries SET rating=1050,last=? WHERE person='me'",JSON.stringify({level:2,tier:'黄金'}))
   assert.equal(board().mine.tier,'黄金')
@@ -232,13 +232,13 @@ test('巅峰榜、单局和四局结算标明下段差距，保段与待晋升�
       const next=rendered(table,{phase:"ended",sheet:"",round:1,matchFinished:false,peak:{result}})
       return [list,next,bill(false),bill(true)]
     }
-    for (const text of render(1042,1)) assert.match(text,/距黄金还差 18 分/)
-    const kept=render(1030,2)
+    for (const text of render(1022,1)) assert.match(text,/距黄金还差 18 分/)
+    const kept=render(1010,2)
     for (const text of kept) assert.doesNotMatch(text,/段内 0 星|★0/)
-    assert.match(kept[0],/保段线 1030 分/)
-    for (const text of kept) assert.match(text,/距铂金还差 150 分/)
-    for(const text of render(1061,1).slice(0,2)) assert.match(text,/已达黄金晋升线，场末判定/)
-    for (const text of render(1420,5)) assert.match(text,/距最强王者还差 120 分/)
+    assert.match(kept[0],/保段线 1010 分/)
+    for (const text of kept) assert.match(text,/距铂金还差 110 分/)
+    for(const text of render(1041,1).slice(0,2)) assert.match(text,/已达黄金晋升线，场末判定/)
+    for (const text of render(1280,5)) assert.match(text,/距最强王者还差 80 分/)
     for (const text of [...render(1540,6),...render(1000,-1,9)]) assert.doesNotMatch(text,/还差|晋升线/)
   })
 
@@ -259,7 +259,7 @@ test('保底按本局净分判断，计入榜单和全场总分，重试不重�
   add('me',1050,12)
   const room={game:{players:[{score:-200}],openingScores:[0]},roundLimit:4,
     peakStart:{rating:1050,level:1},peak:{}}
-  for (const [i,[score,ref,delta]] of [[70,84,1],[0,84,0],[-40,-120,7],[-40,40,-9]].entries()){
+  for (const [i,[score,ref,delta]] of [[70,84,1],[0,84,0],[-40,-120,8],[-40,40,-8]].entries()){
     room.game.round=i+1
     room.game.openingScores[0]=room.game.players[0].score
     room.game.players[0].score+=score
@@ -270,13 +270,13 @@ test('保底按本局净分判断，计入榜单和全场总分，重试不重�
     assert.equal(board().last.delta,delta)
     assert.throws(()=>api.settle('me',room),e=>e.status===409)
   }
-  assert.equal(room.peak.summary.delta,-1)
-  assert.equal(board().mine.rating,1049)
+  assert.equal(room.peak.summary.delta,1)
+  assert.equal(board().mine.rating,1051)
 })
 
 test('座位沿用段内星，旧房续打和结算与榜单一致，保段零星区别于未定段',t=>{
   const {api,add,board,me,now,season,run}=fixture(t)
-  add('me',1011,12)
+  add('me',1003,12)
   let room
   api.enter(me,{season,played:12},now,{botVersion:'classic-v1'},(id,peak)=>{
     room={peak,roundLimit:4,game:{round:1,players:[{score:100}],openingScores:[0]},peakReference:0}

@@ -9,16 +9,16 @@ import {classic,terminator,original,upgraded,versionFor,chooseBot,exchangeBot,pl
 import {peakRank} from '../server/mahjong-peak.mjs'
 
 test('定位至最强王者依已定段位选择，保段和待升段不提前切换',()=>{
-  for(const [rating,played,policy] of [[1500,9,classic],[819,10,classic],[940,12,classic],
-    [1060,12,classic],[1180,12,terminator],[1300,12,terminator],[1420,12,upgraded],[1540,12,upgraded]]){
+  for(const [rating,played,policy] of [[1500,9,classic],[819,10,classic],[960,12,classic],
+    [1040,12,classic],[1120,12,terminator],[1200,12,terminator],[1280,12,upgraded],[1360,12,upgraded]]){
     assert.equal(versionFor(peakRank(rating,played).tier),policy)
   }
-  assert.equal(versionFor(peakRank(1421,15,4).tier),terminator)
-  assert.equal(versionFor(peakRank(1390,15,5).tier),upgraded)
-  assert.equal(peakRank(1539,12).stars,4)
-  assert.equal(peakRank(1540,12).nextTier,'')
-  assert.equal(peakRank(1510,12,6).protected,true)
-  assert.equal(peakRank(1509,12,6).pending,true)
+  assert.equal(versionFor(peakRank(1281,15,4).tier),terminator)
+  assert.equal(versionFor(peakRank(1250,15,5).tier),upgraded)
+  assert.equal(peakRank(1359,12).stars,4)
+  assert.equal(peakRank(1360,12).nextTier,'')
+  assert.equal(peakRank(1330,12,6).protected,true)
+  assert.equal(peakRank(1329,12,6).pending,true)
 })
 
 test('天降原版可复演，V2 只替换合法七对听口，不能读取暗手、牌墙及种子',()=>{
@@ -51,8 +51,8 @@ test('天降原版可复演，V2 只替换合法七对听口，不能读取暗�
   assert.fail('未复现七对分歧')
 })
 
-for(const [rating,version,name] of [[1060,classic,'初代'],[1180,terminator,'终结者'],[1300,terminator,'终结者'],
-    [1420,upgraded,'天降'],[1540,upgraded,'天降']]){
+for(const [rating,version,name] of [[1040,classic,'初代'],[1120,terminator,'终结者'],[1200,terminator,'终结者'],
+    [1280,upgraded,'天降'],[1360,upgraded,'天降']]){
   test('匹配、续局、同牌参考和下一局 '+rating+' '+name,async t=>{
     let file
     const h=await localTable(t,path=>{file=path}), player=h.device()
@@ -75,7 +75,7 @@ for(const [rating,version,name] of [[1060,classic,'初代'],[1180,terminator,'�
     room=(await call('mjexchange',{id,round:1,indices})).room
     const picks=read().game.wallAudit.moves[0]
     assert.equal(picks[0],'exchangeAll')
-    if(rating===1180 || rating===1420)await h.restart()
+    if(rating===1120 || rating===1280)await h.restart()
     room=(await enter()).room
     assert.equal(room.peak.botVersion,version)
     for(let n=0;room.game.phase!=='ended';n++){

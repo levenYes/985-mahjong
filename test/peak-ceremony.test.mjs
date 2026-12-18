@@ -199,9 +199,9 @@ test('四局动画以结算后的段位显示距下段的分差，最强王者�
   const {drawFrame}=await import('../miniprogram/mahjong/pages/table/peak-stage.js')
   const images=Array.from({length:7},()=>({width:520,height:360}))
   for(const [kind,before,level,rating,goal] of [
-    ['gain',1,1,1042,'距黄金还差 18 分'],['up',1,2,1062,'距铂金还差 118 分'],
-    ['loss',2,2,1030,'距铂金还差 150 分'],['down',2,1,1029,'距黄金还差 31 分'],
-    ['up',4,5,1420,'距最强王者还差 120 分'],['king',5,6,1540,null],['gain',-1,-1,1042,null],
+    ['gain',1,1,1022,'距黄金还差 18 分'],['up',1,2,1042,'距铂金还差 78 分'],
+    ['loss',2,2,1010,'距铂金还差 110 分'],['down',2,1,1009,'距黄金还差 31 分'],
+    ['up',4,5,1280,'距最强王者还差 80 分'],['king',5,6,1360,null],['gain',-1,-1,1042,null],
   ]){
     const labels=[]
     const ctx=new Proxy({fillText:s=>labels.push(s)},{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))})
@@ -213,7 +213,7 @@ test('四局动画以结算后的段位显示距下段的分差，最强王者�
 test('四局动画仅绘制已点亮的星，升星、掉星及零星没有空星轮廓',async()=>{
   const {drawFrame}=await import('../miniprogram/mahjong/pages/table/peak-stage.js')
   const images=Array.from({length:7},()=>({width:520,height:360}))
-  for(const [previous,rating,stars] of [[964,963,0],[963,964,1],[1012,1011,2],[1011,1012,3],[1035,1036,4]]){
+  for(const [previous,rating,stars] of [[976,975,0],[975,976,1],[1008,1007,2],[1007,1008,3],[1023,1024,4]]){
     const outlines=[]
     const ctx=new Proxy({stroke(){
       if(this.strokeStyle==='#fff3aa'||this.strokeStyle==='#a1b7c1')outlines.push(this.strokeStyle)
@@ -230,5 +230,18 @@ test('本场中途扣分，四张成绩卡保留单局分数，总变化单列�
   assert.deepEqual(show.hands,[2,2,2,1])
   assert.equal(show.idlePenalty,10)
   assert.equal(show.delta,-3)
+  stage.dismiss(p)
+})
+
+test('四局成绩卡把补分和奖励计入总分，独立展示末局变化',t=>{
+  const {p,finish}=fixture(t)
+  for(let i=1;i<=3;i++)finish(i,-3)
+  p.g.round=4
+  p.g.matchFinished=true
+  p.data.peak={season:100,result:{number:16,tier:'白银',delta:1,rating:1026},
+    summary:{previousTier:'白银',previous:1032,delta:-6,idlePenalty:10,bonus:12}}
+  stage.present(p)
+  assert.deepEqual(p.data.rankCeremony.hands,[-3,-3,-3,1])
+  assert.equal(p.data.rankCeremony.bonus,12)
   stage.dismiss(p)
 })

@@ -160,7 +160,7 @@ test('既有玩家按当前分数定段，段内进度与历史完赛星无关',
   t.after(()=>db.close())
   const insert=db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,stars) VALUES(?,?,?,?,?,999)')
   const expected=new Map()
-  for(const [floor,below,above] of [[940,'青铜','白银'],[1060,'白银','黄金'],[1180,'黄金','铂金'],[1300,'铂金','钻石'],[1420,'钻石','王者'],[1540,'王者','最强王者']]){
+  for(const [floor,below,above] of [[960,'青铜','白银'],[1040,'白银','黄金'],[1120,'黄金','铂金'],[1200,'铂金','钻石'],[1280,'钻石','王者'],[1360,'王者','最强王者']]){
     for(const [rating,tier,stars] of [[floor-1,below,4],[floor,above,0]]){
       insert.run(season,String(rating),String(rating),20,rating)
       expected.set(rating,[tier,stars])
@@ -188,12 +188,12 @@ test('第 10 至 13 局同场跨定段，重进后以赛季累计局数决定计
   for(let i=1;i<=4;i++) {
     room=await playHand(h,call,room)
     const r=room.peak.result, k=i===1 ? 24 : 10
-    const d=Math.round(k*(Math.tanh((r.score-r.reference)/80)-Math.tanh(((i===1?rating:Math.min(rating,1040))-1000)/400)))
+    const d=Math.round(k*(Math.tanh((r.score-r.reference)/80)-Math.tanh(((i===1?rating:Math.min(rating,1000))-1000)/400)))
     const floor=r.score>0 ? 1 : r.score===0 ? 0 : -k
     const delta=Math.max(floor,Math.min(k,d)) || 0
     assert.equal(r.number,i+9)
     assert.equal(r.delta,delta)
-    rating+=delta
+    rating+=delta+(i===4 && room.game.players[0].score>0 ? 4+Math.max(0,1000-rating-delta) : 0)
     assert.equal(r.rating,rating)
     if(i===1) await h.restart()
     if(i<4) ({room}=await call('mjnext',{id,round:i}))

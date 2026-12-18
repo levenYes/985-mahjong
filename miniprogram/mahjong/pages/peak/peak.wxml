@@ -42,13 +42,14 @@
       <view class="pg-surface pg-card" wx:elif="{{rules}}">
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
+          <view>第 11 局起，青铜至钻石整场净赢，额外加 4 分。若四局巅峰分合计为负，先补到 0 再加 4 分。活跃扣分另算。</view>
+          <view>满 10 局首次定段。对局逐局计分，打完 4 局才判定对局升降段。最强王者以下每段 80 分，每满 16 分点亮一颗星，四星后再积 16 分到达晋升线。晋升线下 {{board.protection}} 分内保段。例如 1040 分升黄金，低于 1010 分才降回白银。</view>
           <view>正式榜前三名（含并列）每连续 24 小时未打完一场扣 10 巅峰分。进入或重回前三时开始计时，跌出前三停止。打完第 4 局才重置，可分次续打。到期仍在打也会先扣分。</view>
           <view>活跃扣分按保段线即时调整段位，不影响赛季净胜分和历史最高段位。新赛季重新计时。</view>
           <view>每场 4 局，一人对三个机器人，独立定庄，庄买 20 码。离桌后从原局继续。</view>
           <view>定位、青铜、白银和黄金对战初代，铂金和钻石对战终结者，王者和最强王者对战天降。每局按开局时的段位匹配。</view>
           <view>每局按牌桌净分结算。净赢至少加 1 分，持平不扣分。同牌参考分由初代坐你的座位，对战同样的三家机器人得出。表现超过预期，即使净输也能加分。</view>
-          <view>满 10 局首次定段。对局逐局计分，打完 4 局才判定对局升降段。最强王者以下每段 120 分，每满 24 分点亮一颗星，四星后再积 24 分到达晋升线。晋升线下 {{board.protection}} 分内保段。例如 1060 分升黄金，低于 1030 分才降回白银。</view>
-          <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。第 11 局起，超过 1040 分的部分不再增加计分难度。</view>
+          <view>巅峰分从 1000 起步，前 10 局每局最多涨跌 24 分，第 11 局起每局最多涨跌 10 分。整场奖励另计。定位后，青铜至钻石最多按 1000 分计算预期，王者和最强王者最多按 1040 分计算预期，不享受整场奖励。</view>
           <view>满 10 局可看自己插入正式榜的暂定名次，满 20 局正式上榜。按巅峰分排名，同分并列。</view>
           <view>历史最高只计实际获得的段位。赛季净胜分为本赛季牌桌净分之和。早期战绩不完整时仅显示可查最高和已记录局数的净分。</view>
           <view>青铜起步，晋升门槛为<text wx:for="{{board.thresholds}}" wx:key="tier">{{item.tier}} {{item.rating}} 分{{index===board.thresholds.length-1?'。':'、'}}</text></view>
@@ -89,7 +90,7 @@
           </scroll-view>
           <view class="peak-standing">
             <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:elif="{{board.mine.provisionalRank}}">暂定第 {{board.mine.provisionalRank}} 名</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
-            <text wx:if="{{board.last}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}</text>
+            <text wx:if="{{board.last}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}<text wx:if="{{board.last.bonus}}"> · 整场奖励 +{{board.last.bonus}}</text></text>
             <text wx:if="{{board.mine.provisionalRank}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:elif="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>
             <text wx:elif="{{board.rows.length}}">共 {{board.rows.length}} 人上榜</text>
             <text wx:else>暂无上榜牌友</text>

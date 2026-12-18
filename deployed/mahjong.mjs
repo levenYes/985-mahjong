@@ -2737,7 +2737,7 @@ var require_peak_rank = __commonJS({
   "miniprogram/mahjong/peak-rank.js"(exports, module) {
     module.exports = {
       names: ["\u9752\u94DC", "\u767D\u94F6", "\u9EC4\u91D1", "\u94C2\u91D1", "\u94BB\u77F3", "\u738B\u8005", "\u6700\u5F3A\u738B\u8005"],
-      borders: [820, 940, 1060, 1180, 1300, 1420, 1540],
+      borders: [880, 960, 1040, 1120, 1200, 1280, 1360],
       protection: 30
     };
   }
@@ -4265,9 +4265,12 @@ function peakRank(rating, played, level = levelAt(rating)) {
 function settledLevel(rating, held) {
   return Math.max(levelAt(rating), Math.min(held, levelAt(rating + protection)));
 }
+var rankVersion = 3;
+var king = tierNames.indexOf("\u738B\u8005");
 function entryRank(row) {
   const last = row.last && JSON.parse(row.last);
-  const level = row.idleLevel ?? (last?.rankVersion === 2 && last.number === row.played ? last.level : settledLevel(row.rating, last?.level ?? -1));
+  const held = row.idleLevel ?? last?.level ?? -1;
+  const level = last?.rankVersion === rankVersion && last.number === row.played ? held : settledLevel(row.rating, held);
   return peakRank(row.rating, row.played, level);
 }
 function starChange(before, after) {
@@ -4275,7 +4278,7 @@ function starChange(before, after) {
 }
 function rankedResult(hand, before, level) {
   const after = peakRank(hand.rating, hand.number, level);
-  const result = { ...hand, ...after, rankVersion: 2, starsEarned: starChange(before, after) };
+  const result = { ...hand, ...after, rankVersion, starsEarned: starChange(before, after) };
   if (before.level !== after.level) {
     result.change = { kind: before.level < 0 ? "place" : after.level > before.level ? "up" : "down", from: before.tier };
   }
@@ -4287,7 +4290,7 @@ function legacyLevel(rating) {
 function legacyResult(hand) {
   const { number, score, reference, delta, previous, rating } = hand;
   const before = peakRank(previous, number - 1, legacyLevel(previous));
-  return rankedResult({ number, score, reference, delta, previous, rating, ...hand.scoringVersion ? { baseDelta: hand.baseDelta, scoringVersion: hand.scoringVersion } : {} }, before, settledLevel(rating, hand.level ?? -1));
+  return rankedResult({ number, score, reference, delta, previous, rating, ...hand.bonus ? { bonus: hand.bonus } : {}, ...hand.scoringVersion ? { baseDelta: hand.baseDelta, scoringVersion: hand.scoringVersion } : {} }, before, settledLevel(rating, hand.level ?? -1));
 }
 function matchSummary(start, round, result) {
   const before = peakRank(start.rating, result.number - round, start.level ?? legacyLevel(start.rating));
@@ -4298,15 +4301,18 @@ function matchSummary(start, round, result) {
     starsEarned: starChange(before, result)
   };
 }
-function peakBaseDelta(gap, rating, played = 0) {
+function peakBaseDelta(gap, rating, played = 0, cap = 1040) {
   const factor = played < qualify ? 24 : 10;
   const performance = Math.tanh(gap / 80);
-  const effective = played < qualify ? rating : Math.min(rating, 1040);
+  const effective = played < qualify ? rating : Math.min(rating, cap);
   const expectation = Math.tanh((effective - 1e3) / 400);
   return Math.max(-factor, Math.min(factor, Math.round(factor * (performance - expectation))));
 }
 function protectPeakDelta(score, delta) {
   return score > 0 ? Math.max(1, delta) : score === 0 ? Math.max(0, delta) : delta;
+}
+function capFor(level) {
+  return level < king ? 1e3 : 1040;
 }
 function prepareDeal(botVersion) {
   const ticket = randomUUID(), secret = randomBytes(32).toString("hex");
@@ -4431,7 +4437,7 @@ function peakContest({ db, one, all, run, fail }) {
         gap: (rank || provisionalRank) && above.length ? above.at(-1).rating - mine.rating : 0
       },
       thresholds: tierNames.slice(1).map((tier, i) => ({ tier, rating: borders[i + 1] })),
-      last: last ? last.rankVersion === 2 ? last : legacyResult(last) : null
+      last: last ? last.rankVersion >= 2 ? last : legacyResult(last) : null
     };
   }
   function enter(me, body, now, deal, create) {
@@ -4451,7 +4457,7 @@ function peakContest({ db, one, all, run, fail }) {
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`, season, me.id, me.name, id);
     create(
       id,
-      { season, endsAt: season + seasonLength, number: body.played + 1, tier, botVersion, stars: nextTier ? stars : null, rankVersion: 2 },
+      { season, endsAt: season + seasonLength, number: body.played + 1, tier, botVersion, stars: nextTier ? stars : null, rankVersion },
       deal,
       { rating: entry?.rating ?? 1e3, level }
     );
@@ -4462,11 +4468,19 @@ function peakContest({ db, one, all, run, fail }) {
     const row = one("SELECT * FROM mahjong_peak_entries WHERE room=?", id);
     if (!row || row.played !== r.peak.number - 1) fail("\u5355\u6392\u7ED3\u7B97\u8FDB\u5EA6\u5DF2\u66F4\u65B0", 409);
     const score = r.game.players[0].score - r.game.openingScores[0], reference = r.peakReference;
-    const baseDelta = peakBaseDelta(score - reference, row.rating, row.played);
-    const delta = protectPeakDelta(score, baseDelta), rating = row.rating + delta;
     const before = entryRank(row);
+    const baseDelta = peakBaseDelta(score - reference, row.rating, row.played, capFor(before.level));
+    const delta = protectPeakDelta(score, baseDelta);
+    const complete = r.peakStart && r.roundLimit === 4 && r.game.round === 4;
+    const cost2 = complete ? activity.matchCost(id) : 0;
+    let bonus = 0;
+    if (complete && row.played >= qualify && before.level < king && r.game.players[0].score > 0) {
+      const subtotal = row.rating + delta - r.peakStart.rating + cost2;
+      bonus = 4 + Math.max(0, -subtotal);
+    }
+    const rating = row.rating + delta + bonus;
     const level = before.level < 0 || r.game.round === r.roundLimit ? settledLevel(rating, before.level) : before.level;
-    const result = rankedResult({ number: r.peak.number, score, reference, delta, previous: row.rating, rating, baseDelta, scoringVersion: 2 }, before, level);
+    const result = rankedResult({ number: r.peak.number, score, reference, delta, previous: row.rating, rating, baseDelta, scoringVersion: 3, ...bonus ? { bonus } : {} }, before, level);
     run(
       `UPDATE mahjong_peak_entries SET idleLevel=NULL,played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
       result.stars,
@@ -4478,28 +4492,33 @@ function peakContest({ db, one, all, run, fail }) {
     record(row, score, result.level);
     if (now != null && result.number >= official)
       activity.align(row.season, now, r.roundLimit === 4 && r.game.round === 4 ? row.person : null);
-    r.peak.rankVersion = 2;
+    r.peak.rankVersion = rankVersion;
     r.peak.result = result;
     r.peak.tier = result.tier;
     r.peak.stars = result.nextTier ? result.stars : null;
     if (r.peakStart && r.game.round === r.roundLimit) {
       r.peak.summary = matchSummary(r.peakStart, r.game.round, result);
-      const cost2 = activity.matchCost(id);
+      if (bonus) r.peak.summary.bonus = bonus;
       if (cost2) r.peak.summary.idlePenalty = cost2;
     }
   }
+  function roomRank(id) {
+    return entryRank(one("SELECT rating,played,last,idleLevel FROM mahjong_peak_entries WHERE room=?", id));
+  }
+  function nextVersion(id, event) {
+    return versionFor(event.rankVersion === rankVersion ? event.tier : roomRank(id).tier);
+  }
   function view(id, room) {
     const event = room.peak;
-    if (!event || event.rankVersion === 2 && event.stars !== void 0) return event;
-    if (event.rankVersion === 2 && event.result) {
-      return { ...event, stars: event.result.nextTier ? event.result.stars : null };
+    if (!event || event.rankVersion === rankVersion && event.stars !== void 0) return event;
+    if (event.rankVersion >= 2 && event.result) {
+      return event.stars !== void 0 ? event : { ...event, stars: event.result.nextTier ? event.result.stars : null };
     }
     if (event.result) {
       const result = legacyResult(event.result);
-      return { ...event, tier: result.tier, stars: result.nextTier ? result.stars : null, result, summary: event.summary && matchSummary(room.peakStart, room.game.round, result) };
+      return { ...event, tier: result.tier, stars: result.nextTier ? result.stars : null, result, summary: event.summary && { ...event.summary, ...matchSummary(room.peakStart, room.game.round, result) } };
     }
-    const row = one("SELECT rating,played,last FROM mahjong_peak_entries WHERE room=?", id);
-    const { tier, stars, nextTier } = entryRank(row);
+    const { tier, stars, nextTier } = roomRank(id);
     return { ...event, tier, stars: nextTier ? stars : null };
   }
   function expire(now) {
@@ -4508,7 +4527,7 @@ function peakContest({ db, one, all, run, fail }) {
     run("DELETE FROM mahjong_rooms WHERE id IN (SELECT room FROM mahjong_peak_entries WHERE season<?)", season);
     run("UPDATE mahjong_peak_entries SET room=NULL WHERE season<? AND room IS NOT NULL", season);
   }
-  return { board: board2, enter, settle, expire, view, sweep: activity.sweep };
+  return { board: board2, enter, settle, expire, view, nextVersion, sweep: activity.sweep };
 }
 
 // server/mahjong-weekend.mjs
@@ -6026,7 +6045,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (body.round === void 0 ? body.version !== row.version : body.round !== g.round) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const person = r.people[self];
       if (r.peak) {
-        const version = versionFor(r.peak.tier);
+        const version = peak.nextVersion(id, r.peak);
         if (!preparedDeal) return { preparePeak: version };
         if (preparedDeal.botVersion !== version) fail("\u6BB5\u4F4D\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u5F00\u59CB\u4E0B\u4E00\u5C40", 409);
       }

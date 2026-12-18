@@ -53,7 +53,8 @@ button::after {border:0}
 .capHint {flex:0 0 100%;min-width:0;font-size:22rpx;line-height:1.4;font-weight:400;color:#a64a0d;word-break:normal;overflow-wrap:anywhere}
 .capHint text {font-weight:700;font-size:25rpx}
 .score {font-weight:650;font-size:38rpx}
-.edit {display:flex;align-items:center;justify-content:center;width:74rpx;font-size:32rpx;color:#655e56}
+.editAvatar {position:relative;display:flex;flex:none}
+.editMark {position:absolute;right:-4rpx;bottom:-4rpx;width:26rpx;line-height:26rpx;border-radius:50%;background:#fff;color:#655e56;font-size:21rpx;text-align:center}
 .c1 {background:#dce6f2;color:#425e7e}.c2 {background:#e4e7d6;color:#556237}.c3 {background:#ecdeec;color:#765479}.c4 {background:#f1e5cf;color:#6c552b}
 .bar {gap:12rpx;border-top:1rpx solid #e7e3df}
 .bar button {flex:1;line-height:78rpx;font-size:26rpx;border-radius:18rpx}
@@ -71,7 +72,7 @@ button::after {border:0}
 .scorePositive {color:#c52227}
 .scoreZero {color:#000}
 .scoreNegative {color:#000}
-.giveScore { width:74rpx; display:flex; align-items:center; justify-content:center }
+.giveScore,.billLink,.seatSpacer {flex:0 0 74rpx;display:flex;align-items:center;justify-content:center}
 .giveScore text { width:50rpx; height:50rpx; line-height:48rpx; border:2rpx solid #df715e; color:#c95340; border-radius:50%; font-size:38rpx }
 .recipient-name { max-width:100%; overflow-wrap:anywhere; word-break:break-all; text-align:center; }
 .recipient { display:flex; flex-direction:column; align-items:center; gap:17rpx; margin-bottom:40rpx; font-weight:600 }
@@ -179,8 +180,9 @@ button::after {border:0}
   .resultChart {gap:2px}
 }
 .billHead,.billTotals,.billEntry,.categories {display:flex;align-items:center;justify-content:space-between;gap:12rpx}
-.billLink {flex:none;max-width:46%;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80rpx;padding:4rpx 8rpx;font-size:26rpx;color:#644631}
-.billSummary {color:#856348;font-size:22rpx;word-break:break-all}
+.billLink {min-height:78rpx}
+.billLink text {background:#e1eee5;color:#21533e;border-radius:12rpx;font-weight:600;font-size:25rpx;line-height:54rpx;width:72rpx}
+.billSummary {max-width:45%;text-align:center;color:#795638;font-size:23rpx;word-break:break-all}
 .addExpense {flex:none;background:#285741;color:#fff;border-radius:32rpx;font-size:26rpx;padding:12rpx 24rpx}
 .modal.billModal {width:98%;max-width:860rpx}
 .billPad {padding:32rpx 24rpx 16rpx;max-height:62vh;overflow-y:auto}

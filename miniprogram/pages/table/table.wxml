@@ -20,10 +20,8 @@
     <button class="tea" data-id="tea" data-name="茶水" bindtap="score" disabled="{{room.closed || room.spectator}}">
       <text class="teaName">茶水</text><text class="teaTotal">{{room.teaScore}}</text><text wx:if="{{!room.closed && !room.spectator}}" class="plus">＋</text>
     </button>
-    <button class="billLink" bindtap="openSheet" data-sheet="bill">
-      <text>结算明细 ›</text>
-      <text wx:if="{{room.bill.entries.length}}" class="billSummary">已报销 {{room.bill.total}} · {{room.bill.short?'差额':'结余'}} {{room.bill.balance}}</text>
-    </button>
+    <text wx:if="{{room.bill.entries.length}}" class="billSummary">已报销 {{room.bill.total}} · {{room.bill.short?'差额':'结余'}} {{room.bill.balance}}</text>
+    <button wx:if="{{room.spectator}}" class="billLink" bindtap="openSheet" data-sheet="bill" aria-label="结算明细"><text>明细</text></button>
     <button wx:if="{{!room.closed && !room.spectator}}" class="addExpense" data-sheet="expense" bindtap="openSheet">＋ 报销</button>
   </view>
   <scroll-view class="roomContent" scroll-y enhanced bounces="{{false}}">
@@ -31,7 +29,11 @@
       <view class="playerRow" wx:for="{{room.seats}}" wx:key="id">
         <view class="seat">
           <button class="seatMain" bindlongpress="{{room.host && !item.isMe && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
-            <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
+            <view wx:if="{{item.isMe && !room.closed}}" class="editAvatar" catchtap="openSheet" data-sheet="profile" aria-label="修改个人资料">
+              <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
+              <text class="editMark">✎</text>
+            </view>
+            <block wx:else><image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text></block>
             <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
             <view class="seatScores">
               <text class="score {{item.scoreTone}}">{{item.score}}</text>
@@ -40,7 +42,8 @@
             </view>
           </button>
         <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
-        <button wx:if="{{item.isMe && !room.closed}}" class="edit" data-sheet="profile" bindtap="openSheet" aria-label="个人信息">✎</button>
+        <button wx:if="{{item.isMe}}" class="billLink" data-sheet="bill" bindtap="openSheet" aria-label="结算明细"><text>明细</text></button>
+        <view wx:elif="{{room.closed && !room.spectator}}" class="seatSpacer"></view>
         </view>
       </view>
     </view>
@@ -207,7 +210,7 @@
     </block>
     <block wx:elif="{{sheet==='join'}}"><view class="pad"><text class="heading">加入房间</text><view class="inputRow"><text>房间号</text><input type="number" value="{{codeInput}}" maxlength="6" placeholder="两位房间号" data-field="codeInput" bindinput="input"/></view><button class="textBtn" bindtap="scan">扫码加入</button></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="join">加入</button></view></block>
     <block wx:elif="{{sheet==='spectate'}}"><view class="pad"><text class="heading">将{{spectateName}}转为观战者？</text><text class="help">转为观战后可继续查看本房间，已有积分和流水保留，不能继续记分。</text></view><view class="actions"><button disabled="{{busy}}" bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="confirmSpectator">转为观战者</button></view></block>
-    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入分数，再点「确认」。自己的分数会减少，对方的分数会增加。</text><text class="help">同桌相邻两笔记分间隔超过分把时限{{gapLabel ? '（'+gapLabel+'）' : ''}}，后一笔自动归入新的一把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。长按已超过该间隔且未交茶水的牌局，可以补交到那一把。</text><text class="help">茶水独立记分，可从余额中退给自己。原始分旁的括号里是结算分。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。结算分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。历史战绩和首页总分按结算分统计，结算分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。请按「结算明细」的实结分收付，战绩和曲线保留原分。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
+    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">开房后邀请牌友。点对方头像或右侧加号，输入分数，再点「确认」。自己的分数会减少，对方的分数会增加。</text><text class="help">同桌相邻两笔记分间隔超过分把时限{{gapLabel ? '（'+gapLabel+'）' : ''}}，后一笔自动归入新的一把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。长按已超过该间隔且未交茶水的牌局，可以补交到那一把。</text><text class="help">茶水独立记分，可从余额中退给自己。原始分旁的括号里是结算分。先把茶水均分给输家，最多补到 0 分。每人整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。结算分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。历史战绩和首页总分按结算分统计，结算分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，按实结分收付，战绩和曲线保留原分。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
     <text wx:if="{{error || syncError}}" class="error">{{error || syncError}}</text>
   </view>
 </view>

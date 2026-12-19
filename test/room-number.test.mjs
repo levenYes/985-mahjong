@@ -46,7 +46,7 @@ test('既有六位房间原表升级后可进入、记分、重启及从战绩�
     db.close()
   })
   const guest=table.device()
-  await guest.boot({room:'123456'});await guest.page.join()
+  await guest.boot();await guest.join('123456')
   assert.equal(guest.page.data.room.number,'123456')
   assert.equal(guest.navigationTitle,'房号 123456')
   await table.legacyTea(guest,'2')

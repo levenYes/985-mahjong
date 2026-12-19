@@ -109,8 +109,6 @@ Page({
         fail:()=>{this.forwardWatch=false;this.setData({error:'无法打开观战邀请，请重试'});this.bootstrap()}})
       return
     }
-    this.invite = query && query.room || ''
-    this.inviteNumber = query && query.number || ''
     this.bootstrap()
   },
   onShow() {
@@ -173,14 +171,13 @@ Page({
     await this.act(async()=>{
       await this.ensureProfile()
       const pending = wx.getStorageSync(local.transfer)
-      if (!pending && this.openInvite()) return
       const code = pending?.code || wx.getStorageSync(local.room)
       if (code) {
         let room
         try { room = await this.call('state', {code}) }
         catch (e) { if (e.status !== 404 && e.status !== 403) throw e }
         if (room && !room.closed) {
-          if (this.invite === code) this.invite = ''
+          if (this.deferredRoomNumber===room.number || this.deferredRoomNumber===room.code) this.deferredRoomNumber=''
           this.showRoom(room)
           return
         }
@@ -193,18 +190,15 @@ Page({
           }
           wx.removeStorageSync(local.transfer)
         }
-        if (this.openInvite()) return
+        if (this.resumeManualJoin()) return
       }
       await this.loadHistory()
     })
   },
-  openInvite() {
-    if (!this.invite) return false
-    const labeled=/^\d{6}$/.test(this.invite) && /^[1-9]\d$/.test(this.inviteNumber)
-    this.joinTarget=labeled ? {number:this.inviteNumber,code:this.invite} : null
-    this.setData({sheet:'join', codeInput:labeled ? this.inviteNumber : this.invite})
-    this.inviteNumber=''
-    this.invite = ''
+  resumeManualJoin() {
+    if (!this.deferredRoomNumber) return false
+    this.setData({sheet:'join',codeInput:this.deferredRoomNumber})
+    this.deferredRoomNumber=''
     return true
   },
   showName(name) {this.setData({name,initial:Array.from(name)[0]})},
@@ -341,23 +335,13 @@ Page({
       }
       wx.removeStorageSync(local.create)
       this.showRoom(room)
-      if (!room.closed) {
-        usage.feature('invite')
-        this.setData({sheet:'invite'})
-      }
+      if (!room.closed) this.setData({sheet:'roomNumber'})
     })
   },
-  inviteQuery() {
-    const {code,number}=this.data.room
-    return '?room='+code+(number!==code ? '&number='+number : '')
-  },
   join() {
-    const input=this.data.codeInput.trim()
-    const target=this.joinTarget
-    const code=target && target.number===input ? target.code : input
+    const code=this.data.codeInput.trim()
     if (wx.getStorageSync(local.transfer)) {
-      this.invite = code
-      this.inviteNumber = target && target.code===code ? target.number : ''
+      this.deferredRoomNumber=code
       return this.bootstrap()
     }
     return this.act(async()=>{
@@ -377,7 +361,7 @@ Page({
     this.expireHistory()
     this.setData({screen:'home',room:null,sheet:'',error:'',syncError:'',resume,fromHistory:false,historyRows:[]})
     await this.act(()=>this.loadHistory())
-    this.openInvite()
+    this.resumeManualJoin()
   },
   resume() {return this.act(async()=>this.showRoom(await this.call('state',{code:wx.getStorageSync(local.room)})))},
   openSheet(e) {
@@ -401,7 +385,7 @@ Page({
       if(this.data.room.closed || this.data.room.spectator)return
       Object.assign(patch,{preview:null,category:expenses.categories[0],amount:'',payer:this.profile.id,payerIndex:this.data.room.bill.payers.findIndex(p=>p.id===this.profile.id),payerName:this.data.room.bill.payers.find(p=>p.id===this.profile.id)?.name,note:''})
     }
-    if(sheet==='join'){this.joinTarget=null;patch.codeInput=''}
+    if(sheet==='join')patch.codeInput=''
     this.setData(patch)
     if(sheet==='history') return this.act(()=>this.loadHistory())
   },
@@ -416,7 +400,6 @@ Page({
   input(e) {
     const {field}=e.currentTarget.dataset
     const {value}=e.detail
-    if(field==='codeInput') this.joinTarget=null
     const patch={[field]:value}
     if(field==='amount' && this.data.sheet==='expense')patch.preview=expenses.preview(this.lastSnapshot,this.data.payer,value)
     this.setData(patch)
@@ -548,9 +531,5 @@ Page({
         throw error
       }
     })
-  },
-  onShareAppMessage() {
-    const code=this.data.room && !this.data.room.spectator && this.data.room.code
-    return {title:code?'来我的记分房间 · '+this.data.room.number:'985记分',path:'/pages/table/table'+(code?this.inviteQuery():'')}
   }
 })

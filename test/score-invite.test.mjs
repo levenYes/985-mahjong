@@ -46,19 +46,20 @@ test('微信同名玩家身份独立，重复记分幂等，战绩按账号保�
   assert.equal((await table.post('history',{},guests[1].token)).data.list[0].points,100)
 })
 
-test('微信分享仍预填两位房号，确认后才入房，没有扫码入口', async t=>{
+test('线下记分仅手输房号，旧分享参数不预填也不加入', async t=>{
   const table=await localTable(t), host=table.device()
   await host.boot();await host.page.create()
-  const code=host.page.data.room.code
+  const {code,number}=host.page.data.room
   assert.equal(host.page.copyWebInvite,undefined)
-  assert.equal(host.page.onShareAppMessage().path,'/pages/table/table?room='+code+'&number='+host.page.data.room.number)
-  const guest=table.device()
-  const query=Object.fromEntries(new URLSearchParams(host.page.onShareAppMessage().path.split('?')[1]))
-  await guest.boot(query)
-  assert.equal(guest.page.scan,undefined)
-  assert.equal(guest.page.data.sheet,'join')
-  assert.equal(guest.page.data.codeInput,host.page.data.room.number)
-  assert.ok(!guest.requests.includes('join'))
-  await guest.page.join()
-  assert.equal(guest.page.data.room.code,code)
+  assert.equal(host.page.onShareAppMessage,undefined)
+  for (const query of [{room:code,number},{room:code},{room:number}]) {
+    const guest=table.device()
+    await guest.boot(query)
+    assert.equal(guest.page.scan,undefined)
+    assert.equal(guest.page.data.sheet,'')
+    assert.equal(guest.page.data.codeInput,'')
+    assert.ok(!guest.requests.includes('join'))
+    await guest.join(number)
+    assert.equal(guest.page.data.room.code,code)
+  }
 })

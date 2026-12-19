@@ -53,8 +53,8 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const noSettings=()=>assert.ok(!host.all().some(n=>n.attr?.['data-sheet']==='settings' || n.children?.includes('房间设置')))
   noSettings()
   assert.ok(!host.all().some(n=>n.attr?.class==='qr' || n.attr?.src?.startsWith('data:image/png;')))
-  assert.ok(host.all().some(n=>n.attr?.class==='inviteCode' && n.children.join('').includes(devices[0].page.data.room.number)))
-  assert.ok(host.all().some(n=>n.attr?.openType==='share'))
+  assert.ok(host.all().some(n=>n.attr?.class==='roomNumberValue' && n.children.join('').includes(devices[0].page.data.room.number)))
+  assert.ok(!host.all().some(n=>n.attr?.openType==='share' || n.children?.includes('分享给微信好友')))
   await host.use('bindtap','closeSheet')
   const room=devices[0].page.data.room
   assert.equal(devices[0].navigationTitle,'房号 '+room.number)

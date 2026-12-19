@@ -17,7 +17,7 @@ async function end(d,confirm=true) {
   d.page.end()
   await idle(d.page)
 }
-test('四人从建房、微信分享和输入房号进入，到记分、结算、结束和历史回看', async t=>{
+test('四人从建房、输入房号进入，到记分、结算、结束和历史回看', async t=>{
   const table=await localTable(t)
   const ds=Array.from({length:4},()=>table.device())
   const [a,b,c,d]=ds
@@ -32,13 +32,9 @@ test('四人从建房、微信分享和输入房号进入，到记分、结算�
   assert.match(number,/^[1-9]\d$/)
   assert.equal(a.page.data.qr,undefined)
   assert.ok(!a.requests.includes('invite'),'开房不再请求二维码')
-  const share=a.page.onShareAppMessage()
-  assert.equal(share.path,'/pages/table/table?room='+code+'&number='+number)
   a.page.closeSheet()
   await b.join(number)
-  await c.boot({room:code,number})
-  assert.equal(c.page.data.codeInput,number)
-  await c.page.join()
+  await c.join(number)
   await d.join(number)
   await sync(ds)
   const order=ids(ds)
@@ -220,7 +216,7 @@ test('冷启动时旧房已结束：已落库和未送达的待确认记分分�
     else { checked(restored); assert.equal(restored.page.data.history[0].points,-300) }
   }
 })
-test('待确认记分优先处理，再进入分享的新房间',async t=>{
+test('旧分享链接不会打断待确认记分，处理后仍需手输房号',async t=>{
   const table=await localTable(t), [a,b,c]=await table.four()
   const original=current(a).code
   a.fail('transfer','before');await a.pay(b.page.profile.id,'1')
@@ -232,18 +228,18 @@ test('待确认记分优先处理，再进入分享的新房间',async t=>{
   await restored.page.send(event({mode:'give'}))
   assert.equal(restored.page.lastSnapshot.entries.length,1)
   await restored.page.home()
-  assert.equal(restored.page.data.codeInput,invited)
-  assert.equal(restored.page.data.sheet,'join')
-  await restored.page.join();checked(restored)
+  assert.equal(restored.page.data.codeInput,'')
+  assert.equal(restored.page.data.sheet,'')
+  await restored.join(current(c).number);checked(restored)
   assert.equal(current(restored).code,invited)
 })
-test('开房回包丢失且房间已经超时：恢复时不为已关闭房间生成邀请',async t=>{
+test('开房回包丢失且房间已经超时：恢复时不弹出已关闭房间的房号',async t=>{
   const table=await localTable(t), a=table.device();await a.boot()
   a.fail('create','after');await a.page.create()
   table.advance(60*60000)
   await a.page.create()
   assert.equal(current(a).closed,true)
-  assert.notEqual(a.page.data.sheet,'invite')
+  assert.notEqual(a.page.data.sheet,'roomNumber')
   await a.page.home();await a.page.create();assert.equal(current(a).closed,false)
 })
 test('滞后的房间快照不能覆盖已经确认的记分',async t=>{
@@ -265,12 +261,12 @@ test('本人缓存身份失效后，同一会话能恢复并重新加入', async
   assert.ok(current(restored).seats.some(p=>p.isMe))
   assert.equal(current(b).code,old)
 })
-test('恢复待确认记分时短暂断网，点击另一房间邀请也能先核对旧账',async t=>{
+test('恢复待确认记分时短暂断网，手输另一房号先核对旧账再恢复输入',async t=>{
   const table=await localTable(t), [a,b,c]=await table.four()
   const old=current(a).code
   a.fail('transfer','before');await a.pay(b.page.profile.id,'11')
   await c.page.home();await c.page.create()
-  const other=current(c).code
+  const other=current(c).number
   const restored=table.device(a.storage);restored.fail('state','before');await restored.boot()
   await restored.join(other)
   assert.equal(current(restored)?.code,old)
@@ -278,8 +274,18 @@ test('恢复待确认记分时短暂断网，点击另一房间邀请也能先�
   await restored.page.send(event({mode:'give'}));await restored.page.home()
   assert.equal(restored.page.data.codeInput,other)
   await restored.page.join()
-  assert.equal(current(restored).code,other)
+  assert.equal(current(restored).code,current(c).code)
   await b.page.refresh();assert.equal(current(b).seats.find(p=>p.isMe).points,1100)
+})
+test('手输待核对的同一房号，核对后不再弹加入框',async t=>{
+  const table=await localTable(t), [a,b]=await table.four()
+  a.fail('transfer','before');await a.pay(b.page.profile.id,'11')
+  const restored=table.device(a.storage);restored.fail('state','before');await restored.boot()
+  await restored.join(current(a).number)
+  assert.equal(current(restored)?.code,current(a).code)
+  assert.equal(restored.page.data.pending,true)
+  await restored.page.send(event({mode:'give'}));await restored.page.home()
+  assert.equal(restored.page.data.sheet,'')
 })
 test('补记回包丢失，重试仍是同一笔补记',async t=>{
   const table=await localTable(t), ds=await table.four(), [a,b]=ds

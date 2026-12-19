@@ -42,7 +42,7 @@
           <view wx:if="{{item.isMe}}" class="seatMain">
             <button class="editProfile" bindtap="openSheet" data-sheet="profile" aria-label="修改个人资料">
               <view class="editAvatar">
-                <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
+                <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar">{{item.initial}}</text>
                 <text class="editMark">✎</text>
               </view>
               <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
@@ -50,7 +50,7 @@
             <template is="seatScores" data="{{item}}"/>
           </view>
           <button wx:else class="seatMain" bindlongpress="{{room.host && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
-            <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar {{item.color}}">{{item.initial}}</text>
+            <image wx:if="{{item.photo}}" class="avatar" src="{{item.photo}}" mode="aspectFill"/><text wx:else class="avatar">{{item.initial}}</text>
             <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
             <template is="seatScores" data="{{item}}"/>
           </button>
@@ -62,7 +62,7 @@
     </view>
     <view wx:if="{{room.handCount}}" class="sectionHead">
       <text>每把流水</text>
-      <label class="filterControl"><text>只看异常茶水</text><switch checked="{{abnormalTeaOnly}}" bindchange="filterTea" color="#bd4c3c" aria-label="只看异常茶水"/></label>
+      <label class="filterControl"><text>只看异常茶水</text><switch checked="{{abnormalTeaOnly}}" bindchange="filterTea" color="#285741" aria-label="只看异常茶水"/></label>
     </view>
     <view class="editHint" wx:if="{{room.handCount && !room.closed && !room.spectator && !abnormalTeaOnly}}">长按流水可补记分数、补交茶水或分把</view>
     <view wx:if="{{abnormalTeaOnly && room.handCount && !room.hands.length}}" class="emptyHands">没有异常茶水</view>
@@ -265,7 +265,7 @@
                     <view class="billFaces {{item.faces.length===2?'double':''}}">
                       <block wx:for="{{item.faces}}" wx:for-item="face" wx:key="id">
                         <image wx:if="{{face.photo}}" class="avatar billAvatar" mode="aspectFill" src="{{face.photo}}"/>
-                        <text wx:else class="avatar billAvatar {{face.color}}">{{face.initial}}</text>
+                        <text wx:else class="avatar billAvatar">{{face.initial}}</text>
                       </block>
                     </view>
                     <view class="billName">{{item.name}}<text wx:if="{{item.mine}}" class="billMe">{{item.faces.length===2?'我家':'我'}}</text></view>
@@ -320,7 +320,7 @@
         <text wx:if="{{selected==='tea'}}" class="heading">第 {{scoreHand.number}} 把 · 茶水 {{amount}} 分</text>
         <text wx:elif="{{scoreHand}}" class="heading">第 {{scoreHand.number}} 把 · 补记分数</text>
         <view wx:if="{{scorePlayer}}" class="recipient">
-          <image wx:if="{{scorePlayer.photo}}" class="avatar" src="{{scorePlayer.photo}}" mode="aspectFill"/><text wx:else class="avatar {{scorePlayer.color}}">{{scorePlayer.initial}}</text>
+          <image wx:if="{{scorePlayer.photo}}" class="avatar" src="{{scorePlayer.photo}}" mode="aspectFill"/><text wx:else class="avatar">{{scorePlayer.initial}}</text>
           <text class="recipient-name">给{{scorePlayer.name}}记分</text>
         </view>
         <view wx:if="{{selected!=='tea'}}" class="inputRow"><text>分数</text><input focus type="digit" value="{{amount}}" disabled="{{busy || pending}}" maxlength="10" placeholder="请输入" data-field="amount" bindinput="input"/></view>

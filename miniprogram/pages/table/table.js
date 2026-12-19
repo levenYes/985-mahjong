@@ -210,8 +210,8 @@ Page({
   },
   showName(name) {this.setData({name,initial:Array.from(name)[0]})},
   showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly) {
-    const members = raw.seats.map((seat, index) => ({
-       ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
+    const members = raw.seats.map(seat => ({
+       ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0],
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       uncapWin: 0
     }))

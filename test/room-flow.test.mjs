@@ -56,7 +56,7 @@ test('四人从建房、输入房号进入，到记分、结算、结束和历�
     assert.deepEqual(plain(room.seats.map(p=>p.points)),[-200,-1200,-1600,1200])
     assert.deepEqual(plain(room.seats.map(p=>p.settlementScore)),['0','-4','-8','+12'])
     assert.deepEqual(plain(room.seats.map(p=>p.settlementTone)),['scoreZero','scoreNegative','scoreNegative','scorePositive'])
-    assert.equal(room.handCount,2)
+    assert.equal(room.handCount,3,'旧茶水后另起一把，超过140秒再次分把')
     client.page.filterTea(toggle(true))
     assert.deepEqual(plain(current(client).hands.map(h=>h.number)),[])
     client.page.filterTea(toggle(false))
@@ -79,7 +79,7 @@ test('四人从建房、输入房号进入，到记分、结算、结束和历�
     await client.page.openSheet(event({sheet:'history'}))
     assert.equal(client.page.data.history[0].points,[0,-400,-800,1200][i])
     await client.page.past(event({code}))
-    assert.equal(current(client).handCount,2)
+    assert.equal(current(client).handCount,3)
     assert.equal(current(client).closed,true)
   }
 })

@@ -55,10 +55,10 @@ test('手动分把保留第一把已交的茶水，第二把单独交，其他�
   const table=await localTable(t),[a,b,c,d]=await table.four()
   await a.pay(id(b),'80')
   const {code}=a.page.data.room,first=a.page.lastSnapshot.entries[0].id
-  await quick(b,code,first,'8')
   table.advance(55000)
   await c.pay(id(a),'100')
   const key=c.page.lastSnapshot.entries[0].id
+  await quick(b,code,first,'8')
   await a.page.refresh()
   a.page.openTrend()
   await assert.rejects(api(a,'splithand',{code,key:first}),e=>e.status===409)

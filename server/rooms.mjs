@@ -53,6 +53,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
     CREATE TABLE IF NOT EXISTS tea_supplements(code TEXT NOT NULL, hand_id TEXT NOT NULL, entry_key TEXT NOT NULL,
       quick INTEGER NOT NULL DEFAULT 0, topup INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
+    CREATE TABLE IF NOT EXISTS score_hand_starts(
+      code TEXT NOT NULL, entry_key TEXT NOT NULL, PRIMARY KEY(code,entry_key));
     CREATE TABLE IF NOT EXISTS score_hand_links(
       code TEXT NOT NULL, entry_key TEXT NOT NULL, hand_id TEXT NOT NULL,
       kind TEXT NOT NULL, released INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
@@ -211,18 +213,19 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return {...account,token:session}
   }
   function ledgerHands(code,includeEmpty=false) {
-    const rows=all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,e.split_by,
+    const rows=all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,e.split_by,b.entry_key AS afterTea,
       COALESCE(l.hand_id,s.hand_id) AS attached,l.kind,s.quick,s.topup,COALESCE(l.released,s.released,0) AS released
       FROM score_values e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
       LEFT JOIN score_hand_links l ON l.code=e.code AND l.entry_key=e.key
+      LEFT JOIN score_hand_starts b ON b.code=e.code AND b.entry_key=e.key
       WHERE e.code=? ORDER BY e.seq`,code)
     const hands=new Map()
     let current
-    for(const {attached,kind,quick,topup,split_by,released,...entry} of rows){
+    for(const {attached,kind,quick,topup,split_by,afterTea,released,...entry} of rows){
       // Only ordinary entries advance the gap clock. A void first row still
       // anchors subsequent entries, including later additions to that hand.
       if(!attached){
-        if(!current || split_by || entry.stamp-current.lastStamp>handGapMs){
+        if(!current || split_by || afterTea || entry.stamp-current.lastStamp>handGapMs){
           current={id:entry.id,entries:[],teaPaid:false,netPoints:new Map(),payments:new Map()}
           hands.set(current.id,current)
         }
@@ -242,6 +245,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         if(!hand.payments.has(entry.sender))hand.payments.set(entry.sender,[])
         hand.payments.get(entry.sender).push(entry)
       }
+      // A later correction may refund every point, but the hand still ended.
+      if(entry.recipient==='tea')hand.teaConfirmed=true
       if(!entry.value)continue
       hand.entries.push(entry)
       if(entry.recipient==='tea')hand.teaPaid=true
@@ -535,9 +540,14 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
           if(value!==due*100)fail('这把净赢分已更新，请核对最新茶水金额',409)
         }
         run('INSERT INTO score_hand_links(code,entry_key,hand_id,kind) VALUES(?,?,?,?)',room.code,key,handId,action)
+      }else{
+        // Decide once, in the same transaction as the ordinary transfer.
+        // Replaying an old room must never move entries across a payment.
+        const last=Array.from(ledgerHands(room.code,true).values()).at(-1)
+        if(last?.teaConfirmed)run('INSERT INTO score_hand_starts(code,entry_key) VALUES(?,?)',room.code,key)
       }
       run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,me.id,to,value,stamp)
-      if(!tea)reconcileTea(room.code,key,stamp)
+      if(action==='addscore')reconcileTea(room.code,key,stamp)
       run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)
     } else if(action==='end') {
       if(!room.closed) run('UPDATE rooms SET closed=1,active_at=? WHERE code=?',stamp,room.code)

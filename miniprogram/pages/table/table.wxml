@@ -253,11 +253,10 @@
                 <view class="{{room.bill.short?'shortfall':''}}"><text>{{room.bill.short?'分摊差额':'剩余茶水'}}</text><text>{{room.bill.balance}}</text></view>
               </block>
             </view>
-            <view class="billRule" wx:if="{{room.tea || room.bill.hasExpense}}">{{room.bill.rule}}</view>
+            <view class="billRule" wx:if="{{room.bill.hasExpense && room.bill.rule}}">{{room.bill.rule}}</view>
           </view>
           <view class="billPaper">
             <view class="billRow billLabels"><text>牌友</text><text>战绩</text><text>实结</text></view>
-            <view wx:if="{{room.joint}}" class="jointRule">合计后按家分茶水、摊费用，每家最多输 920 分</view>
             <view class="billPerson {{billRowId===item.id?'showSteps':''}}" wx:for="{{room.bill.rows}}" wx:key="id">
               <button class="billToggle" data-id="{{item.id}}" bindtap="toggleBillRow" aria-expanded="{{billRowId===item.id}}">
                 <view class="billRow">

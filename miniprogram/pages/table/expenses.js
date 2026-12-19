@@ -125,7 +125,9 @@ function summary(raw,members,self,timestamp) {
     myResult:mine?owner+payment(personal):'',
     transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),
-    rule:balance>0?'剩余茶水分给输家，最多补到 0 分':balance===0?(total?'茶水刚好抵完报销':'本场没有茶水和报销'):units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
+    rule:balance>0?'':balance===0?(total?'茶水刚好抵完报销':'本场没有茶水和报销'):
+      units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':
+      (raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
 }
 const actions={
   toggleBillRow(e){

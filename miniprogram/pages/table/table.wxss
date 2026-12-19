@@ -222,9 +222,8 @@ button::after {border:0}
 .noExpense>view {display:flex;align-items:baseline;gap:12rpx}
 .noExpense>view+view {border:0}
 .noExpense text:last-child {margin:0;font-size:27rpx}
-.billRule,.billNote,.jointRule {font-size:24rpx;line-height:1.5}
+.billRule,.billNote {font-size:24rpx;line-height:1.5}
 .billRule {text-align:center;color:#65716b;margin-top:16rpx}
-.noExpense+.billRule {text-align:left;margin-top:8rpx}
 .billPaper {border-top:1rpx solid #dce2de}
 .billPaper+.billPaper {margin-top:10rpx}
 .billRow {display:grid;grid-template-columns:minmax(0,1.65fr) 1fr 1.07fr 22rpx;gap:12rpx;text-align:right;align-items:center;overflow-wrap:anywhere}
@@ -310,4 +309,3 @@ button::after {border:0}
 .jointTotal .score {font-size:34rpx}
 .paired .seatMain {min-height:98rpx}
 .paired .seatMain .score {font-size:29rpx;font-weight:500}
-.jointRule {font-size:24rpx;color:#26583e;margin:8rpx 0}

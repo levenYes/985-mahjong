@@ -236,21 +236,13 @@
         <text class="billMeta">{{room.seats.length}} 人 · {{room.handCount}} 把</text>
         <button class="closeBill" bindtap="closeSheet" aria-label="关闭结算明细"><view></view></button>
       </view>
-      <scroll-view class="billScroll {{room.bill.compact?'billCompact':''}} {{!room.closed && !room.spectator?'billActive':''}}" scroll-y enhanced bounces="{{false}}">
-        <view class="billHero">
-          <view class="billArt" aria-hidden="true">
-            <view class="billArc"></view><view class="billArc inner"></view>
-            <view class="billSpark"></view><view class="billSpark small"></view>
-            <view class="billTile wan"><image src="/assets/tiles/9m.png" mode="aspectFit"/></view>
-            <view class="billTile suo"><image src="/assets/tiles/8s.png" mode="aspectFit"/></view>
-            <view class="billTile tong"><image src="/assets/tiles/5p.png" mode="aspectFit"/></view>
-          </view>
-          <view class="billLead" wx:if="{{!room.spectator}}">
-            <text class="billDirection">{{room.bill.direction}}</text>
-            <view class="billNumber {{room.bill.amount.length>7?'smallAmount':''}}"><text class="billAmount">{{room.bill.amount}}</text><text class="billUnit">分</text></view>
-          </view>
-          <view wx:else class="billWatching">全桌明细</view>
+      <view class="billLead" wx:if="{{!room.spectator}}">
+        <text class="billDirection">{{room.bill.direction}}</text>
+        <view class="billNumber {{room.bill.amount.length>7?'smallAmount':''}}">
+          <text class="billAmount">{{room.bill.amount}}</text><text class="billUnit">分</text>
         </view>
+      </view>
+      <scroll-view class="billScroll {{room.bill.compact?'billCompact':''}} {{room.spectator?'billObserver':room.closed?'':'billActive'}}" scroll-y enhanced bounces="{{false}}">
         <view class="billPad">
           <view class="billOverview">
             <view class="billFigures {{room.bill.hasExpense?'':'noExpense'}}">
@@ -261,7 +253,7 @@
                 <view class="{{room.bill.short?'shortfall':''}}"><text>{{room.bill.short?'分摊差额':'剩余茶水'}}</text><text>{{room.bill.balance}}</text></view>
               </block>
             </view>
-            <view class="billRule" wx:if="{{room.tea || room.bill.hasExpense}}"><view class="ruleMark"></view><text>{{room.bill.rule}}</text></view>
+            <view class="billRule" wx:if="{{room.tea || room.bill.hasExpense}}">{{room.bill.rule}}</view>
           </view>
           <view class="billPaper">
             <view class="billRow billLabels"><text>牌友</text><text>战绩</text><text>实结</text></view>
@@ -295,7 +287,7 @@
             </view>
           </view>
           <view class="billPaper" wx:if="{{room.closed && room.bill.transfers.length}}">
-            <view class="billSection"><view class="transferMark" aria-hidden="true"></view>建议转账</view>
+            <view class="billSection">建议转账</view>
             <view class="planRow {{item.mine?'involved':''}}" wx:for="{{room.bill.transfers}}" wx:key="index">
               <view class="planRoute">
                 <text>{{item.from}}</text><view class="planArrow" aria-label="转给"></view><text>{{item.to}}</text>
@@ -304,7 +296,7 @@
             </view>
           </view>
           <view class="billPaper" wx:if="{{room.bill.entries.length}}">
-            <view class="billSection"><view class="receiptMark" aria-hidden="true"></view>报销记录</view>
+            <view class="billSection">报销记录</view>
             <view wx:for="{{room.bill.entries}}" wx:key="id" class="billEntry {{item.cancelled?'voided':''}}">
               <view class="billInfo">
                 <view class="billEntryHead"><text>{{item.category}}</text><text>{{item.payerName}} 垫付</text></view>

@@ -389,6 +389,8 @@ test('结算页突出个人实际收付，保留头像、逐人展开和转账�
   const {ui,nodes,text}=check(a)
   await ui.use('bindtap','openSheet',{'data-sheet':'bill'})
   assert.deepEqual(text('billDirection'),['预计应付'])
+  assert.equal(nodes('billTile').length,0)
+  assert.equal(nodes('billArt').length,0)
   assert.deepEqual(text('billAmount'),['100'])
   assert.equal(nodes('planRow').length,0)
   await a.page.call('end',{code})

@@ -188,100 +188,75 @@ button::after {border:0}
 .billHead {font-size:32rpx;font-weight:650;margin-bottom:18rpx}
 .billHead .muted {font-weight:400}
 
-/* Settlement sheet. Keep the title and close target visible while the ledger scrolls. */
-.mask.billMask {padding:0;align-items:flex-end;background:rgba(12,27,24,.54)}
+/* Keep personal totals in sight while scrolling the ledger. */
+.mask.billMask {padding:0;align-items:flex-end}
 .billMask .billModal {
-  width:100%;max-width:580px;max-height:98vh;overflow:hidden;border-radius:42rpx 42rpx 0 0;
-  padding-bottom:env(safe-area-inset-bottom);background:#f3f5f1;color:#192d28;
-  font-variant-numeric:tabular-nums;box-shadow:0 -10rpx 60rpx rgba(9,32,22,.12)
+  width:100%;max-width:580px;max-height:98vh;overflow:hidden;border-radius:28rpx 28rpx 0 0;
+  padding-bottom:env(safe-area-inset-bottom);color:#202925;font-variant-numeric:tabular-nums
 }
-.billTop,.billHero {background:linear-gradient(90deg,#103d34,#1d5a48);color:#fff}
-.billTop {display:flex;align-items:center;gap:24rpx;height:108rpx;padding:0 24rpx 0 38rpx}
-.billTitle {font-size:35rpx;font-weight:650;letter-spacing:1rpx}
-.billMeta {font-size:24rpx;color:#c1dbcd;border-left:1px solid rgba(225,240,225,.28);line-height:1;padding-left:22rpx}
+.billTop {display:flex;align-items:center;gap:20rpx;height:100rpx;padding:0 18rpx 0 32rpx}
+.billTitle {font-size:34rpx;font-weight:650}
+.billMeta {font-size:24rpx;color:#717a75}
 .closeBill {width:84rpx;height:88rpx;margin-left:auto;display:flex;align-items:center;justify-content:center}
-.closeBill view {display:flex;align-items:center;justify-content:center;width:56rpx;height:56rpx;border-radius:50%;background:rgba(255,255,255,.12)}
-.closeBill view::before,.closeBill view::after {content:"";position:absolute;width:26rpx;height:3rpx;background:white;border-radius:2rpx;transform:rotate(45deg)}
+.closeBill view {display:flex;align-items:center;justify-content:center;width:52rpx;height:52rpx;border-radius:50%;background:#f2f4f3}
+.closeBill view::before,.closeBill view::after {content:"";position:absolute;width:25rpx;height:3rpx;background:#54605a;border-radius:2rpx;transform:rotate(45deg)}
 .closeBill view::after {transform:rotate(-45deg)}
-.billScroll {height:calc(94vh - 108rpx - env(safe-area-inset-bottom))}
-.billScroll.billActive {height:calc(94vh - 232rpx - env(safe-area-inset-bottom))}
-.billCompact {max-height:840rpx}
-.billCompact.billActive {max-height:650rpx}
-.billHero {position:relative;overflow:hidden;padding:15rpx 38rpx 92rpx;min-height:142rpx}
-.billLead {position:relative;z-index:1;max-width:59%}
-.billDirection {display:block;color:#f1d8a2;font-size:28rpx;line-height:42rpx;font-weight:550}
-.billNumber {display:flex;align-items:baseline;line-height:1.16;margin-top:4rpx;gap:12rpx}
-.billAmount {font-size:82rpx;letter-spacing:-2rpx;font-weight:700;overflow-wrap:anywhere;min-width:0}
-.smallAmount .billAmount {font-size:56rpx;letter-spacing:-1rpx}
-.billUnit {font-size:28rpx;flex:none;color:#e0ede5}
-.billWatching {font-size:44rpx;font-weight:650;padding-top:34rpx}
-
-/* The same 9-8-5 tile faces used at the table. */
-.billArt {position:absolute;right:32rpx;top:2rpx;width:238rpx;height:174rpx;pointer-events:none}
-.billArc {position:absolute;width:530rpx;height:530rpx;border-radius:50%;border:1rpx solid rgba(209,232,192,.18);top:-96rpx;left:-80rpx;box-shadow:0 0 0 26rpx rgba(215,237,190,.035),0 0 0 56rpx rgba(215,237,190,.025)}
-.billArt::before {content:"";position:absolute;z-index:1;top:-2rpx;right:-32rpx;width:750rpx;height:30rpx;background:linear-gradient(90deg,#103d34,#1d5a48);-webkit-mask-image:linear-gradient(black,transparent);mask-image:linear-gradient(black,transparent)}
-.billArc.inner {width:390rpx;height:390rpx;top:-26rpx;left:-10rpx}
-.billSpark {position:absolute;z-index:2;left:4rpx;top:10rpx;width:22rpx;height:22rpx;background:#f2d495;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
-.billSpark.small {left:215rpx;top:114rpx;width:16rpx;height:16rpx}
-.billTile {
-  position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;
-  width:76rpx;height:104rpx;border-radius:13rpx;border:2rpx solid #fff9e6;
-  background:linear-gradient(145deg,#fffef4 20%,#f5ecd7);
-  box-shadow:inset 0 -5rpx 5rpx rgba(168,127,70,.12),0 6rpx 0 #dacaa7,0 14rpx 0 #439474,0 17rpx 0 #186148,0 25rpx 19rpx rgba(3,28,22,.36)
-}
-.billTile image {width:80%;height:84%}
-.billTile.wan {left:14rpx;top:42rpx;transform:rotate(-18deg)}
-.billTile.suo {left:79rpx;top:16rpx;transform:rotate(-3deg)}
-.billTile.tong {left:142rpx;top:29rpx;transform:rotate(15deg)}
-.billPad {position:relative;margin:-62rpx 24rpx 0;padding-bottom:30rpx}
-.billOverview,.billPaper {background:white;border-radius:26rpx;box-shadow:0 3rpx 12rpx rgba(29,64,49,.045)}
-.billOverview {padding:24rpx 0 22rpx;background:linear-gradient(110deg,#fffdf8,#fcf8ee);color:#3b392e}
+.billLead {display:flex;align-items:center;justify-content:space-between;margin:0 30rpx 10rpx;padding:0 26rpx;height:106rpx;background:#eff5f1;border-radius:16rpx;color:#164c38}
+.billDirection {font-size:32rpx;font-weight:600;flex:none}
+.billNumber {display:flex;align-items:baseline;gap:10rpx;line-height:1.1}
+.billAmount {font-size:52rpx;font-weight:700;overflow-wrap:anywhere}
+.smallAmount .billAmount {font-size:38rpx}
+.billUnit {font-size:26rpx;flex:none}
+.billScroll {height:calc(94vh - 216rpx - env(safe-area-inset-bottom))}
+.billScroll.billActive {height:calc(94vh - 340rpx - env(safe-area-inset-bottom))}
+.billScroll.billObserver {height:calc(94vh - 100rpx - env(safe-area-inset-bottom))}
+.billCompact {max-height:605rpx}
+.billCompact.billActive {max-height:430rpx}
+.billPad {padding:0 32rpx 24rpx}
+.billOverview {padding:20rpx 0 22rpx}
 .billFigures {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
-.billFigures>view+view {border-left:1px solid #ece6d9}
-.billFigures text {display:block;font-size:24rpx;color:#736957}
-.billFigures text:last-child {font-size:35rpx;font-weight:650;color:#323a30;margin-top:8rpx;overflow-wrap:anywhere;line-height:1.15}
-.billFigures .shortfall text:last-child {color:#a05022}
-.billFigures.noExpense {grid-template-columns:1fr 1fr}
-.noExpense>view {display:flex;align-items:center;justify-content:center;gap:22rpx}
-.noExpense text:last-child {margin:0}
-.billRule,.billNote,.jointRule {font-size:24rpx;line-height:1.55}
-.billRule {display:flex;align-items:center;gap:14rpx;color:#78603c;margin:20rpx 28rpx 0;padding-top:16rpx;border-top:1rpx dashed #ded6c4}
-.ruleMark {flex:none;width:11rpx;height:11rpx;background:#b69758;transform:rotate(45deg);border-radius:2rpx}
-.billPaper {margin-top:20rpx;padding:0 26rpx;overflow:hidden}
+.billFigures>view+view {border-left:1rpx solid #e3e7e5}
+.billFigures text {display:block;font-size:24rpx;color:#66706b}
+.billFigures text:last-child {font-size:30rpx;font-weight:550;color:#28352f;margin-top:6rpx;overflow-wrap:anywhere;line-height:1.15}
+.billFigures.noExpense {display:flex;align-items:center;gap:34rpx}
+.noExpense>view {display:flex;align-items:baseline;gap:12rpx}
+.noExpense>view+view {border:0}
+.noExpense text:last-child {margin:0;font-size:27rpx}
+.billRule,.billNote,.jointRule {font-size:24rpx;line-height:1.5}
+.billRule {text-align:center;color:#65716b;margin-top:16rpx}
+.noExpense+.billRule {text-align:left;margin-top:8rpx}
+.billPaper {border-top:1rpx solid #dce2de}
+.billPaper+.billPaper {margin-top:10rpx}
 .billRow {display:grid;grid-template-columns:minmax(0,1.65fr) 1fr 1.07fr 22rpx;gap:12rpx;text-align:right;align-items:center;overflow-wrap:anywhere}
-.billLabels {color:#6d7a74;font-size:25rpx;line-height:72rpx;border-bottom:1rpx solid #e6ece8}
-.billLabels text:first-child {color:#233c32;text-align:left;font-size:30rpx;font-weight:650}
+.billLabels {color:#66716b;font-size:25rpx;line-height:68rpx;border-bottom:1rpx solid #ebeeeb}
+.billLabels text:first-child {text-align:left}
+.billLabels text:nth-child(3) {color:#25372f;font-weight:600}
 .billPerson+.billPerson,.planRow+.planRow,.billEntry+.billEntry {border-top:1rpx solid #ebeeeb}
-.billToggle {width:100%;padding:21rpx 0;font-variant-numeric:tabular-nums}
+.billToggle {width:100%;padding:19rpx 0;font-variant-numeric:tabular-nums}
 .billWho,.billFaces {display:flex;align-items:center}
 .billWho {gap:14rpx;min-width:0;text-align:left}
 .billFaces {flex:none}
-.billAvatar {box-sizing:border-box;width:60rpx;height:60rpx;font-size:26rpx;font-weight:600}
+.billAvatar {box-sizing:border-box;width:54rpx;height:54rpx;font-size:24rpx;font-weight:550}
 .double .billAvatar {width:46rpx;height:46rpx;font-size:21rpx;border:2rpx solid white}
 .double .billAvatar:first-child {margin:-16rpx -16rpx 0 0}
 .double .billAvatar:last-child {margin-top:16rpx;position:relative}
 .billName {font-size:28rpx;font-weight:550;word-break:break-all}
 .billMe {display:inline-block;font-size:20rpx;vertical-align:3rpx;background:#e2f1e8;color:#226248;margin-left:9rpx;padding:2rpx 8rpx;border-radius:7rpx}
 .billGame {font-size:28rpx;color:#63716b;font-weight:450}
-.billFinal {font-weight:700;font-size:32rpx}
+.billFinal {font-weight:700;font-size:34rpx}
 .billFinal.scorePositive {color:#c44230}
 .billFinal.scoreNegative {color:#1b3028}
 .billFinal.scoreZero {color:#77817d}
 .billChevron {width:12rpx;height:12rpx;justify-self:center;border-right:3rpx solid #8b9a91;border-bottom:3rpx solid #8b9a91;transform:rotate(45deg);transition:transform .16s ease}
 .billChevron.up {transform:rotate(225deg);border-color:#23654f}
-.billChanges {display:flex;flex-wrap:wrap;gap:6rpx 20rpx;color:#816540;font-size:23rpx;font-weight:400;margin-top:9rpx}
+.billChanges {display:flex;flex-wrap:wrap;gap:6rpx 20rpx;color:#65716b;font-size:23rpx;font-weight:400;margin-top:7rpx}
 .billDetails {background:#f3f7f4;padding:16rpx 24rpx;border-radius:18rpx;margin:0 0 22rpx}
 .billStep {display:flex;align-items:center;justify-content:space-between;font-size:26rpx;padding:9rpx 0;color:#4b5c53}
 .billStep text:last-child {font-weight:550}
 .billSubtotal {border-top:1rpx dashed #cadad0;font-weight:650;color:#194635;margin-top:6rpx;padding-top:14rpx}
 .billSubtotal text:last-child {font-size:30rpx;font-weight:700}
 .billNote {display:block;margin-top:10rpx;color:#566960}
-.billSection {display:flex;align-items:center;gap:16rpx;font-size:30rpx;font-weight:650;min-height:82rpx}
-.transferMark,.receiptMark {width:31rpx;height:31rpx;position:relative;flex:none}
-.transferMark::before,.transferMark::after {content:"";position:absolute;width:24rpx;height:9rpx;border:solid #29745a;border-width:0 3rpx 3rpx 0;transform:skew(38deg);right:2rpx;top:3rpx}
-.transferMark::after {transform:rotate(180deg) skew(38deg);left:2rpx;top:17rpx}
-.receiptMark {box-sizing:border-box;width:25rpx;height:30rpx;border:3rpx solid #29745a;border-radius:5rpx}
-.receiptMark::after {content:"";position:absolute;left:4rpx;top:6rpx;width:11rpx;height:3rpx;background:#29745a;box-shadow:0 7rpx 0 #29745a}
+.billSection {font-size:29rpx;font-weight:600;line-height:76rpx}
 .planRow,.billEntry {font-size:27rpx;padding:20rpx 0;word-break:break-all}
 .billSection+.planRow,.billSection+.billEntry {padding-top:4rpx}
 .planRoute {display:flex;flex:1;min-width:0;align-items:center;gap:18rpx;color:#354b42}
@@ -299,8 +274,8 @@ button::after {border:0}
 .voided {color:#888}
 .voided .billCost text:first-child {text-decoration:line-through}
 .cancelExpense {font-size:25rpx;color:#ac422f;padding:12rpx 0 8rpx 22rpx;margin-left:auto}
-.billActions {padding:16rpx 32rpx 20rpx;background:#f3f5f1}
-.billActions .addExpense {width:100%;font-size:30rpx;border-radius:20rpx;height:88rpx;padding:0;line-height:88rpx;font-weight:600}
+.billActions {padding:16rpx 32rpx 20rpx;box-shadow:0 -1rpx 0 #e6ebe8}
+.billActions .addExpense {width:100%;font-size:30rpx;border-radius:14rpx;height:88rpx;padding:0;line-height:88rpx;font-weight:600}
 .categories {margin:28rpx 0}
 .category {flex:1;font-size:27rpx;color:#505b52;background:#f2f4f1;border-radius:14rpx;line-height:68rpx}
 .category.chosen {background:#285741;color:#fff}

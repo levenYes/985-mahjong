@@ -24,7 +24,7 @@
         <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
           <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}} ›</text>
         </navigator>
-        <navigator class="king-link" url="/mahjong/pages/king/king"><text>王者锦标赛</text><text>满 8 人开赛 ›</text></navigator>
+        <navigator class="king-link" url="/pages/king/king"><text>王者锦标赛</text><text>满 8 人开赛 ›</text></navigator>
         </view>
       </view>
       <view class="pg-surface pg-card">

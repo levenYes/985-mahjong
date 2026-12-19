@@ -15,7 +15,8 @@
       "root": "pages",
       "pages": [
         "table/table",
-        "profile/profile"
+        "profile/profile",
+        "king/king"
       ]
     },
     {
@@ -24,7 +25,6 @@
         "pages/lobby/lobby",
         "pages/network/network",
         "pages/weekend/weekend",
-        "pages/king/king",
         "pages/peak/peak",
         "pages/learn/learn",
         "pages/hands/hands",

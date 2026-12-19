@@ -8,14 +8,14 @@ import {fileURLToPath} from 'node:url'
 export const mini=new URL('../miniprogram/',import.meta.url)
 export const compiler=(process.env.WECHAT_COMPILERS || '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec')+'/wcc'
 export function mounted(name,api,wx,previous={}) {
-  const path=name==='settlement'?'settlement/index':(name==='lobby'?'hall':'mahjong')+'/pages/'+name+'/'+name
+  const path=name==='king'?'pages/king/king':name==='settlement'?'settlement/index':(name==='lobby'?'hall':'mahjong')+'/pages/'+name+'/'+name
   const file=new URL(path+'.js',mini)
   const relative=path+'.wxml'
   const context={window:{},console}
   vm.runInNewContext(execFileSync(compiler,[relative,'music-settings.wxml','mahjong/pages/peak/stars.wxml','hall/pages/tiles/face.wxml','hall/pages/choice/cards.wxml','mahjong/pages/proofs/detail.wxml'],{cwd:fileURLToPath(mini),encoding:'utf8'}),context)
   const draw=context.$gwx(relative)
   let page
-  vm.runInNewContext(readFileSync(file,'utf8'),{wx,getApp:()=>({account:{profile:null}}),getCurrentPages:()=>[previous,page],Page:p=>{page=p},require:p=>p==='../../room'?api:createRequire(file)(p),clearTimeout,setTimeout})
+  vm.runInNewContext(readFileSync(file,'utf8'),{wx,getApp:()=>({account:name==='king'?api:{profile:null}}),getCurrentPages:()=>[previous,page],Page:p=>{page=p},require:p=>p==='../../room'?api:createRequire(file)(p),clearTimeout,setTimeout})
   page.setData=(patch,done)=>{Object.assign(page.data,patch);done?.()}
   function find(node,event,handler,match={}) {
     if(node?.attr?.[event]===handler && Object.entries(match).every(([k,v])=>node.attr[k]===v)) return node

@@ -1,4 +1,4 @@
-@import "../../../hall/pages/pregame/base.wxss";
+@import "../../hall/pages/pregame/base.wxss";
 .king { padding-top:2.5vh; font-variant-numeric:tabular-nums; background:radial-gradient(ellipse at 22% 56%,#71372e,#461d28 54%,#261624); }
 .king .pg-bar {gap:clamp(6px,1.6vw,20px)}
 .king button.jump,.king button.switch,.king button.dismiss {background:transparent;color:#ffe4ac;font-size:13px;min-height:34px}

@@ -1,5 +1,5 @@
-const api=require('../../room')
-const {avatarUrl}=require('../../../profile-avatar')
+const request=(action,data)=>getApp().account.call(action,{...data,deferKongs:true})
+const {avatarUrl}=require('../../profile-avatar')
 
 function view(board){
   const {rows,capacity,endsAt,now,mine,stats}=board
@@ -30,7 +30,7 @@ Page({
     clearTimeout(this.timer)
     const req=this.request={}
     try{
-      const board=await api.call('mjking',{event})
+      const board=await request('mjking',{event})
       if(this.request!==req)return
       this.setData({...view(board),error:'',...(this.data.board?.event!==event?{panel:''}:{})})
     }catch(e){
@@ -52,7 +52,7 @@ Page({
     clearTimeout(this.timer)
     this.setData({busy:true,error:'',panel:''})
     try{
-      const result=await api.call(action,{event:board.event,played:board.mine?.played,roundLimit:size})
+      const result=await request(action,{event:board.event,played:board.mine?.played,roundLimit:size})
       if(!this.visible)return
       if(action==='mjkingstart')await wx.navigateTo({url:'/mahjong/pages/table/table?id='+result.room.id})
       else this.setData(view(result))

@@ -49,7 +49,7 @@ test('既有六位房间原表升级后可进入、记分、重启及从战绩�
   await guest.boot({room:'123456'});await guest.page.join()
   assert.equal(guest.page.data.room.number,'123456')
   assert.equal(guest.navigationTitle,'房号 123456')
-  await guest.pay('tea','2')
+  await table.legacyTea(guest,'2')
   await table.restart();await guest.page.refresh()
   assert.equal(guest.page.data.room.tea,200)
   assert.equal((await table.post('end',{code:'123456'},guest.page.profile.token)).status,200)

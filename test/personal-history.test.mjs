@@ -33,7 +33,8 @@ test('管理个人战绩：本人范围、重复删除、并发结场、同桌�
   const updated=await history(b)
   assert.equal(updated.list.length,2)
   const ongoing=(await call(b,'create',{key:'personal-history-active'})).data.code
-  await call(b,'transfer',{code:ongoing,to:'tea',key:'personal-history-tea',amount:'1'})
+  await call(a,'join',{code:ongoing})
+  await call(b,'transfer',{code:ongoing,to:a.page.profile.id,key:'personal-history-score',amount:'1'})
   const cleared=await call(b,'clearhistory',{version:updated.version})
   assert.equal(cleared.status,200);assert.equal(cleared.data.list.length,0)
   assert.equal((await history(a)).list[0].code,next)

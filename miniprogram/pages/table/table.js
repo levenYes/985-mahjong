@@ -52,15 +52,12 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   const teaPaid = payers.size > 0
   // A refund-only hand has no player transfers. Keep it visible for review.
   const teaExempt = !teaPaid && net.size > 0 && [...net.keys()].every(id => teaDue[id] === 0)
-  let missingCents = 0
   const groups = new Map()
   for (const [id,value] of [...net].sort((a,b)=>b[1]-a[1])) {
     if (value <= 0) continue
     const fee = fees.get(id) || 0
     const due = teaDue[id] || 0
-    const shortfall = payers.has(id) && due>0 ? Math.max(0,due*100-fee) : 0
-    missingCents += shortfall
-    groups.set(id,{shortfall:shortfall/100,id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
+    groups.set(id,{id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
       quickTea:!teaPaid && id===myId ? due : 0,
       feeLabel:fee>0 ? '已交 '+fee/100+' 分' : fee<0 ? '退回 '+(-fee)/100+' 分' : '',
       actual:fees.has(id) ? String((value-fee)/100) : '', lines:[]})
@@ -70,7 +67,7 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   for (const entry of hand.entries) {
     const line = {id:entry.id,sender:entry.sender,recipient:entry.recipient,
       from:accounts.get(entry.sender).name,to:accounts.get(entry.recipient).name,
-      score:String(entry.value/100),topup:!!entry.topup,supplement:entry.recordedAt!=null && !entry.quickTea}
+      score:String(entry.value/100),late:!!entry.late,topup:!!entry.topup,supplement:entry.recordedAt!=null && !entry.quickTea && !entry.late}
     const from = groups.get(entry.sender), to = groups.get(entry.recipient)
     if (from) from.lines.push(line)
     if (to) to.lines.push(line)
@@ -83,7 +80,8 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
     return {...group,groupId,expanded,extraCount:Math.max(0,group.lines.length-sourcePreviewLimit),
       lines:expanded ? group.lines : group.lines.slice(0,sourcePreviewLimit)}
   })
-  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,teaExempt,shortfall:missingCents/100,summaries}
+  return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,teaExempt,summaries,
+    extraTea:teaPaid && !payers.has(myId) ? teaDue[myId] || 0 : 0}
 }
 function buildHands(entries, accounts, expandedSources, myId, teaDue) {
   return chart.orderedHands(entries).reverse().map(hand=>{
@@ -247,7 +245,7 @@ Page({
     const room = {joint:!!raw.groups,bill,code: raw.code, number: raw.number || raw.code, closed: raw.closed,
       host:!!self?.host,spectator:!!self?.spectator,tea: raw.tea, teaScore: String(raw.tea / 100),
       seats, handCount: hands.length,
-      hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}
+      hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid && !hand.teaExempt) : hands}
     const previous=this.lastSnapshot
     if(previous!==raw) this.serverClockOffset=raw.serverTime-Date.now()
     this.lastSnapshot = raw
@@ -271,7 +269,9 @@ Page({
         Object.assign(patch,{pending:true,sheet:'expense',amount:pending.amount,payer:pending.to,payerName:accounts.get(pending.to)?.name,
           category:pending.category,note:pending.note})
       } else {
-        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick',topup:pending.mode==='topup'} : null,...(pending.handId ? {scorePlayer:null} : {})})
+        const hand=hands.find(h=>h.id===pending.handId)
+        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,amount:pending.amount,
+          scoreHand:hand ? {id:hand.id,number:hand.number} : null,scorePlayer:seats.find(s=>s.id===pending.to)||null})
       }
     }
     if(this.data.sheet==='trend' && !pending){
@@ -449,14 +449,24 @@ Page({
     const {id}=e.currentTarget.dataset
     if(this.data.sheet==='spectate' || this.data.room.spectator || id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
     const scorePlayer = this.data.room.seats.find(seat => seat.id === id) || null
-    this.setData({sheet:'score',teaHand:null,selected:id,scorePlayer,amount:'',error:''})
+    if(!scorePlayer)return
+    const scoreHand=this.data.sheet==='pickScore' ? this.data.scoreHand : null
+    this.setData({sheet:'score',scoreHand,selected:id,scorePlayer,amount:'',error:''})
   },
-  offerTea(e) {
-    const {room,busy,pending,sheet}=this.data
-    if(!room || room.spectator || room.closed || busy || pending || sheet) return
-    const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
-    if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
-    this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',scorePlayer:null,amount:'',error:''})
+  openAddition(){
+    const {room,correction}=this.data
+    if(room.closed || room.spectator || this.data.busy || this.data.pending)return
+    this.setData({sheet:'pickScore',scoreHand:{id:correction.hand,number:correction.number}})
+  },
+  extraTea(){
+    const {room,correction,busy,pending}=this.data
+    if(!room || room.closed || room.spectator || busy || pending || !correction.extraTea)return
+    const {hand,number,extraTea}=correction
+    wx.showModal({title:'确认你也胡了这把？',content:'第 '+number+' 把，按你的净赢补交 '+extraTea+' 分茶水。',confirmText:'补交',
+      success:r=>{
+        if(!r.confirm || this.data.room?.code!==room.code || this.data.pending || this.data.busy)return
+        return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(extraTea),handId:hand,key:key(),mode:'extra'}))
+      }})
   },
   toggleSources(event) {
     const groupId = event.currentTarget.dataset.id
@@ -470,13 +480,12 @@ Page({
   quickTea(event) {
     const {room,busy,pending,sheet}=this.data
     if(!room || room.spectator || room.closed || busy || pending || sheet) return
-    const {id,amount,mode}=event.currentTarget.dataset
-    const topup=mode==='topup'
+    const {id,amount}=event.currentTarget.dataset
     const hand=room.hands.find(h=>h.id===id)
     const summary=hand?.summaries.find(s=>s.id===this.profile.id)
-    const due=topup ? summary?.shortfall : summary?.quickTea
+    const due=summary?.quickTea
     if(!due || Number(amount)!==due) return
-    return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:topup?'topup':'quick'}))
+    return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:'quick'}))
   },
   cancelExpense(e) {
     const {room,busy,pending}=this.data
@@ -492,14 +501,14 @@ Page({
   async submitPayment(body) {
     wx.setStorageSync(local.transfer,body)
     this.setData({pending:true})
-    const action=body.mode==='expense' ? 'expense' : body.mode==='quick' ? 'quicktea' : body.handId ? 'supplementtea' : 'transfer'
+    const action=body.mode==='expense' ? 'expense' : body.mode==='quick' ? 'quicktea' : body.mode==='extra' ? 'supplementtea' : body.mode==='late' ? 'addscore' : 'transfer'
     try {this.showRoom(await this.call(action,body))}
     catch(e) {
       if(e.status>=400 && e.status<500) {
         wx.removeStorageSync(local.transfer)
-        this.setData({pending:false,...(body.handId && e.status===409 ? {sheet:''} : {})})
-        if(body.mode==='expense' && e.status===409)this.showRoom(await this.call('state',{code:body.code}))
-      } else if((body.mode==='quick' || body.mode==='topup') && this.lastSnapshot) this.showRoom(this.lastSnapshot)
+        this.setData({pending:false,...(body.handId || body.to==='tea' ? {sheet:''} : {})})
+        if((body.mode==='expense' || body.handId) && e.status===409)this.showRoom(await this.call('state',{code:body.code}))
+      } else if(this.lastSnapshot) this.showRoom(this.lastSnapshot)
       throw e
     }
   },
@@ -507,7 +516,7 @@ Page({
     if(this.data.room?.spectator) return
     return this.act(async()=>{
       if(this.data.pending) return this.submitPayment(wx.getStorageSync(local.transfer))
-      const {amount,selected,room,teaHand}=this.data
+      const {amount,selected,room,scoreHand}=this.data
       if(!/^\d{1,7}(\.\d{1,2})?$/.test(amount) || Number(amount)<=0) throw new Error('请输入大于零的分数，最多两位小数')
       const mode=event.currentTarget.dataset.mode || 'give'
       const body={code:room.code,amount,key:key(),mode}
@@ -515,7 +524,8 @@ Page({
         const {payer,category,note}=this.data
         return this.submitPayment({...body,to:payer,category,note,billVersion:this.lastSnapshot.billVersion})
       }
-      await this.submitPayment({...body,to:selected,...(teaHand ? {handId:teaHand.id} : {})})
+      if(mode!=='give' || !room.seats.some(s=>s.id===selected && !s.isMe))throw new Error('请选择本桌其他牌友')
+      await this.submitPayment({...body,to:selected,...(scoreHand ? {mode:'late',handId:scoreHand.id} : {})})
     })
   },
   end() {

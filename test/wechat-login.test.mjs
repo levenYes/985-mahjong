@@ -10,7 +10,7 @@ async function legacy(table) {
   await d.boot()
   const profile={...d.page.profile,name:'原牌友'}
   const {data:room}=await table.post('create',{key:randomUUID()},profile.token)
-  await table.post('transfer',{code:room.code,key:randomUUID(),to:'tea',amount:'222'},profile.token)
+  await table.legacyTea(d,'222','give',room.code)
   await table.post('end',{code:room.code},profile.token)
   // Reconstruct an unbound pre-WeChat ledger in the isolated database.
   const db=new DatabaseSync(table.file)

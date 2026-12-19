@@ -26,7 +26,7 @@ test('独立报销流水、权限、重试、撤销、历史及战绩隔离',asy
   const code=a.page.data.room.code
   await a.pay(b.page.profile.id,'1100')
   await b.pay(c.page.profile.id,'330')
-  await b.pay('tea','110')
+  await table.legacyTea(b,'110')
   const body={code,key:randomUUID(),to:d.page.profile.id,amount:'200',category:'外卖',note:'晚饭'}
   const post=(obj=body)=>a.page.call('expense',obj)
   for(const patch of [{category:'非法'},{to:'tea'},{amount:'-5'},{amount:'1.234'},{note:'a'.repeat(61)}])
@@ -68,8 +68,7 @@ test('开局可垫付，旁观者只读且不参与均摊，丢包恢复不重�
   assert.equal(p.data.pending,false)
   assert.equal(p.data.room.handCount,0)
   assert.deepEqual(p.lastSnapshot.seats.map(s=>s.finalPoints),[8000,-4000,-4000,0])
-  await a.pay('tea','30')
-  await a.pay('tea','30','refund')
+  for(const mode of ['give','refund'])await assert.rejects(p.call('transfer',{code,to:'tea',amount:'30',key:randomUUID(),mode}),/每把流水/)
   assert.equal(p.lastSnapshot.tea,0)
 })
 test('多人多笔按百分位合计后再分摊，超出可承担上限不入账',async t=>{
@@ -91,7 +90,7 @@ test('封顶后房间括号与明细实结逐人一致，垫付人战绩仍为�
   const code=a.page.data.room.code
   await a.pay(b.page.profile.id,'1100')
   await b.pay(c.page.profile.id,'330')
-  await b.pay('tea','110')
+  await table.legacyTea(b,'110')
   await d.page.call('expense',{code,key:randomUUID(),to:d.page.profile.id,amount:'200',category:'外卖'})
   for(const action of ['state','end','state']){
     d.page.showRoom(await d.page.call(action,{code}))

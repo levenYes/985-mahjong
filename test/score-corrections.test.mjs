@@ -91,7 +91,7 @@ test('手输分数确认后才发送，分摊预览和最终转账相符，其�
   assert.equal(p.lastSnapshot.entries.length,0)
   await p.send(event({mode:'give'}))
   assert.equal(p.data.undo.key,p.lastSnapshot.entries[0].id)
-  await b.pay('tea','8')
+  await quick(b,p.data.room.code,p.data.room.hands[0].id,'8')
   await p.refresh()
   p.openSheet(event({sheet:'expense'}))
   p.input({...event({field:'amount'}),detail:{value:'200'}})
@@ -119,7 +119,7 @@ test('手输分数确认后才发送，分摊预览和最终转账相符，其�
 
 test('报销预览随垫付人、封顶和其他人记分更新，防止按过期预览扣款',async t=>{
   const table=await localTable(t),[a,b,c,d]=await table.four()
-  await a.pay(id(b),'1100');await b.pay(id(c),'330');await b.pay('tea','110')
+  await a.pay(id(b),'1100');await b.pay(id(c),'330');await table.legacyTea(b,'110')
   const p=a.page
   await p.refresh()
   p.openSheet(event({sheet:'expense'}))
@@ -150,7 +150,7 @@ test('部分撤销退回多交茶水，不覆盖其他人的原分，退过茶�
   assert.equal(raw.seats[1].points,1800)
   assert.equal(raw.changes.find(x=>x.credit).credit,800)
   table.advance(140001)
-  await b.pay('tea','2','refund')
+  await table.legacyTea(b,'2','refund')
   const second=raw.entries.find(e=>e.sender===id(c)).id
   await api(c,'undoscore',{code,key:second})
   await assert.rejects(api(b,'decideundo',{code,key:second,accept:true}),/余额不足/)

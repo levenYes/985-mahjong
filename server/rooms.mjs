@@ -53,6 +53,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     CREATE TABLE IF NOT EXISTS hidden_history(person TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(person,code));
     CREATE TABLE IF NOT EXISTS tea_supplements(code TEXT NOT NULL, hand_id TEXT NOT NULL, entry_key TEXT NOT NULL,
       quick INTEGER NOT NULL DEFAULT 0, topup INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
+    CREATE TABLE IF NOT EXISTS score_hand_links(
+      code TEXT NOT NULL, entry_key TEXT NOT NULL, hand_id TEXT NOT NULL,
+      kind TEXT NOT NULL, released INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(code,entry_key));
     CREATE TABLE IF NOT EXISTS score_expenses(
       code TEXT NOT NULL, key TEXT NOT NULL, author TEXT NOT NULL, payer TEXT NOT NULL,
       category TEXT NOT NULL, note TEXT NOT NULL, value INTEGER NOT NULL, stamp INTEGER NOT NULL,
@@ -207,64 +210,79 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     run('INSERT INTO wechat_sessions VALUES(?,?,?)',digest(session),account.id,expiry)
     return {...account,token:session}
   }
-  function ledgerHands(code) {
-    const rows = all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,e.split_by,s.hand_id AS supplementFor,s.quick,s.topup
+  function ledgerHands(code,includeEmpty=false) {
+    const rows=all(`SELECT e.key AS id,e.sender,e.recipient,e.value,e.stamp,e.split_by,
+      COALESCE(l.hand_id,s.hand_id) AS attached,l.kind,s.quick,s.topup,COALESCE(l.released,s.released,0) AS released
       FROM score_values e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
+      LEFT JOIN score_hand_links l ON l.code=e.code AND l.entry_key=e.key
       WHERE e.code=? ORDER BY e.seq`,code)
-    const hands = new Map()
+    const hands=new Map()
     let current
-    for (const {supplementFor,quick,topup,split_by,...entry} of rows) {
-      if (supplementFor) {
-        if (!entry.value) continue
-        const hand = hands.get(supplementFor)
-        // Old clients group by stamp. Present this payment at the end of its original hand.
-        hand.entries.push({...entry,handId:hand.id,recordedAt:entry.stamp,...(quick ? {quickTea:true} : {}),...(topup ? {topup:true} : {}),stamp:hand.lastStamp})
-        hand.teaPaid = true
-        continue
+    for(const {attached,kind,quick,topup,split_by,released,...entry} of rows){
+      // Only ordinary entries advance the gap clock. A void first row still
+      // anchors subsequent entries, including later additions to that hand.
+      if(!attached){
+        if(!current || split_by || entry.stamp-current.lastStamp>handGapMs){
+          current={id:entry.id,entries:[],teaPaid:false,netPoints:new Map(),payments:new Map()}
+          hands.set(current.id,current)
+        }
+        current.lastStamp=entry.stamp
       }
-      if (!current || split_by || entry.stamp-current.lastStamp>handGapMs) {
-        current = {id:entry.id,entries:[],teaPaid:false,netPoints:new Map()}
-        hands.set(current.id,current)
+      const hand=attached?hands.get(attached):current
+      entry.handId=hand.id
+      if(attached){
+        entry.recordedAt=entry.stamp
+        entry.stamp=hand.lastStamp
+        if(kind==='addscore')entry.late=true
+        if(quick || kind==='quicktea')entry.quickTea=true
+        if(topup)entry.topup=true
       }
-      current.lastStamp = entry.stamp
-      // A void first row still anchors attached tea and manual boundaries.
-      if (!entry.value) continue
-      current.entries.push({...entry,handId:current.id})
-      if (entry.recipient==='tea') current.teaPaid = true
-      else if (entry.sender!=='tea') {
-        const net=current.netPoints
-        net.set(entry.recipient,(net.get(entry.recipient) || 0)+entry.value)
-        net.set(entry.sender,(net.get(entry.sender) || 0)-entry.value)
+      // A confirmed winner can temporarily fall below 10, then win again.
+      if(entry.recipient==='tea' && !released && attached){
+        if(!hand.payments.has(entry.sender))hand.payments.set(entry.sender,[])
+        hand.payments.get(entry.sender).push(entry)
+      }
+      if(!entry.value)continue
+      hand.entries.push(entry)
+      if(entry.recipient==='tea')hand.teaPaid=true
+      else if(entry.sender!=='tea'){
+        const net=hand.netPoints
+        net.set(entry.recipient,(net.get(entry.recipient)||0)+entry.value)
+        net.set(entry.sender,(net.get(entry.sender)||0)-entry.value)
       }
     }
-    for(const [id,h] of hands) if(!h.entries.length)hands.delete(id)
+    if(!includeEmpty)for(const [id,h] of hands)if(!h.entries.length)hands.delete(id)
     return hands
   }
 
-  // Return only the excess caused by this correction. Never charge a player
-  // automatically. Leave any increased amount for the normal tea controls.
-  function reconcileTea(code,original) {
-    const hands=ledgerHands(code)
-    const byEntry=new Map()
-    for(const hand of hands.values())for(const e of hand.entries)byEntry.set(e.id,hand)
-    const affected=new Set(original.entries.map(e=>byEntry.get(e.id)).filter(Boolean))
-    for(const hand of affected){
-      for(const [person,net] of original.netPoints){
-        const oldDue=quickTeaPoints(net)*100
+  // Only reprice confirmed payers on the changed hand. Keep original values
+  // for retries and use the same signed adjustment in history and snapshots.
+  function reconcileTea(code,key,stamp,originalId) {
+    const hands=ledgerHands(code,true)
+    const changed=[...hands.values()].find(h=>h.entries.some(e=>e.id===key))
+    for(const hand of new Set([hands.get(originalId),changed])){
+      if(!hand)continue
+      for(const [person,paid] of hand.payments){
         const due=quickTeaPoints(hand.netPoints.get(person)||0)*100
-        if(due>=oldDue)continue
-        const paid=hand.entries.filter(e=>e.sender===person && e.recipient==='tea')
-        const refunds=hand.entries.filter(e=>e.sender==='tea' && e.recipient===person)
-        const paidNet=paid.reduce((n,e)=>n+e.value,0)-refunds.reduce((n,e)=>n+e.value,0)
-        let excess=Math.min(oldDue-due,paidNet-due)
-        for(const e of paid.reverse()){
-          if(excess<=0)break
-          const credit=Math.min(e.value,excess)
+        const refunded=hand.entries.reduce((n,e)=>n+(e.sender==='tea' && e.recipient===person?e.value:0),0)
+        let delta=paid.reduce((n,e)=>n+e.value,0)-refunded-due
+        // Legacy hands can have multiple payments and refunds. Do not
+        // replenish an unrelated historic refund from a player's balance.
+        if(refunded && delta<0 && !due)continue
+        for(const e of paid.slice().reverse()){
+          if(!delta)break
+          const credit=Math.min(e.value,delta)
+          if(!credit)continue
           run(`INSERT INTO score_changes(code,key,tea_credit,stamp) VALUES(?,?,?,?)
             ON CONFLICT(code,key) DO UPDATE SET tea_credit=tea_credit+excluded.tea_credit,stamp=excluded.stamp`,
-            code,e.id,credit,now())
-          if(credit===e.value)run('UPDATE tea_supplements SET released=1 WHERE code=? AND entry_key=?',code,e.id)
-          excess-=credit
+            code,e.id,credit,stamp)
+          delta-=credit
+        }
+        if(!hand.netPoints.size){
+          for(const e of paid){
+            run('UPDATE score_hand_links SET released=1 WHERE code=? AND entry_key=?',code,e.id)
+            run('UPDATE tea_supplements SET released=1 WHERE code=? AND entry_key=?',code,e.id)
+          }
         }
       }
     }
@@ -281,6 +299,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     if(action==='splithand'){
       if(!original)fail('这笔记分已撤销',409)
       if(split)return snapshot(room)
+      if(original.entries.some(e=>e.id===key && e.late))fail('补记已归入指定牌局，不能作为分把起点',409)
       if(original.entries.find(e=>e.sender!=='tea' && e.recipient!=='tea').id===key)fail('已经是本把第一笔',409)
       split=me.id
     }else if(action==='undoscore'){
@@ -299,7 +318,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     run(`INSERT INTO score_changes(code,key,status,split_by,stamp) VALUES(?,?,?,?,?)
       ON CONFLICT(code,key) DO UPDATE SET status=excluded.status,split_by=excluded.split_by,stamp=excluded.stamp`,
       code,key,status,split,stamp)
-    if(action==='splithand' || status==='cancelled')reconcileTea(code,original)
+    if(action==='splithand' || status==='cancelled')reconcileTea(code,key,stamp,original.id)
     run('UPDATE rooms SET active_at=? WHERE code=?',stamp,code)
     return snapshot(room)
   }
@@ -476,47 +495,49 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       return snapshot(room)
     }
     if(action==='invite') return {code:room.code}
-    if(['transfer','supplementtea','quicktea'].includes(action)) {
-      const quick = action==='quicktea'
-      const supplement = action!=='transfer'
-      const topup = action==='supplementtea' && body.mode==='topup'
-      if(supplement && (typeof body.handId!=='string' || !body.handId || body.to!=='tea' || body.mode==='refund'))
-        fail('请选择要补交茶水的牌局')
-      const key=body.key, refund=body.mode==='refund', target=refund ? me.id : body.to, sender=refund ? 'tea' : me.id, amount=body.amount
-      if(refund && body.to!=='tea') fail('只能从茶水退给自己')
-      if(typeof key!=='string' || !/^[\w-]{16,80}$/.test(key)) fail('记分请求无效')
-      const amountPattern=quick ? /^\d{1,13}$/ : topup ? /^\d{1,13}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/
-      if(typeof amount!=='string' || !amountPattern.test(amount)) fail('请输入正分数，最多两位小数')
+    if(['transfer','addscore','supplementtea','quicktea'].includes(action)) {
+      const {key,amount,to,handId}=body
+      const tea=action==='quicktea' || action==='supplementtea'
+      const attached=action!=='transfer'
+      if(attached && (typeof handId!=='string' || !handId))fail('请选择原牌局')
+      if(typeof key!=='string' || !/^[\w-]{16,80}$/.test(key))fail('记分请求无效')
+      const pattern=tea?/^\d{1,13}(\.\d{1,2})?$/:/^\d{1,7}(\.\d{1,2})?$/
+      if(typeof amount!=='string' || !pattern.test(amount))fail('请输入正分数，最多两位小数')
       const value=Math.round(Number(amount)*100)
-      if(value<=0) fail('分数必须大于零')
-      const prior=one(`SELECT e.*,s.hand_id,s.quick,s.topup FROM entries e LEFT JOIN tea_supplements s
-        ON s.code=e.code AND s.entry_key=e.key WHERE e.code=? AND e.key=?`,room.code,key)
-      if(prior) {
-        if(prior.sender!==sender || prior.recipient!==target || prior.value!==value || Boolean(prior.quick)!==quick || Boolean(prior.topup)!==topup || prior.hand_id!==(supplement ? body.handId : null)) fail('请重新发起记分',409)
+      if(value<=0)fail('分数必须大于零')
+      const prior=one(`SELECT e.*,COALESCE(l.hand_id,s.hand_id) AS hand_id,l.kind,s.quick,s.topup
+        FROM entries e LEFT JOIN tea_supplements s ON s.code=e.code AND s.entry_key=e.key
+        LEFT JOIN score_hand_links l ON l.code=e.code AND l.entry_key=e.key
+        WHERE e.code=? AND e.key=?`,room.code,key)
+      if(prior){
+        const kind=prior.kind || (!prior.hand_id?'transfer':prior.quick?'quicktea':'supplementtea')
+        const refund=body.mode==='refund'
+        if(kind!==action || prior.sender!==(refund?'tea':me.id) || prior.recipient!==(refund?me.id:to) ||
+          (refund && to!=='tea') || prior.value!==value || !!prior.topup!==(body.mode==='topup') ||
+          prior.hand_id!==(attached?handId:null))fail('请重新发起记分',409)
         return snapshot(room)
       }
-      if(room.closed) fail('房间已结束',409)
-      if(!refund && (target===me.id || (target!=='tea' && !one('SELECT 1 FROM score_room_members WHERE code=? AND id=? AND spectator=0',room.code,target || '')))) fail('请选择本桌其他牌友或茶水')
-      if(refund && snapshot(room).tea<value) fail('茶水余额不足',409)
-      if(supplement) {
-        const hand=ledgerHands(room.code).get(body.handId)
-        if(!hand) fail('找不到要补交的那一把',404)
-        if(topup) {
-          const payments=hand.entries.filter(e=>e.recipient==='tea' && e.sender===me.id)
-          if(!payments.length) fail('只能补足本人已交的茶水',409)
-          const paid=payments.reduce((sum,e)=>sum+e.value,0)
-          const refunded=hand.entries.reduce((sum,e)=>sum+(e.sender==='tea' && e.recipient===me.id ? e.value : 0),0)
-          const due=quickTeaPoints(hand.netPoints.get(me.id) || 0)*100
-          if(!due || value!==due-paid+refunded) fail('茶水差额已更新，请核对后重试',409)
-        } else if(hand.teaPaid) fail('这一把已交过茶水',409)
-        if(quick) {
-          const due=quickTeaPoints(hand.netPoints.get(me.id) || 0)
-          if(!due) fail('本人这把净赢不足 10 分，无需交茶水',409)
-          if(value!==due*100) fail('这把净赢分已更新，请核对最新茶水金额',409)
-        } else if(!topup && stamp-hand.lastStamp<=handGapMs) fail('还没超过分把间隔，暂不能补交',409)
-        run('INSERT INTO tea_supplements(code,hand_id,entry_key,quick,topup) VALUES(?,?,?,?,?)',room.code,hand.id,key,Number(quick),Number(topup))
+      if(room.closed)fail('房间已结束',409)
+      if(body.mode==='refund' || body.mode==='topup' || tea!==(to==='tea'))fail('请从每把流水按净赢交茶水，不支持自定义收付')
+      if(!attached && handId!=null)fail('请使用补记分数')
+      if(!tea && (typeof to!=='string' || to===me.id ||
+        !one('SELECT 1 FROM score_room_members WHERE code=? AND id=? AND spectator=0',room.code,to)))
+        fail('请选择本桌其他牌友')
+      if(attached){
+        const hand=ledgerHands(room.code).get(handId)
+        if(!hand)fail('找不到原来那一把',404)
+        if(tea){
+          if(hand.payments.has(me.id) || hand.entries.some(e=>e.sender===me.id && e.recipient==='tea'))fail('本人已交过这把茶水',409)
+          if(action==='quicktea' && hand.teaPaid)fail('这一把已交过茶水，另一位胡牌人请长按补交',409)
+          if(action==='supplementtea' && !hand.teaPaid)fail('请先通过本把流水交茶水',409)
+          const due=quickTeaPoints(hand.netPoints.get(me.id)||0)
+          if(!due)fail('本人这把净赢不足 10 分，无需交茶水',409)
+          if(value!==due*100)fail('这把净赢分已更新，请核对最新茶水金额',409)
+        }
+        run('INSERT INTO score_hand_links(code,entry_key,hand_id,kind) VALUES(?,?,?,?)',room.code,key,handId,action)
       }
-      run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,sender,target,value,stamp)
+      run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,me.id,to,value,stamp)
+      if(!tea)reconcileTea(room.code,key,stamp)
       run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)
     } else if(action==='end') {
       if(!room.closed) run('UPDATE rooms SET closed=1,active_at=? WHERE code=?',stamp,room.code)

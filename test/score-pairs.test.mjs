@@ -16,7 +16,7 @@ test('同桌合并后再分茶水、报销，改名、转账、曲线与两人�
   await a.pay(id(b),'400')
   await b.pay(id(c),'150')
   await d.pay(id(c),'250')
-  await c.pay('tea','100')
+  await table.legacyTea(c,'100')
   const prior=p.lastSnapshot
   await configure(table,[[a,c],[b,d]])
   await c.page.call('rename',{name:'新昵称'})
@@ -91,7 +91,7 @@ test('同名不合并，纯观战不参与，家内互记抵消，旁观留账�
   await p.call('spectate',{code,target:id(d)})
   await a.pay(id(c),'400')
   await b.pay(id(c),'120')
-  await b.pay('tea','20')
+  await table.legacyTea(b,'20')
   const raw=await p.call('spectate',{code,target:id(c)})
   assert.deepEqual(raw.groups.map(g=>g.ids),[[id(a),id(c)],[id(b)],[id(d)]])
   assert.deepEqual(raw.groups.map(g=>g.settledPoints),[12000,-12000,0])

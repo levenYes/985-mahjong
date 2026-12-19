@@ -1,3 +1,4 @@
+import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -108,5 +109,16 @@ export async function localTable(t,seed) {
     const res=await fetch(base+action,{method:'POST',headers:{'content-type':'application/json','x-demo-session':token},body:JSON.stringify(body)})
     return {status:res.status,data:await res.json()}
   }
-  return {device, four, post, file:join(dir,'rooms.sqlite'), api:()=>base, advance: ms=>{now+=ms}, restart: async()=>{await stop();await start()}}
+  // Pre-upgrade manual payments remain readable but cannot be created via HTTP.
+  async function legacyTea(device,amount,mode='give',code=device.page.data.room.code){
+    const db=new DatabaseSync(join(dir,'rooms.sqlite'))
+    const id=device.page.profile.id
+    try {
+      const [sender,recipient]=mode==='refund'?['tea',id]:[id,'tea']
+      db.prepare('INSERT INTO entries VALUES(?,?,?,?,?,?)').run(code,randomUUID(),sender,recipient,Math.round(Number(amount)*100),now)
+      db.prepare('UPDATE rooms SET active_at=? WHERE code=?').run(now,code)
+    } finally {db.close()}
+    if(device.page.data.room?.code===code)await device.page.refresh()
+  }
+  return {device, four, post, legacyTea, file:join(dir,'rooms.sqlite'), api:()=>base, advance: ms=>{now+=ms}, restart: async()=>{await stop();await start()}}
 }

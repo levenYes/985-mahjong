@@ -49,9 +49,9 @@ test('四人从建房、邀请和扫码进入，到记分、结算、结束和�
   assert.equal(new Set(order).size,4)
   assert.equal(new Set(ds.map(client=>client.page.profile.token)).size,4)
   for(const client of ds) assert.deepEqual(plain(current(client).seats.map(p=>p.id)),order)
-  await a.pay('tea','2')
-  await b.pay('tea','8')
-  await c.pay('tea','8')
+  await table.legacyTea(a,'2')
+  await table.legacyTea(b,'8')
+  await table.legacyTea(c,'8')
   table.advance(140_000)
   await b.pay(order[3],'4')
   table.advance(140_001)
@@ -126,15 +126,16 @@ test('四人同时记分，零分与非法精度校验，同一请求重试及�
   for(const r of pair)assert.equal(r.entries.length,5)
   await assert.rejects(a.page.call('transfer',{...payload,amount:'2'}),e=>e.status===409)
 })
-test('茶水并发退款不能透支，只有退款的把仍属未交；分配尾差到 0.01',async t=>{
+test('旧茶水禁止再次手动退款，只有退款的历史把仍属未交；分配尾差到 0.01',async t=>{
   const table=await localTable(t), ds=await table.four(), [a,b,c,d]=ds
   for(const client of [a,b,c]) await client.pay(d.page.profile.id,'0.05')
-  await a.pay('tea','0.02')
+  await table.legacyTea(a,'0.02')
   await sync(ds)
   assert.deepEqual(plain(current(a).seats.map(p=>p.settlementScore)),['-0.06','-0.04','-0.05','+0.15'])
   table.advance(140_001)
-  await Promise.all([a.pay('tea','0.02','refund'),b.pay('tea','0.02','refund')])
-  assert.equal([a,b].filter(x=>x.page.data.error.includes('余额不足')).length,1)
+  for(const client of [a,b])await assert.rejects(client.page.call('transfer',{
+    code:current(a).code,to:'tea',mode:'refund',amount:'0.02',key:randomUUID()}),/每把流水/)
+  await table.legacyTea(a,'0.02','refund')
   await sync(ds)
   assert.equal(current(c).tea,0)
   c.page.filterTea(toggle(true))
@@ -149,6 +150,7 @@ test('开房响应丢失重试；记分发出前断网、已入库后丢回包�
   const code=current(a).code
   a.page.closeSheet()
   await b.join(code)
+  await a.page.refresh()
   a.fail('transfer','before')
   await a.pay(b.page.profile.id,'12');assert.equal(a.page.data.pending,true)
   const replacement=table.device(a.storage);await replacement.boot()
@@ -282,20 +284,23 @@ test('恢复待确认记分时短暂断网，点击另一房间邀请也能先�
   assert.equal(current(restored).code,other)
   await b.page.refresh();assert.equal(current(b).seats.find(p=>p.isMe).points,1100)
 })
-test('已提交退款的回包丢失，重试仍是同一笔退款',async t=>{
+test('补记回包丢失，重试仍是同一笔补记',async t=>{
   const table=await localTable(t), ds=await table.four(), [a,b]=ds
-  await a.pay('tea','10')
+  await a.pay(b.page.profile.id,'10')
+  table.advance(140001)
   await b.page.refresh()
-  b.fail('transfer','after')
-  await b.pay('tea','2.50','refund')
+  b.fail('addscore','after')
+  b.page.handMenu(event({id:current(b).hands[0].id}))
+  b.page.openAddition()
+  await b.pay(a.page.profile.id,'2.50')
   assert.equal(b.page.data.pending,true)
   await b.page.send(event({mode:'give'}))
   checked(b)
   await sync(ds)
   for(const client of ds){
-    assert.equal(current(client).tea,750)
+    assert.equal(current(client).tea,0)
     assert.equal(client.page.lastSnapshot.entries.length,2)
-    assert.equal(current(client).seats.find(p=>p.id===b.page.profile.id).points,250)
+    assert.equal(current(client).seats.find(p=>p.id===b.page.profile.id).points,750)
     assert.equal(current(client).seats.reduce((sum,p)=>sum+p.points,current(client).tea),0)
   }
 })
@@ -320,7 +325,7 @@ test('历史按人隔离，室外成员不能读取或改分，结束后各设�
   const table=await localTable(t), [a,b,c,d]=await table.four()
   await d.page.home();await d.page.create()
   const privateCode=current(d).code
-  await d.pay('tea','2')
+  await table.legacyTea(d,'2')
   const body={code:privateCode,key:randomUUID(),to:'tea',amount:'1'}
   await assert.rejects(a.page.call('state',body),e=>e.status===403)
   await assert.rejects(a.page.call('transfer',body),e=>e.status===403)
@@ -339,8 +344,8 @@ test('按最后一笔流水续时；入桌、设置、查看和重复提交不�
   const send=(key,to,amount,mode='give')=>post('transfer',{key,to,amount,mode})
   for (const [key,to,amount,mode] of [
     ['last-person-score',b.page.profile.id,'3','give'],
-    ['last-tea-payment','tea','5','give'],
-    ['last-tea-refund-1','tea','2','refund']
+    ['second-score-key',b.page.profile.id,'5','give'],
+    ['third-score-key-1',b.page.profile.id,'2','give']
   ]) {
     table.advance(59*60_000)
     assert.equal((await send(key,to,amount,mode)).status,200)
@@ -348,7 +353,7 @@ test('按最后一笔流水续时；入桌、设置、查看和重复提交不�
   table.advance(60*60_000-1)
   const guest=table.device();await guest.boot();await guest.join(code)
   assert.equal((await post('settings',{capacity:7,locked:true})).status,200)
-  assert.equal((await send('last-tea-refund-1','tea','2','refund')).data.entries.length,3)
+  assert.equal((await send('third-score-key-1',b.page.profile.id,'2','give')).data.entries.length,3)
   assert.equal((await post('state')).data.closed,false)
   table.advance(1)
   assert.equal((await send('late-person-score',b.page.profile.id,'1')).status,409)
@@ -405,29 +410,29 @@ test('920封顶边界、多个输家、茶水补零和百分位尾差',()=>{
   }
 })
 
-test('补交茶水归原把，超过分把间隔才可补，并发和重试只扣一次',async t=>{
+test('快捷茶水归原把，并发和重试只扣一次',async t=>{
   const table=await localTable(t), [a,b,c]=await table.four()
   await a.pay(b.page.profile.id,'10')
+  await c.pay(a.page.profile.id,'20')
   const id=current(a).hands[0].id, code=current(a).code
-  const request={code,to:'tea',amount:'1.25',key:randomUUID(),handId:id}
-  const pay=(device,body=request)=>device.page.call('supplementtea',body)
+  const request={code,to:'tea',amount:'1',key:randomUUID(),handId:id}
+  const pay=(device,body=request)=>device.page.call('quicktea',body)
   table.advance(140000)
-  await assert.rejects(pay(a),/间隔/)
   table.advance(1)
   await b.pay(a.page.profile.id,'3')
   const second=current(b).hands[0].id
   table.advance(100000)
   const other={...request,key:randomUUID()}
-  const both=await Promise.allSettled([pay(a),pay(c,other)])
+  const both=await Promise.allSettled([pay(a),pay(b,other)])
   assert.equal(both.filter(x=>x.status==='fulfilled').length,1)
   assert.match(both.find(x=>x.status==='rejected').reason.message,/已交过茶水/)
-  const aWon=both[0].status==='fulfilled', payer=aWon?a:c, body=aWon?request:other
+  const aWon=both[0].status==='fulfilled', payer=aWon?a:b, body=aWon?request:other
   await table.restart()
-  assert.equal((await pay(payer,body)).tea,125)
+  assert.equal((await pay(payer,body)).tea,100)
   await assert.rejects(pay(payer,{...body,handId:second}),/重新发起/)
   await sync([a,b,c])
   assert.deepEqual(plain(current(a).hands.map(h=>[h.id,h.teaPaid])),[[second,false],[id,true]])
-  assert.equal(current(a).seats.find(s=>s.id===payer.page.profile.id).points,(aWon?-700:0)-125)
+  assert.equal(current(a).seats.find(s=>s.id===payer.page.profile.id).points,aWon?1200:600)
   table.advance(40001)
   await a.pay(b.page.profile.id,'2')
   assert.equal(current(a).handCount,3)
@@ -458,7 +463,7 @@ test('本人快捷交茶水按多家给分合计向下取整，退款不计，�
   assert.equal(current(winner).seats.find(s=>s.id===me).points,3500)
   await assert.rejects(pay(winner,'3'),/已交过/)
   table.advance(140001)
-  await winner.pay('tea','3','refund')
+  await table.legacyTea(winner,'3','refund')
   await c.pay(me,'7')
   await winner.page.refresh()
   const next=current(winner).hands[0]
@@ -520,56 +525,41 @@ test('全桌净赢均不足 10 分才免交茶水，同把追加到 10 分后恢
   assert.equal(current(me).hands.length,0)
 })
 
-test('异常茶水按实际付款人分别核对，处理分次交水、退款与历史把补交',async t=>{
+test('一人交水即从异常列表消失，第二位胡牌人可长按手动确认，取消不扣分',async t=>{
   const table=await localTable(t),[me,a,b]=await table.four()
   const [myId,,bId]=ids([me,a,b])
   await a.pay(myId,'100');await me.pay(bId,'20')
   me.page.filterTea(toggle(true))
-  const visible=()=>Array.from(current(me).hands,h=>[h.number,h.teaPaid,h.shortfall])
-  assert.deepEqual(visible(),[[1,false,0]])
-  await me.pay('tea','6')
-  assert.deepEqual(visible(),[[1,true,2]])
-  // B's excess payment cannot cover my shortage. Each payer owes only for their own net.
-  await b.pay('tea','5');await me.page.refresh()
-  assert.deepEqual(visible(),[[1,true,2]])
-  assert.equal(current(me).hands[0].summaries.find(s=>s.id===bId).shortfall,0)
-  await me.pay('tea','2')
-  assert.deepEqual(visible(),[])
-  await me.pay('tea','0.25','refund')
-  assert.deepEqual(visible(),[[1,true,0.25]])
-  table.advance(140001);await a.pay(myId,'80');await me.page.refresh()
-  const handId=current(me).hands[0].id
-  table.advance(140001);await a.pay(bId,'50');await me.page.refresh()
-  const body={code:current(me).code,handId,key:randomUUID(),to:'tea',amount:'6'}
-  me.page.showRoom(await me.page.call('supplementtea',body))
-  assert.deepEqual(visible(),[[3,false,0],[2,true,2],[1,true,0.25]])
-  await b.pay('tea','5');await me.page.refresh()
-  assert.deepEqual(visible(),[[2,true,2],[1,true,0.25]])
+  const {id}=current(me).hands[0]
+  await me.page.quickTea(event({id,amount:8}))
+  assert.equal(current(me).hands.length,0)
+  await b.page.refresh()
+  b.page.editLine(event({id:b.page.lastSnapshot.entries[0].id,hand:id}))
+  assert.equal(b.page.data.correction.extraTea,2)
+  b.confirm=false
+  b.page.extraTea();await idle(b.page)
+  assert.equal(current(b).tea,800)
+  b.confirm=true
+  b.page.extraTea();await idle(b.page)
+  assert.equal(current(b).tea,1000)
+  assert.equal(current(b).hands[0].extraTea,0)
 })
 
-test('原付款人可补足旧把差额，重复请求和同时付款只入账一次',async t=>{
+test('旧把补记后自动补扣，只扣一次，旧版补足入口不能再提交',async t=>{
   const table=await localTable(t),[payer,other]=await table.four()
   await other.pay(payer.page.profile.id,'100')
   await payer.page.refresh()
   const {code,hands}=current(payer), handId=hands[0].id
+  await payer.page.quickTea(event({id:handId,amount:10}))
   table.advance(140001)
   await other.pay(payer.page.profile.id,'20')
-  const request={code,handId,to:'tea',key:randomUUID(),amount:'6.25'}
-  await payer.page.call('supplementtea',request)
-  const topup={...request,key:randomUUID(),mode:'topup',amount:'3.75'}
-  await assert.rejects(other.page.call('supplementtea',topup),/只能补足本人/)
-  await assert.rejects(payer.page.call('supplementtea',{...topup,amount:'4'}),/差额已更新/)
-  const requests=[topup,{...topup,key:randomUUID()}]
-  const results=await Promise.allSettled(requests.map(body=>payer.page.call('supplementtea',body)))
-  assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
-  const saved=requests[results.findIndex(r=>r.status==='fulfilled')]
-  const snap=await payer.page.call('supplementtea',saved)
-  assert.equal(snap.tea,1000)
-  assert.equal(snap.entries.filter(e=>e.topup).length,1)
-  assert.equal(snap.entries.find(e=>e.topup).handId,handId)
-  await assert.rejects(payer.page.call('supplementtea',{...saved,mode:'give'}),/重新发起/)
-  payer.page.showRoom(snap,true)
+  const request={code,handId,to:payer.page.profile.id,key:randomUUID(),amount:'20'}
+  const results=await Promise.all([1,2].map(()=>other.page.call('addscore',request)))
+  for(const snap of results)assert.equal(snap.tea,1200)
+  await assert.rejects(payer.page.call('supplementtea',{code,handId,key:randomUUID(),to:'tea',amount:'2',mode:'topup'}),/每把流水/)
+  payer.page.showRoom(results[0],true)
   assert.deepEqual(Array.from(current(payer).hands,h=>h.number),[2])
+  assert.match(current(payer).archive[0].label,/补扣茶水 2 分/)
 })
 
 test('旧版已绑定的茶水记录迁移后保留归属和原有付款方式',async t=>{
@@ -596,14 +586,14 @@ test('解封目标按茶水补零后实亏计算，尾差按座次分，本人�
   await a.pay(target,'1200')
   await b.pay(target,'1000')
   await c.pay(target,'3')
-  await d.pay('tea','163.01')
+  await table.legacyTea(d,'163.01')
   await a.page.refresh()
   const targets=()=>plain(current(a).seats.map(s=>s.uncapWin))
   // 先补足 3 分，再分别补 80.01 和 80 分。-1119.99 需 200，-920 需 1。
   assert.deepEqual(targets(),[200,1,0,0])
   const self=()=>current(a).seats.find(s=>s.isMe)
   assert.equal(self().uncapWin,200)
-  await d.pay('tea','0.01','refund')
+  await table.legacyTea(d,'0.01','refund')
   await a.page.refresh()
   assert.equal(self().uncapWin,201)
   await d.pay(a.page.profile.id,'200')

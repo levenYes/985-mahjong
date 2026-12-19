@@ -4799,8 +4799,21 @@ function kingContest({ db, one, all, run, fail }) {
       if (!slot) fail("\u672C\u5C4A\u5DF2\u6EE1", 409);
       run("INSERT INTO king_entries(event,person,slot,name,sequence) VALUES(?,?,?,?,?)", event, me.id, slot, me.name, sequence(total));
       if (taken.length === capacity - 1) {
-        const deals = Array.from({ length: total }, () => ({ ticket: randomUUID3(), secret: randomBytes3(32).toString("hex") }));
-        run("UPDATE king_cups SET starts=?,ends=?,deals=? WHERE event=? AND starts IS NULL", now, now + duration2, JSON.stringify(deals), event);
+        const existing = one("SELECT deals FROM king_cups WHERE event=?", event).deals;
+        if (existing == null) {
+          const deals = Array.from({ length: total }, () => ({ ticket: randomUUID3(), secret: randomBytes3(32).toString("hex") }));
+          run("UPDATE king_cups SET deals=? WHERE event=? AND deals IS NULL", JSON.stringify(deals), event);
+        } else {
+          let pack;
+          try {
+            pack = JSON.parse(existing);
+          } catch {
+            fail("\u672C\u5C4A\u724C\u7EC4\u683C\u5F0F\u5F02\u5E38", 503);
+          }
+          if (!Array.isArray(pack) || pack.length !== total || !pack.every((d) => typeof d?.ticket === "string" && d.ticket && typeof d.secret === "string" && /^[0-9a-f]{64}$/.test(d.secret)) || new Set(pack.map((d) => d.ticket)).size !== total || new Set(pack.map((d) => d.secret)).size !== total)
+            fail("\u672C\u5C4A\u724C\u7EC4\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5", 503);
+        }
+        run("UPDATE king_cups SET starts=?,ends=? WHERE event=? AND starts IS NULL", now, now + duration2, event);
         run("INSERT INTO king_cups(event) VALUES(?)", event + 1);
       }
     }

@@ -56,8 +56,20 @@ export function kingContest({db,one,all,run,fail}) {
       if(!slot)fail('本届已满',409)
       run('INSERT INTO king_entries(event,person,slot,name,sequence) VALUES(?,?,?,?,?)',event,me.id,slot,me.name,sequence(total))
       if(taken.length===capacity-1){
-        const deals=Array.from({length:total},()=>({ticket:randomUUID(),secret:randomBytes(32).toString('hex')}))
-        run('UPDATE king_cups SET starts=?,ends=?,deals=? WHERE event=? AND starts IS NULL',now,now+duration,JSON.stringify(deals),event)
+        // Never replace a sealed pack, including after a restart or a cancellation.
+        const existing=one('SELECT deals FROM king_cups WHERE event=?',event).deals
+        if(existing==null){
+          const deals=Array.from({length:total},()=>({ticket:randomUUID(),secret:randomBytes(32).toString('hex')}))
+          run('UPDATE king_cups SET deals=? WHERE event=? AND deals IS NULL',JSON.stringify(deals),event)
+        }else{
+          let pack
+          try{pack=JSON.parse(existing)}catch{fail('本届牌组格式异常',503)}
+          if(!Array.isArray(pack)||pack.length!==total||
+             !pack.every(d=>typeof d?.ticket==='string' && d.ticket && typeof d.secret==='string' && /^[0-9a-f]{64}$/.test(d.secret))||
+             new Set(pack.map(d=>d.ticket)).size!==total || new Set(pack.map(d=>d.secret)).size!==total)
+            fail('本届牌组不完整，请稍后重试',503)
+        }
+        run('UPDATE king_cups SET starts=?,ends=? WHERE event=? AND starts IS NULL',now,now+duration,event)
         run('INSERT INTO king_cups(event) VALUES(?)',event+1)
       }
     }

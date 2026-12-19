@@ -84,6 +84,7 @@ button::after {border:0}
 .sourceLine {display:flex;align-items:baseline;justify-content:space-between;gap:9rpx;font-size:27rpx;line-height:1.5}
 .sourceLine + .sourceLine {margin-top:16rpx}
 .sourceName {min-width:0;word-break:break-all}
+.lateMark {margin-left:8rpx;color:#756e68;font-size:22rpx;white-space:nowrap}
 .flowFocus,.flowAmount {font-weight:600}
 .flowAmount {flex:none;font-variant-numeric:tabular-nums}
 .flowArrow,.flowMe,.feeDetail {color:#756e68}

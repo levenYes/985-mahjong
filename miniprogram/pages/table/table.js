@@ -52,9 +52,16 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
   const teaPaid = payers.size > 0
   // A refund-only hand has no player transfers. Keep it visible for review.
   const teaExempt = !teaPaid && net.size > 0 && [...net.keys()].every(id => teaDue[id] === 0)
+  // 两端都没净赢时，这笔收付没有赢家分组可放。按收分人汇总，
+  // 同时列出他的转出，保证右栏是整把净分。普通记分和补记共用此规则。
+  const extraRecipients = new Set()
+  for (const {sender,recipient} of hand.entries) {
+    if (sender==='tea' || recipient==='tea') continue
+    if (net.get(sender) <= 0 && net.get(recipient) <= 0) extraRecipients.add(recipient)
+  }
   const groups = new Map()
   for (const [id,value] of [...net].sort((a,b)=>b[1]-a[1])) {
-    if (value <= 0) continue
+    if (value <= 0 && !extraRecipients.has(id)) continue
     const fee = fees.get(id) || 0
     const due = teaDue[id] || 0
     groups.set(id,{id,name:accounts.get(id).name,isMe:id===myId,total:points(value),

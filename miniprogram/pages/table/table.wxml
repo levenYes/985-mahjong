@@ -85,7 +85,7 @@
       <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
         <view class="sources">
           <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine" data-id="{{item.id}}" data-hand="{{hand.id}}" catchlongpress="editLine">
-            <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text>{{item.late ? ' · 补记' : item.topup ? ' · 补足' : item.supplement ? ' · 补交' : ''}}</text><text class="flowAmount">{{item.score}} 分</text>
+            <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text><text wx:if="{{item.late}}" class="lateMark">补记</text><text wx:else>{{item.topup ? ' · 补足' : item.supplement ? ' · 补交' : ''}}</text></text><text class="flowAmount">{{item.score}} 分</text>
           </view>
           <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
         </view>

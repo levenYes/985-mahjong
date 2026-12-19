@@ -83,3 +83,32 @@ test('同把普通记分自动多退少补，降到零后仍认原付款人，�
   await table.restart()
   assert.equal((await send(c,'state',{})).tea,200)
 })
+
+test('普通和补记都按同一格式列出双方均未净赢的流水，右栏显示收分人的本把净分',async t=>{
+  const table=await localTable(t),[me,a,b,c]=await table.four()
+  await a.pay(id(b),'600')
+  await c.pay(id(b),'50')
+  const first=a.page.data.room.hands[0].id
+  await tea(b,first,'65')
+  table.advance(180000)
+  await a.pay(id(b),'600')
+  await c.pay(id(b),'50')
+  await me.pay(id(a),'200')
+  await add(me,first,a,'200')
+  await me.page.refresh()
+  const [normal,late]=me.page.data.room.hands
+  for(const hand of [normal,late]){
+    assert.deepEqual(Array.from(hand.summaries,g=>[g.id,g.total]),[[id(b),'+650'],[id(a),'-400']])
+    const group=hand.summaries[1]
+    assert.deepEqual(Array.from(group.lines,l=>[l.sender,l.recipient,l.score,l.late]),[
+      [id(a),id(b),'600',false],[id(me),id(a),'200',hand===late]])
+    assert.equal(group.quickTea,0)
+  }
+  assert.equal(me.page.data.room.tea,6500)
+  assert.equal(me.page.lastSnapshot.entries.length,7)
+  await add(me,first,a,'400')
+  await a.page.refresh()
+  const even=a.page.data.room.hands[1].summaries.find(g=>g.isMe)
+  assert.equal(even.total,'0')
+  assert.equal(even.quickTea,0)
+})

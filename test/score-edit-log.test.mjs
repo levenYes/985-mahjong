@@ -50,13 +50,25 @@ test('两位交水人之间补记，同一原因列出两个人的变化，并�
   assert.equal(a.page.data.room.archive[0].effects.length,2)
 })
 
-test('手动分把保留操作人、原把和退茶水记录',async t=>{
+test('旧版手动分把保留操作人、原把和退茶水记录',async t=>{
   const table=await localTable(t),[a,b,c]=await table.four()
   await a.pay(id(b),'80');await a.pay(id(b),'20')
-  const key=a.page.lastSnapshot.entries[0].id
-  await payTea(b,a.page.data.room.hands[0].id,'10')
-  await call(c,'splithand',{key})
-  const split=await call(c,'splithand',{key})
+  const {code,entries:[{id:key,stamp}]}=a.page.lastSnapshot
+  const paid=await payTea(b,a.page.data.room.hands[0].id,'10')
+  const tea=paid.entries.find(e=>e.recipient==='tea').id
+  const effects=[{person:id(b),netBefore:10000,netAfter:8000,before:1000,after:800,credits:[{key:tea,credit:200}]}]
+  const {DatabaseSync}=await import('node:sqlite')
+  const db=new DatabaseSync(table.file)
+  try{
+    db.prepare('INSERT INTO score_changes(code,key,split_by,stamp) VALUES(?,?,?,?)').run(code,key,id(c),stamp)
+    db.prepare('INSERT INTO score_changes(code,key,tea_credit,stamp) VALUES(?,?,200,?)').run(code,tea,stamp)
+    db.prepare('INSERT INTO score_edit_events(code,entry_key,kind,actor,hand_no,stamp,effects) VALUES(?,?,?,?,1,?,?)')
+      .run(code,key,'splithand',id(c),stamp,JSON.stringify(effects))
+  }finally{db.close()}
+  await table.restart()
+  const split=await call(c,'state')
+  assert.equal(split.tea,800)
+  assert.equal(new Set(split.entries.map(e=>e.handId)).size,2)
   assert.equal(split.edits.length,1)
   assert.deepEqual([split.edits[0].actor,split.edits[0].number,split.edits[0].effects[0].after],[id(c),1,800])
   b.page.showRoom(split)

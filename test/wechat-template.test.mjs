@@ -101,7 +101,9 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   await host.use('bindchange','filterTea',{},false)
   for (const amount of ['4','5','6']) await devices[0].pay(recipient,amount)
   assert.ok(!host.all().some(n=>n.attr?.class==='undoBar'))
-  await host.use('catchlongpress','editLine')
+  const second=host.all().filter(n=>n.attr?.class==='sourceLine')[1]
+  await host.use('catchlongpress','editLine',{'data-id':second.attr['data-id']})
+  assert.ok(!host.all().some(n=>n.attr?.bindtap==='splitHand'))
   assert.ok(host.all().some(n=>n.attr?.class==='addScore'))
   assert.ok(!host.all().some(n=>n.attr?.class==='undoLine' || n.attr?.['data-action']==='undoscore'))
   await host.use('bindtap','closeSheet')

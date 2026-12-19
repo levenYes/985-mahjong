@@ -92,21 +92,9 @@ const actions={
     if(!h || (id && !entry))return
     const menu={hand,number:h.number,extraTea:h.extraTea,label:'第 '+h.number+' 把'}
     if(!entry)return this.setData({sheet:'correction',error:'',correction:menu})
-    const moves=raw.entries.filter(x=>x.handId===hand && !x.late && x.recipient!=='tea' && x.sender!=='tea')
-    const split=moves.includes(entry) && moves[moves.length-1]!==entry
     const name=id=>id==='tea'?'茶水':raw.seats.find(s=>s.id===id).name
-    this.setData({sheet:'correction',error:'',correction:{...menu,id,split,
+    this.setData({sheet:'correction',error:'',correction:{...menu,
       label:menu.label+' · '+name(entry.sender)+' → '+name(entry.recipient)+' '+entry.value/100+' 分'}})
-  },
-  splitHand(e){
-    const {room,busy,pending}=this.data
-    if(!room || room.closed || room.spectator || busy || pending)return
-    const {id}=e.currentTarget.dataset
-    return this.act(async()=>{
-      const raw=await this.call('splithand',{code:room.code,key:id})
-      this.setData({sheet:''})
-      this.showRoom(raw,false)
-    })
   }
 }
 module.exports={actions,editLog}

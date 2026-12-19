@@ -308,25 +308,6 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     return effects
   }
-  function splitHand(me,room,body,stamp) {
-    if(room.closed)fail('房间已结束',409)
-    const {code}=room,{key}=body
-    if(typeof key!=='string')fail('请选择记分流水')
-    const hands=[...ledgerHands(code).values()]
-    const original=hands.find(h=>h.entries.some(e=>e.id===key))
-    const entry=original?.entries.find(e=>e.id===key)
-    if(!entry || entry.sender==='tea' || entry.recipient==='tea')fail('请选择牌友之间的记分')
-    if(one('SELECT 1 FROM score_changes WHERE code=? AND key=? AND split_by IS NOT NULL',code,key))return snapshot(room)
-    if(entry.late)fail('补记已归入指定牌局，不能作为分把起点',409)
-    if(original.entries.find(e=>e.sender!=='tea' && e.recipient!=='tea').id===key)fail('已经是本把第一笔',409)
-    run(`INSERT INTO score_changes(code,key,split_by,stamp) VALUES(?,?,?,?)
-      ON CONFLICT(code,key) DO UPDATE SET split_by=excluded.split_by,stamp=excluded.stamp`,
-      code,key,me.id,stamp)
-    const effects=reconcileTea(code,key,stamp,original)
-    recordEdit(code,key,'splithand',me.id,hands.indexOf(original)+1,stamp,effects)
-    run('UPDATE rooms SET active_at=? WHERE code=?',stamp,code)
-    return snapshot(room)
-  }
   function snapshot(room) {
     const seats = all('SELECT p.id,p.name,pr.avatar,s.spectator FROM score_room_members s JOIN people p ON p.id=s.id LEFT JOIN player_profiles pr ON pr.person=p.id WHERE s.code=? ORDER BY s.seat_order',room.code)
     const hands = Array.from(ledgerHands(room.code).values())
@@ -466,7 +447,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     if(['join','state'].includes(action)) return snapshot(room)
     if(member?.spectator) fail('当前为观战者，只能查看本房间',403)
     if(action==='undoscore' || action==='decideundo')fail('记分撤销已停用，请由收分人在原把补记多收的分数',410)
-    if(action==='splithand')return splitHand(me,room,body,stamp)
+    if(action==='splithand')fail('系统已自动分把，不能手动分把',410)
     if(action==='spectate') {
       if(me.id!==room.opener) fail('只有房主可以调整桌上成员',403)
       if(room.closed) fail('房间已结束',409)

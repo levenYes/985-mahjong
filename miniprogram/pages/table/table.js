@@ -87,8 +87,11 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
     return {...group,groupId,expanded,extraCount:Math.max(0,group.lines.length-sourcePreviewLimit),
       lines:expanded ? group.lines : group.lines.slice(0,sourcePreviewLimit)}
   })
+  const extraTea=teaPaid && !payers.has(myId) ? teaDue[myId] || 0 : 0
+  const myNet=net.get(myId) || 0
   return {id:hand.id,number:hand.number,start:hand.start,lastStamp:hand.lastStamp,teaPaid,teaExempt,summaries,
-    extraTea:teaPaid && !payers.has(myId) ? teaDue[myId] || 0 : 0}
+    extraTea,teaPreview:extraTea ? {id:hand.id,number:hand.number,amount:extraTea,
+      net:points(myNet),actual:String((myNet-extraTea*100)/100)} : null}
 }
 function buildHands(entries, accounts, expandedSources, myId, teaDue) {
   return chart.orderedHands(entries).reverse().map(hand=>{
@@ -436,14 +439,23 @@ Page({
     this.setData({sheet:'pickScore',scoreHand:{id:correction.hand,number:correction.number}})
   },
   extraTea(){
-    const {room,correction,busy,pending}=this.data
-    if(!room || room.closed || room.spectator || busy || pending || !correction.extraTea)return
-    const {hand,number,extraTea}=correction
-    wx.showModal({title:'确认你也胡了这把？',content:'第 '+number+' 把，按你的净赢补交 '+extraTea+' 分茶水。',confirmText:'补交',
-      success:r=>{
-        if(!r.confirm || this.data.room?.code!==room.code || this.data.pending || this.data.busy)return
-        return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(extraTea),handId:hand,key:key(),mode:'extra'}))
-      }})
+    const {room,correction,sheet,busy,pending}=this.data
+    if(sheet!=='correction' || !room || room.closed || room.spectator || busy || pending)return
+    const teaPreview=room.hands.find(h=>h.id===correction.hand)?.teaPreview
+    if(!teaPreview)return this.setData({sheet:'',error:'本把已无需补交茶水'})
+    this.setData({sheet:'teaConfirm',teaPreview,error:''})
+  },
+  confirmExtraTea(){
+    const {room,sheet,teaPreview,busy,pending}=this.data
+    if(sheet!=='teaConfirm' || !room || room.closed || room.spectator || busy || pending)return
+    // Keep the displayed figures fixed until the player confirms. A late
+    // transfer may change the net even if the rounded tea amount is identical.
+    const latest=room.hands.find(h=>h.id===teaPreview.id)?.teaPreview
+    if(!latest)return this.setData({sheet:'',error:'本把已无需补交茶水'})
+    if(latest.net!==teaPreview.net || latest.amount!==teaPreview.amount || latest.number!==teaPreview.number){
+      return this.setData({teaPreview:latest,error:'流水有变化，请核对后再确认'})
+    }
+    return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(latest.amount),handId:latest.id,key:key(),mode:'extra'}))
   },
   toggleSources(event) {
     const groupId = event.currentTarget.dataset.id

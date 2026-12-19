@@ -8,6 +8,8 @@ page {
   --action:#285741;
   --action-bg:#e8f1ec;
   --win:#bc3634;
+  --tea-bg:#f7ede2;
+  --tea-ink:#664126;
   background:#fff;color:var(--ink);font-family:-apple-system,sans-serif
 }
 button {margin:0;padding:0;background:transparent;color:inherit;font-size:28rpx;font-weight:500;line-height:1.4;border-radius:0}
@@ -44,8 +46,8 @@ button::after {border:0}
 .roomNative .roomContent {flex:1;height:0;min-height:0}
 .roomNative .bar {position:static;margin:0 -24rpx}
 .muted {color:var(--muted)}
-.tableTools {margin-bottom:12rpx;padding:0 var(--tools-inset);background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
-.tea {flex:1;min-width:0;min-height:88rpx;gap:12rpx;text-align:left;color:#664126;font-size:32rpx}
+.tableTools {margin-bottom:12rpx;padding:0 var(--tools-inset);background:var(--tea-bg);border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
+.tea {flex:1;min-width:0;min-height:88rpx;gap:12rpx;text-align:left;color:var(--tea-ink);font-size:32rpx}
 .teaName {flex:none}
 .teaTotal {min-width:0;font-size:40rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
 .plus {flex:none;color:var(--action);font-size:36rpx}
@@ -291,6 +293,20 @@ button::after {border:0}
 .expenseForm .inputRow {margin-top:18rpx;font-size:28rpx}
 .expenseForm .expenseNote {text-align:left}
 
+.modal.teaDialog {width:88%;max-width:660rpx;border-radius:32rpx;font-variant-numeric:tabular-nums}
+.teaHero {background:var(--tea-bg);color:var(--tea-ink);text-align:center;font-size:29rpx;font-weight:600;padding:34rpx 24rpx 28rpx}
+.teaAmount {margin-top:12rpx;font-size:30rpx;line-height:1.2;overflow-wrap:anywhere}
+.teaAmount text {font-size:76rpx;font-weight:700;margin-right:6rpx}
+.teaBody {padding:12rpx 36rpx 32rpx}
+.teaFigure {display:flex;align-items:baseline;justify-content:space-between;gap:16rpx;padding:24rpx 0;color:var(--muted);font-size:28rpx}
+.teaFigure + .teaFigure {border-top:1rpx solid var(--divider)}
+.teaFigure text:first-child {flex:none}
+.teaFigure text:last-child {text-align:right;font-weight:600;font-size:32rpx;overflow-wrap:anywhere}
+.teaFigure .teaActual {color:var(--ink)}
+.teaActions {display:flex;gap:18rpx;margin-top:18rpx}
+.teaActions button {min-height:88rpx;border-radius:16rpx;font-weight:600;padding:18rpx 6rpx}
+.cancelTea {flex:1;background:var(--quiet-bg)}
+.confirmTea {flex:2;background:var(--action);color:white}
 .correction button {background:var(--action-bg);color:var(--action);font-weight:600;line-height:74rpx;border-radius:12rpx}
 .closedResult {background:var(--action);color:white}
 .closedResult,.planRow {display:flex;align-items:center;gap:12rpx;justify-content:space-between}

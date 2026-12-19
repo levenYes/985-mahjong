@@ -32,35 +32,32 @@ test('普通流水和补记均不能撤销或审批，旧版请求不会改变�
   assert.equal((await api(b,'history')).list[0].points,6300)
 })
 
-test('手动分把保留第一把已交的茶水，第二把单独交，其他人曲线实时刷新',async t=>{
+test('只能自动分把，旧版拆分请求不能改动原把、茶水和曲线',async t=>{
   const table=await localTable(t),[a,b,c,d]=await table.four()
   await a.pay(id(b),'80')
   const {code}=a.page.data.room,first=a.page.lastSnapshot.entries[0].id
   table.advance(55000)
-  await c.pay(id(a),'100')
+  await c.pay(id(b),'100')
   const key=c.page.lastSnapshot.entries[0].id
-  await quick(b,code,first,'8')
+  await assert.rejects(api(c,'splithand',{code,key}),e=>e.status===410)
+  await quick(b,code,first,'18')
   await a.page.refresh()
   a.page.openTrend()
-  await assert.rejects(api(a,'splithand',{code,key:first}),e=>e.status===409)
   await api(a,'spectate',{code,target:id(d)})
   await assert.rejects(api(d,'splithand',{code,key}),e=>e.status===403)
-  for(let i=0;i<2;i++){
-    const r=await api(c,'splithand',{code,key})
-    assert.equal(r.tea,800)
-    assert.equal(r.quickTea[key][id(a)],10)
-    assert.equal(r.quickTea[first],undefined)
-  }
+  await assert.rejects(api(c,'splithand',{code,key}),e=>e.status===410)
+  await a.page.refresh()
+  assert.equal(a.page.data.trend.last,1)
+  await c.pay(id(a),'100')
   await a.page.refresh()
   assert.equal(a.page.data.trend.last,2)
-  a.page.closeTrend()
-  await quick(a,code,key,'10')
   await table.restart()
   const result=await state(a,code)
   assert.equal(result.tea,1800)
+  assert.equal(result.entries.find(e=>e.id===key).handId,first)
+  assert.equal(result.changes.length,0)
+  assert.equal(result.edits.length,0)
   assert.equal(new Set(result.entries.map(e=>e.handId)).size,2)
-  await api(a,'end',{code})
-  await assert.rejects(api(a,'splithand',{code,key}),e=>e.status===409)
 })
 
 test('手输分数确认后才发送，分摊预览和最终转账相符，其他人收到散场弹窗且关闭后不重弹',async t=>{

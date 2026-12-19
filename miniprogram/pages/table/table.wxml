@@ -90,6 +90,8 @@
           <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
         </view>
         <view wx:if="{{summary.name}}" class="subtotal"><text class="flowFocus">{{summary.name}}<text wx:if="{{summary.isMe}}" class="flowMe">（我）</text></text><text class="subtotalScore {{summary.isMe ? 'ownNet' : ''}}">{{summary.total}}</text>
+          <text wx:if="{{summary.feeLabel}}" class="feeDetail">{{summary.feeLabel}}</text>
+          <text wx:if="{{summary.actual}}" class="actualScore">实得 {{summary.actual}} 分</text>
           <button wx:if="{{!room.closed && !room.spectator && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
         </view>
       </view>

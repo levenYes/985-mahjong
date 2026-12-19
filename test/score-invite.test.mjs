@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { localTable, idle } from './local-room.mjs'
+import { localTable } from './local-room.mjs'
 
 test('网页停止建客号，旧凭证不能再读写，微信登录仍能接续原身份', async t=>{
   const table=await localTable(t,file=>{
@@ -46,21 +46,19 @@ test('微信同名玩家身份独立，重复记分幂等，战绩按账号保�
   assert.equal((await table.post('history',{},guests[1].token)).data.list[0].points,100)
 })
 
-test('小程序仅分享原生路径，支持房间码扫码并拒绝已退役的网页链接', async t=>{
+test('微信分享仍预填两位房号，确认后才入房，没有扫码入口', async t=>{
   const table=await localTable(t), host=table.device()
   await host.boot();await host.page.create()
   const code=host.page.data.room.code
   assert.equal(host.page.copyWebInvite,undefined)
   assert.equal(host.page.onShareAppMessage().path,'/pages/table/table?room='+code+'&number='+host.page.data.room.number)
   const guest=table.device()
-  await guest.boot()
-  guest.scanResult='https://www.liwenye.cn/985-score/?room='+code+'&number='+host.page.data.room.number
-  guest.page.scan()
-  await idle(guest.page)
-  assert.match(guest.page.data.error,/邀请二维码/)
+  const query=Object.fromEntries(new URLSearchParams(host.page.onShareAppMessage().path.split('?')[1]))
+  await guest.boot(query)
+  assert.equal(guest.page.scan,undefined)
+  assert.equal(guest.page.data.sheet,'join')
+  assert.equal(guest.page.data.codeInput,host.page.data.room.number)
   assert.ok(!guest.requests.includes('join'))
-  guest.scanResult='table-score:room:'+code
-  guest.page.scan()
-  await idle(guest.page)
+  await guest.page.join()
   assert.equal(guest.page.data.room.code,code)
 })

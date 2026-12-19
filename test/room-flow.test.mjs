@@ -2,12 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { setTimeout as delay } from 'node:timers/promises'
 import {settlementScores} from '../server/settlement.mjs'
 import {localTable, event, idle} from './local-room.mjs'
 
-const QRCode = createRequire(new URL('../server/package.json', import.meta.url))('qrcode')
 const sync = devices => Promise.all(devices.map(d=>d.page.refresh()))
 const plain = value => structuredClone(value)
 const toggle = value => ({detail:{value}})
@@ -19,7 +17,7 @@ async function end(d,confirm=true) {
   d.page.end()
   await idle(d.page)
 }
-test('四人从建房、邀请和扫码进入，到记分、结算、结束和历史回看', async t=>{
+test('四人从建房、微信分享和输入房号进入，到记分、结算、结束和历史回看', async t=>{
   const table=await localTable(t)
   const ds=Array.from({length:4},()=>table.device())
   const [a,b,c,d]=ds
@@ -32,7 +30,8 @@ test('四人从建房、邀请和扫码进入，到记分、结算、结束和�
   const code=current(a).code
   const number=current(a).number
   assert.match(number,/^[1-9]\d$/)
-  assert.equal(a.page.data.qr,await QRCode.toDataURL('table-score:room:'+code,{width:280,margin:2}))
+  assert.equal(a.page.data.qr,undefined)
+  assert.ok(!a.requests.includes('invite'),'开房不再请求二维码')
   const share=a.page.onShareAppMessage()
   assert.equal(share.path,'/pages/table/table?room='+code+'&number='+number)
   a.page.closeSheet()
@@ -40,10 +39,7 @@ test('四人从建房、邀请和扫码进入，到记分、结算、结束和�
   await c.boot({room:code,number})
   assert.equal(c.page.data.codeInput,number)
   await c.page.join()
-  d.page.openSheet(event({sheet:'join'}))
-  d.scanResult='table-score:room:'+code
-  d.page.scan()
-  await idle(d.page)
+  await d.join(number)
   await sync(ds)
   const order=ids(ds)
   assert.equal(new Set(order).size,4)
@@ -203,11 +199,12 @@ test('冷启动第一次断网，恢复后点加入即可正常进桌',async t=>
   await b.join(current(a).code)
   checked(b);assert.equal(current(b).seats.length,2)
 })
-test('同一桌邀请码与房间号匹配，页面事件都有对应处理函数',async t=>{
+test('输入房间号校验，页面事件都有对应处理函数',async t=>{
   const table=await localTable(t), a=table.device()
   const xml=await readFile(new URL('../miniprogram/pages/table/table.wxml',import.meta.url),'utf8')
   for(const [,handler] of xml.matchAll(/bind\w+="(\w+)"/g))assert.equal(typeof a.page[handler],'function',handler)
-  await a.boot();a.scanResult='其他二维码';a.page.scan();assert.match(a.page.data.error,/邀请二维码/)
+  await a.boot()
+  assert.doesNotMatch(xml,/扫码|二维码|bindtap="scan"/)
   await a.join('123');assert.match(a.page.data.error,/两位/)
 })
 test('冷启动时旧房已结束：已落库和未送达的待确认记分分别核对', async t=>{

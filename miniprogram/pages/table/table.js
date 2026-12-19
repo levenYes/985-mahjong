@@ -341,26 +341,15 @@ Page({
       }
       wx.removeStorageSync(local.create)
       this.showRoom(room)
-      if (!room.closed) await this.invitation()
+      if (!room.closed) {
+        usage.feature('invite')
+        this.setData({sheet:'invite'})
+      }
     })
-  },
-  async invitation() {
-    usage.feature('invite')
-    this.setData({sheet:'invite',qr:''})
-    const {qr}=await this.call('invite',{code:this.data.room.code})
-    this.setData({qr})
   },
   inviteQuery() {
     const {code,number}=this.data.room
     return '?room='+code+(number!==code ? '&number='+number : '')
-  },
-  scan() {
-    wx.scanCode({success: result=>{
-      const match=/^table-score:room:(\d{6}|[1-9]\d)$/.exec(result.result || '')
-      if(!match) return this.setData({error:'请扫描本程序房间内的邀请二维码'})
-      this.joinTarget=null
-      this.setData({codeInput:match[1]});this.join()
-    },fail:e=>{if(!/cancel/i.test(e.errMsg || ''))this.setData({error:'扫码未成功，也可以输入房间号加入'})}})
   },
   join() {
     const input=this.data.codeInput.trim()

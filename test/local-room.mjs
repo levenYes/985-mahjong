@@ -50,7 +50,7 @@ export async function localTable(t,seed) {
   function device(storage = new Map(), identity = identities.get(storage) || randomUUID()) {
     identities.set(storage,identity)
     let page
-    const driver = {storage, confirm:true, scanResult:'', faults:[], requests:[]}
+    const driver = {storage, confirm:true, faults:[], requests:[]}
     const wx = {
       setNavigationBarTitle({title}) {driver.navigationTitle=title},
       navigateTo(options) {driver.navigateTo(options)},
@@ -63,7 +63,6 @@ export async function localTable(t,seed) {
       setStorageSync: (k,v) => storage.set(k,structuredClone(v)),
       removeStorageSync: k => storage.delete(k),
       showModal: opts => opts.success({confirm:driver.confirm}),
-      scanCode: opts => opts.success({result:driver.scanResult}),
       async request(opts) {
         // The network boundary is real. Faults drop only this device's selected request or reply.
         const action = new URL(opts.url).pathname.split('/').pop()

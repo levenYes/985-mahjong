@@ -52,7 +52,9 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   await host.use('bindtap','create')
   const noSettings=()=>assert.ok(!host.all().some(n=>n.attr?.['data-sheet']==='settings' || n.children?.includes('房间设置')))
   noSettings()
-  assert.ok(host.all().some(n=>n.tag==='wx-image' && n.attr.src.startsWith('data:image/png;')))
+  assert.ok(!host.all().some(n=>n.attr?.class==='qr' || n.attr?.src?.startsWith('data:image/png;')))
+  assert.ok(host.all().some(n=>n.attr?.class==='inviteCode' && n.children.join('').includes(devices[0].page.data.room.number)))
+  assert.ok(host.all().some(n=>n.attr?.openType==='share'))
   await host.use('bindtap','closeSheet')
   const room=devices[0].page.data.room
   assert.equal(devices[0].navigationTitle,'房号 '+room.number)
@@ -64,7 +66,7 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const code=room.code
   for(const guest of guests){
     await guest.use('bindtap','openSheet',{'data-sheet':'join'})
-    assert.ok(guest.all().some(n=>n.attr?.bindtap==='scan'))
+    assert.ok(!guest.all().some(n=>n.attr?.bindtap==='scan'))
     await guest.use('bindinput','input',{'data-field':'codeInput'},guest===guests[0] ? room.number : code)
     await guest.use('bindtap','join')
   }

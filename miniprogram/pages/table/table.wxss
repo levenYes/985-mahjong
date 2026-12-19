@@ -194,7 +194,8 @@ button::after {border:0}
 .billHead,.billEntry,.categories {display:flex;align-items:center;justify-content:space-between;gap:12rpx}
 .billLink {min-height:78rpx}
 .billLink text {background:var(--action-bg);color:var(--action);border-radius:12rpx;font-weight:600;font-size:25rpx;line-height:54rpx;width:72rpx}
-.billSummary {max-width:45%;text-align:center;color:var(--ink);font-size:23rpx;word-break:break-all}
+.billSummary {display:flex;flex-direction:column;max-width:32%;text-align:left;line-height:1.45;color:var(--ink);font-size:23rpx;word-break:break-all}
+.undoExpense {flex:none;color:#983e28;background:#fff8f2;border:1rpx solid #e4c3b0;border-radius:32rpx;font-size:26rpx;padding:12rpx 20rpx}
 .addExpense {flex:none;background:var(--action-bg);color:var(--action);border-radius:32rpx;font-size:26rpx;padding:12rpx 24rpx}
 .modal.billModal {width:98%;max-width:860rpx}
 .billHead {font-size:32rpx;font-weight:650;margin-bottom:18rpx}
@@ -285,8 +286,9 @@ button::after {border:0}
 .voided {color:#888}
 .voided .billCost text:first-child {text-decoration:line-through}
 .cancelExpense {font-size:25rpx;color:#ac422f;padding:12rpx 0 8rpx 22rpx;margin-left:auto}
-.billActions {padding:16rpx 32rpx 20rpx;box-shadow:0 -1rpx 0 #e6ebe8}
-.billActions .addExpense {width:100%;font-size:30rpx;border-radius:14rpx;height:88rpx;padding:0;line-height:88rpx;font-weight:600}
+.billActions .billUndo {flex:1;border-radius:14rpx;font-size:30rpx;height:88rpx;padding:0;line-height:86rpx}
+.billActions {display:flex;gap:18rpx;padding:16rpx 32rpx 20rpx;box-shadow:0 -1rpx 0 #e6ebe8}
+.billActions .addExpense {flex:1;font-size:30rpx;border-radius:14rpx;height:88rpx;padding:0;line-height:88rpx;font-weight:600}
 .categories {margin:28rpx 0}
 .category {flex:1;font-size:27rpx;color:#505b52;background:#f2f4f1;border-radius:14rpx;line-height:68rpx}
 .category.chosen {background:var(--action);color:#fff}

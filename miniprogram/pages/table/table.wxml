@@ -1,3 +1,18 @@
+<template name="expenseRows">
+  <block wx:for="{{entries}}" wx:key="id">
+    <view wx:if="{{!selecting || item.canCancel}}" class="billEntry {{item.cancelled?'voided':''}}">
+      <view class="billInfo">
+        <view class="billEntryHead"><text>{{item.category}}</text><text>{{item.payerName}} 垫付</text></view>
+        <text wx:if="{{item.note}}" class="entryNote">{{item.note}}</text>
+        <text class="muted">{{item.time}} · {{item.authorName}} 登记</text>
+      </view>
+      <view class="billCost"><text>{{item.valueText}} 分</text>
+        <text wx:if="{{item.cancelled}}" class="muted">已撤销</text>
+        <button wx:elif="{{item.canCancel}}" class="cancelExpense" data-id="{{item.id}}" bindtap="cancelExpense">撤销</button>
+      </view>
+    </view>
+  </block>
+</template>
 <template name="seatScores">
   <view class="seatScores">
     <text class="score {{item.scoreTone}}">{{item.score}}</text>
@@ -24,8 +39,11 @@
   </view>
   <view class="tableTools">
     <view class="tea"><text class="teaName">茶水</text><text class="teaTotal">{{room.teaScore}}</text></view>
-    <text wx:if="{{room.bill.entries.length}}" class="billSummary">已报销 {{room.bill.total}} · {{room.bill.short?'差额':'结余'}} {{room.bill.balance}}</text>
+    <view wx:if="{{room.bill.entries.length}}" class="billSummary">
+      <text>已报销 {{room.bill.total}}</text><text>{{room.bill.short?'差额':'结余'}} {{room.bill.balance}}</text>
+    </view>
     <button wx:if="{{room.spectator}}" class="billLink" bindtap="openSheet" data-sheet="bill" aria-label="结算明细"><text>明细</text></button>
+    <button wx:if="{{room.bill.canUndo}}" class="undoExpense" aria-label="撤销报销" bindtap="undoExpense">撤销</button>
     <button wx:if="{{!room.closed && !room.spectator}}" class="addExpense" data-sheet="expense" bindtap="openSheet">＋ 报销</button>
   </view>
   <button class="closedResult" wx:if="{{room.closed && !room.spectator}}" data-sheet="bill" bindtap="openSheet">
@@ -221,6 +239,15 @@
       </view>
       <button class="dismiss" disabled="{{busy}}" bindtap="closeSheet">取消</button>
     </block>
+    <block wx:elif="{{sheet==='undoExpense'}}">
+      <view class="billTop">
+        <text class="billTitle">选择要撤销的报销</text>
+        <button class="closeBill" bindtap="closeSheet" aria-label="关闭"><view></view></button>
+      </view>
+      <view class="billPad">
+        <template is="expenseRows" data="{{entries:room.bill.entries,selecting:true}}"/>
+      </view>
+    </block>
     <block wx:elif="{{sheet==='expense'}}">
       <view class="pad expenseForm">
         <view class="billHead"><text>登记报销</text><text class="muted">茶水 {{room.teaScore}} · 已报销 {{room.bill.total}}</text></view>
@@ -310,21 +337,12 @@
           </view>
           <view class="billPaper" wx:if="{{room.bill.entries.length}}">
             <view class="billSection">报销记录</view>
-            <view wx:for="{{room.bill.entries}}" wx:key="id" class="billEntry {{item.cancelled?'voided':''}}">
-              <view class="billInfo">
-                <view class="billEntryHead"><text>{{item.category}}</text><text>{{item.payerName}} 垫付</text></view>
-                <text wx:if="{{item.note}}" class="entryNote">{{item.note}}</text>
-                <text class="muted">{{item.time}} · {{item.authorName}} 登记</text>
-              </view>
-              <view class="billCost"><text>{{item.valueText}} 分</text>
-                <text wx:if="{{item.cancelled}}" class="muted">已撤销</text>
-                <button wx:elif="{{item.canCancel}}" class="cancelExpense" data-id="{{item.id}}" bindtap="cancelExpense">撤销</button>
-              </view>
-            </view>
+            <template is="expenseRows" data="{{entries:room.bill.entries,selecting:false}}"/>
           </view>
         </view>
       </scroll-view>
       <view class="billActions" wx:if="{{!room.closed && !room.spectator}}">
+        <button wx:if="{{room.bill.canUndo}}" class="undoExpense billUndo" bindtap="undoExpense">撤销报销</button>
         <button class="addExpense" data-sheet="expense" bindtap="openSheet">＋ 报销</button>
       </view>
     </block>
@@ -342,7 +360,7 @@
     </block>
     <block wx:elif="{{sheet==='join'}}"><view class="pad"><text class="heading">加入房间</text><view class="inputRow"><text>房间号</text><input type="number" value="{{codeInput}}" maxlength="6" placeholder="两位房间号" data-field="codeInput" bindinput="input"/></view></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="join">加入</button></view></block>
     <block wx:elif="{{sheet==='spectate'}}"><view class="pad"><text class="heading">将{{spectateName}}转为观战者？</text><text class="help">转为观战后可继续查看本房间，已有积分和流水保留，不能继续记分。</text></view><view class="actions"><button disabled="{{busy}}" bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="confirmSpectator">转为观战者</button></view></block>
-    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">牌友输入房号加入。点对方头像或右侧加号，输入分数，确认收分人和分数后提交。自己的分数会减少，对方的分数会增加。少给了分，长按原流水，点「补记分数」补齐差额。多给了分，由收分人长按原流水，将差额补记给对方。已交茶水按本把净赢自动多退少补。</text><text class="help">本把有人交了茶水，或相邻两笔普通记分间隔超过{{gapLabel || '分把时限'}}，下一笔普通记分就另起一把。补记和补交仍归原把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。一把有两人胡牌时，第二位胡牌人长按该把流水，点「补交茶水」并确认。</text><text class="help">茶水栏仅显示余额。原始分旁的括号与明细「实结」一致，已计入费用分摊和垫付返还。先把茶水均分给输家，最多补到 0 分。同桌标有“两人合计”的牌友先合并原始分，按一家参与茶水分配、费用分摊和封顶，两人战绩均显示该家战绩分。每家整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。战绩分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。战绩和首页总分只统计近 30 天（含今天，按北京时间）的战绩分，战绩分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，散场后按实结分和建议转账清单收付，战绩和得分曲线不计报销。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
+    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">牌友输入房号加入。点对方头像或右侧加号，输入分数，确认收分人和分数后提交。自己的分数会减少，对方的分数会增加。少给了分，长按原流水，点「补记分数」补齐差额。多给了分，由收分人长按原流水，将差额补记给对方。已交茶水按本把净赢自动多退少补。</text><text class="help">本把有人交了茶水，或相邻两笔普通记分间隔超过{{gapLabel || '分把时限'}}，下一笔普通记分就另起一把。补记和补交仍归原把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。一把有两人胡牌时，第二位胡牌人长按该把流水，点「补交茶水」并确认。</text><text class="help">茶水栏仅显示余额。原始分旁的括号与明细「实结」一致，已计入费用分摊和垫付返还。先把茶水均分给输家，最多补到 0 分。同桌标有“两人合计”的牌友先合并原始分，按一家参与茶水分配、费用分摊和封顶，两人战绩均显示该家战绩分。每家整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。战绩分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。战绩和首页总分只统计近 30 天（含今天，按北京时间）的战绩分，战绩分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，散场后按实结分和建议转账清单收付，战绩和得分曲线不计报销。散场前，登记人和房主可点茶水栏的「撤销」，选择报销记录并确认。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
     <text wx:if="{{error || syncError}}" class="error">{{error || syncError}}</text>
   </view>
 </view>

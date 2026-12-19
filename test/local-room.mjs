@@ -62,6 +62,7 @@ export async function localTable(t,seed) {
       getStorageSync: k => structuredClone(storage.get(k)),
       setStorageSync: (k,v) => storage.set(k,structuredClone(v)),
       removeStorageSync: k => storage.delete(k),
+      showToast: opts => {driver.toast=opts.title},
       showModal: opts => opts.success({confirm:driver.confirm}),
       async request(opts) {
         // The network boundary is real. Faults drop only this device's selected request or reply.

@@ -118,7 +118,7 @@ function summary(raw,members,self,timestamp) {
       teaEffect:signed(teaEffect),share:signed(share),paid:signed(paid),details,changes,
       final:signed(final),tone:final>0?'scorePositive':final<0?'scoreNegative':'scoreZero'})
   })
-  return {entries,total:amount(total),used:amount(used),balance:amount(Math.abs(balance)),short:balance<0,rows,
+  return {entries,canUndo:entries.some(e=>e.canCancel),total:amount(total),used:amount(used),balance:amount(Math.abs(balance)),short:balance<0,rows,
     compact:rows.length<=2 && !entries.length && !raw.groups,
     hasExpense:total>0,amount:amount(Math.abs(personal)),
     direction,

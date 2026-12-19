@@ -289,6 +289,7 @@ Page({
       patch.sheet='bill'
       this.trendTicket=this.trendPlot=this.trendRows=null
     }
+    if((patch.sheet??this.data.sheet)==='undoExpense' && !bill.canUndo)patch.sheet=this.data.undoReturn
     if((patch.sheet??this.data.sheet)==='expense'){
       const payer=patch.payer??this.data.payer
       const payerIndex=room.bill.payers.findIndex(s=>s.id===payer)
@@ -402,7 +403,7 @@ Page({
       this.historyCache=this.previewTicket=null
       this.setData({historyRows:[],managingHistory:false})
     }
-    this.setData({sheet:'',error:''})
+    this.setData({sheet:this.data.sheet==='undoExpense'?this.data.undoReturn:'',error:''})
   },
   input(e) {
     const {field}=e.currentTarget.dataset
@@ -476,14 +477,29 @@ Page({
     if(!due || Number(amount)!==due) return
     return this.act(()=>this.submitPayment({code:room.code,to:'tea',amount:String(due),handId:id,key:key(),mode:'quick'}))
   },
+  undoExpense() {
+    const {room,busy,pending,sheet}=this.data
+    if(busy || pending || (sheet && sheet!=='bill') || !room?.bill.canUndo)return
+    const choices=room.bill.entries.filter(entry=>entry.canCancel)
+    if(choices.length===1)return this.confirmExpenseCancellation(choices[0])
+    this.setData({sheet:'undoExpense',undoReturn:sheet,error:''})
+  },
   cancelExpense(e) {
     const {room,busy,pending}=this.data
-    const entry=room.bill.entries.find(x=>x.id===e.currentTarget.dataset.id)
-    if(!entry?.canCancel || busy || pending)return
-    wx.showModal({title:'撤销这笔报销？',content:entry.payerName+' · '+entry.category+' '+entry.valueText+' 分',
-      confirmText:'撤销',success:r=>{
-        if(r.confirm && this.data.room?.code===room.code)this.act(async()=>{
-          this.showRoom(await this.call('cancelexpense',{code:room.code,key:entry.id}))
+    const entry=room?.bill.entries.find(x=>x.id===e.currentTarget.dataset.id)
+    if(entry?.canCancel && !busy && !pending)this.confirmExpenseCancellation(entry)
+  },
+  confirmExpenseCancellation(entry) {
+    const {code}=this.data.room
+    wx.showModal({title:'撤销这笔报销？',
+      content:entry.payerName+' 垫付 · '+entry.category+' '+entry.valueText+' 分\n'+entry.time+' · '+entry.authorName+' 登记'+(entry.note?'\n'+entry.note:''),
+      confirmText:'撤销',confirmColor:'#ac422f',success:r=>{
+        const {room,pending}=this.data
+        if(!r.confirm || pending || room?.code!==code || !room.bill.entries.some(x=>x.id===entry.id && x.canCancel))return
+        this.act(async()=>{
+          this.showRoom(await this.call('cancelexpense',{code,key:entry.id}))
+          if(this.data.sheet==='undoExpense')this.setData({sheet:this.data.undoReturn})
+          wx.showToast({title:'已撤销报销',icon:'success'})
         })
       }})
   },

@@ -131,13 +131,13 @@
         style="--offset:-{{medalTarget.age}}ms;--landing-x:{{medalTarget.x}}px;--landing-y:{{medalTarget.y}}px;">
         <view class="champion-shade"></view>
         <view class="champion-card">
-          <text class="champion-heading">周末挑战赛</text>
+          <text class="champion-heading">{{medal.crown?'王者锦标赛':'周末挑战赛'}}</text>
           <image class="champion-leaves" src="/assets/champion-laurels.png"/>
           <view class="champion-name">恭喜<text>{{medal.name}}</text>夺冠</view>
           <text class="champion-result">{{medal.result}}</text>
         </view>
         <view class="champion-rays"></view>
-        <view class="champion-flight"><image src="/assets/champion-star.png"/><text>✦</text></view>
+        <view class="champion-flight"><view wx:if="{{medal.crown}}" class="gold-crown">♛</view><image wx:else src="/assets/champion-star.png"/><text>✦</text></view>
         <view class="champion-burst"></view>
       </view>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
@@ -164,7 +164,7 @@
             <view wx:if="{{sheet==='settings' && musicPanel}}" class="menu-context">
               <button class="music-back" bindtap="backMusic">‹ 返回设置</button>
             </view>
-            <text wx:else class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
+            <text wx:else class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend.king?'王者锦标赛':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
             <scroll-view wx:if="{{sheet==='settings' && musicPanel}}" class="drawer-settings music-picker" scroll-y>
               <template is="music-picker" data="{{musicPanel,musicModes,musicMode,musicTrack,musicTracks,musicPreview,canListen:sound && musicVolume && !watchMode && !replayMode}}"/>
             </scroll-view>
@@ -353,7 +353,7 @@
       </block>
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError, retryLive:!!syncError}}"/>
       <block wx:else>
-      <view class="round-label" wx:if="{{weekend}}">周末赛 {{weekend.offset+round}}/{{weekend.total || 48}}
+      <view class="round-label" wx:if="{{weekend}}">{{weekend.king?'王者赛':'周末赛'}} {{weekend.offset+round}}/{{weekend.total || 48}}
         <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时 {{weekend.timeouts}} 次
           <view wx:if="{{weekend.penalty}}">已扣 {{weekend.penalty}} 分</view>
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>

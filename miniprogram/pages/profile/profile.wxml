@@ -23,6 +23,10 @@
     </view>
   </view>
   <view wx:else class="state">{{error || '正在读取资料…'}}<button wx:if="{{error}}" bindtap="load">重试</button></view>
+  <navigator wx:if="{{king}}" class="usage-choice" url="/mahjong/pages/king/king">
+    <view><text>王者锦标赛 · 参赛 {{king.games}} 届 · 获奖率 {{kingRate}}%</text>
+      <text>♛ 王冠 {{king.crowns}}　银牌 {{king.silver}}　铜牌 {{king.bronze}}　最佳 {{king.best || '—'}}</text></view>›
+  </navigator>
   <view wx:if="{{loaded}}" class="usage-choice">
     <view><text>分享功能使用统计</text><text>本机汇总按钮展示和使用次数，不含昵称、牌局内容。可随时关闭。</text></view>
     <switch checked="{{statsOn}}" bindchange="toggleUsage" color="#30805b" aria-label="分享功能使用统计" />

@@ -1,0 +1,53 @@
+@import "../../../hall/pages/pregame/base.wxss";
+.king { padding-top:2.5vh; font-variant-numeric:tabular-nums; background:radial-gradient(ellipse at 22% 56%,#71372e,#461d28 54%,#261624); }
+.king .pg-bar {gap:clamp(6px,1.6vw,20px)}
+.king button.jump,.king button.switch,.king button.dismiss {background:transparent;color:#ffe4ac;font-size:13px;min-height:34px}
+.king button.jump[disabled] {opacity:.4}
+.edition {font-size:14px;color:#fff}
+.king .pg-hero {align-items:flex-start}
+.kicker {display:flex;align-items:center;gap:8px;color:#f9d291;font-size:14px;letter-spacing:1px}
+.kicker text {font-size:26px}
+.king .pg-title {font-size:clamp(28px,5.4vw,59px);margin:1vh 0 3vh}
+.purse {display:flex;width:100%;max-width:340px;gap:4%;padding:2vh 0;border-top:1px solid #f6d09555;border-bottom:1px solid #f6d09555;color:#ead9c1;font-size:12px}
+.purse view {flex:1}
+.purse text:first-child {display:block}
+.amount {font:600 clamp(22px,3.5vw,38px)/1.2 Georgia,serif;color:#ffdc94;margin-right:3px}
+.note,.warning {font-size:clamp(12px,3.6vh,16px);margin:3vh 0 2vh}
+.warning {color:#ffdbb5}
+.king button.primary,.king button.secondary {width:100%;max-width:340px;border:1px solid #ead098;border-radius:9px;min-height:clamp(38px,11vh,54px);background:linear-gradient(#ffebba,#e7b86e);color:#50202a;font-size:16px;font-weight:650}
+.king button.secondary {color:#ffe2ad;background:#380d2255}
+.actions {display:flex;width:100%;gap:8px}
+.others {white-space:nowrap;width:100%;height:34px}
+.king button.switch {display:inline-block;margin-right:12px}
+.paper {flex:0 0 55%;min-width:0;padding:clamp(12px,3.9vh,24px) 2.5vw;background:linear-gradient(145deg,#fffbef,#f1e7d2);color:#4a2731}
+.heading {display:flex;justify-content:space-between;align-items:center;gap:4px;font:700 clamp(17px,4.8vh,25px)/1.35 "Songti SC",serif;margin-bottom:2vh}
+.king button.dismiss {color:#7b3929}
+.roster {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3vh 2%;padding:2vh 0}
+.seat {display:flex;flex-direction:column;gap:6px;align-items:center;font-size:13px;min-width:0}
+.face {display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:clamp(36px,13vh,68px);height:clamp(36px,13vh,68px);border-radius:50%;font-size:20px;color:#fff8e2;background:#7a5447}
+.empty .face {border:1px dashed #c7b7a0;color:#b2a287;background:#e8dfce88}
+.empty {color:#82745f}
+.mine .face {box-shadow:0 0 0 3px #e2ad50}
+.seat text,.line text {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rules {height:54vh;font-size:14px;line-height:1.55}
+.rules view,.terms {margin-bottom:12px}
+.terms {line-height:1.65;font-size:16px}
+.king button.confirm {margin-top:18px;background:#7b302e}
+.rounds {display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.king .rounds button {font-size:14px;background:#eae0c9;color:#5f2a23;line-height:34px;border-radius:6px}
+.ranking {height:min(52vh,304px)}
+.line {display:grid;grid-template-columns:13% 31% 13% 21% 22%;align-items:center;min-height:clamp(25px,6.5vh,38px);font-size:clamp(12px,3.6vh,16px);text-align:right}
+.line text:first-child {text-align:center}
+.line text:nth-child(2) {text-align:left}
+.line.mine {background:#efd9b1}
+.winner text:first-child,.winner text:last-child {color:#913a1d;font-weight:bold}
+.labels {color:#756252;font-size:12px;border-bottom:1px solid #ccbba2}
+@media (max-width:570px) {
+  .king .pg-grid {display:block}
+  .king .pg-bar {flex-wrap:wrap;padding-right:0}
+  .king .pg-hero {margin-bottom:18px}
+  .king .pg-title {margin-bottom:10px}
+  .king .paper {width:100%;padding:16px}
+  .purse,.roster {padding:10px 0}
+  .ranking,.rules {height:290px}
+}

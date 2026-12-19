@@ -515,10 +515,11 @@ Page({
     this.watchMode=query.watch==='1'
     this.watchGeneration=0
     this.setData({watchMode:this.watchMode,watchVisible:false,watchCounts:[],watchPending:[],watchViewers:[]})
+    this.kingReplay=query.king && query.slot && query.replay ? {event:Number(query.king),slot:Number(query.slot),round:Number(query.replay)} : null
     this.replayCode=this.watchMode ? '' : query.code
     this.replayRound = this.watchMode ? 0 : this.replayCode ? 1 : Number(query.replay)
     if(!this.watchMode)usage.feature(this.replayRound?'replay':'table')
-    this.setData({replayMode:!!this.replayRound,sharedReplay:!!this.replayCode,godMode:false})
+    this.setData({replayMode:!!this.replayRound,sharedReplay:!!this.replayCode || !!this.kingReplay,godMode:false})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.initMusic()
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
@@ -2663,8 +2664,8 @@ Page({
     this.reading = true
     this.setData({syncError:''})
     try {
-      const {frames} = await api.call('mjreplay',this.replayCode ? {code:this.replayCode} : {id:this.id,round:this.replayRound})
-      this.replayRound=frames[0].round
+      const {frames} = this.kingReplay ? await api.call('mjkingreplay',this.kingReplay) : await api.call('mjreplay',this.replayCode ? {code:this.replayCode} : {id:this.id,round:this.replayRound})
+      this.replayRound=this.kingReplay?.round || frames[0].round
       this.frames = frames
       this.replayHands = null
       this.landmarks = replayLandmarks(frames)

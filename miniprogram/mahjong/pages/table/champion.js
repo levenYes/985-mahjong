@@ -21,13 +21,13 @@ function sync(page,room) {
     const hidden={}
     for (let i=index;i<c.awards.length;i++) {
       const a=c.awards[i]
-      hidden[a.seat]=a.stars-a.added
+      if(!a.crown)hidden[a.seat]=a.stars-a.added
     }
     const {seat,score,played,stars,added}=award
     const name=room.game.names[seat]
-    const title=added>1 ? '累计 '+stars+' 颗冠军星' : '第 '+stars+' 颗冠军星'
+    const title=award.crown?'第 '+stars+' 顶王冠':added>1 ? '累计 '+stars+' 颗冠军星' : '第 '+stars+' 颗冠军星'
     const result=(added>1?'最近 ':'')+played+' 局 · 净分 '+(score>0?'+':'')+score+' · '+title
-    const medal={seat,name,result,hidden,landed:age>=2900,age}
+    const medal={seat,name,result,...(award.crown?{crown:true}:{}),hidden,landed:age>=2900,age}
     // Unmount the previous animation before resolving the next target. The
     // WebView captures CSS keyframe variables when the node is inserted.
     function position(retry=true) {

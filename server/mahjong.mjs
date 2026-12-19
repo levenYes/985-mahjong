@@ -1,6 +1,7 @@
 import {initializeArchives, replayRows} from './replay-storage.mjs'
 import {peakContest} from './mahjong-peak.mjs'
 export {takePeakDeal} from './mahjong-peak.mjs'
+import {kingContest} from './mahjong-king.mjs'
 import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -375,6 +376,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const offers = wallOffers({db,one,run,fail})
   const responses = responseHistory(db,sichuan)
   const peak=peakContest({db,one,all,run,fail})
+  const king=kingContest({db,one,all,run,fail})
   const weekend=weekendContest({db,one,all,run,fail})
   const watch=mahjongWatch({db,one,all,run,fail,board,matchFinished,publicSpeaker})
   // A recent settlement admits all settled hands of this player's match.
@@ -389,6 +391,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     delete room.drawVote
     room.game = offers.start(room,id,scope,now,deal)
     weekend.startStars(room,now)
+    king.crowns(room,now)
     room.emotes = []
     resetWeekendTimer(room.weekend)
     room.recordReplay = !room.weekend && !room.peak
@@ -418,6 +421,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   const expireRooms=db.prepare('DELETE FROM mahjong_rooms WHERE number IS NOT NULL AND updated<=?')
   function expire(before,now) {
     weekend.expire(now)
+    king.expire(now)
     peak.expire(now)
     offers.expire(before-86400000)
     expireFrames.run(before)
@@ -444,6 +448,10 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (discard?.seat===seat) frame.ownDiscard={source:discard.source,tile:discard.tile}
       frame.seatSpeakers = room.people.map((p,i)=>publicSpeaker(p,i).speaker)
       if (room.people.some(p=>p?.speaker==='ye')) frame.seatVoicePacks=room.people.map(seatSpeaker)
+      if (room.weekend?.king) {
+        king.record(room,id,version,frame,now)
+        continue
+      }
       if (room.peak) {
         frame.peak=room.peak
         savePeakFrame.run(id,frame.round,person,version,JSON.stringify(frame),ended ? now : null)
@@ -525,7 +533,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const r=JSON.parse(row.data), g=r.game
     if (r.peak && now>=r.peak.endsAt) {peak.expire(now);return}
     if (r.weekend && now>=r.weekend.endsAt) {
-      weekend.expire(now)
+      if(r.weekend.king)king.expire(now)
+      else weekend.expire(now)
       return
     }
     if (r.dissolveVote?.deadline<=now) return dissolve(row.id,r)
@@ -544,6 +553,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (g?.pending) g.pending.sinceVersion ??= row.version
     if (r.peak) {
       if(g.phase==='ended' && before.phase!=='ended') peak.settle(row.id,r,now)
+    } else if (r.weekend?.king) {
+      if(!['mjvoice','mjemote'].includes(action))record(r,row.id,row.version,now,discard)
     } else if (r.weekend) {
       // Weekend records keep a single private game instead of per-seat frames.
       if (discard && privateWeekendRecords(r.weekend) && g.wallAudit) {
@@ -590,13 +601,21 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       })
       return typeof id==='string' ? handle('mjstate',me,{id},now) : id
     }
-    if (action==='mjweekend' || action==='mjweekendstart') {
-      if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加周末赛',403)
+    if (['mjking','mjkingstats','mjkingjoin','mjkingcancel','mjkingstart','mjkingreplay','mjweekend','mjweekendstart'].includes(action)) {
+      const tournament=action.startsWith('mjking')
+      if (tournament && !one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加王者锦标赛',403)
+      if (action==='mjkingstats') return {stats:king.statistics(me)}
+      if (action==='mjking') return king.board(me,body.event,now)
+      if (action==='mjkingreplay') return king.replay(body)
+      if (action==='mjkingjoin'||action==='mjkingcancel')return king.signup(me,body.event,now,action==='mjkingjoin')
+      if (!tournament && !one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加周末赛',403)
       if (action==='mjweekend') return weekend.standings(me,now)
-      const id=weekend.enter(me,body,now,(id,event,roundLimit)=>{
+      const contest=tournament?king:weekend
+      const id=contest.enter(me,body,now,(id,event,roundLimit)=>{
         const room={host:0,weekend:event,roundLimit,minDealerMa:match.defaultMinDealerMa,
           people:[{...memberWithSpeaker(me),ready:true},null,null,null],game:null}
-        startRound(room,offers,id,null,now,weekend.deal(id,event.offset))
+        startRound(room,offers,id,null,now,contest.deal(id,event.offset))
+        if(tournament)record(room,id,1,now)
         // Private, unnumbered rooms can be resumed independently of the ordinary lobby.
         run('INSERT INTO mahjong_rooms VALUES(?,NULL,?,?,?)',id,now,1,JSON.stringify(room))
       })
@@ -736,7 +755,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!id) fail('没有找到这个麻将房间',404)
       if (mine && mine!==id) fail('请先退出当前麻将房间',409)
     } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {
-      if (typeof id!=='string' || !(one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_peak_entries WHERE room=? AND person=?',id,me.id)))
+      if (typeof id!=='string' || !(one('SELECT 1 FROM king_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_peak_entries WHERE room=? AND person=?',id,me.id)))
         fail('你已不在这个麻将房间',403)
     }
     if (action==='mjnext') peak.sweep(now)
@@ -746,7 +765,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     if (r.weekend || r.peak) {
       if (action==='mjleave') return {room:null}
       if (!['mjstate','mjexchange','mjturn','mjrespond','mjkokushiroll','mjnext','mjvoice','mjemote'].includes(action))
-        fail((r.peak?'巅峰单排':'周末赛')+'不支持此操作',403)
+        fail((r.peak?'巅峰单排':r.weekend.king?'王者锦标赛':'周末赛')+'不支持此操作',403)
     }
     // Pre-limit rooms already beyond the default can finish their current hand.
     r.roundLimit ??= Math.max(match.defaultRoundLimit,r.game?.round || 0)
@@ -933,7 +952,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (person.nextReadyRound!==g.round) {
         person.nextReadyRound = g.round
         if (nextReadyCount(r)===4) {
-          const deal=r.peak ? preparedDeal : r.weekend && weekend.deal(id,r.weekend.offset+g.round)
+          const deal=r.peak ? preparedDeal : r.weekend && (r.weekend.king?king:weekend).deal(id,r.weekend.offset+g.round)
           if (r.peak) {
             r.peak.number++
             r.peak.botVersion=deal.botVersion

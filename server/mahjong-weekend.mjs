@@ -12,7 +12,7 @@ const deductions = [0,0,1,2,4]
 const finishBonuses = [20,16,12]
 
 export function privateWeekendRecords(event) {
-  return event?.startsAt>=privateRecordsFrom
+  return !!event?.king || event?.startsAt>=privateRecordsFrom
 }
 
 function finishBonus(startsAt,place) {
@@ -21,7 +21,7 @@ function finishBonus(startsAt,place) {
 }
 
 export function resetWeekendTimer(event) {
-  if (!event || event.startsAt<timedFrom) return
+  if (!event || event.king || event.startsAt<timedFrom) return
   event.timeouts=0
   event.penalty=0
   delete event.net
@@ -38,7 +38,7 @@ function period(now) {
   return {startsAt,endsAt,open:now<endsAt}
 }
 
-function sequence(total) {
+export function sequence(total) {
   const order = Array.from({length:total},(_,i)=>i)
   for (let i=order.length-1;i>0;i--) {
     const j = randomInt(i+1)

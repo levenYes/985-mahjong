@@ -30,6 +30,9 @@ Page({
     usage.feature('profile')
     this.setData({statsOn:usage.enabled()})
     this.account=getApp().account
+    this.account.call('mjkingstats').then(({stats})=>{
+      if(stats?.games)this.setData({king:stats,kingRate:Math.round(100*(stats.crowns+stats.silver+stats.bronze)/stats.games)})
+    }).catch(()=>{})
     await this.load()
   },
   async load() {

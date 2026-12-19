@@ -89,3 +89,4 @@
   87% { opacity:1 }
   100% { opacity:0; transform:translate(var(--landing-x),var(--landing-y)) scale(1.2) }
 }
+.gold-crown { text-align:center; color:#ffde71; font:72px/76px Georgia,serif; text-shadow:0 2px 0 #9f5214; }

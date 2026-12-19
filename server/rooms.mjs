@@ -176,6 +176,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     let account = one('SELECT p.id,p.name FROM wechat_accounts w JOIN people p ON p.id=w.person WHERE w.openid=?', openid)
     if (account && guest && guest.id !== account.id && one('SELECT 1 FROM seats WHERE id=? LIMIT 1',guest.id)) {
       if (!one('SELECT 1 FROM seats WHERE id=? LIMIT 1',account.id) &&
+          !one('SELECT 1 FROM king_entries WHERE person=? LIMIT 1',account.id) &&
           !one('SELECT 1 FROM mahjong_weekend_entries WHERE person=? LIMIT 1',account.id) &&
           !one('SELECT 1 FROM mahjong_peak_entries WHERE person=? LIMIT 1',account.id)) {
         // An earlier sign-in without any rooms must not strand the original device's ledger.

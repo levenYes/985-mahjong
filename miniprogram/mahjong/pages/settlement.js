@@ -9,7 +9,7 @@ function roles(participants) {
   return participants.map(p=>p.key.startsWith('bot:'))
 }
 function tableDetail(data) {
-  const mode=data.peak?'巅峰单排':data.weekend?'周末挑战赛':data.practiceRoom?'练习桌':
+  const mode=data.peak?'巅峰单排':data.weekend?.king?'王者锦标赛':data.weekend?'周末挑战赛':data.practiceRoom?'练习桌':
     data.number?'房号 '+data.number:'好友桌'
   return [mode,data.blood?'血战到底':'','共 '+data.round+' 局'].filter(Boolean).join('  ·  ')
 }

@@ -189,7 +189,7 @@ button::after {border:0}
 .billMask .billModal {width:100%;max-height:97vh;border-radius:32rpx 32rpx 0 0;padding-bottom:env(safe-area-inset-bottom)}
 .billTitle,.billSection,.billStep {display:flex;align-items:center;justify-content:space-between}
 .billTitle {padding:28rpx 32rpx 20rpx;font-size:36rpx;font-weight:700}
-.billTitle text:last-child,.billSection text {font-size:24rpx;color:#65736c;font-weight:400}
+.billSection text {font-size:24rpx;color:#65736c;font-weight:400}
 .billScroll {height:calc(91vh - 190rpx - env(safe-area-inset-bottom))}
 .billPad {padding:0 30rpx 32rpx;font-variant-numeric:tabular-nums}
 .billHead {font-size:32rpx;font-weight:650;margin-bottom:18rpx}

@@ -101,7 +101,7 @@ Page({
     screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
     categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
-    selected:'',selectedName:'',abnormalTeaOnly:false
+    selected:'',abnormalTeaOnly:false
   },
   onLoad(query) {
     usage.feature('ledger')
@@ -265,7 +265,7 @@ Page({
         Object.assign(patch,{pending:true,sheet:'expense',amount:pending.amount,payer:pending.to,payerName:accounts.get(pending.to)?.name,
           category:pending.category,note:pending.note})
       } else {
-        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,selectedName:accounts.get(pending.to).name,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick',topup:pending.mode==='topup'} : null,...(pending.handId ? {scorePlayer:null} : {})})
+        Object.assign(patch,{pending:true,sheet:'score',selected:pending.to,amount:pending.amount,teaHand:pending.handId ? {id:pending.handId,number:hands.find(h=>h.id===pending.handId)?.number,quick:pending.mode==='quick',topup:pending.mode==='topup'} : null,...(pending.handId ? {scorePlayer:null} : {})})
       }
     }
     if(this.data.sheet==='trend' && !pending){
@@ -440,17 +440,17 @@ Page({
     })
   },
   score(e) {
-    const {id,name}=e.currentTarget.dataset
+    const {id}=e.currentTarget.dataset
     if(this.data.sheet==='spectate' || this.data.room.spectator || id===this.profile.id || this.data.room.closed || this.data.busy || this.data.pending) return
     const scorePlayer = this.data.room.seats.find(seat => seat.id === id) || null
-    this.setData({sheet:'score',teaHand:null,selected:id,selectedName:name,scorePlayer,amount:'',error:''})
+    this.setData({sheet:'score',teaHand:null,selected:id,scorePlayer,amount:'',error:''})
   },
   offerTea(e) {
     const {room,busy,pending,sheet}=this.data
     if(!room || room.spectator || room.closed || busy || pending || sheet) return
     const hand=room.hands.find(h=>h.id===e.currentTarget.dataset.id)
     if(!hand || hand.teaPaid || Date.now()+this.serverClockOffset-hand.lastStamp<=this.lastSnapshot.handGapMs) return
-    this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',selectedName:'茶水',scorePlayer:null,amount:'',error:''})
+    this.setData({sheet:'score',teaHand:{id:hand.id,number:hand.number},selected:'tea',scorePlayer:null,amount:'',error:''})
   },
   toggleSources(event) {
     const groupId = event.currentTarget.dataset.id

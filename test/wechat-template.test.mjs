@@ -73,7 +73,11 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   for(const [to,amount] of [[recipient,'3'],['tea','5']]){
     await host.use('bindtap','score',{'data-id':to})
     assert.ok(!host.all().some(n=>n.attr?.bindtap==='chooseScore'),'记分弹窗只保留手动输入')
+    const submitLabel=()=>host.all().find(n=>n.attr?.['data-mode']==='give').children.join('')
+    const expected=to==='tea'?'付':'确认'
+    assert.equal(submitLabel(),expected)
     await host.use('bindinput','input',{'data-field':'amount'},amount)
+    assert.equal(submitLabel(),expected)
     await host.use('bindtap','send',{'data-mode':'give'})
   }
   assert.ok(!host.all().some(n=>n.children?.includes('最近一把')))

@@ -100,6 +100,32 @@ test('封顶后房间括号与明细实结逐人一致，垫付人战绩仍为�
     assert.deepEqual(Array.from(seats,s=>s.settlementScore),bill.rows.map(r=>r.final))
     assert.equal(seats[3].score,'0')
     assert.equal(bill.rows[3].game,'0')
+    assert.deepEqual(bill.rows.map(r=>[r.teaEffect,r.share,r.paid]),[
+      ['0','0','0'],['-73.33','-60','0'],['-36.67','-30','0'],['0','0','+200']])
+    assert.equal(bill.rows[0].details.find(x=>x.label==='封顶影响').value,'+70')
   }
   assert.equal((await d.page.call('history')).list[0].points,0)
+})
+
+test('逐人拆开战绩、茶水抵报销、差额分摊和垫付返还，各步以分的百分位对齐',async t=>{
+  const table=await localTable(t),[a,b,c,d]=await table.four()
+  const code=a.page.data.room.code
+  await a.pay(b.page.profile.id,'100')
+  const handId=a.page.data.room.hands[0].id
+  await b.page.call('quicktea',{code,handId,key:randomUUID(),to:'tea',amount:'10'})
+  const expense=amount=>d.page.call('expense',{code,to:d.page.profile.id,amount,key:randomUUID(),category:'外卖'})
+  for(const [value,result] of [['6',['-96','+90','0','+6']],['24',['-105','+85','-5','+25']]]){
+    d.page.showRoom(await expense(value))
+    const {rows,used}=d.page.data.room.bill
+    assert.equal(used,value==='6'?'6':'10')
+    assert.deepEqual(rows.map(r=>r.final),result)
+    assert.equal(rows[0].teaEffect,value==='6'?'-6':'-10')
+    assert.equal(rows[1].share,value==='6'?'0':'-5')
+    assert.equal(rows[1].game,'+90')
+    assert.equal(rows[1].details.find(x=>x.label==='交茶水').value,'-10')
+    assert.equal(rows[3].paid,value==='6'?'+6':'+30')
+    for(const row of rows){
+      assert.equal(row.details.filter(r=>!r.subtotal).reduce((sum,r)=>sum+cents(r.value),0),cents(row.final))
+    }
+  }
 })

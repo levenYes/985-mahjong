@@ -1,4 +1,4 @@
-const {settlementScores}=require('./settlement')
+const {settlementScores,settlementBase}=require('./settlement')
 const categories=['房费','外卖','饮料','其他']
 const amount=n=>String(n/100)
 const signed=n=>(n>0?'+':'')+amount(n)
@@ -78,18 +78,49 @@ function summary(raw,members,self,timestamp) {
   const units=billSeats(raw,members)
   const unitNames=labels(units)
   const mine=units.find(s=>s.ids?s.ids.includes(self?.id):s.id===self?.id)
-  const rows=units.filter(s=>!s.spectator || s.points || s.reimbursement || s.finalPoints).map(s=>{
+  const used=Math.min(raw.tea,total)
+  // Compare three stages: game only, using the available tea, then sharing
+  // the uncovered expense. Only the server's final amount is payable.
+  const {afterTea}=settlementBase(units,raw.tea,0)
+  const covered=used && balance<0 ? settlementBase(units,raw.tea,used).settled : null
+  const fees=new Map()
+  for(const e of raw.entries){
+    if(e.recipient==='tea')fees.set(e.sender,(fees.get(e.sender)||0)+e.value)
+    if(e.sender==='tea')fees.set(e.recipient,(fees.get(e.recipient)||0)-e.value)
+  }
+  const rows=[]
+  units.forEach((s,i)=>{
+    if(s.spectator && !s.points && !s.reimbursement && !s.finalPoints)return
     const paid=s.reimbursement||0,final=s.finalPoints??s.settledPoints
-    return {id:s.id,name:unitNames.get(s.id),game:signed(s.settledPoints),change:signed(final-paid-s.settledPoints),
-      paid:signed(paid),final:signed(final),tone:final>0?'scorePositive':final<0?'scoreNegative':'scoreZero'}
+    const teaStage=covered ? covered[i] : used ? final-paid : s.settledPoints
+    const teaEffect=teaStage-s.settledPoints,share=final-paid-teaStage
+    const fee=(s.ids||[s.id]).reduce((sum,id)=>sum+(fees.get(id)||0),0)
+    const details=[],changes=[]
+    const line=(label,n,subtotal=false)=>({label,value:signed(n),subtotal})
+    details.push(line('牌局输赢',s.points+fee))
+    if(fee)details.push(line(fee>0?'交茶水':'茶水退回',-fee))
+    if(afterTea[i]!==s.points)details.push(line('分得茶水',afterTea[i]-s.points))
+    if(s.settledPoints!==afterTea[i])details.push(line('封顶影响',s.settledPoints-afterTea[i]))
+    details.push(line('战绩',s.settledPoints,true))
+    if(teaEffect)changes.push(line('茶水抵报销',teaEffect))
+    if(share)changes.push(line('差额分摊',share))
+    if(paid)changes.push(line('垫付返还',paid))
+    details.push(...changes,line('实结',final,true))
+    rows.push({id:s.id,name:unitNames.get(s.id),mine:mine===s,game:signed(s.settledPoints),
+      teaEffect:signed(teaEffect),share:signed(share),paid:signed(paid),details,changes,
+      final:signed(final),tone:final>0?'scorePositive':final<0?'scoreNegative':'scoreZero'})
   })
-  return {entries,total:amount(total),balance:amount(Math.abs(balance)),short:balance<0,rows,
+  return {entries,total:amount(total),used:amount(used),balance:amount(Math.abs(balance)),short:balance<0,rows,
     myResult:mine?(mine.ids?.length===2?'我家':'我')+payment(mine.finalPoints??mine.settledPoints):'',
     transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),
-    rule:balance>=0?'余下茶水补给输家':units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
+    rule:balance>0?'剩余茶水分给输家，最多补到 0 分':balance===0?(total?'茶水刚好抵完报销':'本场没有茶水和报销'):units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}
 }
 const actions={
+  toggleBillRow(e){
+    const id=e.currentTarget.dataset.id
+    this.setData({billRowId:this.data.billRowId===id?'':id})
+  },
   chooseCategory(e) {
     if(!this.data.pending)this.setData({category:e.currentTarget.dataset.category})
   },

@@ -10,7 +10,7 @@ test('曲线逐把结算和服务端同源，封顶、茶水和尾差分配保�
   const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
   const server=read('server/settlement.mjs').replace('export function','function')
   const client=read('miniprogram/pages/table/settlement.js')
-  assert.equal(client.slice(client.indexOf('\n')+1),server+'module.exports = {settlementScores}\n')
+  assert.equal(client.slice(client.indexOf('\n')+1),server+'module.exports = {settlementScores,settlementBase}\n')
 })
 
 test('曲线补交归原把，退款归操作把，回看前一把不被新一把抢走，转观战保留旧账',async t=>{

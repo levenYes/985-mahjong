@@ -182,7 +182,7 @@
   </view>
   <button wx:if="{{managingHistory && history.length}}" class="clearHistory" disabled="{{busy}}" bindtap="removeHistory">清空近 30 天战绩</button>
 </view>
-<view wx:elif="{{sheet}}" class="mask {{sheet==='invite' ? 'center' : ''}}">
+<view wx:elif="{{sheet}}" class="mask {{sheet==='invite' ? 'center' : sheet==='bill' ? 'billMask' : ''}}">
   <view class="modal {{sheet==='bill' || sheet==='expense'?'billModal':''}}">
     <block wx:if="{{sheet==='invite'}}"><view class="invite">
       <text class="heading">邀请好友加入房间</text><text class="muted">好友在小程序「加入记分房」中扫码</text>
@@ -231,27 +231,47 @@
       <view class="actions"><button disabled="{{busy || pending}}" bindtap="closeSheet">取消</button><button class="accent saveExpense" disabled="{{busy || (!pending && preview.error)}}" data-mode="expense" bindtap="send">{{pending?'重试':'确认报销'}}</button></view>
     </block>
     <block wx:elif="{{sheet==='bill'}}">
+      <view class="billTitle"><text>{{room.closed?'最终结算':'当前结算'}}</text><text>正数收 · 负数付</text></view>
+      <scroll-view class="billScroll" scroll-y enhanced bounces="{{false}}">
       <view class="billPad">
-        <view class="billHead"><text>{{room.closed?'最终结算':'当前结算'}}</text><text class="muted">正数收 · 负数付</text></view>
-        <block wx:if="{{room.closed}}">
-          <view wx:if="{{!room.spectator || room.bill.transfers.length}}" class="settlePlan">
-            <text class="myResult" wx:if="{{!room.spectator}}">{{room.bill.myResult}}</text>
-            <view class="planLabel" wx:if="{{room.bill.transfers.length}}">建议转账</view>
-            <view class="planRow {{item.mine?'involved':''}}" wx:for="{{room.bill.transfers}}" wx:key="index">
-              <text>{{item.from}} → {{item.to}}</text><text>{{item.amount}} 分</text>
+        <view class="billOverview">
+          <view class="billLead" wx:if="{{room.closed && !room.spectator}}">{{room.bill.myResult}}</view>
+          <view class="billFigures">
+            <view><text>茶水总额</text><text>{{room.teaScore}}</text></view>
+            <view><text>报销总额</text><text>{{room.bill.total}}</text></view>
+            <view><text>茶水抵扣</text><text>{{room.bill.used}}</text></view>
+            <view><text>{{room.bill.short?'还差':'剩余茶水'}}</text><text>{{room.bill.balance}}</text></view>
+          </view>
+          <text class="billRule">{{room.bill.rule}}</text>
+        </view>
+        <view class="billSection">每人怎么算<text>点开可看计算过程</text></view>
+        <view wx:if="{{room.joint}}" class="jointRule">合计后按家分茶水、摊费用，每家最多输 920 分</view>
+        <view class="billRow billLabels"><text>牌友</text><text>战绩</text><text>实结</text></view>
+        <view class="billPerson" wx:for="{{room.bill.rows}}" wx:key="id">
+          <button class="billToggle" data-id="{{item.id}}" bindtap="toggleBillRow" aria-expanded="{{billRowId===item.id}}">
+            <view class="billRow">
+              <text>{{item.name}}<text wx:if="{{item.mine}}" class="billMe">我</text></text>
+              <text>{{item.game}}</text><text class="billFinal {{item.tone}}">{{item.final}}</text>
+              <text class="billChevron {{billRowId===item.id?'up':''}}"></text>
+            </view>
+            <view class="billChanges" wx:if="{{item.changes.length && billRowId!==item.id}}">
+              <text wx:for="{{item.changes}}" wx:for-item="step" wx:key="label">{{step.label}} {{step.value}}</text>
+            </view>
+          </button>
+          <view class="billDetails" wx:if="{{billRowId===item.id}}">
+            <view wx:for="{{item.details}}" wx:for-item="step" wx:key="label" class="billStep {{step.subtotal?'billSubtotal':''}}">
+              <text>{{step.label}}</text><text>{{step.value}}</text>
             </view>
           </view>
-        </block>
-        <view class="billTotals"><text>茶水 {{room.teaScore}}</text><text>报销 {{room.bill.total}}</text><text>{{room.bill.short?'差额':'结余'}} {{room.bill.balance}}</text></view>
-        <view wx:if="{{room.joint}}" class="jointRule">合计后按家分茶水、摊费用，每家最多输 920 分</view>
-        <text class="muted">{{room.bill.rule}}</text>
-        <view class="billRow billLabels"><text>牌友</text><text>战绩</text><text>调整</text><text>报销</text><text>实结</text></view>
-        <view class="billRow" wx:for="{{room.bill.rows}}" wx:key="id">
-          <text>{{item.name}}</text><text>{{item.game}}</text><text>{{item.change}}</text><text>{{item.paid}}</text><text class="billFinal {{item.tone}}">{{item.final}}</text>
         </view>
-        <text class="muted billHint">调整含茶水分配的变化和费用分摊</text>
-        <view class="billHead"><text>报销记录</text></view>
-        <text class="muted" wx:if="{{!room.bill.entries.length}}">本场还没有报销</text>
+        <text class="billNote" wx:if="{{room.bill.used!=='0'}}">战绩按全部茶水计算。茶水优先抵报销后，重新计算每个人能分到的金额，再分摊差额、全额返还垫付。</text>
+        <block wx:if="{{room.closed && room.bill.transfers.length}}">
+          <view class="billSection">建议转账</view>
+          <view class="planRow {{item.mine?'involved':''}}" wx:for="{{room.bill.transfers}}" wx:key="index">
+            <text>{{item.from}} → {{item.to}}</text><text>{{item.amount}} 分</text>
+          </view>
+        </block>
+        <view class="billSection" wx:if="{{room.bill.entries.length}}">报销记录</view>
         <view wx:for="{{room.bill.entries}}" wx:key="id" class="billEntry {{item.cancelled?'voided':''}}">
           <view class="billInfo"><text>{{item.category}} · {{item.payerName}} 垫付 {{item.valueText}} 分</text>
             <text wx:if="{{item.note}}" class="muted">{{item.note}}</text>
@@ -260,6 +280,7 @@
           <button wx:elif="{{item.canCancel}}" class="cancelExpense" data-id="{{item.id}}" bindtap="cancelExpense">撤销</button>
         </view>
       </view>
+      </scroll-view>
       <view class="actions"><button class="closeBill" bindtap="closeSheet">关闭</button><button wx:if="{{!room.closed && !room.spectator}}" class="accent" data-sheet="expense" bindtap="openSheet">＋ 报销</button></view>
     </block>
     <block wx:elif="{{sheet==='score'}}">

@@ -252,6 +252,7 @@ Page({
     const seconds=raw.handGapMs/1000
     const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
     const patch={room,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
+    if(this.data.room?.code!==room.code)patch.billRowId=''
     const {undo,log}=edits.corrections(raw,accounts,self,Date.now()+this.serverClockOffset)
     patch.undo=undo
     room.requests=log.filter(c=>c.pending)

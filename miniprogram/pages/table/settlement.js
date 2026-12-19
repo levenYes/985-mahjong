@@ -35,7 +35,13 @@ function chargeWinners(scores, amount, weights) {
 
 function settlementScores(seats, tea, withExpenses=false) {
   const paid = seats.map(s=>withExpenses ? s.reimbursement || 0 : 0)
-  const expense = sum(paid)
+  const {settled} = settlementBase(seats,tea,sum(paid))
+  return settled.map((score,i)=>score+paid[i])
+}
+
+// Reserve expenses before returning advances. Expose the same intermediate
+// amounts to the bill so that caps and rounding follow the settlement exactly.
+function settlementBase(seats,tea,expense) {
   const rows = seats.map(seat => ({current: seat.points, credit: 0}))
   let remaining = tea-expense
   let eligible = rows.filter(row => row.current < 0)
@@ -69,6 +75,6 @@ function settlementScores(seats, tea, withExpenses=false) {
     }
     chargeWinners(settled,overflow,afterTea)
   }
-  return settled.map((score,i)=>score+paid[i])
+  return {settled,afterTea}
 }
-module.exports = {settlementScores}
+module.exports = {settlementScores,settlementBase}

@@ -12,7 +12,6 @@ import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
 
 const quickTeaPoints = netCents => Math.floor(Math.max(0,netCents) / 1000)
-const undoMs = 15000
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
 // Keep entire rooms, using the same Beijing calendar as the replay history.
@@ -309,41 +308,22 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     return effects
   }
-  function changeScore(action,me,room,body,stamp) {
+  function splitHand(me,room,body,stamp) {
     if(room.closed)fail('房间已结束',409)
     const {code}=room,{key}=body
     if(typeof key!=='string')fail('请选择记分流水')
-    const entry=one(`SELECT e.*,c.status,c.split_by FROM entries e LEFT JOIN score_changes c
-      ON e.code=c.code AND e.key=c.key WHERE e.code=? AND e.key=?`,code,key)
-    if(!entry || entry.sender==='tea' || entry.recipient==='tea')fail('请选择牌友之间的记分')
     const hands=[...ledgerHands(code).values()]
     const original=hands.find(h=>h.entries.some(e=>e.id===key))
-    let status=entry.status,split=entry.split_by
-    if(action==='splithand'){
-      if(!original)fail('这笔记分已撤销',409)
-      if(split)return snapshot(room)
-      if(original.entries.some(e=>e.id===key && e.late))fail('补记已归入指定牌局，不能作为分把起点',409)
-      if(original.entries.find(e=>e.sender!=='tea' && e.recipient!=='tea').id===key)fail('已经是本把第一笔',409)
-      split=me.id
-    }else if(action==='undoscore'){
-      if(entry.sender!==me.id)fail('只能撤销本人给出的分数',403)
-      if(status==='rejected')fail('对方已拒绝撤销',409)
-      if(status)return snapshot(room)
-      status=stamp-entry.stamp<=undoMs?'cancelled':'pending'
-    }else{
-      if(entry.recipient!==me.id)fail('仅收分人可以处理',403)
-      if(typeof body.accept!=='boolean')fail('请选择同意或拒绝')
-      const next=body.accept?'cancelled':'rejected'
-      if(status===next)return snapshot(room)
-      if(status!=='pending')fail('没有待确认的撤销申请',409)
-      status=next
-    }
-    run(`INSERT INTO score_changes(code,key,status,split_by,stamp) VALUES(?,?,?,?,?)
-      ON CONFLICT(code,key) DO UPDATE SET status=excluded.status,split_by=excluded.split_by,stamp=excluded.stamp`,
-      code,key,status,split,stamp)
-    const kind=action==='splithand'?'splithand':action==='decideundo' && status==='cancelled'?'approved':status
-    const effects=action==='splithand' || status==='cancelled'?reconcileTea(code,key,stamp,original):[]
-    recordEdit(code,key,kind,me.id,hands.indexOf(original)+1,stamp,effects)
+    const entry=original?.entries.find(e=>e.id===key)
+    if(!entry || entry.sender==='tea' || entry.recipient==='tea')fail('请选择牌友之间的记分')
+    if(one('SELECT 1 FROM score_changes WHERE code=? AND key=? AND split_by IS NOT NULL',code,key))return snapshot(room)
+    if(entry.late)fail('补记已归入指定牌局，不能作为分把起点',409)
+    if(original.entries.find(e=>e.sender!=='tea' && e.recipient!=='tea').id===key)fail('已经是本把第一笔',409)
+    run(`INSERT INTO score_changes(code,key,split_by,stamp) VALUES(?,?,?,?)
+      ON CONFLICT(code,key) DO UPDATE SET split_by=excluded.split_by,stamp=excluded.stamp`,
+      code,key,me.id,stamp)
+    const effects=reconcileTea(code,key,stamp,original)
+    recordEdit(code,key,'splithand',me.id,hands.indexOf(original)+1,stamp,effects)
     run('UPDATE rooms SET active_at=? WHERE code=?',stamp,code)
     return snapshot(room)
   }
@@ -395,7 +375,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     // Older clients sum seat fields. Carry each total once at its first seat.
     const posted=new Map(units.map((unit,i)=>[unit.id,{settledPoints:settled[i],finalPoints:final[i]}]))
     const seatsWithScores=players.map(p=>({...p,...(posted.get(p.id)||{settledPoints:0,finalPoints:0})}))
-    return {expenses,billVersion,changes,edits,undoMs,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+    return {expenses,billVersion,changes,edits,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       groups:groups?.map(g=>({...g,...posted.get(g.id)})),seats:seatsWithScores,tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
@@ -485,7 +465,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     }
     if(['join','state'].includes(action)) return snapshot(room)
     if(member?.spectator) fail('当前为观战者，只能查看本房间',403)
-    if(['undoscore','decideundo','splithand'].includes(action))return changeScore(action,me,room,body,stamp)
+    if(action==='undoscore' || action==='decideundo')fail('记分撤销已停用，请由收分人在原把补记多收的分数',410)
+    if(action==='splithand')return splitHand(me,room,body,stamp)
     if(action==='spectate') {
       if(me.id!==room.opener) fail('只有房主可以调整桌上成员',403)
       if(room.closed) fail('房间已结束',409)

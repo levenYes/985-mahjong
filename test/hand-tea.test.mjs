@@ -35,7 +35,7 @@ test('公共茶水不能付退，第二人从原把按本人净赢补交，不�
   await assert.rejects(send(a,'addscore',{handId:h,to:'tea',amount:'1'}))
 })
 
-test('第15把补记第8把，茶水10退到9，曲线、重试、撤销和重启都归原把',async t=>{
+test('第15把补记第8把，茶水10退到9，曲线、重试、反向补记和重启都归原把',async t=>{
   const table=await localTable(t),[a,b,c,d]=await table.four()
   for(let i=1;i<=15;i++){
     if(i>1)table.advance(141000)
@@ -57,9 +57,10 @@ test('第15把补记第8把，茶水10退到9，曲线、重试、撤销和重�
   assert.equal(b.page.trendRows[8][1],8800)
   assert.equal(b.page.trendRows[15][1],9500)
   assert.equal(b.page.data.room.hands[7].summaries.find(s=>s.isMe).actual,'81')
-  const reverted=await send(b,'undoscore',{key})
+  const reverted=await add(c,h,b,'10')
   assert.equal(reverted.tea,1000)
-  assert.equal(reverted.entries.some(e=>e.id===key),false)
+  assert.equal(reverted.entries.some(e=>e.id===key),true)
+  assert.equal(reverted.entries.filter(e=>e.late && e.handId===h).length,2)
   await send(a,'spectate',{target:id(d)})
   await assert.rejects(add(d,h,a,'1'),e=>e.status===403)
   await assert.rejects(add(b,h,d,'1'))

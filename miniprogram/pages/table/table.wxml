@@ -28,24 +28,10 @@
     <button wx:if="{{room.spectator}}" class="billLink" bindtap="openSheet" data-sheet="bill" aria-label="结算明细"><text>明细</text></button>
     <button wx:if="{{!room.closed && !room.spectator}}" class="addExpense" data-sheet="expense" bindtap="openSheet">＋ 报销</button>
   </view>
-  <view class="undoBar" wx:if="{{undo && !pending}}">
-    <text>{{undo.label}}</text><button disabled="{{busy}}" data-action="undoscore" data-id="{{undo.key}}" bindtap="correct">撤销</button>
-  </view>
   <button class="closedResult" wx:if="{{room.closed && !room.spectator}}" data-sheet="bill" bindtap="openSheet">
     <text>{{room.bill.myResult}}</text><text>最终结算 ›</text>
   </button>
   <scroll-view class="roomContent" scroll-y enhanced bounces="{{false}}">
-    <view wx:for="{{room.requests}}" wx:key="id" class="undoRequest panel">
-      <view class="undoReason">
-        <view class="editHead"><text>{{item.hand}} {{item.kind}}</text><text>{{item.time}}</text></view>
-        <view>{{item.line}}</view>
-        <view class="editNote" wx:if="{{item.note}}">{{item.note}}</view>
-      </view>
-      <block wx:if="{{item.decide}}">
-        <button disabled="{{busy}}" data-id="{{item.id}}" data-action="decideundo" data-decision="no" bindtap="correct">拒绝</button>
-        <button class="acceptUndo" disabled="{{busy}}" data-id="{{item.id}}" data-action="decideundo" data-decision="yes" bindtap="correct">同意</button>
-      </block>
-    </view>
     <view class="seats panel">
       <view class="playerRow{{item.paired?' paired':''}}" wx:for="{{room.seats}}" wx:key="id">
         <view wx:if="{{item.joint}}" class="jointTotal">
@@ -78,7 +64,7 @@
       <text>每把流水</text>
       <label class="filterControl"><text>只看异常茶水</text><switch checked="{{abnormalTeaOnly}}" bindchange="filterTea" color="#bd4c3c" aria-label="只看异常茶水"/></label>
     </view>
-    <view class="editHint" wx:if="{{room.handCount && !room.closed && !room.spectator && !abnormalTeaOnly}}">长按流水可补记分数、补交茶水或更正</view>
+    <view class="editHint" wx:if="{{room.handCount && !room.closed && !room.spectator && !abnormalTeaOnly}}">长按流水可补记分数、补交茶水或分把</view>
     <view wx:if="{{abnormalTeaOnly && room.handCount && !room.hands.length}}" class="emptyHands">没有异常茶水</view>
     <view wx:for="{{room.hands}}" wx:for-item="hand" wx:key="id" class="panel flow" data-id="{{hand.id}}" bindlongpress="handMenu">
       <view class="handTitle">
@@ -217,9 +203,8 @@
         <text class="heading">{{correction.label}}</text>
         <button class="addScore" disabled="{{busy || room.seats.length<2}}" bindtap="openAddition">补记分数</button>
         <button wx:if="{{correction.extraTea}}" class="extraTea" disabled="{{busy}}" bindtap="extraTea">补交茶水 {{correction.extraTea}} 分</button>
-        <button wx:if="{{correction.split}}" class="splitHand" disabled="{{busy}}" data-action="splithand" data-id="{{correction.id}}" bindtap="correct">从这笔开始新的一把</button>
-        <button wx:if="{{correction.undo}}" class="undoLine" disabled="{{busy}}" data-action="undoscore" data-id="{{correction.id}}" bindtap="correct">{{undo.key===correction.id?'撤销这笔记分':'申请撤销'}}</button>
-        <text class="muted">本把已交茶水会自动多退少补。{{correction.undo?'15 秒后撤销需收分人同意。':''}}</text>
+        <button wx:if="{{correction.split}}" class="splitHand" disabled="{{busy}}" data-id="{{correction.id}}" bindtap="splitHand">从这笔开始新的一把</button>
+        <text class="muted">本把已交茶水会自动多退少补。</text>
       </view>
       <button class="dismiss" disabled="{{busy}}" bindtap="closeSheet">取消</button>
     </block>
@@ -344,7 +329,7 @@
     </block>
     <block wx:elif="{{sheet==='join'}}"><view class="pad"><text class="heading">加入房间</text><view class="inputRow"><text>房间号</text><input type="number" value="{{codeInput}}" maxlength="6" placeholder="两位房间号" data-field="codeInput" bindinput="input"/></view></view><view class="actions"><button bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="join">加入</button></view></block>
     <block wx:elif="{{sheet==='spectate'}}"><view class="pad"><text class="heading">将{{spectateName}}转为观战者？</text><text class="help">转为观战后可继续查看本房间，已有积分和流水保留，不能继续记分。</text></view><view class="actions"><button disabled="{{busy}}" bindtap="closeSheet">取消</button><button class="accent" disabled="{{busy}}" bindtap="confirmSpectator">转为观战者</button></view></block>
-    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">牌友输入房号加入。点对方头像或右侧加号，输入分数，确认收分人和分数后提交。自己的分数会减少，对方的分数会增加。记分后 15 秒内可直接撤销，之后长按本人给出的流水申请撤销，由收分人确认。长按同一把的后续流水可从该笔另起一把。漏给分时，长按原来那一把，点「补记分数」选择收分人。已交茶水按本把净赢自动多退少补。</text><text class="help">本把有人交了茶水，或相邻两笔普通记分间隔超过{{gapLabel || '分把时限'}}，下一笔普通记分就另起一把。补记和补交仍归原把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。一把有两人胡牌时，第二位胡牌人长按该把流水，点「补交茶水」并确认。</text><text class="help">茶水栏仅显示余额。原始分旁的括号与明细「实结」一致，已计入费用分摊和垫付返还。先把茶水均分给输家，最多补到 0 分。同桌标有“两人合计”的牌友先合并原始分，按一家参与茶水分配、费用分摊和封顶，两人战绩均显示该家战绩分。每家整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。战绩分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。战绩和首页总分只统计近 30 天（含今天，按北京时间）的战绩分，战绩分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，散场后按实结分和建议转账清单收付，战绩和得分曲线不计报销。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
+    <block wx:else><view class="pad"><text class="heading">使用说明</text><text class="help">牌友输入房号加入。点对方头像或右侧加号，输入分数，确认收分人和分数后提交。自己的分数会减少，对方的分数会增加。少给了分，长按原流水，点「补记分数」补齐差额。多给了分，由收分人长按原流水，将差额补记给对方。长按同一把的后续流水可从该笔另起一把。已交茶水按本把净赢自动多退少补。</text><text class="help">本把有人交了茶水，或相邻两笔普通记分间隔超过{{gapLabel || '分把时限'}}，下一笔普通记分就另起一把。补记和补交仍归原把。胡牌后等这把的分都记齐，点自己收分旁的「交茶水」。用本把从牌友收到的分减去给牌友的分，每净赢满 10 分交 1 分。一把有两人胡牌时，第二位胡牌人长按该把流水，点「补交茶水」并确认。</text><text class="help">茶水栏仅显示余额。原始分旁的括号与明细「实结」一致，已计入费用分摊和垫付返还。先把茶水均分给输家，最多补到 0 分。同桌标有“两人合计”的牌友先合并原始分，按一家参与茶水分配、费用分摊和封顶，两人战绩均显示该家战绩分。每家整场最多输 920 分，赢家按原赢分比例分配输家实际承担的总分，精确到 0.01 分。战绩分为 -920 时，按当前茶水分摊提示还需净赢的最少整分，茶水变化后会重新计算。战绩和首页总分只统计近 30 天（含今天，按北京时间）的战绩分，战绩分大于 0 才计一胜。</text><text class="help">报销由茶水优先负担，垫付人全额收回。茶水不足时，在桌玩家平摊差额，超过 920 封顶的部分由赢家按原赢分比例承担。已有玩家封顶时，差额全部由赢家按比例承担。点自己分数右侧的「明细」，散场后按实结分和建议转账清单收付，战绩和得分曲线不计报销。登记人和房主可在散场前撤销报销。</text><text class="help">房间成员都可以结束本场。连续 1 小时没有新增记分流水，房间自动结束。还没记过分时，从开房开始计时。</text></view><button class="dismiss" bindtap="closeSheet">知道了</button></block>
     <text wx:if="{{error || syncError}}" class="error">{{error || syncError}}</text>
   </view>
 </view>

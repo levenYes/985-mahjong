@@ -254,10 +254,7 @@ Page({
     const gapLabel=(Math.floor(seconds/60) ? Math.floor(seconds/60)+' 分 ' : '')+(seconds%60 ? seconds%60+' 秒' : '')
     const patch={room,gapLabel,abnormalTeaOnly,screen:'room',syncError:''}
     if(this.data.room?.code!==room.code)patch.billRowId=''
-    const {undo,log}=edits.corrections(raw,accounts,self,Date.now()+this.serverClockOffset,hands)
-    patch.undo=undo
-    room.requests=log.filter(c=>c.pending)
-    room.archive=log.filter(c=>!c.pending)
+    room.archive=edits.editLog(raw,accounts,hands)
     const pending=wx.getStorageSync(local.transfer)
     if(pending && pending.code===room.code) {
       const expense=pending.mode==='expense'
@@ -510,7 +507,7 @@ Page({
   },
   end() {
     if(this.data.room?.spectator) return
-    wx.showModal({title:'结束本房间？',content:this.data.room.requests?.length?'还有撤销申请未处理。现在结束将保留原分数，申请失效。':'所有成员将停止记分。有记分的房间会保留在战绩里。',confirmText:'结束房间',
+    wx.showModal({title:'结束本房间？',content:'所有成员将停止记分。有记分的房间会保留在战绩里。',confirmText:'结束房间',
       success:r=>{if(r.confirm)this.act(async()=>{this.showRoom(await this.call('end',{code:this.data.room.code}))})}})
   },
   removeHistory(e) {

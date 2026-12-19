@@ -8,47 +8,28 @@ const api=(d,action,body)=>d.page.call(action,body)
 const state=(d,code)=>api(d,'state',{code})
 const quick=(d,code,handId,amount)=>api(d,'quicktea',{key:randomUUID(),code,amount,to:'tea',handId})
 
-test('撤销只限本人，冲正已交茶水，原请求重放不能复活，战绩使用有效流水',async t=>{
-  const table=await localTable(t),[a,b,c]=await table.four()
-  const code=a.page.data.room.code,key=randomUUID(),body={code,key,to:id(b),amount:'80'}
-  await api(a,'transfer',body)
-  await quick(b,code,key,'8')
-  await assert.rejects(api(c,'undoscore',body),e=>e.status===403)
-  const result=await api(a,'undoscore',body)
-  assert.equal(result.tea,0)
-  assert.equal(result.entries.length,0)
-  assert.equal(result.changes.find(x=>x.id===key).status,'cancelled')
-  assert.equal((await api(a,'transfer',body)).entries.length,0)
-  assert.equal((await api(a,'undoscore',body)).entries.length,0)
-  await a.pay(id(b),'20')
-  const fresh=await state(b,code)
-  await quick(b,code,fresh.entries[0].handId,'2')
-  await table.restart()
-  const end=await api(a,'end',{code})
-  assert.equal(end.tea,200)
-  assert.equal((await api(b,'history')).list[0].points,1800)
-  await assert.rejects(api(a,'undoscore',{code,key:end.entries.at(-1).id}),e=>e.status===409)
-})
-
-test('超时撤销由收分人决定，确认前分数不变，重试不多退',async t=>{
-  const table=await localTable(t),[a,b,c]=await table.four()
+test('普通流水和补记均不能撤销或审批，旧版请求不会改变账目',async t=>{
+  const table=await localTable(t),[a,b]=await table.four()
   await a.pay(id(b),'80')
-  const {code}=a.page.data.room,key=a.page.lastSnapshot.entries[0].id
-  table.advance(15001)
-  const request=await api(a,'undoscore',{code,key})
-  assert.equal(request.changes[0].status,'pending')
-  assert.equal(request.seats[1].points,8000)
-  await assert.rejects(api(c,'decideundo',{code,key,accept:true}),e=>e.status===403)
-  await assert.rejects(api(b,'decideundo',{code,key,accept:'false'}),e=>e.status===400)
-  const approved=await api(b,'decideundo',{code,key,accept:true})
-  assert.equal(approved.seats[1].points,0)
-  assert.equal((await api(b,'decideundo',{code,key,accept:true})).entries.length,0)
-  await a.pay(id(b),'40')
-  const next={code,key:a.page.lastSnapshot.entries[0].id}
-  table.advance(16000)
-  await api(a,'undoscore',next)
-  assert.equal((await api(b,'decideundo',{...next,accept:false})).seats[1].points,4000)
-  await assert.rejects(api(b,'decideundo',{...next,accept:true}),e=>e.status===409)
+  const {code}=a.page.data.room,handId=a.page.lastSnapshot.entries[0].id
+  await quick(b,code,handId,'8')
+  const key=randomUUID()
+  const before=await api(b,'addscore',{code,handId,key,to:id(a),amount:'10'})
+  assert.equal(before.undoMs,undefined)
+  for(const [sender,receiver,entry] of [[a,b,handId],[b,a,key]]){
+    for(const ms of [0,16000]){
+      table.advance(ms)
+      await assert.rejects(api(sender,'undoscore',{code,key:entry}),e=>e.status===410 && /补记/.test(e.message))
+      for(const accept of [true,false])await assert.rejects(api(receiver,'decideundo',{code,key:entry,accept}),e=>e.status===410)
+    }
+  }
+  await table.restart()
+  const after=await state(b,code)
+  assert.deepEqual(after.entries,before.entries)
+  assert.deepEqual(after.edits,before.edits)
+  assert.equal(after.tea,700)
+  await api(a,'end',{code})
+  assert.equal((await api(b,'history')).list[0].points,6300)
 })
 
 test('手动分把保留第一把已交的茶水，第二把单独交，其他人曲线实时刷新',async t=>{
@@ -90,7 +71,8 @@ test('手输分数确认后才发送，分摊预览和最终转账相符，其�
   assert.equal(p.data.amount,'80')
   assert.equal(p.lastSnapshot.entries.length,0)
   await p.send(event({mode:'give'}))
-  assert.equal(p.data.undo.key,p.lastSnapshot.entries[0].id)
+  assert.equal(p.data.undo,undefined)
+  assert.equal(p.lastSnapshot.entries.length,1)
   await quick(b,p.data.room.code,p.data.room.hands[0].id,'8')
   await p.refresh()
   p.openSheet(event({sheet:'expense'}))
@@ -140,20 +122,23 @@ test('报销预览随垫付人、封顶和其他人记分更新，防止按过�
   assert.deepEqual(p.lastSnapshot.seats.map(s=>s.finalPoints),expected)
 })
 
-test('部分撤销退回多交茶水，不覆盖其他人的原分，退过茶水不允许透支',async t=>{
+test('原把反向补记退回多交茶水，不覆盖原分，已退茶水不能透支',async t=>{
   const table=await localTable(t),[a,b,c]=await table.four()
   await a.pay(id(b),'80')
-  const {code}=a.page.data.room,key=a.page.lastSnapshot.entries[0].id
+  const {code}=a.page.data.room,handId=a.page.lastSnapshot.entries[0].id
   await c.pay(id(b),'20')
-  await quick(b,code,key,'10')
-  const raw=await api(a,'undoscore',{code,key})
+  await quick(b,code,handId,'10')
+  const back={code,handId,key:randomUUID(),to:id(a),amount:'80'}
+  const raw=await api(b,'addscore',back)
   assert.equal(raw.tea,200)
   assert.equal(raw.seats[1].points,1800)
   assert.equal(raw.changes.find(x=>x.credit).credit,800)
+  assert.deepEqual((await api(b,'addscore',back)).entries,raw.entries)
   table.advance(140001)
   await table.legacyTea(b,'2','refund')
-  const second=raw.entries.find(e=>e.sender===id(c)).id
-  await api(c,'undoscore',{code,key:second})
-  await assert.rejects(api(b,'decideundo',{code,key:second,accept:true}),/余额不足/)
-  assert.equal((await state(a,code)).changes.find(c=>c.id===second).status,'pending')
+  const before=await state(b,code)
+  await assert.rejects(api(b,'addscore',{code,handId,key:randomUUID(),to:id(c),amount:'20'}),/余额不足/)
+  const after=await state(a,code)
+  assert.deepEqual(after.entries,before.entries)
+  assert.deepEqual(after.edits,before.edits)
 })

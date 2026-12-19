@@ -5,7 +5,7 @@ function editTime(stamp) {
   return (t.getMonth()+1)+'/'+t.getDate()+' '+clock
 }
 
-function editLog(raw,accounts,self,hands) {
+function editLog(raw,accounts,hands) {
   const name=id=>accounts.get(id)?.name || '牌友'
   const numberByHand=new Map(hands.map(h=>[h.id,h.number]))
   const entryById=new Map(raw.entries.map(e=>[e.id,e]))
@@ -20,10 +20,9 @@ function editLog(raw,accounts,self,hands) {
   const log=[]
   const handLabel=n=>n?'第 '+n+' 把':''
   const titles={addscore:'补记分数',supplementtea:'补交茶水',splithand:'手动分把',cancelled:'已撤销',
-    approved:'同意撤销',rejected:'拒绝撤销',pending:raw.closed?'申请已失效':'申请撤销'}
+    approved:'同意撤销',rejected:'拒绝撤销',pending:'申请已失效'}
   function append(e){
     if(e.kind==='pending' && decisions.has(e.key))return
-    const pending=e.kind==='pending' && !raw.closed
     const actor=name(e.actor)
     const original=e.source==='addscore'?'补记':'记分'
     const origin=e.originalStamp==null?'':editTime(e.originalStamp)+' 的'+original
@@ -33,7 +32,7 @@ function editLog(raw,accounts,self,hands) {
     let note=''
     if(e.kind==='splithand')note=actor+' 从这笔起另分为'+(e.number?'第 '+(e.number+1)+' 把':'新的一把')
     if(e.kind==='cancelled' && e.originalStamp!=null)note=actor+' 撤销了 '+origin
-    if(e.kind==='pending')note=raw.closed?'散场时未处理，原分数保留':origin
+    if(e.kind==='pending')note='原分数保留'
     if(e.kind==='approved' || e.kind==='rejected'){
       const request=requests.get(e.key)
       note=(request?editTime(request.stamp)+' '+name(e.sender)+' 申请，':'')+actor+(e.kind==='approved'?' 已同意':' 已拒绝，原分数保留')
@@ -43,8 +42,7 @@ function editLog(raw,accounts,self,hands) {
       label:name(c.person)+' · 自动'+(c.after>c.before?'补扣':'退回')+'茶水 '+Math.abs(c.after-c.before)/100+' 分',
       detail:'净分 '+c.netBefore/100+' → '+c.netAfter/100+' 分  ·  茶水 '+c.before/100+' → '+c.after/100+' 分'
     }))
-    log.push({id:pending?e.key:e.kind+':'+e.key,hand,kind,line,note,effects,stamp:e.stamp,time:editTime(e.stamp),
-      pending,decide:pending && !self?.spectator && self?.id===e.recipient})
+    log.push({id:e.kind+':'+e.key,hand,kind,line,note,effects,stamp:e.stamp,time:editTime(e.stamp)})
   }
   for(const edit of edits)append(edit)
   // Previous servers already linked supplements to their original hand.
@@ -77,19 +75,6 @@ function editLog(raw,accounts,self,hands) {
   return log.sort((a,b)=>(b.stamp||0)-(a.stamp||0))
 }
 
-// Expiration is enforced on the server. The short-lived shortcut follows the
-// server clock on each refresh, including after resuming from the background.
-function corrections(raw,accounts,self,clock,hands) {
-  const available=!raw.closed && !self?.spectator
-  const changes=raw.changes||[]
-  const byId=new Map(changes.map(c=>[c.id,c]))
-  const entry=available && raw.entries.filter(e=>e.sender===self?.id && e.recipient!=='tea' && !byId.get(e.id)?.status)
-    .sort((a,b)=>(b.recordedAt??b.stamp)-(a.recordedAt??a.stamp))[0]
-  const undo=entry && clock-(entry.recordedAt??entry.stamp)<=raw.undoMs ?
-    {key:entry.id,label:'已给'+accounts.get(entry.recipient).name+' '+entry.value/100+' 分'}:null
-  return {undo,log:editLog(raw,accounts,self,hands)}
-}
-
 const actions={
   handMenu(e){
     this.showHandMenu(e.currentTarget.dataset.id)
@@ -109,21 +94,19 @@ const actions={
     if(!entry)return this.setData({sheet:'correction',error:'',correction:menu})
     const moves=raw.entries.filter(x=>x.handId===hand && !x.late && x.recipient!=='tea' && x.sender!=='tea')
     const split=moves.includes(entry) && moves[moves.length-1]!==entry
-    const undo=entry.sender===this.profile.id && entry.recipient!=='tea' && !raw.changes?.some(x=>x.id===id && x.status)
     const name=id=>id==='tea'?'茶水':raw.seats.find(s=>s.id===id).name
-    this.setData({sheet:'correction',error:'',correction:{...menu,id,split,undo,
+    this.setData({sheet:'correction',error:'',correction:{...menu,id,split,
       label:menu.label+' · '+name(entry.sender)+' → '+name(entry.recipient)+' '+entry.value/100+' 分'}})
   },
-  correct(e){
+  splitHand(e){
     const {room,busy,pending}=this.data
     if(!room || room.closed || room.spectator || busy || pending)return
-    const {id,action,decision}=e.currentTarget.dataset
-    if(!['undoscore','splithand','decideundo'].includes(action))return
+    const {id}=e.currentTarget.dataset
     return this.act(async()=>{
-      const raw=await this.call(action,{code:room.code,key:id,accept:decision==='yes'})
+      const raw=await this.call('splithand',{code:room.code,key:id})
       this.setData({sheet:''})
       this.showRoom(raw,false)
     })
   }
 }
-module.exports={actions,corrections}
+module.exports={actions,editLog}

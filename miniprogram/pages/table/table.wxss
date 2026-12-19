@@ -102,8 +102,7 @@ button::after {border:0}
 .flowMe,.feeDetail {font-size:23rpx;font-weight:400}
 .sourceToggle {display:block;width:100%;padding:10rpx 0;text-align:left;font-size:24rpx;color:var(--action)}
 .subtotal {box-sizing:border-box;flex:0 0 32%;min-width:0;border-left:3rpx solid var(--divider);padding-left:18rpx;display:flex;gap:3rpx;flex-direction:column;word-break:break-all;font-size:28rpx}
-.subtotalScore {font-size:38rpx;line-height:1.3;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
-.ownNet {color:var(--action)}
+.subtotalScore {font-size:38rpx;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums}
 .actualScore {font-size:25rpx;font-weight:600}
 .quickTea {align-self:flex-start;margin:7rpx 0 0;padding:12rpx 14rpx;background:var(--action);border-radius:12rpx;color:white;font-size:25rpx;font-weight:600;line-height:1.4}
 .handTime,.teaStatus {font-size:max(12px,23rpx)}

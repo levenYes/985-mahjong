@@ -64,7 +64,7 @@ function summarizeHand(hand, accounts, expandedSources, myId, teaDue) {
     if (value <= 0 && !extraRecipients.has(id)) continue
     const fee = fees.get(id) || 0
     const due = teaDue[id] || 0
-    groups.set(id,{id,name:accounts.get(id).name,isMe:id===myId,total:points(value),
+    groups.set(id,{id,name:accounts.get(id).name,isMe:id===myId,total:points(value),scoreTone:scoreTone(value),
       quickTea:!teaPaid && id===myId ? due : 0,
       feeLabel:fee>0 ? '已交 '+fee/100+' 分' : fee<0 ? '退回 '+(-fee)/100+' 分' : '',
       actual:fees.has(id) ? String((value-fee)/100) : '', lines:[]})

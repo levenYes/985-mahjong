@@ -74,4 +74,4 @@
   </view>
   <template is="room-choice" data="{{card:choiceCard, selected:mySpeaker}}"/>
 </view>
-<recent-updates/>
+<recent-updates id="recentUpdates"/>

@@ -138,8 +138,8 @@ export async function exercise({automator,port,shots,test,appid}){
 async function practice(m,shot,current){
   const lobby=await m.reLaunch('/hall/pages/lobby/lobby')
   await until(()=>lobby.$('.friends-cta'),'首屏组桌')
-  const updates=await lobby.$('recent-updates')
-  const dismiss=await updates?.$('.updates-close')
+  const updates=await until(()=>lobby.$('#recentUpdates'),'最近更新组件',5000)
+  const dismiss=await updates.$('.updates-close')
   if(dismiss){
     await shot('updates')
     await dismiss.tap()

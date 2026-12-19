@@ -51,7 +51,7 @@ test('冷启动与每次重新进入都提示一次，内部跳转、重建页�
 test('大厅、记分邀请和观战邀请都能看到同一份更新，行牌时不遮挡',()=>{
   for(const path of ['hall/pages/lobby/lobby','pages/table/table','mahjong/pages/watch/watch']){
     assert.equal(JSON.parse(read(path+'.json')).usingComponents['recent-updates'],'/recent-updates/index')
-    assert.match(read(path+'.wxml'),/<recent-updates\s*\/>/)
+    assert.match(read(path+'.wxml'),/<recent-updates id="recentUpdates"\s*\/>/)
   }
   assert.doesNotMatch(read('mahjong/pages/table/table.wxml'),/<recent-updates/)
 })

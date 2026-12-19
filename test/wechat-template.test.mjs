@@ -370,3 +370,44 @@ test('本人头像和昵称共用独立的资料按钮，不能被整行记分�
   assert.equal(calls[2].url,'/pages/profile/profile')
   assert.ok(!ui.all().some(n=>n.attr?.class==='giveScore'))
 })
+
+test('结算页突出个人实际收付，保留头像、逐人展开和转账方向，观战无个人数字', {
+  skip:!existsSync(join(tools,'wcc'))
+},async t=>{
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(join(tools,'wcc'),[template],options),context)
+  const table=await localTable(t),[a,b,c,d]=await table.four()
+  const code=a.page.data.room.code
+  await a.pay(b.page.profile.id,'100')
+  await a.page.call('spectate',{code,target:d.page.profile.id})
+  const check=(device)=>{
+    const ui=screen(context.$gwx(template),device)
+    const nodes=cls=>ui.all().filter(n=>n.attr?.class?.split(' ').includes(cls))
+    const text=cls=>nodes(cls).map(n=>n.children.join(''))
+    return {ui,nodes,text}
+  }
+  const {ui,nodes,text}=check(a)
+  await ui.use('bindtap','openSheet',{'data-sheet':'bill'})
+  assert.deepEqual(text('billDirection'),['预计应付'])
+  assert.deepEqual(text('billAmount'),['100'])
+  assert.equal(nodes('planRow').length,0)
+  await a.page.call('end',{code})
+  for(const user of [a,b,c,d]){
+    await user.page.refresh()
+    assert.equal(user.page.data.sheet,'bill')
+  }
+  assert.deepEqual(text('billDirection'),['我应付'])
+  assert.deepEqual(check(b).text('billDirection'),['我应收'])
+  assert.deepEqual(check(c).text('billDirection'),['无需收付'])
+  assert.equal(check(d).nodes('billLead').length,0)
+  assert.equal(nodes('billAvatar').length,3)
+  assert.deepEqual(text('billFinal'),['-100','+100','0'])
+  assert.equal(nodes('involved').length,1)
+  assert.equal(check(c).nodes('involved').length,0)
+  assert.equal(nodes('planArrow').length,1)
+  assert.ok(!ui.all().some(n=>n.children?.includes('点开可看计算过程') || n.children?.includes('正数收 · 负数付')))
+  await ui.use('bindtap','toggleBillRow',{'data-id':b.page.profile.id})
+  assert.equal(nodes('up').length,1)
+  await ui.use('bindtap','closeSheet')
+  assert.equal(a.page.data.sheet,'')
+})

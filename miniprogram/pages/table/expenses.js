@@ -78,6 +78,11 @@ function summary(raw,members,self,timestamp) {
   const units=billSeats(raw,members)
   const unitNames=labels(units)
   const mine=units.find(s=>s.ids?s.ids.includes(self?.id):s.id===self?.id)
+  const personal=mine?.finalPoints??mine?.settledPoints??0
+  const family=mine?.ids?.length===2
+  const owner=family?'我家':'我'
+  const direction=personal>0?'应收':personal<0?'应付':''
+  const faces=new Map(members.map(({id,initial,photo,color})=>[id,{id,initial,photo,color}]))
   const used=Math.min(raw.tea,total)
   // Compare three stages: game only, using the available tea, then sharing
   // the uncovered expense. Only the server's final amount is payable.
@@ -107,11 +112,15 @@ function summary(raw,members,self,timestamp) {
     if(paid)changes.push(line('垫付返还',paid))
     details.push(...changes,line('实结',final,true))
     rows.push({id:s.id,name:unitNames.get(s.id),mine:mine===s,game:signed(s.settledPoints),
+      faces:(s.ids||[s.id]).map(id=>faces.get(id)),
       teaEffect:signed(teaEffect),share:signed(share),paid:signed(paid),details,changes,
       final:signed(final),tone:final>0?'scorePositive':final<0?'scoreNegative':'scoreZero'})
   })
   return {entries,total:amount(total),used:amount(used),balance:amount(Math.abs(balance)),short:balance<0,rows,
-    myResult:mine?(mine.ids?.length===2?'我家':'我')+payment(mine.finalPoints??mine.settledPoints):'',
+    compact:rows.length<=2 && !entries.length && !raw.groups,
+    hasExpense:total>0,amount:amount(Math.abs(personal)),
+    direction:personal?(raw.closed?owner:family?'我家预计':'预计')+direction:(family?'我家':'')+'无需收付',
+    myResult:mine?owner+payment(personal):'',
     transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),
     rule:balance>0?'剩余茶水分给输家，最多补到 0 分':balance===0?(total?'茶水刚好抵完报销':'本场没有茶水和报销'):units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':(raw.groups?'按家平摊':'在桌玩家平摊')+'，超过 920 的部分由赢家承担'}

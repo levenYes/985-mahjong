@@ -214,23 +214,29 @@ Page({
     const members = raw.seats.map((seat, index) => ({
        ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0], color: 'c' + index % 5,
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
-      settlementScore: points(seat.settledPoints), settlementTone: scoreTone(seat.settledPoints), uncapWin: 0
+      uncapWin: 0
     }))
+    const self = members.find(seat=>seat.isMe)
+    const bill=expenses.summary(raw,members,self,timestamp)
+    const byUnit=new Map(bill.rows.map(row=>[row.id,row]))
     const units=expenses.billSeats(raw,members)
     if (!raw.closed) setUncapTargets(units, raw.tea)
     const seats=[]
     const byId=new Map(members.map(s=>[s.id,s]))
     for(const unit of units){
       const active=(unit.ids || [unit.id]).map(id=>byId.get(id)).filter(s=>!s.spectator)
-      if(unit.ids?.length===2 && active.length){
+      if(!active.length)continue
+      // Brackets mirror the payable total, including reimbursements. The
+      // game-only settledPoints still determines the 920 cap hint and history.
+      const row=byUnit.get(unit.id)
+      const actual={settlementScore:row.final,settlementTone:row.tone,uncapWin:unit.uncapWin||0}
+      if(unit.ids?.length===2){
         for(const seat of active)seat.paired=true
         active[0].joint={score:points(unit.points),scoreTone:scoreTone(unit.points),
-          settlementScore:points(unit.settledPoints),settlementTone:scoreTone(unit.settledPoints),
-          uncapWin:unit.uncapWin||0,label:active.length===2?'两人合计':unit.name+' 合计'}
-      }else if(active.length)active[0].uncapWin=unit.uncapWin||0
+          ...actual,label:active.length===2?'两人合计':unit.name+' 合计'}
+      }else Object.assign(active[0],actual)
       seats.push(...active)
     }
-    const self = members.find(seat=>seat.isMe)
     const accounts = new Map(members.map(seat => [seat.id, seat]))
     accounts.set('tea', {name: '茶水'})
     if (this.data.room?.code !== raw.code) {
@@ -238,7 +244,7 @@ Page({
       abnormalTeaOnly = false
     }
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
-    const room = {joint:!!raw.groups,bill:expenses.summary(raw,members,self,timestamp),code: raw.code, number: raw.number || raw.code, closed: raw.closed,
+    const room = {joint:!!raw.groups,bill,code: raw.code, number: raw.number || raw.code, closed: raw.closed,
       host:!!self?.host,spectator:!!self?.spectator,tea: raw.tea, teaScore: String(raw.tea / 100),
       seats, handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => (!hand.teaPaid && !hand.teaExempt) || hand.shortfall > 0) : hands}

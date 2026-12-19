@@ -72,6 +72,10 @@ test('两人共用 920 封顶，未同桌不泄漏配对，生效前的旧场保
   const paid=await p.call('expense',{code:room.code,key:randomUUID(),category:'房费',to:id(a),amount:'10'})
   p.showRoom(paid)
   assert.match(p.data.room.bill.rule,/已有封顶/)
+  const [family,,single]=p.data.room.seats
+  assert.equal(family.joint.settlementScore,'-910')
+  assert.equal(single.settlementScore,'+910')
+  assert.deepEqual([family.joint.settlementScore,single.settlementScore],p.data.room.bill.rows.map(r=>r.final))
   assert.deepEqual(paid.groups.map(g=>g.finalPoints),[-91000,91000])
   const result=await p.call('end',{code:room.code})
   assert.deepEqual(result.groups.map(g=>g.settledPoints),[-92000,92000])

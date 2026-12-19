@@ -85,3 +85,22 @@ test('多人多笔按百分位合计后再分摊，超出可承担上限不入�
   assert.equal(next.expenses.length,3)
   assert.deepEqual(next.seats,room.seats)
 })
+
+test('封顶后房间括号与明细实结逐人一致，垫付人战绩仍为零，散场回看不变',async t=>{
+  const table=await localTable(t),[a,b,c,d]=await table.four()
+  const code=a.page.data.room.code
+  await a.pay(b.page.profile.id,'1100')
+  await b.pay(c.page.profile.id,'330')
+  await b.pay('tea','110')
+  await d.page.call('expense',{code,key:randomUUID(),to:d.page.profile.id,amount:'200',category:'外卖'})
+  for(const action of ['state','end','state']){
+    d.page.showRoom(await d.page.call(action,{code}))
+    const {seats,bill}=d.page.data.room
+    assert.deepEqual(Array.from(seats,s=>s.settlementScore),['-920','+480','+240','+200'])
+    assert.deepEqual(Array.from(seats,s=>s.settlementTone),bill.rows.map(r=>r.tone))
+    assert.deepEqual(Array.from(seats,s=>s.settlementScore),bill.rows.map(r=>r.final))
+    assert.equal(seats[3].score,'0')
+    assert.equal(bill.rows[3].game,'0')
+  }
+  assert.equal((await d.page.call('history')).list[0].points,0)
+})

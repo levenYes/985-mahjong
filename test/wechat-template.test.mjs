@@ -305,10 +305,13 @@ test('线下记分房通过报销控件代记、查看实结和撤销', {
   const [entry]=a.page.data.room.bill.entries
   assert.equal(entry.payer,d.page.profile.id)
   assert.equal(entry.category,'外卖')
-  assert.ok(ui.all().some(n=>n.children?.includes('+150')))
+  const brackets=()=>ui.all().filter(n=>n.attr?.class?.startsWith('settledScore ')).map(n=>n.children.join(''))
+  assert.deepEqual(brackets(),['（-50）','（-50）','（-50）','（+150）'])
+  assert.deepEqual(brackets(),Array.from(a.page.data.room.bill.rows,r=>'（'+r.final+'）'))
   await ui.use('bindtap','cancelExpense',{'data-id':entry.id})
   assert.ok(ui.all().some(n=>n.children?.includes('已撤销')))
   assert.equal(a.page.data.room.bill.total,'0')
+  assert.deepEqual(brackets(),['（0）','（0）','（0）','（0）'])
 })
 
 test('本人头像和昵称共用独立的资料按钮，不能被整行记分拦截，其他牌友仍能记分', {

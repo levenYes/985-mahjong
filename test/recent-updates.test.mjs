@@ -7,11 +7,15 @@ import vm from 'node:vm'
 import {compiler,mini} from './wechat-page.mjs'
 
 const read=f=>readFileSync(new URL(f,mini),'utf8')
-function launch(){
+function launch(storage=new Map(),news){
+  const wx={
+    getStorageSync:key=>storage.get(key),
+    setStorageSync:(key,value)=>storage.set(key,structuredClone(value))
+  }
   let app,component
-  vm.runInNewContext(read('app.js'),{App:a=>{app=a},require:()=>({usage:{flush(){}},prune(){}})})
+  vm.runInNewContext(read('app.js'),{wx,App:a=>{app=a},require:()=>({usage:{flush(){}},prune(){}})})
   const file='recent-updates/index.js'
-  vm.runInNewContext(read(file),{Component:c=>{component=c},getApp:()=>app,require:createRequire(new URL(file,mini))})
+  vm.runInNewContext(read(file),{wx,Component:c=>{component=c},getApp:()=>app,require:id=>news && id==='./content'?news:createRequire(new URL(file,mini))(id)})
   function mount(){
     const instance={data:{...component.data},...component.methods,setData(change){Object.assign(this.data,change)}}
     component.lifetimes.attached.call(instance)
@@ -22,29 +26,63 @@ function launch(){
   return {app,mount}
 }
 
-test('冷启动与每次重新进入都提示一次，内部跳转、重建页面不重复，牌桌返回时补显',()=>{
-  const {app,mount}=launch()
-  const lobby=mount()
+test('点知道了后，其他入口、切后台、重新启动都不再提示已确认的公告',()=>{
+  const storage=new Map()
+  const {app,mount}=launch(storage)
+  const lobby=mount(),score=mount()
   assert.equal(lobby.data.visible,true)
-  lobby.dismiss()
+  lobby.acknowledge()
   assert.equal(lobby.data.visible,false)
-  const score=mount()
   score.show()
   assert.equal(score.data.visible,false)
-  lobby.show()
-  assert.equal(lobby.data.visible,false)
-  app.onHide()
-  app.onShow()
-  score.show()
-  assert.equal(score.data.visible,true)
-  score.dismiss()
-  lobby.show()
-  assert.equal(lobby.data.visible,false)
   app.onHide()
   app.onShow()
   lobby.show()
-  assert.equal(lobby.data.visible,true)
-  lobby.dismiss()
+  assert.equal(lobby.data.visible,false)
+  assert.equal(mount().data.visible,false)
+  assert.equal(launch(storage).mount().data.visible,false)
+  assert.equal(launch(new Map()).mount().data.visible,true)
+})
+
+test('同日追加只弹新条目，调序、改字、换日期和旧条目重新上线均不重复',()=>{
+  const storage=new Map()
+  const first=launch(storage).mount()
+  const {date,items}=first.data.news
+  const ids=items.map(item=>item.id)
+  assert.ok(ids.every(id=>typeof id==='string' && id.length))
+  assert.equal(new Set(ids).size,items.length)
+  first.acknowledge()
+  const fresh={id:'fresh',title:'新功能',detail:'说明'}
+  const next=launch(storage,{date,items:[fresh,{...items[0],detail:'文案修订'}]}).mount()
+  assert.equal(next.data.visible,true)
+  assert.deepEqual(Array.from(next.data.news.items,item=>item.id),['fresh'])
+  next.acknowledge()
+  assert.equal(launch(storage,{date:'明天',items:[...items].reverse().concat(fresh)}).mount().data.visible,false)
+})
+
+test('未点知道了时只临时关闭，切回前台还可以确认',()=>{
+  const storage=new Map()
+  const {app,mount}=launch(storage)
+  const card=mount()
+  card.dismiss()
+  assert.equal(mount().data.visible,false)
+  assert.equal(storage.size,0)
+  app.onHide()
+  app.onShow()
+  card.show()
+  assert.equal(card.data.visible,true)
+  card.acknowledge()
+  assert.equal(launch(storage).mount().data.visible,false)
+})
+
+test('无法写入本机存储时，本次运行仍记住已确认的更新',()=>{
+  const fail=()=>{throw Error('unavailable')}
+  const {app,mount}=launch({get:fail,set:fail})
+  const card=mount()
+  assert.equal(card.data.visible,true)
+  card.acknowledge()
+  app.onHide()
+  app.onShow()
   assert.equal(mount().data.visible,false)
 })
 
@@ -71,7 +109,7 @@ test('最近更新显示日期、玩家可见的变化和关闭按钮，关闭�
     assert.ok(title && shown.includes(title))
     assert.ok(detail && shown.includes(detail))
   }
-  for(const pattern of [/最近更新/,/知道了/,/dismiss/])assert.match(shown,pattern)
-  card.dismiss()
+  for(const pattern of [/最近更新/,/知道了/,/acknowledge/,/dismiss/])assert.match(shown,pattern)
+  card.acknowledge()
   assert.doesNotMatch(render(),/updates-shade|知道了/)
 })

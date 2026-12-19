@@ -5,7 +5,7 @@
       <text>最近更新</text><text class="updates-date">{{news.date}}</text>
     </view>
     <scroll-view class="updates-body" scroll-y>
-      <view class="updates-row" wx:for="{{news.items}}" wx:key="title">
+      <view class="updates-row" wx:for="{{news.items}}" wx:key="id">
         <view class="updates-tile" aria-hidden="true"><template is="tile-face" data="{{tile:tiles[index]}}"/></view>
         <view class="updates-copy">
           <text class="updates-title">{{item.title}}</text>
@@ -13,6 +13,6 @@
         </view>
       </view>
     </scroll-view>
-    <button class="updates-close" hover-class="updates-pressed" catchtap="dismiss">知道了</button>
+    <button class="updates-close" hover-class="updates-pressed" catchtap="acknowledge">知道了</button>
   </view>
 </view>

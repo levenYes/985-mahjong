@@ -36,10 +36,13 @@ async function isolate(m,device,local) {
     const app=getApp(),account=app.account
     if(app.trialFixture)throw Error('已有验收在运行')
     const keys=['profile','room','create','transfer'].map(k=>account.local[k])
-    keys.push('practice-music-choice:'+person.id)
+    keys.push('practice-music-choice:'+person.id,'985-confirmed-updates-v1')
     const state=app.trialFixture={keys,storage:keys.map(k=>wx.getStorageSync(k)),
-      profile:account.profile,call:account.call,ensure:account.ensureProfile,pending:{}}
+      profile:account.profile,call:account.call,ensure:account.ensureProfile,pending:{},
+      confirmed:app.confirmedUpdates,deferred:app.updatesDeferred}
     for(const key of keys)wx.removeStorageSync(key)
+    app.confirmedUpdates=new Set()
+    app.updatesDeferred=false
     account.profile=person
     account.ensureProfile=async()=>{}
     let serial=0
@@ -57,6 +60,8 @@ async function restore(m){
     if(!state)return
     try {getCurrentPages().slice(-1)[0]?.onHide?.()}
     finally {
+      app.confirmedUpdates=state.confirmed
+      app.updatesDeferred=state.deferred
       account.profile=state.profile
       account.call=state.call
       account.ensureProfile=state.ensure

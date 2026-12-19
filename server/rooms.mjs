@@ -62,6 +62,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       code TEXT NOT NULL, key TEXT NOT NULL, author TEXT NOT NULL, payer TEXT NOT NULL,
       category TEXT NOT NULL, note TEXT NOT NULL, value INTEGER NOT NULL, stamp INTEGER NOT NULL,
       cancelled INTEGER, PRIMARY KEY(code,key));
+    CREATE TABLE IF NOT EXISTS score_edit_events(
+      code TEXT NOT NULL, entry_key TEXT NOT NULL, kind TEXT NOT NULL, actor TEXT NOT NULL,
+      hand_no INTEGER NOT NULL, stamp INTEGER NOT NULL, effects TEXT NOT NULL, PRIMARY KEY(code,entry_key,kind));
     CREATE TABLE IF NOT EXISTS score_changes(
       code TEXT NOT NULL, key TEXT NOT NULL, status TEXT, split_by TEXT,
       tea_credit INTEGER NOT NULL DEFAULT 0, stamp INTEGER NOT NULL, PRIMARY KEY(code,key));
@@ -260,17 +263,27 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     return hands
   }
 
+  // score_changes is the live balance. Keep each cause and its effects together
+  // in the write transaction, even when later corrections cancel each other.
+  function recordEdit(code,key,kind,actor,number,stamp,effects=[]) {
+    run('INSERT INTO score_edit_events(code,entry_key,kind,actor,hand_no,stamp,effects) VALUES(?,?,?,?,?,?,?)',
+      code,key,kind,actor,number,stamp,JSON.stringify(effects))
+  }
+
   // Only reprice confirmed payers on the changed hand. Keep original values
   // for retries and use the same signed adjustment in history and snapshots.
-  function reconcileTea(code,key,stamp,originalId) {
+  function reconcileTea(code,key,stamp,original) {
+    const effects=[]
     const hands=ledgerHands(code,true)
     const changed=[...hands.values()].find(h=>h.entries.some(e=>e.id===key))
-    for(const hand of new Set([hands.get(originalId),changed])){
+    for(const hand of new Set([hands.get(original.id),changed])){
       if(!hand)continue
       for(const [person,paid] of hand.payments){
         const due=quickTeaPoints(hand.netPoints.get(person)||0)*100
         const refunded=hand.entries.reduce((n,e)=>n+(e.sender==='tea' && e.recipient===person?e.value:0),0)
-        let delta=paid.reduce((n,e)=>n+e.value,0)-refunded-due
+        const before=paid.reduce((n,e)=>n+e.value,0)-refunded
+        let delta=before-due
+        const credits=[]
         // Legacy hands can have multiple payments and refunds. Do not
         // replenish an unrelated historic refund from a player's balance.
         if(refunded && delta<0 && !due)continue
@@ -281,8 +294,11 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
           run(`INSERT INTO score_changes(code,key,tea_credit,stamp) VALUES(?,?,?,?)
             ON CONFLICT(code,key) DO UPDATE SET tea_credit=tea_credit+excluded.tea_credit,stamp=excluded.stamp`,
             code,e.id,credit,stamp)
+          credits.push({key:e.id,credit})
           delta-=credit
         }
+        if(credits.length)effects.push({person,before,after:due+delta,credits,
+          netBefore:original.netPoints.get(person)||0,netAfter:hand.netPoints.get(person)||0})
         if(!hand.netPoints.size){
           for(const e of paid){
             run('UPDATE score_hand_links SET released=1 WHERE code=? AND entry_key=?',code,e.id)
@@ -291,6 +307,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         }
       }
     }
+    return effects
   }
   function changeScore(action,me,room,body,stamp) {
     if(room.closed)fail('房间已结束',409)
@@ -299,7 +316,8 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const entry=one(`SELECT e.*,c.status,c.split_by FROM entries e LEFT JOIN score_changes c
       ON e.code=c.code AND e.key=c.key WHERE e.code=? AND e.key=?`,code,key)
     if(!entry || entry.sender==='tea' || entry.recipient==='tea')fail('请选择牌友之间的记分')
-    const original=[...ledgerHands(code).values()].find(h=>h.entries.some(e=>e.id===key))
+    const hands=[...ledgerHands(code).values()]
+    const original=hands.find(h=>h.entries.some(e=>e.id===key))
     let status=entry.status,split=entry.split_by
     if(action==='splithand'){
       if(!original)fail('这笔记分已撤销',409)
@@ -323,7 +341,9 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     run(`INSERT INTO score_changes(code,key,status,split_by,stamp) VALUES(?,?,?,?,?)
       ON CONFLICT(code,key) DO UPDATE SET status=excluded.status,split_by=excluded.split_by,stamp=excluded.stamp`,
       code,key,status,split,stamp)
-    if(action==='splithand' || status==='cancelled')reconcileTea(code,key,stamp,original.id)
+    const kind=action==='splithand'?'splithand':action==='decideundo' && status==='cancelled'?'approved':status
+    const effects=action==='splithand' || status==='cancelled'?reconcileTea(code,key,stamp,original):[]
+    recordEdit(code,key,kind,me.id,hands.indexOf(original)+1,stamp,effects)
     run('UPDATE rooms SET active_at=? WHERE code=?',stamp,code)
     return snapshot(room)
   }
@@ -363,13 +383,19 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const changes=all(`SELECT c.key AS id,c.status,c.split_by AS splitBy,c.tea_credit AS credit,c.stamp,
       e.sender,e.recipient,e.value FROM score_changes c JOIN entries e ON e.code=c.code AND e.key=c.key
       WHERE c.code=? ORDER BY c.stamp DESC,c.rowid DESC`,room.code)
+    const edits=all(`SELECT a.entry_key AS key,a.kind,a.actor,a.hand_no AS number,a.stamp,a.effects,
+      e.sender,e.recipient,e.value,e.stamp AS originalStamp,l.kind AS source
+      FROM score_edit_events a JOIN entries e ON e.code=a.code AND e.key=a.entry_key
+      LEFT JOIN score_hand_links l ON l.code=a.code AND l.entry_key=a.entry_key
+      WHERE a.code=? ORDER BY a.rowid DESC`,room.code)
+    for(const edit of edits)edit.effects=JSON.parse(edit.effects)
     const inputs=players.map(p=>[p.id,p.spectator,p.points,p.reimbursement])
     if(groups)inputs.push(groups.map(g=>g.ids))
     const billVersion=digest(JSON.stringify(inputs))
     // Older clients sum seat fields. Carry each total once at its first seat.
     const posted=new Map(units.map((unit,i)=>[unit.id,{settledPoints:settled[i],finalPoints:final[i]}]))
     const seatsWithScores=players.map(p=>({...p,...(posted.get(p.id)||{settledPoints:0,finalPoints:0})}))
-    return {expenses,billVersion,changes,undoMs,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
+    return {expenses,billVersion,changes,edits,undoMs,quickTea,teaDue,handGapMs,serverTime:now(),historyExpiry:room.closed?historyExpiry(room.active_at):null,code:room.code,number:room.number || room.code,closed:!!room.closed,locked:!!room.locked,capacity:room.capacity,
       groups:groups?.map(g=>({...g,...posted.get(g.id)})),seats:seatsWithScores,tea:scores.get('tea'),entries}
   }
   const historyBalances = db.prepare(`WITH movements AS (
@@ -528,9 +554,13 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       if(!tea && (typeof to!=='string' || to===me.id ||
         !one('SELECT 1 FROM score_room_members WHERE code=? AND id=? AND spectator=0',room.code,to)))
         fail('请选择本桌其他牌友')
+      let original,number
       if(attached){
-        const hand=ledgerHands(room.code).get(handId)
+        const hands=ledgerHands(room.code)
+        const hand=hands.get(handId)
         if(!hand)fail('找不到原来那一把',404)
+        original=hand
+        number=[...hands.keys()].indexOf(handId)+1
         if(tea){
           if(hand.payments.has(me.id) || hand.entries.some(e=>e.sender===me.id && e.recipient==='tea'))fail('本人已交过这把茶水',409)
           if(action==='quicktea' && hand.teaPaid)fail('这一把已交过茶水，另一位胡牌人请长按补交',409)
@@ -547,7 +577,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
         if(last?.teaConfirmed)run('INSERT INTO score_hand_starts(code,entry_key) VALUES(?,?)',room.code,key)
       }
       run('INSERT INTO entries VALUES(?,?,?,?,?,?)',room.code,key,me.id,to,value,stamp)
-      if(action==='addscore')reconcileTea(room.code,key,stamp)
+      if(action==='addscore' || action==='supplementtea'){
+        const effects=action==='addscore'?reconcileTea(room.code,key,stamp,original):[]
+        recordEdit(room.code,key,action,me.id,number,stamp,effects)
+      }
       run('UPDATE rooms SET active_at=? WHERE code=?',stamp,room.code)
     } else if(action==='end') {
       if(!room.closed) run('UPDATE rooms SET closed=1,active_at=? WHERE code=?',stamp,room.code)

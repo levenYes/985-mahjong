@@ -562,7 +562,7 @@ test('旧把补记后自动补扣，只扣一次，旧版补足入口不能再�
   await assert.rejects(payer.page.call('supplementtea',{code,handId,key:randomUUID(),to:'tea',amount:'2',mode:'topup'}),/每把流水/)
   payer.page.showRoom(results[0],true)
   assert.deepEqual(Array.from(current(payer).hands,h=>h.number),[2])
-  assert.match(current(payer).archive[0].label,/补扣茶水 2 分/)
+  assert.match(current(payer).archive[0].effects[0].label,/补扣茶水 2 分/)
 })
 
 test('旧版已绑定的茶水记录迁移后保留归属和原有付款方式',async t=>{

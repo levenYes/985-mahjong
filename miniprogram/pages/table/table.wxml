@@ -36,7 +36,11 @@
   </button>
   <scroll-view class="roomContent" scroll-y enhanced bounces="{{false}}">
     <view wx:for="{{room.requests}}" wx:key="id" class="undoRequest panel">
-      <text>{{item.label}}</text>
+      <view class="undoReason">
+        <view class="editHead"><text>{{item.hand}} {{item.kind}}</text><text>{{item.time}}</text></view>
+        <view>{{item.line}}</view>
+        <view class="editNote" wx:if="{{item.note}}">{{item.note}}</view>
+      </view>
       <block wx:if="{{item.decide}}">
         <button disabled="{{busy}}" data-id="{{item.id}}" data-action="decideundo" data-decision="no" bindtap="correct">拒绝</button>
         <button class="acceptUndo" disabled="{{busy}}" data-id="{{item.id}}" data-action="decideundo" data-decision="yes" bindtap="correct">同意</button>
@@ -97,8 +101,20 @@
       </view>
     </view>
     <view class="editLog panel" wx:if="{{room.archive.length && !abnormalTeaOnly}}">
-      <text class="flowTitle">更正记录</text>
-      <view wx:for="{{room.archive}}" wx:key="id">{{item.label}}</view>
+      <view class="editHeading"><text class="flowTitle">更正记录</text><text>{{room.archive.length}} 笔</text></view>
+      <view wx:for="{{room.archive}}" wx:key="id" class="editItem">
+        <view class="editHead">
+          <text class="editHand" wx:if="{{item.hand}}">{{item.hand}}</text>
+          <text class="editKind">{{item.kind}}</text>
+          <text class="editTime">{{item.time}}</text>
+        </view>
+        <view class="editSource">{{item.line}}</view>
+        <view wx:if="{{item.note}}" class="editNote">{{item.note}}</view>
+        <view class="editEffect" wx:for="{{item.effects}}" wx:for-item="effect" wx:key="person">
+          <view class="editDelta">{{effect.label}}</view>
+          <view class="editMath">{{effect.detail}}</view>
+        </view>
+      </view>
     </view>
   </scroll-view>
   <view class="bar">

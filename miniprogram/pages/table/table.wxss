@@ -292,6 +292,33 @@ button::after {border:0}
 .undoRequest {background:#fff4dd}
 .undoRequest .acceptUndo {color:#165332}
 .editHint {font-size:23rpx;color:#776c60;margin:-6rpx 4rpx 16rpx}
+.editLog {padding:0 22rpx;color:#383733;line-height:1.5;font-variant-numeric:tabular-nums}
+.editHeading,.editHead {display:flex;align-items:center;gap:14rpx}
+.editHeading {justify-content:space-between;padding:19rpx 0 15rpx}
+.editHeading text:last-child,.editTime,.editNote,.editMath {color:#736d65;font-size:max(12px,23rpx)}
+.editItem {border-top:1rpx solid #e6e2dc;padding:20rpx 0 22rpx;overflow-wrap:anywhere}
+.editHead {flex-wrap:wrap;row-gap:4rpx;font-size:26rpx}
+.editHand {font-weight:600}
+.editKind {color:#285741;font-weight:600}
+.editTime {margin-left:auto}
+.editSource {margin-top:7rpx;font-weight:550;font-size:29rpx}
+.editNote {margin-top:3rpx}
+.editEffect {margin-top:12rpx;background:#f6f6f1;padding:11rpx 16rpx;border-radius:10rpx}
+.editDelta {font-size:26rpx;font-weight:550}
+.editMath {margin-top:3rpx}
+.undoReason {min-width:0;padding:12rpx 0;overflow-wrap:anywhere}
+.undoReason .editHead {color:#705b39;font-size:24rpx}
+.correction button {background:#edf3ee;color:#24523e;font-weight:600;line-height:74rpx;border-radius:12rpx}
+.closedResult,.undoBar {background:#24523e;color:white}
+.closedResult,.undoBar,.undoRequest,.planRow {display:flex;align-items:center;gap:12rpx;justify-content:space-between}
+.closedResult,.undoBar,.undoRequest {padding:0 22rpx;min-height:78rpx;border-radius:15rpx;margin:0 0 12rpx;font-size:27rpx;flex:none}
+.closedResult {width:100%;font-weight:600}
+.closedResult text:last-child {font-size:24rpx;color:#d3e7d8}
+.undoBar button,.undoRequest button {line-height:76rpx;flex:none;color:#a24032;font-weight:650;padding:0 14rpx}
+.undoBar button {color:#ffdf99}
+.undoRequest {background:#fff4dd}
+.undoRequest .acceptUndo {color:#165332}
+.editHint {font-size:23rpx;color:#776c60;margin:-6rpx 4rpx 16rpx}
 .editLog {font-size:25rpx;padding:20rpx;color:#6d6a64}
 .editLog view {margin-top:14rpx}
 .correction button {margin:20rpx auto}

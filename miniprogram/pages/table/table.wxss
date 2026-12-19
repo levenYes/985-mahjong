@@ -195,7 +195,7 @@ button::after {border:0}
   padding-bottom:env(safe-area-inset-bottom);background:#f3f5f1;color:#192d28;
   font-variant-numeric:tabular-nums;box-shadow:0 -10rpx 60rpx rgba(9,32,22,.12)
 }
-.billTop,.billHero {background:linear-gradient(106deg,#103d34,#1d5a48);color:#fff}
+.billTop,.billHero {background:linear-gradient(90deg,#103d34,#1d5a48);color:#fff}
 .billTop {display:flex;align-items:center;gap:24rpx;height:108rpx;padding:0 24rpx 0 38rpx}
 .billTitle {font-size:35rpx;font-weight:650;letter-spacing:1rpx}
 .billMeta {font-size:24rpx;color:#c1dbcd;border-left:1px solid rgba(225,240,225,.28);line-height:1;padding-left:22rpx}
@@ -205,8 +205,8 @@ button::after {border:0}
 .closeBill view::after {transform:rotate(-45deg)}
 .billScroll {height:calc(94vh - 108rpx - env(safe-area-inset-bottom))}
 .billScroll.billActive {height:calc(94vh - 232rpx - env(safe-area-inset-bottom))}
-.billCompact {max-height:965rpx}
-.billCompact.billActive {max-height:720rpx}
+.billCompact {max-height:840rpx}
+.billCompact.billActive {max-height:650rpx}
 .billHero {position:relative;overflow:hidden;padding:15rpx 38rpx 92rpx;min-height:142rpx}
 .billLead {position:relative;z-index:1;max-width:59%}
 .billDirection {display:block;color:#f1d8a2;font-size:28rpx;line-height:42rpx;font-weight:550}
@@ -219,11 +219,12 @@ button::after {border:0}
 /* The same 9-8-5 tile faces used at the table. */
 .billArt {position:absolute;right:32rpx;top:2rpx;width:238rpx;height:174rpx;pointer-events:none}
 .billArc {position:absolute;width:530rpx;height:530rpx;border-radius:50%;border:1rpx solid rgba(209,232,192,.18);top:-96rpx;left:-80rpx;box-shadow:0 0 0 26rpx rgba(215,237,190,.035),0 0 0 56rpx rgba(215,237,190,.025)}
+.billArt::before {content:"";position:absolute;z-index:1;top:-2rpx;right:-32rpx;width:750rpx;height:30rpx;background:linear-gradient(90deg,#103d34,#1d5a48);-webkit-mask-image:linear-gradient(black,transparent);mask-image:linear-gradient(black,transparent)}
 .billArc.inner {width:390rpx;height:390rpx;top:-26rpx;left:-10rpx}
-.billSpark {position:absolute;left:4rpx;top:10rpx;width:22rpx;height:22rpx;background:#f2d495;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
+.billSpark {position:absolute;z-index:2;left:4rpx;top:10rpx;width:22rpx;height:22rpx;background:#f2d495;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
 .billSpark.small {left:215rpx;top:114rpx;width:16rpx;height:16rpx}
 .billTile {
-  position:absolute;display:flex;align-items:center;justify-content:center;
+  position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;
   width:76rpx;height:104rpx;border-radius:13rpx;border:2rpx solid #fff9e6;
   background:linear-gradient(145deg,#fffef4 20%,#f5ecd7);
   box-shadow:inset 0 -5rpx 5rpx rgba(168,127,70,.12),0 6rpx 0 #dacaa7,0 14rpx 0 #439474,0 17rpx 0 #186148,0 25rpx 19rpx rgba(3,28,22,.36)

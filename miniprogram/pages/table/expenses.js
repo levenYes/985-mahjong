@@ -34,7 +34,8 @@ function transferPlan(members,names,myId) {
       if(!to.left)i++
     }
   }
-  return transfers
+  // Keep the same matches and amounts across devices. Only the display order is personal.
+  return transfers.sort((a,b)=>Number(b.mine)-Number(a.mine))
 }
 function preview(raw,payer,input){
   if(!raw || !/^\d{1,7}(\.\d{1,2})?$/.test(input) || Number(input)<=0)return null
@@ -81,7 +82,8 @@ function summary(raw,members,self,timestamp) {
   const personal=mine?.finalPoints??mine?.settledPoints??0
   const family=mine?.ids?.length===2
   const owner=family?'我家':'我'
-  const direction=personal>0?'应收':personal<0?'应付':''
+  const prefix=raw.closed?owner:family?'我家预计':'预计'
+  const direction=personal ? prefix+(personal>0?'应收':'应付') : (family?'我家':'')+'无需收付'
   const faces=new Map(members.map(({id,initial,photo,color})=>[id,{id,initial,photo,color}]))
   const used=Math.min(raw.tea,total)
   // Compare three stages: game only, using the available tea, then sharing
@@ -119,7 +121,7 @@ function summary(raw,members,self,timestamp) {
   return {entries,total:amount(total),used:amount(used),balance:amount(Math.abs(balance)),short:balance<0,rows,
     compact:rows.length<=2 && !entries.length && !raw.groups,
     hasExpense:total>0,amount:amount(Math.abs(personal)),
-    direction:personal?(raw.closed?owner:family?'我家预计':'预计')+direction:(family?'我家':'')+'无需收付',
+    direction,
     myResult:mine?owner+payment(personal):'',
     transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),

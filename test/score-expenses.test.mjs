@@ -99,6 +99,10 @@ test('封顶后房间括号与明细实结逐人一致，垫付人战绩仍为�
     assert.deepEqual(Array.from(seats,s=>s.settlementTone),bill.rows.map(r=>r.tone))
     assert.deepEqual(Array.from(seats,s=>s.settlementScore),bill.rows.map(r=>r.final))
     assert.equal(seats[3].score,'0')
+    if(action==='end'){
+      assert.equal(bill.transfers[0].toId,d.page.profile.id)
+      assert.equal(bill.transfers[0].value,20000)
+    }
     assert.equal(bill.rows[3].game,'0')
     assert.deepEqual(bill.rows.map(r=>[r.teaEffect,r.share,r.paid]),[
       ['0','0','0'],['-73.33','-60','0'],['-36.67','-30','0'],['0','0','+200']])

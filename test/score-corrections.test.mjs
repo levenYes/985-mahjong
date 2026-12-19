@@ -106,6 +106,7 @@ test('手输分数确认后才发送，分摊预览和最终转账相符，其�
     const {room,sheet}=f.page.data
     assert.equal(sheet,'bill')
     assert.equal(room.bill.myResult,f===a?'我应收 72 分':f===b?'我应收 24 分':'我应付 48 分')
+    assert.ok(room.bill.transfers[0].mine,'本人涉及的转账应优先显示')
     const ledger=new Map([a,b,c,d].map(x=>[id(x),0]))
     for(const r of room.bill.transfers){
       ledger.set(r.fromId,ledger.get(r.fromId)-r.value)

@@ -258,7 +258,7 @@
               <view><text>报销总额</text><text>{{room.bill.total}}</text></view>
               <block wx:if="{{room.bill.hasExpense}}">
                 <view><text>茶水抵扣</text><text>{{room.bill.used}}</text></view>
-                <view class="{{room.bill.short?'shortfall':''}}"><text>{{room.bill.short?'待分摊':'剩余茶水'}}</text><text>{{room.bill.balance}}</text></view>
+                <view class="{{room.bill.short?'shortfall':''}}"><text>{{room.bill.short?'分摊差额':'剩余茶水'}}</text><text>{{room.bill.balance}}</text></view>
               </block>
             </view>
             <view class="billRule" wx:if="{{room.tea || room.bill.hasExpense}}"><view class="ruleMark"></view><text>{{room.bill.rule}}</text></view>

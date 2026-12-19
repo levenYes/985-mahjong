@@ -9,9 +9,9 @@
 .kicker text {font-size:26px}
 .king .pg-title {font-size:clamp(28px,5.4vw,59px);margin:1vh 0 3vh}
 .purse {display:flex;width:100%;max-width:340px;gap:4%;padding:2vh 0;border-top:1px solid #f6d09555;border-bottom:1px solid #f6d09555;color:#ead9c1;font-size:12px}
-.purse view {flex:1}
+.purse view {flex:1;white-space:nowrap}
 .purse text:first-child {display:block}
-.amount {font:600 clamp(22px,3.5vw,38px)/1.2 Georgia,serif;color:#ffdc94;margin-right:3px}
+.amount {font:600 clamp(20px,3.5vw,34px)/1.2 Georgia,serif;color:#ffdc94;margin-right:3px}
 .note,.warning {font-size:clamp(12px,3.6vh,16px);margin:3vh 0 2vh}
 .warning {color:#ffdbb5}
 .king button.primary,.king button.secondary {width:100%;max-width:340px;border:1px solid #ead098;border-radius:9px;min-height:clamp(38px,11vh,54px);background:linear-gradient(#ffebba,#e7b86e);color:#50202a;font-size:16px;font-weight:650}
@@ -34,12 +34,15 @@
 .terms {line-height:1.65;font-size:16px}
 .king button.confirm {margin-top:18px;background:#7b302e}
 .ranking {height:min(52vh,304px)}
-.line {display:grid;grid-template-columns:13% 31% 13% 21% 22%;align-items:center;min-height:clamp(25px,6.5vh,38px);font-size:clamp(12px,3.6vh,16px);text-align:right}
+.line {display:grid;grid-template-columns:13% minmax(0,1fr) 13% 21% clamp(66px,19.8vh,88px);align-items:center;min-height:clamp(25px,6.5vh,38px);font-size:clamp(12px,3.6vh,16px);text-align:right}
 .line text:first-child {text-align:center}
 .line text:nth-child(2) {text-align:left}
 .line.mine {background:#efd9b1}
 .winner text:first-child,.winner text:last-child {color:#913a1d;font-weight:bold}
 .labels {color:#756252;font-size:12px;border-bottom:1px solid #ccbba2}
+@media (max-width:360px), (min-width:571px) and (max-width:760px) {
+  .purse .amount {display:block}
+}
 @media (max-width:570px) {
   .king .pg-grid {display:block}
   .king .pg-bar {flex-wrap:wrap;padding-right:0}

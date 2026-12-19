@@ -185,3 +185,28 @@ test('预锁牌组不完整时拒绝开赛，保留原牌组和前七人',async 
   assert.equal((await call(0)).rows.length,7)
   assert.equal(db.prepare('SELECT deals FROM king_cups WHERE event=1').get().deals,'[]')
 })
+
+test('王者锦标赛报名、规则和揭榜统一显示兑换点', {skip:!existsSync(compiler)},async t=>{
+  const {call}=await fixture(t)
+  const {page,use,draw}=mounted('king',{call:()=>call(0)},{})
+  t.after(()=>page.onUnload())
+  page.visible=true
+  await page.read()
+  const label=node=>typeof node==='string'?node:node.children.map(label).join('')
+  const text=()=>{
+    const value=label(draw())
+    assert.doesNotMatch(value,/元|奖金|现金|扣款|收款|转账|[¥￥]/)
+    return value
+  }
+  assert.match(text(),/冠军200\s*兑换点亚军125\s*兑换点季军75\s*兑换点/)
+  assert.match(text(),/报名费 50 兑换点/)
+  await use('toggleRules')
+  assert.match(text(),/赛事规则返回报名费 50 兑换点/)
+  await use('close')
+  await use('confirmJoin')
+  assert.match(text(),/确认报名 · 第 1 届返回报名费 50 兑换点/)
+  await use('close')
+  const rows=[200,125,75,0].map((prize,i)=>({slot:i+1,name:'牌友',rank:i+1,played:64,score:0,prize}))
+  page.setData({board:{...page.data.board,state:'closed',rows}})
+  assert.match(text(),/净分奖励.*200 兑换点.*125 兑换点.*75 兑换点.*—/)
+})

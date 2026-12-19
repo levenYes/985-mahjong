@@ -17,10 +17,10 @@
         <view class="kicker"><text>♛</text> {{board.state==='waiting'?'满 8 人即开赛':board.state==='closed'?'已揭榜':'剩余 '+left}}</view>
         <view class="pg-title">王者锦标赛</view>
         <view class="purse">
-          <view wx:for="{{board.prizes}}" wx:key="*this"><text>{{index===0?'冠军':index===1?'亚军':'季军'}}</text><text class="amount">{{item}}</text>元</view>
+          <view wx:for="{{board.prizes}}" wx:key="*this"><text>{{index===0?'冠军':index===1?'亚军':'季军'}}</text><text class="amount">{{item}}</text>兑换点</view>
         </view>
         <block wx:if="{{board.state==='waiting'}}">
-          <view class="note">每人 {{board.fee}} 元 · 48 小时内打完 64 局</view>
+          <view class="note">报名费 {{board.fee}} 兑换点 · 48 小时内打完 64 局</view>
           <button wx:if="{{!board.mine}}" class="primary signup" disabled="{{busy}}" bindtap="confirmJoin">报名参赛</button>
           <button wx:else class="secondary cancel" disabled="{{busy}}" bindtap="act" data-action="mjkingcancel">已报名 · 取消报名</button>
         </block>
@@ -41,15 +41,15 @@
         <block wx:if="{{panel}}">
           <view class="heading">{{panel==='rules'?'赛事规则':'确认报名 · 第 '+board.event+' 届'}}<button class="dismiss" bindtap="close">返回</button></view>
           <scroll-view wx:if="{{panel==='rules'}}" class="rules" scroll-y>
-            <view>每人 50 元。满 8 人立即开赛，开赛前可取消。小程序不收款、不转账。</view>
+            <view>报名费 {{board.fee}} 兑换点。满 8 人立即开赛，开赛前可取消。</view>
             <view>开赛起 48 小时内打满 64 局。三位初代机器人，同一组牌独立打乱，每局独立定庄、庄买 20 码。离桌后从原局继续。</view>
             <view>按累计净分排名。同分先比净赢局数，再比放铳少，最后比完赛早。一炮多响算一次放铳。</view>
             <view>公开榜只计每人前 48 局。全员完赛或到时揭榜，未打满不排名。仅按实际名次列奖，揭榜后只能回看自己的录像。</view>
             <view>我的战绩 · {{board.stats.games}} 届 · 获奖率 {{rate}}% · 最佳 {{board.stats.best || '—'}}</view>
           </scroll-view>
           <block wx:elif="{{panel==='join'}}">
-            <view class="terms">报名费 {{board.fee}} 元，满员即锁定名单。请确认能在开赛后 48 小时内打完 64 局。</view>
-            <view class="pg-note">本次只登记参赛，不会扣款。</view>
+            <view class="terms">报名费 {{board.fee}} 兑换点，满员即锁定名单。请确认能在开赛后 48 小时内打完 64 局。</view>
+            <view class="pg-note">本次仅登记参赛，不扣除兑换点。</view>
             <button wx:if="{{board.state==='waiting' && !board.mine}}" class="pg-primary confirm" data-action="mjkingjoin" bindtap="act" disabled="{{busy}}">确认报名</button>
             <view wx:else class="terms">名单已更新，请返回查看。</view>
           </block>
@@ -66,10 +66,10 @@
         </block>
         <block wx:else>
           <view class="heading"><text>{{board.state==='closed'?'最终排名':'公开榜'}}</text><text class="pg-note">{{board.state==='closed'?'录像仅本人可看':'仅计每人前 48 局'}}</text></view>
-          <view class="line labels"><text>排名</text><text>牌友</text><text>局数</text><text>净分</text><text>{{board.state==='closed'?'奖金':'净赢局'}}</text></view>
+          <view class="line labels"><text>排名</text><text>牌友</text><text>局数</text><text>净分</text><text>{{board.state==='closed'?'奖励':'净赢局'}}</text></view>
           <scroll-view class="ranking" scroll-y>
             <view wx:for="{{board.rows}}" wx:key="slot" class="line {{item.mine?'mine':''}} {{item.prize?'winner':''}}">
-              <text>{{item.rank || '—'}}</text><text>{{item.name}}{{item.mine?' · 我':''}}</text><text>{{item.played}}</text><text>{{item.score>0?'+':''}}{{item.score}}</text><text>{{board.state==='closed'?(item.prize?item.prize+' 元':'—'):item.wins}}</text>
+              <text>{{item.rank || '—'}}</text><text>{{item.name}}{{item.mine?' · 我':''}}</text><text>{{item.played}}</text><text>{{item.score>0?'+':''}}{{item.score}}</text><text>{{board.state==='closed'?(item.prize?item.prize+' 兑换点':'—'):item.wins}}</text>
             </view>
           </scroll-view>
         </block>

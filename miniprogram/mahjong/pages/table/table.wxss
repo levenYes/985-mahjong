@@ -133,6 +133,8 @@ button.display-setting { padding:6px 3px; }
 .exchange-order-setting view text { display:block; }
 .setting-hint { display:block; color:#cfccbd; font-size:11px; }
 .drawer-volume { padding:9px 3px 0; border-bottom:1px solid #b6b39b30; }
+.music-track { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:13px; color:#fff4df; }
+button.music-next { flex:none; margin:0; padding:0 8px; font:500 13px/34px sans-serif; background:#e5c8851a; color:#e5c885; border-radius:9px; }
 .music-credit { display:block; margin:0 0 6px; color:#cfccbd; font-size:11px; line-height:1.3; }
 .drawer-volume slider { margin:3px 9px 5px; }
 .tool, .secondary {

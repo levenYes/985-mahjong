@@ -395,7 +395,7 @@ test('桌心只在出牌阶段走十秒，多次同步不重报，背景回来�
   }
 })
 
-test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后台释放播放', async t=>{
+test('牌桌音乐轮播，音乐和音效即时独立调节，静音及切后台释放播放', async t=>{
   const tracks=[], storage=new Map()
   const oldWx=globalThis.wx
   globalThis.wx={
@@ -425,9 +425,9 @@ test('牌桌音乐循环，音乐和音效即时独立调节，静音及切后�
   assert.equal(tracks.length,0)
   change('musicVolume',30)
   const music=tracks[0]
-  assert.equal(music.src,'/table-music/shenyang.m4a')
+  assert.match(music.src,/guzheng.m4a$/)
   assert.ok(existsSync(new URL('../miniprogram'+music.src,import.meta.url)))
-  assert.ok(music?.played && music.loop)
+  assert.ok(music?.played && !music.loop)
   assert.equal(music.volume,.3)
   p.play('1m',0)
   p.playDice(0)
@@ -757,4 +757,101 @@ test('国士自动回放等报型后再切骰点，暂停可以直接逐帧看�
   t.mock.timers.tick(5000)
   assert.equal(p.data.replayIndex,2)
   assert.equal(tracks.length,3)
+})
+
+test('七首轮播不重叠，下一首、切后台、回桌续播及新桌接续',async t=>{
+  const storage=new Map(),sounds=[]
+  const old=globalThis.wx
+  t.after(()=>{globalThis.wx=old})
+  globalThis.wx={
+    getStorageSync:k=>storage.get(k)??'',setStorageSync:(k,v)=>storage.set(k,v),
+    createInnerAudioContext(){
+      const a={onEnded(fn){this.end=fn},onError(fn){this.err=fn},destroy(){this.dead=true},play(){sounds.push(this)}}
+      return a
+    }
+  }
+  const build=()=>{
+    const p={...page,data:{...page.data},active:true,setData(x){Object.assign(this.data,x)},loadMusicPackage:async()=>{}}
+    p.onLoad({id:'table'})
+    return p
+  }
+  const settle=()=>new Promise(resolve=>setImmediate(resolve))
+  const p=build()
+  await p.syncMusic()
+  const first=p.musicAudio
+  assert.equal(p.data.musicTrack.title,'Guzheng City')
+  for(let n=1;n<=7;n++){
+    const prev=p.musicAudio
+    assert.equal(prev.loop,false)
+    if(n===2)p.nextMusic()
+    else prev.end()
+    await settle()
+    assert.ok(prev.dead)
+    const current=p.musicAudio
+    prev.end();prev.err()
+    assert.equal(p.musicAudio,current)
+    assert.equal(sounds.length,n+1)
+    assert.equal(current.volume,.3)
+  }
+  assert.equal(new Set(sounds.slice(0,7).map(a=>a.src)).size,7)
+  assert.equal(sounds.at(-1).src,first.src)
+  assert.ok(sounds.some(s=>s.src==='/table-music/shenyang.m4a'))
+  for(const a of sounds)assert.ok(existsSync(new URL('../miniprogram'+a.src,import.meta.url)),a.src)
+  p.musicAudio.currentTime=17
+  p.onHide()
+  assert.ok(sounds.every(s=>s.dead))
+  p.active=true
+  await p.syncMusic()
+  assert.equal(p.musicAudio.startTime,17)
+  p.stopMusic()
+  const q=build()
+  await q.syncMusic()
+  assert.equal(q.musicAudio.src,sounds[1].src)
+  q.stopMusic()
+})
+
+test('曲包慢回不抢播，静音可选曲，失败逐首跳过且最多一轮，观战与回放不加载',async t=>{
+  const old=globalThis.wx,played=[]
+  t.after(()=>{globalThis.wx=old})
+  globalThis.wx={createInnerAudioContext(){
+    return {onEnded(){},onError(fn){this.err=fn},destroy(){},play(){played.push(this.src)}}
+  }}
+  const settle=()=>new Promise(resolve=>setImmediate(resolve))
+  const p={...page,data:{...page.data},active:true,setData(x){Object.assign(this.data,x)}}
+  p.onLoad({id:'table'})
+  let resolveFirst,calls=0
+  p.loadMusicPackage=()=>++calls===1?new Promise(r=>{resolveFirst=r}):Promise.resolve()
+  p.syncMusic()
+  p.nextMusic()
+  await settle()
+  assert.equal(played.length,1)
+  resolveFirst()
+  await settle()
+  assert.equal(played.length,1)
+  p.musicAudio.err()
+  await settle()
+  assert.equal(played.length,2)
+  assert.notEqual(played[0],played[1])
+  p.data.sound=false
+  p.syncMusic()
+  const title=p.data.musicTrack.title
+  p.nextMusic()
+  assert.notEqual(p.data.musicTrack.title,title)
+  assert.equal(played.length,2)
+  const offline={...page,data:{...page.data},active:true,setData(x){Object.assign(this.data,x)}}
+  offline.onLoad({id:'table'})
+  let attempts=0
+  offline.loadMusicPackage=async()=>{if(++attempts>7)return;throw Error('offline')}
+  offline.watchMode=true
+  await offline.syncMusic()
+  offline.watchMode=false
+  offline.replayRound=1
+  await offline.syncMusic()
+  assert.equal(attempts,0)
+  offline.replayRound=0
+  await offline.syncMusic()
+  await settle()
+  assert.ok(attempts>0 && attempts<=7)
+  assert.ok(!offline.musicAudio)
+  assert.equal(played.length,2)
 })

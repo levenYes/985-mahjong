@@ -209,7 +209,11 @@
                 </view>
                 <slider value="{{musicVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
                   aria-label="背景音乐音量" data-channel="musicVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
-                <text class="music-credit">Shenyang · Kevin MacLeod · CC BY 3.0</text>
+                <view class="music-track">
+                  <text>{{musicTrack.title}}</text>
+                  <button class="music-next" bindtap="nextMusic" aria-label="背景音乐下一首">下一首</button>
+                </view>
+                <text class="music-credit">Kevin MacLeod · CC BY {{musicTrack.license}}</text>
               </view>
               <view class="drawer-volume">
                 <view class="volume-label">

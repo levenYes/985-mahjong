@@ -452,7 +452,19 @@
 
 ## 音乐署名
 
-牌桌使用 Kevin MacLeod（incompetech.com）的《Shenyang》，ISRC USUAN1600066。小程序保留全曲，已调整音量并转为单声道 AAC。[录音来源](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600066) · [CC BY 3.0 许可](https://creativecommons.org/licenses/by/3.0/)
+牌桌按下表顺序轮播，菜单 → 设置 → 背景音乐可点「下一首」。切后台或静音会释放播放器，回到同一桌时从暂停位置继续。新桌从上次播放曲目的下一首开始。大厅不预载音乐，静音、音乐音量为零、回放和观战时不播放。
+
+全部曲目均由 [Kevin MacLeod](https://incompetech.com/) 创作。保留全曲，调整响度并转为单声道 AAC。原曲《Shenyang》沿用 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，新增六首按[作者曲库](https://incompetech.com/music/royalty-free/music.html)的 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用。
+
+| 曲名与录音来源 | ISRC | 许可 |
+| --- | --- | --- |
+| [Guzheng City](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100001) | USUAN2100001 | CC BY 4.0 |
+| [Easy Lemon](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200076) | USUAN1200076 | CC BY 4.0 |
+| [Ishikari Lore](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100192) | USUAN1100192 | CC BY 4.0 |
+| [Lobby Time](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054) | USUAN1600054 | CC BY 4.0 |
+| [Ripples](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100691) | USUAN1100691 | CC BY 4.0 |
+| [Bossa Antigua](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069) | USUAN1700069 | CC BY 4.0 |
+| [Shenyang](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600066) | USUAN1600066 | CC BY 3.0 |
 
 ## 后台查询表情和快捷语音用量
 

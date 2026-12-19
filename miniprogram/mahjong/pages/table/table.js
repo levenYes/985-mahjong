@@ -520,6 +520,7 @@ Page({
     if(!this.watchMode)usage.feature(this.replayRound?'replay':'table')
     this.setData({replayMode:!!this.replayRound,sharedReplay:!!this.replayCode,godMode:false})
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
+    this.initMusic()
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
     const botMode=readSetting('985-bot-mode','compare')
     const muted=readSetting('985-coach-muted',[])
@@ -2342,46 +2343,7 @@ Page({
     this.voiceQueue = []
     if (audio) audio.destroy()
   },
-  stopMusic() {
-    const audio=this.musicAudio
-    this.musicAudio=null
-    if (audio) audio.destroy()
-  },
-  loadMusicPackage() {
-    return require.async('../../../table-music/ready.js')
-  },
-  async syncMusic() {
-    if (!this.active || this.replayRound || this.watchMode || !this.data.sound || !this.data.musicVolume) {
-      this.stopMusic()
-      return
-    }
-    if (!this.musicPackReady) {
-      if (this.musicPackLoading) return
-      this.musicPackLoading=true
-      try {
-        await this.loadMusicPackage()
-        this.musicPackReady=true
-      } catch (_) {
-        return
-      } finally {
-        this.musicPackLoading=false
-      }
-      // Visibility, mute and volume can change while the package downloads.
-      return this.syncMusic()
-    }
-    const volume=this.data.musicVolume/100
-    if (this.musicAudio) {
-      this.musicAudio.volume=volume
-      return
-    }
-    const audio=wx.createInnerAudioContext()
-    this.musicAudio=audio
-    audio.volume=volume
-    audio.loop=true
-    audio.onError(()=>{if (this.musicAudio===audio) this.stopMusic()})
-    audio.src='/table-music/shenyang.m4a'
-    audio.play()
-  },
+  ...require('../../../table-playlist'),
   adjustVolume(e) {
     const channel=e.currentTarget.dataset.channel
     const value=e.detail.value

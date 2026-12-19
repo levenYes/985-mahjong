@@ -81,6 +81,24 @@
       "pages": [
         "package"
       ]
+    },
+    {
+      "root": "music-lounge",
+      "pages": [
+        "package"
+      ]
+    },
+    {
+      "root": "music-strings",
+      "pages": [
+        "package"
+      ]
+    },
+    {
+      "root": "music-bossa",
+      "pages": [
+        "package"
+      ]
     }
   ]
 }

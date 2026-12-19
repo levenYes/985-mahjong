@@ -112,4 +112,4 @@ function replayHands(frames,id,round) {
   if (hands.length!==frames.length) throw Error('回放与操作记录未对齐')
   return hands
 }
-module.exports={fingerprint,stateDigest,verify,replayHands}
+module.exports={fingerprint,stateDigest,verify,replayHands,replayDeal}

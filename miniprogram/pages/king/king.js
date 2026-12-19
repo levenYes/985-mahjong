@@ -17,7 +17,7 @@ function view(board){
 }
 
 Page({
-  data:{board:null,busy:false,error:'',panel:'',rounds:[]},
+  data:{board:null,busy:false,error:'',panel:''},
   onShow(){this.visible=true;this.read(this.data.board?.event)},
   onHide(){this.visible=false;this.request=null;clearTimeout(this.timer)},
   onUnload(){this.onHide()},
@@ -66,16 +66,6 @@ Page({
       this.setData({busy:false})
       if(this.visible)this.later()
     }
-  },
-  pick(e){
-    const {board}=this.data
-    const row=board.rows.find(r=>r.slot===Number(e.currentTarget.dataset.slot))
-    if(board.state!=='closed'||!row?.played)return
-    this.setData({panel:'replay',selected:row,rounds:Array.from({length:row.played},(_,i)=>i+1)})
-  },
-  replay(e){
-    const {board,selected}=this.data
-    wx.navigateTo({url:'/mahjong/pages/table/table?king='+board.event+'&slot='+selected.slot+'&replay='+e.currentTarget.dataset.round})
   },
   back(){wx.navigateBack({fail:()=>wx.reLaunch({url:'/hall/pages/lobby/lobby'})})},
 })

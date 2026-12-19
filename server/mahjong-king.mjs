@@ -153,9 +153,22 @@ export function kingContest({db,one,all,run,fail}) {
     run('DELETE FROM king_moves WHERE room=?',id)
     if(finish===capacity)close(event,now)
   }
-  function replay({event,slot,round}) {
+  function history(me) {
+    const rows=all(`SELECT e.event,e.slot,e.score,h.round FROM king_entries e JOIN king_cups c USING(event)
+      JOIN king_hands h USING(event,slot) WHERE e.person=? AND c.closed IS NOT NULL
+      ORDER BY e.event DESC,h.round`,me.id)
+    const items=[]
+    for(const {event,slot,round,score} of rows){
+      if(items.at(-1)?.event!==event)items.push({event,slot,score,rounds:[]})
+      items.at(-1).rounds.push(round)
+    }
+    return {items}
+  }
+  function replay(me,{event,slot,round}) {
     if(get(event).closed==null)fail('揭榜后开放牌谱',403)
     if(!Number.isInteger(slot)||!Number.isInteger(round))fail('请选择牌谱')
+    if(!one('SELECT 1 FROM king_entries WHERE event=? AND person=? AND slot=?',event,me.id,slot))
+      fail('只能回看自己的比赛',403)
     const row=one('SELECT frames FROM king_hands WHERE event=? AND slot=? AND round=?',event,slot,round)
     if(!row)fail('回放不存在',404)
     return {frames:JSON.parse(gunzipSync(row.frames).toString())}
@@ -171,5 +184,5 @@ export function kingContest({db,one,all,run,fail}) {
       run('UPDATE king_entries SET presented=? WHERE person=? AND place=1 AND presented IS NULL',now,p.id)
     })
   }
-  return {statistics,board,signup,enter,deal,record,expire,replay,crowns}
+  return {statistics,board,signup,enter,deal,record,expire,replay,crowns,history}
 }

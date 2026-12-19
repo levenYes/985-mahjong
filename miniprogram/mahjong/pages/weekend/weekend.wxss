@@ -156,3 +156,5 @@
   font-size:14px; color:#ffe5a8; line-height:clamp(32px,9vh,44px); background:#332850; border-radius:20px;
 }
 .pg .film-error button { margin:14px auto 0; background:#ffdf92; color:#452c0b; border-radius:8px; font-size:15px; line-height:38px; }
+.pg .recordings { color:#ffdfa2; border:1px solid #ffdf9f80; padding:0 10px; border-radius:8px; white-space:nowrap; }
+.pg .recordings+button.pg-link { margin-left:0; }

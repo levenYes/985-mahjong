@@ -224,7 +224,7 @@ for (const day of [11,18]) {
   })
 }
 
-test('下期周末赛只允许服务端留存牌谱，房间清理后仍可复算',async t=>{
+test('周末赛赛中封存，截止且清理房间后仅本人可逐步回放',async t=>{
   const startsAt=Date.UTC(2026,11,18,10)
   const {h,db,call,other,start}=await event(t,startsAt)
   seedDeals(db,startsAt,64)
@@ -233,6 +233,11 @@ test('下期周末赛只允许服务端留存牌谱，房间清理后仍可复�
   const {id}=first
   const final=await play(h,call,first)
   assert.equal(final.replayAvailable,false)
+  const history=player=>player('mjcupreplays',{mode:'weekend'})
+  const playSaved=(player,extra={})=>player('mjweekendreplay',{event:startsAt,round:1,...extra})
+  assert.deepEqual((await history(call)).items,[])
+  await assert.rejects(playSaved(call),e=>e.status===403)
+  await assert.rejects(playSaved(other),e=>e.status===403)
   const {header,index}=final.game.wallProof
   assert.deepEqual(final.game.wallProof,{header,index})
   assert.deepEqual((await call('mjstate',{id})).room.game.wallProof,{header,index})
@@ -265,6 +270,23 @@ test('下期周末赛只允许服务端留存牌谱，房间清理后仍可复�
   const seen={seat:0,opened:true,high:index,lock:audit.fingerprint(header),
     observed:{0:audit.stateDigest(first.game,0,false),[index]:audit.stateDigest(final.game,0,false)}}
   assert.equal(audit.verify(seen,{...final.game,wallProof:proof}),2)
+  const [item]=(await history(call)).items
+  assert.equal(item.event,startsAt)
+  assert.deepEqual(item.rounds,[1])
+  assert.deepEqual((await history(other)).items,[])
+  await assert.rejects(playSaved(other,{person:record.person}),e=>e.status===404)
+  await assert.rejects(playSaved(call,{round:2}),e=>e.status===404)
+  const {frames}=await playSaved(call)
+  assert.equal(frames.length,index+1)
+  assert.ok(frames.every(f=>!f.wallProof && !f.wallAudit && !f.wallKey && !f.wall))
+  assert.deepEqual(frames[0].players[0].hand,first.game.players[0].hand)
+  assert.deepEqual(frames[1].received,final.game.received)
+  assert.notDeepEqual(frames[0].players[0].river,frames.at(-1).players[0].river)
+  assert.equal(frames.filter(f=>f.ownDiscard).length,saved.ownDiscards.length)
+  assert.equal(audit.stateDigest(frames.at(-1),0,false),audit.stateDigest(final.game,0,false))
+  h.advance(7*24*hour)
+  assert.deepEqual((await history(call)).items[0].rounds,[1])
+  assert.equal((await playSaved(call)).frames.length,frames.length)
 })
 
 test('12 月 18 日只用预设的 64 副牌，打完 48 局可继续，未满 64 局无最终名次',async t=>{

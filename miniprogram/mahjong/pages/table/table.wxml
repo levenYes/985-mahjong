@@ -709,7 +709,7 @@
       </view>
       <view class="replay-controls" wx:if="{{replayMode}}">
         <button wx:if="{{!sharedReplay}}" class="replay-pick" bindtap="pickReplayRound" aria-label="选择回放局数">第{{replayNumber}}局 ▴</button>
-        <text wx:else class="shared-label">分享 · 第{{replayNumber}}局</text>
+        <text wx:else class="shared-label">{{cupReplay?'赛事':'分享'}} · 第{{replayNumber}}局</text>
         <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>
           <view class="replay-progress"><slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="12" activeColor="#e8ca87" backgroundColor="#547263" aria-label="回放进度"/><text>{{replayIndex+1}} / {{replayLast+1}}</text></view>
         </view>

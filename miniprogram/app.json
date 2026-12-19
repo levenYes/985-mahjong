@@ -16,7 +16,8 @@
       "pages": [
         "table/table",
         "profile/profile",
-        "king/king"
+        "king/king",
+        "cup/cup"
       ]
     },
     {

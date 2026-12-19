@@ -33,8 +33,6 @@
 .rules view,.terms {margin-bottom:12px}
 .terms {line-height:1.65;font-size:16px}
 .king button.confirm {margin-top:18px;background:#7b302e}
-.rounds {display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
-.king .rounds button {font-size:14px;background:#eae0c9;color:#5f2a23;line-height:34px;border-radius:6px}
 .ranking {height:min(52vh,304px)}
 .line {display:grid;grid-template-columns:13% 31% 13% 21% 22%;align-items:center;min-height:clamp(25px,6.5vh,38px);font-size:clamp(12px,3.6vh,16px);text-align:right}
 .line text:first-child {text-align:center}
@@ -51,3 +49,5 @@
   .purse,.roster {padding:10px 0}
   .ranking,.rules {height:290px}
 }
+.pg .recordings { color:#ffdfa2; border:1px solid #ffdf9f80; padding:0 10px; border-radius:8px; white-space:nowrap; }
+.pg .recordings+button.pg-link { margin-left:0; }

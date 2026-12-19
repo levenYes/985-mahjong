@@ -14,6 +14,7 @@ import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proo
 const standard=auditEngine(engine), blood=auditEngine(sichuan)
 const rulesFor=g=>g?.variant==='sichuan'?blood:standard
 const variantOf=r=>r.variant==='sichuan'?{variant:r.variant,cap:r.cap,bloodVersion:r.bloodVersion===2?2:1}:{}
+import verification from '../miniprogram/mahjong/fair/verify.js'
 import scoring from '../miniprogram/mahjong/engine/scoring.js'
 
 import match from '../miniprogram/mahjong/match.js'
@@ -274,6 +275,28 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     }
   }
 }
+// Rebuild already-settled weekend hands from the original move log. The
+// private wall, proof and account identity stay on the server.
+export function weekendFrames({game,name}) {
+  const saved=JSON.parse(game)
+  const room={game:saved,people:[{name},null,null,null],marks:[[],[],[],[]],picks:[],
+    minDealerMa:saved.minDealerMa,roundLimit:saved.round,eventNumber:0}
+  const final=board(room,0,true)
+  const discards=new Map((saved.ownDiscards||[]).map(d=>[d.moveIndex+1,{tile:d.tile,source:d.source}]))
+  const frames=[]
+  let event
+  verification.replayDeal(final,0,(g,index)=>{
+    if(index && g.event!==event)room.eventNumber++
+    event=g.event
+    room.game=g
+    // Engine arrays are mutable. Freeze each seat-zero view before advancing.
+    const frame=structuredClone(board(room,0,true))
+    if(discards.has(index))frame.ownDiscard=discards.get(index)
+    frames.push(frame)
+  })
+  return {frames}
+}
+
 export function readReplay(db, room, round, person, shared=false) {
   const rows = replayRows(db,room,round,person)
   const frames = rows.map(row => JSON.parse(row.frame))
@@ -601,11 +624,21 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       })
       return typeof id==='string' ? handle('mjstate',me,{id},now) : id
     }
+    if (action==='mjcupreplays'||action==='mjweekendreplay') {
+      if(!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id))fail('请使用微信小程序查看自己的比赛',403)
+      if(action==='mjweekendreplay'){
+        const record=weekend.recording(me,body,now)
+        return replay ? replay.weekend(record) : weekendFrames(record)
+      }
+      if(body.mode==='king')return king.history(me)
+      if(body.mode==='weekend')return weekend.history(me,now)
+      fail('请选择赛事')
+    }
     if (['mjking','mjkingjoin','mjkingcancel','mjkingstart','mjkingreplay','mjweekend','mjweekendstart'].includes(action)) {
       const tournament=action.startsWith('mjking')
       if (tournament && !one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加王者锦标赛',403)
       if (action==='mjking') return king.board(me,body.event,now)
-      if (action==='mjkingreplay') return king.replay(body)
+      if (action==='mjkingreplay') return king.replay(me,body)
       if (action==='mjkingjoin'||action==='mjkingcancel')return king.signup(me,body.event,now,action==='mjkingjoin')
       if (!tournament && !one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加周末赛',403)
       if (action==='mjweekend') return weekend.standings(me,now)

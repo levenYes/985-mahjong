@@ -3333,6 +3333,147 @@ var require_wall_tree = __commonJS({
   }
 });
 
+// miniprogram/mahjong/fair/verify.js
+var require_verify = __commonJS({
+  "miniprogram/mahjong/fair/verify.js"(exports, module) {
+    var standard2 = require_table();
+    var { bloodCaps, legacyBloodCaps } = require_match2();
+    var { hash, format, commitment, derive } = require_protocol();
+    function fingerprint(h) {
+      return hash([format, h.id, h.round, h.ticket, h.commit, h.shares, h.dealer, h.minimum, h.ma, h.scores, h.wallHash, ...h.variant ? [h.variant, h.cap] : [], ...h.bloodVersion ? [h.bloodVersion] : []]);
+    }
+    function face(p, ended, score) {
+      return [
+        p.handCount ?? p.hand.length,
+        score,
+        !!p.riichi,
+        p.river,
+        p.melds.map((m) => [m.kind, m.tile ?? null]),
+        ended ? p.revealedHand || p.hand : null,
+        ...p.openHand ? [p.openHand] : []
+      ];
+    }
+    function stateDigest(g, seat, fromEngine) {
+      const scores = standard2.legacyScores(g);
+      const abs = (i) => fromEngine || i == null ? i : (i + seat) % 4;
+      const players = fromEngine ? [0, 1, 2, 3].map((i) => g.players[(seat + i) % 4]) : g.players;
+      const drawn = fromEngine ? g.phase === "turn" && g.turn === seat ? g.drawn : null : g.drawn;
+      const bills = (rows) => rows.map((r) => [r.label || r.kind, abs(r.to), r.payers.map(abs), r.amount]);
+      const blood2 = g.variant === "sichuan" ? [
+        g.variant,
+        g.cap,
+        players.map((p, i) => [g.phase === "dingque" && i !== 0 ? null : p.missing, p.won]),
+        g.results.map((w) => [w.payers.map(abs), w.result.totalFan, w.result.pointsPerPayer, w.result.totalIncome]),
+        bills(g.adjustments),
+        bills(g.kongPayments)
+      ] : [];
+      return hash([
+        format,
+        "view",
+        seat,
+        g.round,
+        g.phase,
+        abs(g.turn),
+        abs(g.dealer),
+        fromEngine ? g.wall.length : g.wallCount,
+        players[0].hand,
+        drawn,
+        g.dice,
+        g.indicators,
+        fromEngine ? g.receivedBySeat?.[seat] || [] : g.received || [],
+        players.map((p, i) => face(p, g.phase === "ended", scores[fromEngine ? (seat + i) % 4 : i])),
+        [abs(g.event.seat), g.event.text, g.event.tile ?? null],
+        g.results.map((w) => [abs(w.seat), abs(w.source), w.tile, w.extra]),
+        g.dealerMa?.cards.map((c) => [c.tile, abs(c.seat)]) || [],
+        ...blood2
+      ]);
+    }
+    var hex = (s) => typeof s === "string" && /^[a-f0-9]{64}$/.test(s);
+    function replayMove(g, m, rules) {
+      if (!Array.isArray(m)) throw Error("\u65E0\u6548\u64CD\u4F5C\u8BB0\u5F55");
+      switch (m[0]) {
+        case "chooseSuit":
+          return rules.chooseSuit(g, m[1], m[2]);
+        case "exchangeAll":
+          return rules.exchangeAll(g, m[1]);
+        case "takeTurn":
+          return rules.takeTurn(g, m[1]);
+        case "respond":
+          return rules.respond(g, m[1], m[2], m[3]);
+        case "rollKokushi":
+          return rules.rollKokushi(g);
+        case "advanceKokushi":
+          return rules.advanceKokushi(g);
+        case "endDraw":
+          return rules.endDraw(g, m[1]);
+        // A pending response with no remaining actor is settled by the engine.
+        case "autoStep":
+          if (g.phase === "response" && rules.actor(g) === null || g.phase === "rob" && rules.actor(g) === null) return rules.autoStep(g, null);
+      }
+      throw Error("\u672A\u77E5\u64CD\u4F5C\u8BB0\u5F55");
+    }
+    function verify(record, final) {
+      if (!record || !record.opened || !record.observed[0]) throw Error("\u672C\u673A\u7F3A\u5C11\u5F00\u5C40\u51ED\u8BC1");
+      const proof = final.wallProof, h = proof?.header;
+      if (record.conflict || !h || fingerprint(h) !== record.lock || h.format !== format) throw Error("\u5F00\u5C40\u51ED\u8BC1\u4E0D\u4E00\u81F4");
+      if (record.high > proof.index) throw Error("\u7EC8\u5C40\u8BB0\u5F55\u4E0D\u5B8C\u6574");
+      replayDeal(final, record.seat, (g, i) => {
+        const digest = record.observed[i];
+        if (digest && digest !== stateDigest(g, record.seat, true)) throw Error("\u7B2C " + i + " \u6B65\u4E0E\u672C\u673A\u6536\u5230\u7684\u724C\u9762\u4E0D\u7B26");
+      });
+      return Object.keys(record.observed).length;
+    }
+    function replayDeal(final, seat, visit) {
+      const proof = final.wallProof, h = proof.header;
+      if (!hex(proof.secret) || commitment(h.ticket, proof.secret) !== h.commit) throw Error("\u6D17\u724C\u968F\u673A\u6570\u5C01\u6761\u4E0D\u4E00\u81F4");
+      if (!Array.isArray(h.shares) || h.shares.length !== 4 || !h.shares.every((s) => s === null || hex(s))) throw Error("\u968F\u673A\u6570\u6E05\u5355\u5F02\u5E38");
+      const validCap = legacyBloodCaps.includes(h.cap) || h.bloodVersion === 2 && bloodCaps.includes(h.cap);
+      if (h.variant !== final.variant || h.cap !== final.cap || h.variant && (h.variant !== "sichuan" || !validCap)) throw Error("\u73A9\u6CD5\u4E0E\u5F00\u5C40\u51ED\u8BC1\u4E0D\u7B26");
+      if ((h.bloodVersion ?? 1) !== (final.bloodVersion ?? 1) || h.bloodVersion !== void 0 && (h.variant !== "sichuan" || h.bloodVersion !== 2))
+        throw Error("\u8BA1\u756A\u7248\u672C\u4E0E\u5F00\u5C40\u51ED\u8BC1\u4E0D\u7B26");
+      const rules = h.variant === "sichuan" ? require_sichuan().get() : standard2;
+      const key = derive(h.ticket, proof.secret, h.shares);
+      if (require_wall_tree().build(key, void 0, h.variant).nodes[1] !== h.wallHash) throw Error("\u724C\u5899\u4E0E\u5F00\u5C40\u627F\u8BFA\u4E0D\u4E00\u81F4");
+      if (final.phase !== "ended" || !Array.isArray(proof.moves) || proof.moves.length !== proof.index || proof.index > 1024) throw Error("\u7EC8\u5C40\u8BB0\u5F55\u4E0D\u5B8C\u6574");
+      const options = h.round === 1 ? { key } : { key, dealer: h.dealer };
+      if (h.variant === "sichuan") options.bloodVersion = h.bloodVersion || 1;
+      const g = rules.newRound(null, h.cap ?? h.minimum, options);
+      if (g.dealer !== h.dealer) throw Error("\u5E84\u4F4D\u4E0E\u5F00\u5C40\u9AB0\u70B9\u4E0D\u7B26");
+      Object.assign(g, { round: h.round, dealerMaCount: h.ma, openingScores: h.scores.slice() });
+      g.players.forEach((p, i) => {
+        p.score = h.scores[i];
+      });
+      for (let i = 0; i <= proof.index; i++) {
+        visit(g, i);
+        if (i < proof.index) {
+          if (g.phase === "ended") throw Error("\u7ED3\u7B97\u540E\u4ECD\u6709\u64CD\u4F5C");
+          replayMove(g, proof.moves[i], rules);
+        }
+      }
+      if (g.phase !== "ended" || stateDigest(g, seat, true) !== stateDigest(final, seat, false))
+        throw Error("\u91CD\u7B97\u7EC8\u5C40\u4E0E\u724C\u9762\u4E0D\u7B26");
+    }
+    function replayHands(frames, id, round) {
+      const final = frames[frames.length - 1], h = final?.wallProof?.header, seat = final?.viewSeat;
+      if (!h || h.format !== format || h.id !== id || h.round !== round || final.phase !== "ended" || !Number.isInteger(seat) || seat < 0 || seat > 3 || frames[0].wallProof?.index !== 0)
+        throw Error("\u56DE\u653E\u7F3A\u5C11\u5B8C\u6574\u724C\u5C40\u8BB0\u5F55");
+      const lock = fingerprint(h), hands = [];
+      replayDeal(final, seat, (g, i) => {
+        let snapshot;
+        while (hands.length < frames.length && frames[hands.length].wallProof?.index === i) {
+          const frame = frames[hands.length];
+          if (frame.viewSeat !== seat || frame.round !== round || fingerprint(frame.wallProof.header) !== lock || stateDigest(g, seat, true) !== stateDigest(frame, seat, false)) throw Error("\u56DE\u653E\u724C\u9762\u4E0E\u64CD\u4F5C\u8BB0\u5F55\u4E0D\u7B26");
+          if (!snapshot) snapshot = [0, 1, 2, 3].map((n) => g.players[(seat + n) % 4].hand.slice());
+          hands.push(snapshot);
+        }
+      });
+      if (hands.length !== frames.length) throw Error("\u56DE\u653E\u4E0E\u64CD\u4F5C\u8BB0\u5F55\u672A\u5BF9\u9F50");
+      return hands;
+    }
+    module.exports = { fingerprint, stateDigest, verify, replayHands, replayDeal };
+  }
+});
+
 // server/replay-storage.mjs
 import { createHash as createReplayHash } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -4736,13 +4877,33 @@ function weekendContest({ db, one, all, run, fail }) {
       );
     }
   }
+  function history(me, now) {
+    const rows = all(`SELECT r.event,r.played AS round,e.score FROM mahjong_weekend_records r
+      JOIN mahjong_weekend_entries e USING(event,person)
+      WHERE r.person=? AND r.event<=? ORDER BY r.event DESC,r.played`, me.id, now - duration);
+    const items = [];
+    for (const { event, round, score } of rows) {
+      if (items.at(-1)?.event !== event) items.push({ event, score, rounds: [] });
+      items.at(-1).rounds.push(round);
+    }
+    return { items };
+  }
+  function recording(me, { event, round }, now) {
+    if (!Number.isSafeInteger(event) || !Number.isInteger(round) || round < 1 || round > roundsFor(event)) fail("\u8BF7\u9009\u62E9\u8D5B\u4E8B\u548C\u5C40\u6570");
+    if (now < event + duration) fail("\u672C\u671F\u6311\u6218\u8D5B\u7ED3\u675F\u540E\u624D\u80FD\u56DE\u653E", 403);
+    const row = one(`SELECT r.game,e.name FROM mahjong_weekend_records r
+      JOIN mahjong_weekend_entries e USING(event,person)
+      WHERE r.person=? AND r.event=? AND r.played=?`, me.id, event, round);
+    if (!row) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
+    return row;
+  }
   function expire(now) {
     if (!one("SELECT 1 FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL LIMIT 1", now - duration)) return;
     run(`DELETE FROM mahjong_rooms WHERE number IS NULL AND id IN
       (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`, now - duration);
     run("UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL", now - duration);
   }
-  return { standings, enter, deal, settle, expire, startStars };
+  return { standings, enter, deal, settle, expire, startStars, history, recording };
 }
 
 // server/mahjong-king.mjs
@@ -4919,9 +5080,22 @@ function kingContest({ db, one, all, run, fail }) {
     run("DELETE FROM king_moves WHERE room=?", id);
     if (finish === capacity) close(event, now);
   }
-  function replay({ event, slot, round }) {
+  function history(me) {
+    const rows = all(`SELECT e.event,e.slot,e.score,h.round FROM king_entries e JOIN king_cups c USING(event)
+      JOIN king_hands h USING(event,slot) WHERE e.person=? AND c.closed IS NOT NULL
+      ORDER BY e.event DESC,h.round`, me.id);
+    const items = [];
+    for (const { event, slot, round, score } of rows) {
+      if (items.at(-1)?.event !== event) items.push({ event, slot, score, rounds: [] });
+      items.at(-1).rounds.push(round);
+    }
+    return { items };
+  }
+  function replay(me, { event, slot, round }) {
     if (get(event).closed == null) fail("\u63ED\u699C\u540E\u5F00\u653E\u724C\u8C31", 403);
     if (!Number.isInteger(slot) || !Number.isInteger(round)) fail("\u8BF7\u9009\u62E9\u724C\u8C31");
+    if (!one("SELECT 1 FROM king_entries WHERE event=? AND person=? AND slot=?", event, me.id, slot))
+      fail("\u53EA\u80FD\u56DE\u770B\u81EA\u5DF1\u7684\u6BD4\u8D5B", 403);
     const row = one("SELECT frames FROM king_hands WHERE event=? AND slot=? AND round=?", event, slot, round);
     if (!row) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
     return { frames: JSON.parse(gunzipSync2(row.frames).toString()) };
@@ -4937,7 +5111,7 @@ function kingContest({ db, one, all, run, fail }) {
       run("UPDATE king_entries SET presented=? WHERE person=? AND place=1 AND presented IS NULL", now, p.id);
     });
   }
-  return { statistics, board: board2, signup, enter, deal, record, expire, replay, crowns };
+  return { statistics, board: board2, signup, enter, deal, record, expire, replay, crowns, history };
 }
 
 // server/mahjong-watch.mjs
@@ -5212,6 +5386,7 @@ function wallPublic(g, allowReveal) {
 }
 
 // server/mahjong.mjs
+var import_verify = __toESM(require_verify(), 1);
 var import_scoring4 = __toESM(require_scoring(), 1);
 var import_match2 = __toESM(require_match2(), 1);
 
@@ -5558,6 +5733,31 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     }
   }
 }
+function weekendFrames({ game: game4, name }) {
+  const saved = JSON.parse(game4);
+  const room = {
+    game: saved,
+    people: [{ name }, null, null, null],
+    marks: [[], [], [], []],
+    picks: [],
+    minDealerMa: saved.minDealerMa,
+    roundLimit: saved.round,
+    eventNumber: 0
+  };
+  const final = board(room, 0, true);
+  const discards = new Map((saved.ownDiscards || []).map((d) => [d.moveIndex + 1, { tile: d.tile, source: d.source }]));
+  const frames = [];
+  let event;
+  import_verify.default.replayDeal(final, 0, (g, index) => {
+    if (index && g.event !== event) room.eventNumber++;
+    event = g.event;
+    room.game = g;
+    const frame = structuredClone(board(room, 0, true));
+    if (discards.has(index)) frame.ownDiscard = discards.get(index);
+    frames.push(frame);
+  });
+  return { frames };
+}
 function readReplay(db, room, round, person, shared = false) {
   const rows = replayRows(db, room, round, person);
   const frames = rows.map((row) => JSON.parse(row.frame));
@@ -5899,11 +6099,21 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       });
       return typeof id2 === "string" ? handle("mjstate", me, { id: id2 }, now) : id2;
     }
+    if (action === "mjcupreplays" || action === "mjweekendreplay") {
+      if (!one("SELECT 1 FROM wechat_accounts WHERE person=?", me.id)) fail("\u8BF7\u4F7F\u7528\u5FAE\u4FE1\u5C0F\u7A0B\u5E8F\u67E5\u770B\u81EA\u5DF1\u7684\u6BD4\u8D5B", 403);
+      if (action === "mjweekendreplay") {
+        const record2 = weekend.recording(me, body, now);
+        return replay ? replay.weekend(record2) : weekendFrames(record2);
+      }
+      if (body.mode === "king") return king2.history(me);
+      if (body.mode === "weekend") return weekend.history(me, now);
+      fail("\u8BF7\u9009\u62E9\u8D5B\u4E8B");
+    }
     if (["mjking", "mjkingjoin", "mjkingcancel", "mjkingstart", "mjkingreplay", "mjweekend", "mjweekendstart"].includes(action)) {
       const tournament = action.startsWith("mjking");
       if (tournament && !one("SELECT 1 FROM wechat_accounts WHERE person=?", me.id)) fail("\u8BF7\u4F7F\u7528\u5FAE\u4FE1\u5C0F\u7A0B\u5E8F\u53C2\u52A0\u738B\u8005\u9526\u6807\u8D5B", 403);
       if (action === "mjking") return king2.board(me, body.event, now);
-      if (action === "mjkingreplay") return king2.replay(body);
+      if (action === "mjkingreplay") return king2.replay(me, body);
       if (action === "mjkingjoin" || action === "mjkingcancel") return king2.signup(me, body.event, now, action === "mjkingjoin");
       if (!tournament && !one("SELECT 1 FROM wechat_accounts WHERE person=?", me.id)) fail("\u8BF7\u4F7F\u7528\u5FAE\u4FE1\u5C0F\u7A0B\u5E8F\u53C2\u52A0\u5468\u672B\u8D5B", 403);
       if (action === "mjweekend") return weekend.standings(me, now);
@@ -6417,6 +6627,7 @@ export {
   moveMarks,
   readReplay,
   receivedIndices,
-  takePeakDeal
+  takePeakDeal,
+  weekendFrames
 };
 /*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) */

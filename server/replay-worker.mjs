@@ -1,7 +1,7 @@
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {archiveBatch, archiveView} from './replay-storage.mjs'
-import {readReplay} from './mahjong.mjs'
+import {readReplay,weekendFrames} from './mahjong.mjs'
 
 // Both expanding a long replay and serializing its HTTP response run off the table event loop.
 export function replayService(filename) {
@@ -24,17 +24,23 @@ export function replayService(filename) {
     })
     return worker
   }
+  function request(body) {
+    const id=++sequence
+    const thread=start()
+    return new Promise((resolve,reject)=>{
+      pending.set(id,{resolve,reject})
+      thread.postMessage({id,...body})
+    })
+  }
   const schedule = setInterval(start, 30_000)
   schedule.unref()
   return {
     start,
     read(room, round, person, shared=false) {
-      const id = ++sequence
-      const thread = start()
-      return new Promise((resolve,reject) => {
-        pending.set(id,{resolve,reject})
-        thread.postMessage({id,room,round,person,shared})
-      })
+      return request({room,round,person,shared})
+    },
+    weekend(record) {
+      return request({record})
     },
     close() {
       clearInterval(schedule)
@@ -45,8 +51,12 @@ export function replayService(filename) {
 
 if (!isMainThread && workerData?.replayFile) {
   const db = new DatabaseSync(workerData.replayFile)
-  parentPort.on('message', ({id,room,round,person,shared}) => {
+  parentPort.on('message', ({id,room,round,person,shared,record}) => {
     try {
+      if(record){
+        parentPort.postMessage({id,json:JSON.stringify(weekendFrames(record))})
+        return
+      }
       db.exec('BEGIN')
       const result = readReplay(db,room,round,person,shared)
       db.exec('COMMIT')

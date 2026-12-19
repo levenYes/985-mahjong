@@ -7,6 +7,7 @@
         <button class="jump" disabled="{{busy || board.event<=1}}" data-event="{{board.event-1}}" bindtap="switchEvent">‹ 上一届</button>
         <text class="edition">第 {{board.event}} 届</text>
         <button class="jump" disabled="{{busy || board.event>=board.waiting}}" data-event="{{board.event+1}}" bindtap="switchEvent">下一届 ›</button>
+        <navigator class="pg-link recordings" url="/pages/cup/cup?mode=king&event={{board.event}}">我的回放</navigator>
         <button class="pg-link" bindtap="toggleRules">{{panel==='rules'?'收起规则':'赛事规则'}}</button>
       </block>
     </view>
@@ -38,12 +39,12 @@
       </view>
       <view class="pg-surface paper">
         <block wx:if="{{panel}}">
-          <view class="heading">{{panel==='rules'?'赛事规则':panel==='join'?'确认报名 · 第 '+board.event+' 届':selected.name+' · 赛后牌谱'}}<button class="dismiss" bindtap="close">返回</button></view>
+          <view class="heading">{{panel==='rules'?'赛事规则':'确认报名 · 第 '+board.event+' 届'}}<button class="dismiss" bindtap="close">返回</button></view>
           <scroll-view wx:if="{{panel==='rules'}}" class="rules" scroll-y>
             <view>每人 50 元。满 8 人立即开赛，开赛前可取消。小程序不收款、不转账。</view>
             <view>开赛起 48 小时内打满 64 局。三位初代机器人，同一组牌独立打乱，每局独立定庄、庄买 20 码。离桌后从原局继续。</view>
             <view>按累计净分排名。同分先比净赢局数，再比放铳少，最后比完赛早。一炮多响算一次放铳。</view>
-            <view>公开榜只计每人前 48 局。全员完赛或到时揭榜，未打满不排名。仅按实际名次列奖，揭榜后开放牌谱。</view>
+            <view>公开榜只计每人前 48 局。全员完赛或到时揭榜，未打满不排名。仅按实际名次列奖，揭榜后只能回看自己的录像。</view>
             <view>我的战绩 · {{board.stats.games}} 届 · 获奖率 {{rate}}% · 最佳 {{board.stats.best || '—'}}</view>
           </scroll-view>
           <block wx:elif="{{panel==='join'}}">
@@ -52,9 +53,6 @@
             <button wx:if="{{board.state==='waiting' && !board.mine}}" class="pg-primary confirm" data-action="mjkingjoin" bindtap="act" disabled="{{busy}}">确认报名</button>
             <view wx:else class="terms">名单已更新，请返回查看。</view>
           </block>
-          <scroll-view wx:else class="rules" scroll-y>
-            <view class="rounds"><button wx:for="{{rounds}}" wx:key="*this" data-round="{{item}}" bindtap="replay">{{item}}</button></view>
-          </scroll-view>
         </block>
         <block wx:elif="{{board.state==='waiting'}}">
           <view class="heading"><text>参赛名单　{{board.rows.length}} / 8</text><text class="pg-note">还差 {{8-board.rows.length}} 人</text></view>
@@ -67,10 +65,10 @@
           </view>
         </block>
         <block wx:else>
-          <view class="heading"><text>{{board.state==='closed'?'最终排名':'公开榜'}}</text><text class="pg-note">{{board.state==='closed'?'点选牌友看牌谱':'仅计每人前 48 局'}}</text></view>
+          <view class="heading"><text>{{board.state==='closed'?'最终排名':'公开榜'}}</text><text class="pg-note">{{board.state==='closed'?'录像仅本人可看':'仅计每人前 48 局'}}</text></view>
           <view class="line labels"><text>排名</text><text>牌友</text><text>局数</text><text>净分</text><text>{{board.state==='closed'?'奖金':'净赢局'}}</text></view>
           <scroll-view class="ranking" scroll-y>
-            <view wx:for="{{board.rows}}" wx:key="slot" class="line {{item.mine?'mine':''}} {{item.prize?'winner':''}}" data-slot="{{item.slot}}" bindtap="pick">
+            <view wx:for="{{board.rows}}" wx:key="slot" class="line {{item.mine?'mine':''}} {{item.prize?'winner':''}}">
               <text>{{item.rank || '—'}}</text><text>{{item.name}}{{item.mine?' · 我':''}}</text><text>{{item.played}}</text><text>{{item.score>0?'+':''}}{{item.score}}</text><text>{{board.state==='closed'?(item.prize?item.prize+' 元':'—'):item.wins}}</text>
             </view>
           </scroll-view>

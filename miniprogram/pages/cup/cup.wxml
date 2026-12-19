@@ -1,0 +1,36 @@
+<view class="pg archive {{mode}}">
+  <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
+  <view class="pg-inner">
+    <view class="pg-bar">
+      <navigator class="pg-back" open-type="navigateBack">返回赛事</navigator>
+      <text class="pg-bar-title">{{mode==='king'?'王者锦标赛':'周末挑战赛'}}</text>
+      <button class="pg-link" bindtap="load" disabled="{{busy}}">{{busy?'读取中…':'刷新'}}</button>
+    </view>
+    <view class="layout">
+      <view class="sidebar">
+        <text class="pg-title">我的回放</text>
+        <text class="pg-lead">整期比赛结束后，仅本人可看</text>
+        <scroll-view scroll-y class="events">
+          <button wx:for="{{items}}" wx:key="event" class="period {{item.event===selected.event?'active':''}}" data-event="{{item.event}}" bindtap="select">
+            <text>{{item.label}}</text><text>{{item.rounds.length}} 局 ›</text>
+          </button>
+        </scroll-view>
+      </view>
+      <view class="pg-surface library">
+        <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="pg-primary" bindtap="load">重试</button></view>
+        <block wx:elif="{{selected}}">
+          <view class="title"><text>{{selected.label}}</text><text class="result">净分 {{selected.score>0?'+':''}}{{selected.score}}</text></view>
+          <view class="pg-note">选择要回看的局数</view>
+          <scroll-view scroll-y class="games">
+            <view class="rounds"><button class="round" wx:for="{{selected.rounds}}" wx:key="*this" data-round="{{item}}" bindtap="play" aria-label="回放第 {{item}} 局">{{item}}</button></view>
+          </scroll-view>
+        </block>
+        <view wx:else class="empty">
+          <text class="headline">{{busy?'正在读取…':'暂无可看的录像'}}</text>
+          <text wx:if="{{!busy}}" class="pg-note">{{mode==='king'?'全员完赛或 48 小时截止后开放。':'周日 24:00 截止后开放。'}}提前打完也要等到揭榜。</text>
+          <text wx:if="{{!busy && mode==='weekend'}}" class="pg-note">从 2026 年 12 月 18 日这期起保留录像。</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

@@ -574,7 +574,7 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
       }
       let data=transact()
       if (data?.preparePeak) data=transact(await takePeakDeal(data.preparePeak))
-      if (action==='mjreplay' && replay) return res.end(await data)
+      if ((action==='mjreplay'||action==='mjweekendreplay') && replay) return res.end(await data)
       if (action==='mjstate' && body.wait===true) {
         let supported=true
         if (data.unchanged && !data.emotes?.length && (body.cursor==null || body.cursor===pace.cursor(body.id))) {

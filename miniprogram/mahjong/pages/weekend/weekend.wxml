@@ -4,6 +4,7 @@
     <view class="pg-bar">
       <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
       <text class="pg-bar-title">北京时间 周五 18:00 至周日 24:00</text>
+      <navigator class="pg-link recordings" url="/pages/cup/cup?mode=weekend">我的回放</navigator>
       <button wx:if="{{board}}" class="pg-link" bindtap="toggleRules">{{preview?(rules?'上期成绩':'本期规则'):(rules?'查看排行':'赛事规则')}}</button>
     </view>
     <view class="pg-grid">

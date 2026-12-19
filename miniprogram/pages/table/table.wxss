@@ -44,8 +44,8 @@ button::after {border:0}
 .roomNative .roomContent {flex:1;height:0;min-height:0}
 .roomNative .bar {position:static;margin:0 -24rpx}
 .muted {color:var(--muted)}
-.tableTools {margin-bottom:12rpx;padding:0 var(--tools-inset);background:#fff;border:1rpx solid var(--line);border-radius:18rpx;gap:12rpx}
-.tea {flex:1;min-width:0;min-height:88rpx;gap:12rpx;text-align:left;color:var(--ink);font-size:32rpx}
+.tableTools {margin-bottom:12rpx;padding:0 var(--tools-inset);background:#f7ede2;border:1rpx solid #ebdfd1;border-radius:18rpx;gap:12rpx}
+.tea {flex:1;min-width:0;min-height:88rpx;gap:12rpx;text-align:left;color:#664126;font-size:32rpx}
 .teaName {flex:none}
 .teaTotal {min-width:0;font-size:40rpx;font-weight:650;word-break:break-all;font-variant-numeric:tabular-nums}
 .plus {flex:none;color:var(--action);font-size:36rpx}

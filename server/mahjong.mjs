@@ -601,10 +601,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       })
       return typeof id==='string' ? handle('mjstate',me,{id},now) : id
     }
-    if (['mjking','mjkingstats','mjkingjoin','mjkingcancel','mjkingstart','mjkingreplay','mjweekend','mjweekendstart'].includes(action)) {
+    if (['mjking','mjkingjoin','mjkingcancel','mjkingstart','mjkingreplay','mjweekend','mjweekendstart'].includes(action)) {
       const tournament=action.startsWith('mjking')
       if (tournament && !one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加王者锦标赛',403)
-      if (action==='mjkingstats') return {stats:king.statistics(me)}
       if (action==='mjking') return king.board(me,body.event,now)
       if (action==='mjkingreplay') return king.replay(body)
       if (action==='mjkingjoin'||action==='mjkingcancel')return king.signup(me,body.event,now,action==='mjkingjoin')
@@ -1065,5 +1064,5 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       ceremony:ceremonyView(r,self,now),
       game:r.game ? board(r,self,false,body.deferKongs===true) : null, exchangeAge:r.exchangedAt===null || !r.game ? null : now-r.exchangedAt}}
   }
-  return {expire,handle,transferSpeaker,nextDue,tick,peakActivity:peak.sweep}
+  return {expire,handle,transferSpeaker,nextDue,tick,peakActivity:peak.sweep,kingStats:king.statistics}
 }

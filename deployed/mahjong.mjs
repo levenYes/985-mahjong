@@ -2819,12 +2819,13 @@ var require_emotes = __commonJS({
 // miniprogram/mahjong/exchange-clock.js
 var require_exchange_clock = __commonJS({
   "miniprogram/mahjong/exchange-clock.js"(exports, module) {
-    var diceEnd = 1400;
-    var flightEnd = diceEnd + 1400;
-    var flipEnd = flightEnd + 480;
-    var revealEnd = flipEnd + 1e3;
-    var landed = revealEnd + 620;
-    module.exports = { diceEnd, flightEnd, flipEnd, revealEnd, landed, glowEnd: landed + 3e3 };
+    // Milliseconds since all four selections were accepted.
+    const diceEnd = 1400
+    const flightEnd = diceEnd + 1400
+    const flipEnd = flightEnd + 480
+    const revealEnd = flipEnd + 1000
+    const landed = revealEnd + 620
+    module.exports = {diceEnd, flightEnd, flipEnd, revealEnd, landed, glowEnd:landed + 3000}
   }
 });
 
@@ -5885,10 +5886,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       });
       return typeof id2 === "string" ? handle("mjstate", me, { id: id2 }, now) : id2;
     }
-    if (["mjking", "mjkingstats", "mjkingjoin", "mjkingcancel", "mjkingstart", "mjkingreplay", "mjweekend", "mjweekendstart"].includes(action)) {
+    if (["mjking", "mjkingjoin", "mjkingcancel", "mjkingstart", "mjkingreplay", "mjweekend", "mjweekendstart"].includes(action)) {
       const tournament = action.startsWith("mjking");
       if (tournament && !one("SELECT 1 FROM wechat_accounts WHERE person=?", me.id)) fail("\u8BF7\u4F7F\u7528\u5FAE\u4FE1\u5C0F\u7A0B\u5E8F\u53C2\u52A0\u738B\u8005\u9526\u6807\u8D5B", 403);
-      if (action === "mjkingstats") return { stats: king2.statistics(me) };
       if (action === "mjking") return king2.board(me, body.event, now);
       if (action === "mjkingreplay") return king2.replay(body);
       if (action === "mjkingjoin" || action === "mjkingcancel") return king2.signup(me, body.event, now, action === "mjkingjoin");
@@ -6397,7 +6397,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       exchangeAge: r.exchangedAt === null || !r.game ? null : now - r.exchangedAt
     } };
   }
-  return { expire, handle, transferSpeaker, nextDue, tick, peakActivity: peak.sweep };
+  return { expire, handle, transferSpeaker, nextDue, tick, peakActivity: peak.sweep, kingStats: king2.statistics };
 }
 export {
   mahjongRooms,

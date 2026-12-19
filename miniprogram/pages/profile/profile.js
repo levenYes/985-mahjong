@@ -30,15 +30,13 @@ Page({
     usage.feature('profile')
     this.setData({statsOn:usage.enabled()})
     this.account=getApp().account
-    this.account.call('mjkingstats').then(({stats})=>{
-      if(stats?.games)this.setData({king:stats,kingRate:Math.round(100*(stats.crowns+stats.silver+stats.bronze)/stats.games)})
-    }).catch(()=>{})
     await this.load()
   },
   async load() {
     this.setData({error:''})
     try {
-      const {name,gender,avatar}=await this.account.call('myprofile')
+      const {name,gender,avatar,king}=await this.account.call('myprofile')
+      if(king?.games)this.setData({king,kingRate:Math.round(100*(king.crowns+king.silver+king.bronze)/king.games)})
       this.originalName=name
       this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}

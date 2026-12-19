@@ -382,7 +382,10 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     const me=one('SELECT p.id,p.name FROM wechat_sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?',digest(token),stamp)
     if(!me) fail('本机身份已失效，请重新打开小程序',401)
     expireRooms(stamp)
-    if(action==='myprofile') return {name:me.name,...personalProfile(me.id)}
+    if(action==='myprofile') {
+      const king=mahjong.kingStats(me)
+      return {name:me.name,...personalProfile(me.id),...(king.games?{king}:{})}
+    }
     if(action==='saveprofile') return saveProfile(me,body)
     if(action.startsWith('mj')) return mahjong.handle(action, me, body, stamp, preparedDeal)
     if(action==='rename') {

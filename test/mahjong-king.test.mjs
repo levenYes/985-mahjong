@@ -107,6 +107,7 @@ test('封榜仅用前48局公开数据排序，最后一人完赛即揭榜，同
   assert.deepEqual(final.rows.map(r=>r.slot),[8,1,2,3,4,5,6,7])
   assert.deepEqual(final.rows.map(r=>r.prize),[200,125,75,0,0,0,0,0])
   assert.equal(final.stats.silver,1)
+  assert.equal((await call(0,'myprofile')).king.silver,1)
   assert.equal((await call(7)).stats.crowns,1)
 })
 

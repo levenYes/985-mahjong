@@ -1,3 +1,4 @@
+<import src="../../../music-settings.wxml"/>
 <import src="../peak/stars.wxml"/>
 <template name="peak-distance">
   <text class="peak-distance" wx:if="{{peak.result.nextTier && peak.result.remaining===0}}">已达{{peak.result.nextTier}}晋升线，场末判定</text>
@@ -160,8 +161,14 @@
         <block wx:if="{{sheet==='menu' || sheet==='settings'}}">
           <view class="menu-scrim" catchtap="closeSheet" catchtouchmove="noop"></view>
           <view class="menu-drawer" catchtap="noop" catchtouchmove="noop">
-            <text class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
-            <scroll-view wx:if="{{sheet==='settings'}}" class="drawer-settings" scroll-y>
+            <view wx:if="{{sheet==='settings' && musicPanel}}" class="menu-context">
+              <button class="music-back" bindtap="backMusic">‹ 返回设置</button>
+            </view>
+            <text wx:else class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
+            <scroll-view wx:if="{{sheet==='settings' && musicPanel}}" class="drawer-settings music-picker" scroll-y>
+              <template is="music-picker" data="{{musicPanel,musicModes,musicMode,musicTrack,musicTracks,musicPreview,canListen:sound && musicVolume && !watchMode && !replayMode}}"/>
+            </scroll-view>
+            <scroll-view wx:elif="{{sheet==='settings'}}" class="drawer-settings" scroll-y scroll-into-view="{{musicAnchor}}">
               <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
                 <text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
@@ -202,18 +209,14 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/volume.png"/>
                 <text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text>
               </button>
-              <view class="drawer-volume">
+              <view class="drawer-volume" id="tableMusic">
                 <view class="volume-label">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/music.png"/>
                   <text>背景音乐</text><text class="drawer-value">{{musicVolume}}%</text>
                 </view>
                 <slider value="{{musicVolume}}" min="0" max="100" step="1" block-size="18" activeColor="#e5c885" backgroundColor="#526660" block-color="#f5e6c7"
                   aria-label="背景音乐音量" data-channel="musicVolume" bindchanging="adjustVolume" bindchange="adjustVolume"/>
-                <view class="music-track">
-                  <text>{{musicTrack.title}}</text>
-                  <button class="music-next" bindtap="nextMusic" aria-label="背景音乐下一首">下一首</button>
-                </view>
-                <text class="music-credit">Kevin MacLeod · CC BY {{musicTrack.license}}</text>
+                <template is="music-settings" data="{{musicMode,musicModeTitle,musicTrack,musicFailed}}"/>
               </view>
               <view class="drawer-volume">
                 <view class="volume-label">

@@ -1,0 +1,33 @@
+<template name="music-settings">
+  <button class="drawer-row music-option" data-value="mode" bindtap="openMusic">
+    播放模式<text class="drawer-value">{{musicModeTitle}} ›</text>
+  </button>
+  <button class="drawer-row music-option" data-value="tracks" bindtap="openMusic">
+    当前音乐<text class="drawer-value">{{musicTrack.title}} ›</text>
+  </button>
+  <view class="music-track">
+    <text class="setting-hint">{{musicTrack.original}}</text>
+    <button wx:if="{{musicFailed}}" class="music-next" bindtap="retryMusic">重试</button>
+    <button wx:elif="{{musicMode==='shuffle'}}" class="music-next" bindtap="nextMusic">下一首</button>
+  </view>
+  <text class="music-credit">Kevin MacLeod · CC BY {{musicTrack.license}}</text>
+</template>
+
+<template name="music-picker">
+  <block wx:if="{{musicPanel==='mode'}}">
+    <button wx:for="{{musicModes}}" wx:key="id" class="drawer-row music-mode" data-value="{{item.id}}" bindtap="chooseMusicMode">
+      <view>{{item.title}}<text class="setting-hint">{{item.hint}}</text></view>
+      <text class="drawer-value">{{musicMode===item.id?'✓':item.id==='fixed'?'›':''}}</text>
+    </button>
+  </block>
+  <block wx:else>
+    <text class="setting-hint">点曲名固定单曲{{!canListen?' · 已静音':''}}</text>
+    <view class="music-track" wx:for="{{musicTracks}}" wx:key="file">
+      <button class="drawer-row music-song" data-value="{{item.file}}" bindtap="fixMusic">
+        <view>{{item.title}}<text class="setting-hint">{{item.original}}</text></view>
+        <text wx:if="{{musicTrack.file===item.file}}" class="drawer-value">♪</text>
+      </button>
+      <button wx:if="{{canListen}}" class="music-next" data-value="{{item.file}}" bindtap="previewMusic">{{musicPreview===item.file?'停止':'试听'}}</button>
+    </view>
+  </block>
+</template>

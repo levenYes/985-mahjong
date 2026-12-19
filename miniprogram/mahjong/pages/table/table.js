@@ -614,7 +614,7 @@ Page({
       this.setData({watchVisible:false,watchAction:'',watchDraw:false})
     }
     this.active = false
-    this.stopMusic()
+    this.syncMusic()
     clearTimeout(this.maRevealTimer)
     clearTimeout(this.turnTimer)
     this.stopCountVoice()
@@ -2145,6 +2145,7 @@ Page({
       })
       if (unchanged) return
     }
+    if(output.sheet!==undefined && this.data.musicPanel)this.backMusic()
     this.setData(output, () => {
       if (this.g===g && (g.kokushiRoll || this.kokushiRun)) kokushiStage.sync(this)
       if (phase==='ended') rankCeremony.present(this)
@@ -2799,7 +2800,7 @@ Page({
   },
   openSettings() {
     usage.feature('settings')
-    this.setData({sheet:'settings'})
+    this.setData({sheet:'settings',musicAnchor:'',musicPanel:''})
   },
   openHandGuide() {
     if (this.data.sheet!=='rules') return
@@ -2907,6 +2908,7 @@ Page({
     }
   },
   closeSheet() {
+    if(this.data.musicPanel)this.backMusic()
     this.stopEmoteObserver()
     this.cancelFinalShare()
     this.cancelWinShow()

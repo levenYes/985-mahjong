@@ -1,0 +1,10 @@
+.menu-drawer button.music-back {
+  padding:0 4px; margin:0; background:transparent; color:#e5c885; font-size:14px; line-height:var(--menu-size);
+}
+button.music-back::after,button.music-next::after { border:0; }
+.menu-drawer button.music-option { min-height:36px; padding:0; font-size:14px; }
+.menu-drawer button.music-mode { min-height:62px; gap:3px; white-space:normal; }
+.menu-drawer button.music-song { flex:1; gap:3px; min-height:44px; }
+.music-track { display:flex; align-items:center; justify-content:space-between; gap:4px; min-height:24px; }
+button.music-next { flex:none; margin:0; padding:0 8px; font:500 13px/34px sans-serif; background:#e5c8851a; color:#e5c885; border-radius:9px; }
+.music-credit { display:block; margin:0 0 6px; color:#cfccbd; font-size:11px; line-height:1.3; }

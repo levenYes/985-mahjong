@@ -452,19 +452,25 @@
 
 ## 音乐署名
 
-牌桌按下表顺序轮播，菜单 → 设置 → 背景音乐可点「下一首」。切后台或静音会释放播放器，回到同一桌时从暂停位置继续。新桌从上次播放曲目的下一首开始。大厅不预载音乐，静音、音乐音量为零、回放和观战时不播放。
+在「菜单 → 设置 → 背景音乐」选择播放模式，偏好按玩家保存在本机。点「当前音乐」可试听 15 秒，点曲名切换为固定单曲。
+
+- 每场随机（默认）每场抽一首循环播放，新场避开上一首。
+- 固定单曲会跨场保留选定的曲目。
+- 随机轮播每轮打乱七首，轮内不重复，相邻两轮首尾不重复，也可以手动切到下一首。
+
+同场换局或重新进桌保留曲目和轮播顺序。切后台或静音会释放播放器，回到原页面时从暂停位置继续。大厅不预载音乐，静音、音乐音量为零、回放和观战时不播放。中文名为游戏内别名。
 
 全部曲目均由 [Kevin MacLeod](https://incompetech.com/) 创作。保留全曲，调整响度并转为单声道 AAC。原曲《Shenyang》沿用 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，新增六首按[作者曲库](https://incompetech.com/music/royalty-free/music.html)的 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用。
 
 | 曲名与录音来源 | ISRC | 许可 |
 | --- | --- | --- |
-| [Guzheng City](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100001) | USUAN2100001 | CC BY 4.0 |
-| [Easy Lemon](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200076) | USUAN1200076 | CC BY 4.0 |
-| [Ishikari Lore](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100192) | USUAN1100192 | CC BY 4.0 |
-| [Lobby Time](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054) | USUAN1600054 | CC BY 4.0 |
-| [Ripples](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100691) | USUAN1100691 | CC BY 4.0 |
-| [Bossa Antigua](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069) | USUAN1700069 | CC BY 4.0 |
-| [Shenyang](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600066) | USUAN1600066 | CC BY 3.0 |
+| 弦上长安 · [Guzheng City](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100001) | USUAN2100001 | CC BY 4.0 |
+| 柠檬午后 · [Easy Lemon](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200076) | USUAN1200076 | CC BY 4.0 |
+| 石狩笛声 · [Ishikari Lore](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100192) | USUAN1100192 | CC BY 4.0 |
+| 午夜琴廊 · [Lobby Time](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054) | USUAN1600054 | CC BY 4.0 |
+| 一池月色 · [Ripples](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100691) | USUAN1100691 | CC BY 4.0 |
+| 海风慢舞 · [Bossa Antigua](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069) | USUAN1700069 | CC BY 4.0 |
+| 盛京春早 · [Shenyang](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600066) | USUAN1600066 | CC BY 3.0 |
 
 ## 后台查询表情和快捷语音用量
 

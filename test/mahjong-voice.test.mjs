@@ -395,7 +395,7 @@ test('桌心只在出牌阶段走十秒，多次同步不重报，背景回来�
   }
 })
 
-test('牌桌音乐轮播，音乐和音效即时独立调节，静音及切后台释放播放', async t=>{
+test('牌桌默认单曲循环，音乐和音效即时独立调节，静音及切后台释放播放', async t=>{
   const tracks=[], storage=new Map()
   const oldWx=globalThis.wx
   globalThis.wx={
@@ -425,9 +425,9 @@ test('牌桌音乐轮播，音乐和音效即时独立调节，静音及切后�
   assert.equal(tracks.length,0)
   change('musicVolume',30)
   const music=tracks[0]
-  assert.match(music.src,/guzheng.m4a$/)
+  assert.ok(music.src.endsWith('/'+p.data.musicTrack.file+'.m4a'))
   assert.ok(existsSync(new URL('../miniprogram'+music.src,import.meta.url)))
-  assert.ok(music?.played && !music.loop)
+  assert.ok(music?.played && music.loop)
   assert.equal(music.volume,.3)
   p.play('1m',0)
   p.playDice(0)
@@ -759,7 +759,8 @@ test('国士自动回放等报型后再切骰点，暂停可以直接逐帧看�
   assert.equal(tracks.length,3)
 })
 
-test('七首轮播不重叠，下一首、切后台、回桌续播及新桌接续',async t=>{
+const pick=value=>({currentTarget:{dataset:{value}}})
+function musicTable(t){
   const storage=new Map(),sounds=[]
   const old=globalThis.wx
   t.after(()=>{globalThis.wx=old})
@@ -770,16 +771,75 @@ test('七首轮播不重叠，下一首、切后台、回桌续播及新桌接�
       return a
     }
   }
-  const build=()=>{
+  const build=(id='table')=>{
     const p={...page,data:{...page.data},active:true,setData(x){Object.assign(this.data,x)},loadMusicPackage:async()=>{}}
-    p.onLoad({id:'table'})
+    p.onLoad({id})
     return p
   }
   const settle=()=>new Promise(resolve=>setImmediate(resolve))
+  return {build,sounds,settle}
+}
+
+test('每场随机只抽一次，新场避开上一首，固定单曲跨场且按玩家隔离',async t=>{
+  const old=globalThis.getApp
+  t.after(()=>{globalThis.getApp=old})
+  let id='A'
+  globalThis.getApp=()=>({account:{profile:{id}}})
+  const {build}=musicTable(t)
+  t.mock.method(Math,'random',()=>0.99)
+  const p=build()
+  assert.equal(p.data.musicMode,'game')
+  assert.equal(p.data.musicTrack.file,'shenyang')
+  await p.syncMusic()
+  assert.equal(p.musicAudio.loop,true)
+  assert.equal(build().data.musicTrack.file,'shenyang')
+  const q=build('other')
+  assert.notEqual(q.data.musicTrack.file,'shenyang')
+  await q.fixMusic(pick('lemon'))
+  assert.equal(q.musicAudio.loop,true)
+  assert.equal(build('next').data.musicTrack.file,'lemon')
+  id='B'
+  assert.equal(build().data.musicMode,'game')
+  id='A'
+  assert.equal(build('next').data.musicMode,'fixed')
+  await q.chooseMusicMode(pick('game'))
+  assert.notEqual(q.data.musicTrack.file,'lemon')
+  assert.equal(build('last').data.musicMode,'game')
+})
+
+test('试听临时替换背景音乐，返回恢复进度，试听结束和迟到回调不覆盖已选曲目',async t=>{
+  const {build,settle}=musicTable(t)
   const p=build()
   await p.syncMusic()
-  const first=p.musicAudio
-  assert.equal(p.data.musicTrack.title,'Guzheng City')
+  const original=p.musicAudio
+  original.currentTime=21
+  const file=p.data.musicTracks.find(x=>x.file!==p.data.musicTrack.file).file
+  await p.previewMusic(pick(file))
+  assert.ok(original.dead)
+  assert.equal(p.musicAudio.loop,false)
+  assert.equal(build().data.musicTrack.file,p.data.musicTrack.file)
+  p.musicAudio.end()
+  await settle()
+  assert.equal(p.musicAudio.src,original.src)
+  assert.equal(p.musicAudio.startTime,21)
+  await p.previewMusic(pick(file))
+  const sample=p.musicAudio
+  await p.backMusic()
+  assert.equal(p.musicAudio.src,original.src)
+  await p.fixMusic(pick(file))
+  sample.end()
+  assert.equal(p.data.musicMode,'fixed')
+  assert.equal(p.data.musicTrack.file,file)
+  p.musicAudio.err()
+  assert.equal(p.data.musicTrack.file,file)
+  assert.ok(!p.musicAudio)
+  p.onHide()
+})
+
+test('随机轮播七首无重复，重连保留余下顺序，切后台续播，跨轮不连播同一首',async t=>{
+  const {build,sounds,settle}=musicTable(t)
+  const p=build()
+  await p.chooseMusicMode(pick('shuffle'))
   for(let n=1;n<=7;n++){
     const prev=p.musicAudio
     assert.equal(prev.loop,false)
@@ -794,7 +854,7 @@ test('七首轮播不重叠，下一首、切后台、回桌续播及新桌接�
     assert.equal(current.volume,.3)
   }
   assert.equal(new Set(sounds.slice(0,7).map(a=>a.src)).size,7)
-  assert.equal(sounds.at(-1).src,first.src)
+  assert.notEqual(sounds[7].src,sounds[6].src)
   assert.ok(sounds.some(s=>s.src==='/table-music/shenyang.m4a'))
   for(const a of sounds)assert.ok(existsSync(new URL('../miniprogram'+a.src,import.meta.url)),a.src)
   p.musicAudio.currentTime=17
@@ -806,7 +866,9 @@ test('七首轮播不重叠，下一首、切后台、回桌续播及新桌接�
   p.stopMusic()
   const q=build()
   await q.syncMusic()
-  assert.equal(q.musicAudio.src,sounds[1].src)
+  assert.equal(q.musicAudio.src,sounds[7].src)
+  assert.deepEqual(q.musicQueue,p.musicQueue)
+  assert.equal(q.musicQueue.length,6)
   q.stopMusic()
 })
 
@@ -821,7 +883,7 @@ test('曲包慢回不抢播，静音可选曲，失败逐首跳过且最多一�
   p.onLoad({id:'table'})
   let resolveFirst,calls=0
   p.loadMusicPackage=()=>++calls===1?new Promise(r=>{resolveFirst=r}):Promise.resolve()
-  p.syncMusic()
+  p.chooseMusicMode(pick('shuffle'))
   p.nextMusic()
   await settle()
   assert.equal(played.length,1)
@@ -840,6 +902,9 @@ test('曲包慢回不抢播，静音可选曲，失败逐首跳过且最多一�
   assert.equal(played.length,2)
   const offline={...page,data:{...page.data},active:true,setData(x){Object.assign(this.data,x)}}
   offline.onLoad({id:'table'})
+  offline.active=false
+  offline.chooseMusicMode(pick('shuffle'))
+  offline.active=true
   let attempts=0
   offline.loadMusicPackage=async()=>{if(++attempts>7)return;throw Error('offline')}
   offline.watchMode=true

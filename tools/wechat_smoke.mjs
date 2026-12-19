@@ -36,6 +36,7 @@ async function isolate(m,device,local) {
     const app=getApp(),account=app.account
     if(app.trialFixture)throw Error('已有验收在运行')
     const keys=['profile','room','create','transfer'].map(k=>account.local[k])
+    keys.push('practice-music-choice:'+person.id)
     const state=app.trialFixture={keys,storage:keys.map(k=>wx.getStorageSync(k)),
       profile:account.profile,call:account.call,ensure:account.ensureProfile,pending:{}}
     for(const key of keys)wx.removeStorageSync(key)

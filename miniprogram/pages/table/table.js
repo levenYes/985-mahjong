@@ -229,7 +229,7 @@ Page({
       const active=(unit.ids || [unit.id]).map(id=>byId.get(id)).filter(s=>!s.spectator)
       if(!active.length)continue
       // Brackets mirror the payable total, including reimbursements. The
-      // game-only settledPoints still determines the 920 cap hint and history.
+      // game-only settledPoints still determines the 920 cap hint and win/loss record.
       const row=byUnit.get(unit.id)
       const actual={settlementScore:row.final,settlementTone:row.tone,uncapWin:unit.uncapWin||0}
       if(unit.ids?.length===2){

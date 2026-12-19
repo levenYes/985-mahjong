@@ -3,13 +3,17 @@ const score=value=>(value>0?'+':'')+String(value/100)
 const labels={all:'全部',win:'胜',loss:'负',draw:'平'}
 const pad=v=>String(v).padStart(2,'0')
 
+const outcome=n=>n>0?'win':n<0?'loss':'draw'
+
 function formatRow(row) {
   const d=new Date(row.stamp+8*3600000)
   const day=d.getUTCFullYear()+'年'+(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日'
   const time=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())
-  const result=row.points>0?'win':row.points<0?'loss':'draw'
+  // Reimbursement affects cash flow, but never changes the game's outcome.
+  const result=outcome(row.points)
+  const finalPoints=row.finalPoints??row.points
   return {...row,number:row.number || row.code,day:day+'  周'+'日一二三四五六'[d.getUTCDay()],time,
-    label:day+' '+time,score:score(row.points),result,badge:labels[result]}
+    label:day+' '+time,finalPoints,score:score(finalPoints),tone:outcome(finalPoints),result,badge:labels[result]}
 }
 
 function summary(history) {
@@ -17,19 +21,19 @@ function summary(history) {
   let total=0
   for(const row of history){
     counts[row.result]++
-    total+=row.points
+    total+=row.finalPoints
   }
   const recent=history.slice(0,12).reverse()
-  const scale=Math.max(1,...recent.map(row=>Math.abs(row.points)))
+  const scale=Math.max(1,...recent.map(row=>Math.abs(row.finalPoints)))
   return {history,wins:counts.win,total:score(total),
     historyTabs:Object.keys(labels).map(key=>({key,label:labels[key],count:counts[key]})),
-    recentResults:recent.map(row=>({code:row.code,result:row.result,height:Math.max(2,Math.round(20*Math.abs(row.points)/scale))}))}
+    recentResults:recent.map(row=>({code:row.code,result:row.tone,height:Math.max(2,Math.round(20*Math.abs(row.finalPoints)/scale))}))}
 }
 
 function rowsFor(history,filter,limit,cache) {
   const filtered=filter==='all'?history:history.filter(r=>r.result===filter)
   const days=new Map()
-  for(const row of filtered)days.set(row.day,(days.get(row.day)||0)+row.points)
+  for(const row of filtered)days.set(row.day,(days.get(row.day)||0)+row.finalPoints)
   const historyRows=filtered.slice(0,limit).map((row,i)=>({
     ...row, ...cache?.get(row.code),
     firstOfDay:row.day!==filtered[i-1]?.day,dayTotal:score(days.get(row.day))

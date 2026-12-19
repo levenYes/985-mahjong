@@ -50,6 +50,7 @@ test('同桌合并后再分茶水、报销，改名、转账、曲线与两人�
     assert.match(bill.transfers[0].to,/新昵称/)
     const [row]=(await page.call('history')).list
     assert.equal(row.points,0)
+    assert.equal(row.finalPoints,[a,c].includes(who)?5000:-5000)
     assert.equal(row.joint,true)
   }
 })

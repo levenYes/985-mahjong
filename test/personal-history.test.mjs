@@ -177,3 +177,38 @@ test('战绩列表跨过北京零点后清除到期的缓存与统计，即使�
   assert.equal(a.page.data.total,'0')
   assert.equal(a.page.historyCache.size,0)
 })
+
+test('近30天每场、每日合计、总分和柱图均取最终实结，胜负按战绩，撤销不计',async t=>{
+  const table=await localTable(t),[a,b,c,d]=await table.four()
+  const p=a.page,code=p.data.room.code
+  await a.pay(b.page.profile.id,'5')
+  const add=(key,amount)=>p.call('expense',{code,key,category:'房费',amount,to:p.profile.id})
+  await add('history-expense-01','20')
+  await add('history-expense-02','80')
+  await p.call('cancelexpense',{code,key:'history-expense-02'})
+  const done=await p.call('end',{code})
+  for(const [i,user] of [a,b,c,d].entries()){
+    const [row]=(await user.page.call('history')).list
+    assert.equal(row.points,done.seats[i].settledPoints)
+    assert.equal(row.finalPoints,done.seats[i].finalPoints)
+  }
+  table.advance(1000)
+  const next=await p.call('create',{key:'history-final-next'})
+  await b.page.call('join',{code:next.code})
+  await p.call('transfer',{code:next.code,key:'history-final-pay',to:b.page.profile.id,amount:'1.01'})
+  await p.call('end',{code:next.code})
+  await p.home()
+  assert.equal(p.data.total,'+8.99')
+  await p.openSheet({currentTarget:{dataset:{sheet:'history'}}})
+  await p.historyLoading
+  assert.deepEqual(Array.from(p.data.historyRows,r=>[r.score,r.dayTotal,r.badge,r.tone]),[
+    ['-1.01','+8.99','负','loss'],['+10','+8.99','负','win']])
+  assert.deepEqual(Array.from(p.data.recentResults,r=>[r.result,r.height]),[['win',20],['loss',2]])
+  assert.equal(p.data.wins,0)
+  await b.page.loadHistory()
+  assert.equal(b.page.data.history[1].score,'0')
+  assert.equal(b.page.data.total,'+1.01')
+  p.showHistory(await p.call('deletehistory',{code:next.code}))
+  assert.equal(p.data.total,'+10')
+  assert.equal(p.data.historyRows[0].dayTotal,'+10')
+})

@@ -109,6 +109,10 @@ test('封顶后房间括号与明细实结逐人一致，垫付人战绩仍为�
     assert.equal(bill.rows[0].details.find(x=>x.label==='封顶影响').value,'+70')
   }
   assert.equal((await d.page.call('history')).list[0].points,0)
+  for(const [i,user] of [a,b,c,d].entries()){
+    await user.page.loadHistory()
+    assert.equal(user.page.data.history[0].score,d.page.data.room.bill.rows[i].final)
+  }
 })
 
 test('逐人拆开战绩、茶水抵报销、差额分摊和垫付返还，各步以分的百分位对齐',async t=>{

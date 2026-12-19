@@ -1,0 +1,18 @@
+<import src="../hall/pages/tiles/face.wxml"/>
+<view wx:if="{{visible}}" class="updates-shade" catchtap="dismiss" catchtouchmove="noop">
+  <view class="updates-card" catchtap="noop" aria-role="dialog" aria-label="最近更新">
+    <view class="updates-header">
+      <text>最近更新</text><text class="updates-date">{{news.date}}</text>
+    </view>
+    <scroll-view class="updates-body" scroll-y>
+      <view class="updates-row" wx:for="{{news.items}}" wx:key="title">
+        <view class="updates-tile" aria-hidden="true"><template is="tile-face" data="{{tile:tiles[index]}}"/></view>
+        <view class="updates-copy">
+          <text class="updates-title">{{item.title}}</text>
+          <text>{{item.detail}}</text>
+        </view>
+      </view>
+    </scroll-view>
+    <button class="updates-close" hover-class="updates-pressed" catchtap="dismiss">知道了</button>
+  </view>
+</view>

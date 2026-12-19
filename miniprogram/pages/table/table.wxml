@@ -276,3 +276,4 @@
   </view>
 </view>
 <view wx:if="{{(error || syncError) && !sheet}}" class="notice">{{error || syncError}}</view>
+<recent-updates/>

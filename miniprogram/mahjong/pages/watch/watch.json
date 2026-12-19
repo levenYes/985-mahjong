@@ -1,4 +1,5 @@
 {
+  "usingComponents": {"recent-updates": "/recent-updates/index"},
   "navigationBarTitleText": "985麻将",
   "navigationStyle": "custom",
   "pageOrientation": "landscape"

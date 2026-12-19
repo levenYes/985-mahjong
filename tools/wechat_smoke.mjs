@@ -138,6 +138,13 @@ export async function exercise({automator,port,shots,test,appid}){
 async function practice(m,shot,current){
   const lobby=await m.reLaunch('/hall/pages/lobby/lobby')
   await until(()=>lobby.$('.friends-cta'),'首屏组桌')
+  const updates=await lobby.$('recent-updates')
+  const dismiss=await updates?.$('.updates-close')
+  if(dismiss){
+    await shot('updates')
+    await dismiss.tap()
+    await until(async()=>!(await updates.$('.updates-close')),'关闭最近更新')
+  }
   const entry=await until(()=>lobby.$('.practice-entry'),'教学与练习')
   await entry.tap()
   const choices=await until(async()=>{const buttons=await lobby.$$('.choice-option');return buttons.length===3 && buttons},'练习选项')

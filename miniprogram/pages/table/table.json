@@ -1,4 +1,5 @@
 {
+  "usingComponents": {"recent-updates": "/recent-updates/index"},
   "navigationBarTitleText": "线下记分",
   "navigationStyle": "default",
   "pageOrientation": "portrait",

@@ -1,0 +1,31 @@
+@import "../hall/pages/tiles/face.wxss";
+.updates-shade {
+  position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center;
+  background:rgba(1,16,14,.69);
+}
+.updates-card {
+  box-sizing:border-box; width:min(90vw,484px); max-height:92vh;
+  display:flex; flex-direction:column; padding:clamp(12px,4vh,22px) clamp(17px,4vw,28px);
+  border:1px solid #c3a464; border-radius:16px; background:linear-gradient(145deg,#234b40,#102e29);
+  box-shadow:inset 0 0 0 4px #17372f,inset 0 0 0 5px #a08c585c,0 14px 36px #031612aa;
+  text-align:left; color:#fff4d9; font-family:-apple-system,"PingFang SC",sans-serif;
+}
+.updates-header {
+  flex:none; display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid #e2c68955; padding-bottom:clamp(6px,2vh,12px);
+  font:700 clamp(22px,6.5vh,27px)/1.2 "Songti SC","STSong",serif; letter-spacing:2px;
+}
+.updates-date { font:500 13px/1.4 sans-serif; color:#e6ca91; letter-spacing:0; }
+.updates-body { min-height:0; flex:0 1 auto; }
+.updates-row { display:flex; align-items:center; gap:14px; padding:clamp(6px,2.25vh,14px) 0; }
+.updates-row + .updates-row { border-top:1px solid #d5ccaa29; }
+.updates-tile { width:27px; height:37px; flex:none; }
+.updates-copy { min-width:0; color:#d2e0d6; font-size:clamp(13px,3.55vh,14px); line-height:1.45; }
+.updates-title { display:block; color:#fff4d9; font-size:clamp(15px,4.4vh,17px); font-weight:650; margin-bottom:2px; }
+button.updates-close {
+  flex:none; margin:clamp(5px,1.7vh,12px) auto 0; padding:0; width:48%; min-width:144px;
+  background:linear-gradient(#f8dfab,#ddba79); border-radius:9px; color:#392b12;
+  font-size:16px; font-weight:650; line-height:clamp(38px,11vh,46px);
+}
+button.updates-close::after { border:none; }
+button.updates-pressed { opacity:.8; }

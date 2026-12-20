@@ -133,8 +133,10 @@ button::after {border:0}
 .trendPlayer {box-sizing:border-box;width:100%;padding:0 6px;min-height:42px;gap:5px;border-radius:7px;font-size:13px}
 .trendPlayer.focused {background:#ecf3ee}
 .trendDot {flex:none;width:9px;height:9px;border-radius:50%}
-.trendName {flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
-.trendValue {font-weight:650;font-variant-numeric:tabular-nums;max-width:70%;overflow-wrap:anywhere}
+.trendIdentity {flex:1;min-width:0;text-align:left}
+.trendName {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.trendWins {display:block;white-space:nowrap;color:var(--muted);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
+.trendValue {font-weight:650;font-variant-numeric:tabular-nums;max-width:calc(100% - 72px);overflow-wrap:anywhere}
 .trendNote {display:block;text-align:center;margin-top:6px}
 
 

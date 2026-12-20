@@ -105,3 +105,16 @@ test('同名不合并，纯观战不参与，家内互记抵消，旁观留账�
   assert.equal((await c.page.call('history')).list[0].points,12000)
   assert.equal((await d.page.call('history')).list[0].points,0)
 })
+
+test('合并曲线按人累计胡牌，同把两人各算一次',async t=>{
+  const table=await localTable(t),[a,b,c]=await table.four()
+  await configure(table,[[a,b]])
+  await c.pay(id(a),'100')
+  await c.pay(id(b),'60')
+  const code=c.page.data.room.code,handId=c.page.data.room.hands[0].id
+  await a.page.call('quicktea',{code,handId,key:randomUUID(),to:'tea',amount:'10'})
+  await b.page.call('supplementtea',{code,handId,key:randomUUID(),to:'tea',amount:'6'})
+  await a.page.refresh()
+  a.page.openTrend()
+  assert.deepEqual(Array.from(a.page.data.trend.players,p=>p.wins),[2,0,0])
+})

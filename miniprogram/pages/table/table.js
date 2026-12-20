@@ -287,7 +287,7 @@ Page({
         this.data.sheet==='spectate' && !seats.some(p=>p.id===this.data.spectateId)) patch.sheet=''
     if(room.closed && this.data.room?.code===room.code && !this.data.room.closed){
       patch.sheet='bill'
-      this.trendTicket=this.trendPlot=this.trendRows=null
+      this.trendTicket=this.trendPlot=this.trendRows=this.trendWins=null
     }
     if((patch.sheet??this.data.sheet)==='undoExpense' && !bill.canUndo)patch.sheet=this.data.undoReturn
     if((patch.sheet??this.data.sheet)==='expense'){

@@ -20,27 +20,39 @@ function orderedHands(entries) {
   return hands
 }
 
-function series(raw,mode) {
+function buildSeries(raw,mode) {
   const units=raw.groups || raw.seats
   const index=new Map()
   units.forEach((p,i)=>{for(const id of p.ids || [p.id])index.set(id,i)})
   const balances=units.map(()=>({points:0}))
   const rows=[balances.map(()=>0)]
+  const winRows=[units.map(()=>0)]
   let tea=0
   for(const hand of orderedHands(raw.entries)){
+    const winners=new Set()
     for(const e of hand.entries){
       if(e.sender==='tea') tea-=e.value
       else balances[index.get(e.sender)].points-=e.value
-      if(e.recipient==='tea') tea+=e.value
-      else balances[index.get(e.recipient)].points+=e.value
+      if(e.recipient==='tea'){
+        tea+=e.value
+        if(e.value>0)winners.add(e.sender)
+      } else balances[index.get(e.recipient)].points+=e.value
     }
+    // Deduplicate by person before combining partners on a shared curve.
+    const wins=winRows[winRows.length-1].slice()
+    for(const id of winners)wins[index.get(id)]++
+    winRows.push(wins)
     rows.push(mode==='settled' ? settlementScores(balances,tea) : balances.map(p=>p.points))
   }
-  return rows
+  return {rows,winRows}
+}
+
+function series(raw,mode) {
+  return buildSeries(raw,mode).rows
 }
 
 function createTrend(raw,myId,mode,previous) {
-  const rows=series(raw,mode)
+  const {rows,winRows}=buildSeries(raw,mode)
   const last=rows.length-1
   const index=previous && previous.index<previous.last ? Math.min(previous.index,last) : last
   const names=new Map()
@@ -49,9 +61,9 @@ function createTrend(raw,myId,mode,previous) {
   const players=units.map((p,i)=>{
     const label=p.ids?.length===2 && p.ids.includes(myId)?'我家':p.id===myId?'我':names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
     return {id:p.id,name:label,color:colors[i] || 'hsl('+Math.round(i*137.508%360)+',60%,40%)',
-      score:score(rows[index][i])}
+      score:score(rows[index][i]),wins:winRows[index][i]}
   })
-  return {rows, view:{players,mode,index,last,focus:players.some(p=>p.id===previous?.focus)?previous.focus:''}}
+  return {rows,winRows, view:{players,mode,index,last,focus:players.some(p=>p.id===previous?.focus)?previous.focus:''}}
 }
 
 // Limit data sent across the WeChat view bridge to a single selected row.
@@ -60,7 +72,8 @@ function selectHand(page,index) {
   index=Math.max(0,Math.min(index,state.last))
   if(index===state.index)return
   const row=page.trendRows[index]
-  const players=state.players.map((p,i)=>({...p,score:score(row[i])}))
+  const wins=page.trendWins[index]
+  const players=state.players.map((p,i)=>({...p,score:score(row[i]),wins:wins[i]}))
   page.setData({trend:{...state,index,players}})
   draw(page)
 }
@@ -156,8 +169,9 @@ function mount(page) {
 }
 
 function refreshTrend(page,raw,mode,previous) {
-  const {rows,view}=createTrend(raw,page.profile.id,mode,previous)
+  const {rows,winRows,view}=createTrend(raw,page.profile.id,mode,previous)
   page.trendRows=rows
+  page.trendWins=winRows
   if(page.trendPlot)page.trendPlot.range=bounds(rows)
   return view
 }
@@ -170,7 +184,7 @@ const actions={
     this.setData({sheet:'trend',trend,trendError:false},()=>mount(this))
   },
   closeTrend(){
-    this.trendTicket=this.trendPlot=this.trendRows=null
+    this.trendTicket=this.trendPlot=this.trendRows=this.trendWins=null
     this.setData({sheet:'',trend:null})
   },
   trendMode(e){

@@ -64,3 +64,31 @@ test('一千把每把结算都对齐，同把多笔、零分和小数坐标不�
     assert.ok(rows.every(row=>row.every(v=>low<=v && v<=high)))
   }
 })
+
+test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后同步扣回',async t=>{
+  const table=await localTable(t),[a,b,c]=await table.four()
+  const p=a.page,code=p.data.room.code
+  const send=(d,action,handId,amount,to='tea')=>d.page.call(action,{code,key:randomUUID(),to,handId,amount})
+  const wins=()=>Array.from(p.data.trend.players,s=>s.wins)
+  await a.pay(b.page.profile.id,'100')
+  await a.pay(c.page.profile.id,'60')
+  const first=p.data.room.hands[0].id
+  await send(b,'quicktea',first,'10')
+  await a.pay(b.page.profile.id,'30')
+  await send(b,'quicktea',p.data.room.hands[0].id,'3')
+  await p.refresh()
+  p.openTrend()
+  assert.deepEqual(wins(),[0,2,0,0])
+  p.trendStep(event({step:-1}))
+  assert.deepEqual(wins(),[0,1,0,0])
+  await send(c,'supplementtea',first,'6')
+  await p.refresh()
+  assert.deepEqual(wins(),[0,1,1,0])
+  p.trendMode(event({mode:'raw'}))
+  assert.deepEqual(wins(),[0,1,1,0])
+  p.trendStep(event({step:1}))
+  assert.deepEqual(wins(),[0,2,1,0])
+  await send(b,'addscore',first,'100',a.page.profile.id)
+  await p.refresh()
+  assert.deepEqual(wins(),[0,1,1,0])
+})

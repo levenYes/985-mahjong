@@ -142,16 +142,20 @@
       <text>{{trend.index ? '第 '+trend.index+' 把' : '开局'}}{{trend.index===trend.last ? (room.closed ? ' · 终局' : ' · 最新') : ''}}</text>
       <button class="trendNext" disabled="{{trend.index===trend.last}}" bindtap="trendStep" data-step="1" aria-label="下一把">›</button>
     </view>
+    <view class="trendColumns trendLabels {{trend.hasUnknown ? 'withUnknown' : ''}}">
+      <text>牌友</text><text class="trendValue">得分</text><text>胡牌</text><text>自摸</text><text>吃胡</text><text wx:if="{{trend.hasUnknown}}">未判</text>
+    </view>
     <scroll-view class="trendList" scroll-y>
-      <view class="trendGrid">
-        <button wx:for="{{trend.players}}" wx:key="id" class="trendPlayer {{trend.focus===item.id ? 'focused' : ''}}" bindtap="trendFocus" data-id="{{item.id}}">
-          <view class="trendDot" style="background:{{item.color}}"></view>
-          <view class="trendIdentity"><text class="trendName">{{item.name}}</text><text class="trendWins">胡 {{item.wins}} 次</text></view>
-          <text class="trendValue">{{item.score}}</text>
-        </button>
-      </view>
+      <button wx:for="{{trend.players}}" wx:key="id" class="trendColumns trendPlayer {{trend.hasUnknown ? 'withUnknown' : ''}} {{trend.focus===item.id ? 'focused' : ''}}" bindtap="trendFocus" data-id="{{item.id}}">
+        <view class="trendIdentity"><view class="trendDot" style="background:{{item.color}}"></view><text class="trendName">{{item.name}}</text></view>
+        <text class="trendValue">{{item.score}}</text>
+        <text class="trendWins">{{item.wins}}</text>
+        <text class="trendSelfDraws">{{item.selfDraws}}</text>
+        <text class="trendDiscardWins">{{item.discardWins}}</text>
+        <text wx:if="{{trend.hasUnknown}}" class="trendUnknown">{{item.unknownWins}}</text>
+      </button>
     </scroll-view>
-    <text class="trendNote">滑动查分 · 点昵称突出曲线</text>
+    <text class="trendNote">自摸、吃胡按流水推算 · 点昵称突出曲线</text>
   </view>
 </view>
 <view wx:elif="{{sheet==='history'}}" class="historyPage">

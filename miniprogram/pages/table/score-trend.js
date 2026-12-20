@@ -20,17 +20,35 @@ function orderedHands(entries) {
   return hands
 }
 
+// Amounts are in cents. Infer from individual transfers before pairing or settlement.
+function estimateWin(net,winner,previousWinner) {
+  if(winner==null || (net.get(winner)||0)<1000)return 'unknownWins'
+  const changes=Array.from(net.values()).filter(v=>v!==0)
+  if(changes.length>4)return 'unknownWins'
+  const losses=changes.filter(v=>v<0).map(v=>-v).sort((a,b)=>b-a)
+  if(losses.length===3 && losses[2]*5>=losses[0])return 'selfDraws'
+  // With two losses, the previous hand's sole winner is the likely dealer.
+  if(losses.length===2 && previousWinner!=null && previousWinner!==winner &&
+      (net.get(previousWinner)||0)>=0 && losses[1]*2>=losses[0])return 'selfDraws'
+  return 'discardWins'
+}
+
 function buildSeries(raw,mode) {
   const units=raw.groups || raw.seats
   const index=new Map()
   units.forEach((p,i)=>{for(const id of p.ids || [p.id])index.set(id,i)})
   const balances=units.map(()=>({points:0}))
   const rows=[balances.map(()=>0)]
-  const winRows=[units.map(()=>0)]
+  const winRows=[units.map(()=>({wins:0,selfDraws:0,discardWins:0,unknownWins:0}))]
+  let previousWinner=null
   let tea=0
   for(const hand of orderedHands(raw.entries)){
-    const winners=new Set()
+    const winners=new Set(),net=new Map()
     for(const e of hand.entries){
+      if(e.sender!=='tea' && e.recipient!=='tea'){
+        net.set(e.sender,(net.get(e.sender)||0)-e.value)
+        net.set(e.recipient,(net.get(e.recipient)||0)+e.value)
+      }
       if(e.sender==='tea') tea-=e.value
       else balances[index.get(e.sender)].points-=e.value
       if(e.recipient==='tea'){
@@ -40,7 +58,13 @@ function buildSeries(raw,mode) {
     }
     // Deduplicate by person before combining partners on a shared curve.
     const wins=winRows[winRows.length-1].slice()
-    for(const id of winners)wins[index.get(id)]++
+    const winner=winners.size===1 ? winners.values().next().value : null
+    const type=estimateWin(net,winner,previousWinner)
+    for(const id of winners){
+      const i=index.get(id),prior=wins[i]
+      wins[i]={...prior,wins:prior.wins+1,[type]:prior[type]+1}
+    }
+    previousWinner=winner
     winRows.push(wins)
     rows.push(mode==='settled' ? settlementScores(balances,tea) : balances.map(p=>p.points))
   }
@@ -61,9 +85,10 @@ function createTrend(raw,myId,mode,previous) {
   const players=units.map((p,i)=>{
     const label=p.ids?.length===2 && p.ids.includes(myId)?'我家':p.id===myId?'我':names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
     return {id:p.id,name:label,color:colors[i] || 'hsl('+Math.round(i*137.508%360)+',60%,40%)',
-      score:score(rows[index][i]),wins:winRows[index][i]}
+      score:score(rows[index][i]),...winRows[index][i]}
   })
-  return {rows,winRows, view:{players,mode,index,last,focus:players.some(p=>p.id===previous?.focus)?previous.focus:''}}
+  return {rows,winRows, view:{players,mode,index,last,hasUnknown:winRows[last].some(p=>p.unknownWins>0),
+    focus:players.some(p=>p.id===previous?.focus)?previous.focus:''}}
 }
 
 // Limit data sent across the WeChat view bridge to a single selected row.
@@ -73,7 +98,7 @@ function selectHand(page,index) {
   if(index===state.index)return
   const row=page.trendRows[index]
   const wins=page.trendWins[index]
-  const players=state.players.map((p,i)=>({...p,score:score(row[i]),wins:wins[i]}))
+  const players=state.players.map((p,i)=>({...p,score:score(row[i]),...wins[i]}))
   page.setData({trend:{...state,index,players}})
   draw(page)
 }

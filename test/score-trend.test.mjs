@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {localTable,event} from './local-room.mjs'
-import {series,bounds} from '../miniprogram/pages/table/score-trend.js'
+import {series,bounds,refreshTrend} from '../miniprogram/pages/table/score-trend.js'
 import {settlementScores} from '../server/settlement.mjs'
 
 test('曲线逐把结算和服务端同源，封顶、茶水和尾差分配保持一致',()=>{
@@ -84,6 +84,7 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   await send(c,'supplementtea',first,'6')
   await p.refresh()
   assert.deepEqual(wins(),[0,1,1,0])
+  assert.deepEqual(p.data.trend.players.map(s=>s.unknownWins),[0,1,1,0])
   p.trendMode(event({mode:'raw'}))
   assert.deepEqual(wins(),[0,1,1,0])
   p.trendStep(event({step:1}))
@@ -91,4 +92,50 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   await send(b,'addscore',first,'100',a.page.profile.id)
   await p.refresh()
   assert.deepEqual(wins(),[0,1,1,0])
+  assert.deepEqual(p.data.trend.players.map(s=>s.unknownWins),[0,0,0,0])
+  assert.deepEqual(p.data.trend.players.map(s=>s.discardWins),[0,1,1,0])
+})
+
+test('推算按每把个人净输赢，先排除茶水，再判两家和三家临界比例',()=>{
+  const seats=['a','b','c','d','e'].map(id=>({id,name:id}))
+  const tea=id=>[id,'tea',100]
+  const prior=[['a','b',1000],tea('b')]
+  function counts(...hands){
+    const entries=hands.flatMap((hand,handId)=>hand.map(([sender,recipient,value])=>({handId,sender,recipient,value}))).reverse()
+    const p=refreshTrend({profile:seats[0]},{seats,entries},'raw').players[0]
+    return [p.wins,p.selfDraws,p.discardWins,p.unknownWins]
+  }
+  const self=[1,1,0,0],discard=[1,0,1,0],unknown=[1,0,0,1]
+  const two=[['c','a',2000],['d','a',1000],tea('a')]
+  assert.deepEqual(counts(two),discard)
+  assert.deepEqual(counts(prior,two),self)
+  assert.deepEqual(counts(prior,[...two,['a','d',1]]),discard)
+  assert.deepEqual(counts(prior,[['b','a',2000],['d','a',1000],tea('a')]),discard)
+  assert.deepEqual(counts(prior,[['a','d',1]],two),discard)
+  assert.deepEqual(counts([...prior,tea('c')],two),discard)
+  assert.deepEqual(counts(two,two),[2,0,2,0])
+  assert.deepEqual(counts([...two,['b','a',400]]),self)
+  assert.deepEqual(counts([...two,['b','a',399]]),discard)
+  assert.deepEqual(counts([...two,['b','a',400],['e','a',400]]),unknown)
+  assert.deepEqual(counts([['b','a',999],tea('a')]),unknown)
+  assert.deepEqual(counts([['b','a',1000],tea('a')]),discard)
+  assert.deepEqual(counts([tea('a')]),unknown)
+  assert.deepEqual(counts([['b','a',1000]]),[0,0,0,0])
+})
+
+test('合计前按人推算，家内转账仍影响自摸，补记上一把会重算下一把',()=>{
+  const seats=['a','b','c','d'].map(id=>({id,name:id}))
+  const groups=[{id:'a',ids:['a','b']},{id:'c',ids:['c']},{id:'d',ids:['d']}]
+  const entries=[
+    {handId:2,sender:'c',recipient:'tea',value:200},
+    {handId:2,sender:'b',recipient:'c',value:1000},
+    {handId:2,sender:'d',recipient:'c',value:1000},
+    {handId:1,sender:'a',recipient:'tea',value:300},
+    ...['b','c','d'].map(sender=>({handId:1,sender,recipient:'a',value:1000}))
+  ]
+  const view=()=>refreshTrend({profile:seats[0]},{seats,groups,entries},'settled')
+  assert.deepEqual(view().players.map(p=>p.selfDraws),[1,1,0])
+  entries.push({handId:1,sender:'b',recipient:'tea',value:100})
+  assert.deepEqual(view().players.map(p=>p.unknownWins),[2,0,0])
+  assert.deepEqual(view().players.map(p=>p.discardWins),[0,1,0])
 })

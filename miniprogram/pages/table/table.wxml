@@ -130,7 +130,7 @@
 </view>
 <view wx:if="{{sheet==='trend'}}" class="mask trendMask">
   <view class="trendSheet">
-    <view class="trendHead"><text>得分曲线</text><text class="trendCount">共 {{trend.last}} 把</text><button class="trendClose" bindtap="closeTrend" aria-label="关闭得分曲线">×</button></view>
+    <view class="trendHead"><text>得分曲线</text><text class="trendCount">共 {{trend.last}} 把 · 点昵称突出曲线</text><button class="trendClose" bindtap="closeTrend" aria-label="关闭得分曲线">×</button></view>
     <view class="trendModes">
       <button data-mode="raw" class="{{trend.mode==='raw' ? 'chosen' : ''}}" bindtap="trendMode">原始分</button>
       <button data-mode="settled" class="{{trend.mode==='settled' ? 'chosen' : ''}}" bindtap="trendMode">战绩分</button>
@@ -143,7 +143,7 @@
       <button class="trendNext" disabled="{{trend.index===trend.last}}" bindtap="trendStep" data-step="1" aria-label="下一把">›</button>
     </view>
     <view class="trendColumns trendLabels {{trend.hasUnknown ? 'withUnknown' : ''}}">
-      <text>牌友</text><text class="trendValue">得分</text><text>胡牌</text><text>自摸</text><text>吃胡</text><text wx:if="{{trend.hasUnknown}}">未判</text>
+      <text>牌友</text><text class="trendValue">得分</text><text>胡牌</text><text>自摸</text><text>吃胡</text><text wx:if="{{trend.hasUnknown}}">未判</text><text>放炮</text>
     </view>
     <scroll-view class="trendList" scroll-y>
       <button wx:for="{{trend.players}}" wx:key="id" class="trendColumns trendPlayer {{trend.hasUnknown ? 'withUnknown' : ''}} {{trend.focus===item.id ? 'focused' : ''}}" bindtap="trendFocus" data-id="{{item.id}}">
@@ -153,9 +153,10 @@
         <text class="trendSelfDraws">{{item.selfDraws}}</text>
         <text class="trendDiscardWins">{{item.discardWins}}</text>
         <text wx:if="{{trend.hasUnknown}}" class="trendUnknown">{{item.unknownWins}}</text>
+        <text class="trendDealIns">{{item.dealIns}}</text>
       </button>
     </scroll-view>
-    <text class="trendNote">自摸、吃胡按流水推算 · 点昵称突出曲线</text>
+    <text class="trendNote">自摸、吃胡、放炮按流水推算，放炮可能少计</text>
   </view>
 </view>
 <view wx:elif="{{sheet==='history'}}" class="historyPage">

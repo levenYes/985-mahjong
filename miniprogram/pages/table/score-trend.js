@@ -22,15 +22,25 @@ function orderedHands(entries) {
 
 // Amounts are in cents. Infer from individual transfers before pairing or settlement.
 function estimateWin(net,winner,previousWinner) {
-  if(winner==null || (net.get(winner)||0)<1000)return 'unknownWins'
-  const changes=Array.from(net.values()).filter(v=>v!==0)
-  if(changes.length>4)return 'unknownWins'
-  const losses=changes.filter(v=>v<0).map(v=>-v).sort((a,b)=>b-a)
-  if(losses.length===3 && losses[2]*5>=losses[0])return 'selfDraws'
+  if(winner==null || (net.get(winner)||0)<1000)return {type:'unknownWins'}
+  const changes=Array.from(net).filter(([,v])=>v!==0)
+  if(changes.length>4)return {type:'unknownWins'}
+  const losses=changes.filter(([,v])=>v<0).map(([id,v])=>({id,loss:-v})).sort((a,b)=>b.loss-a.loss)
+  const [first,second,third]=losses
+  if(third && third.loss*5>=first.loss)return {type:'selfDraws'}
   // With two losses, the previous hand's sole winner is the likely dealer.
   if(losses.length===2 && previousWinner!=null && previousWinner!==winner &&
-      (net.get(previousWinner)||0)>=0 && losses[1]*2>=losses[0])return 'selfDraws'
-  return 'discardWins'
+      (net.get(previousWinner)||0)>=0 && second.loss*2>=first.loss)return {type:'selfDraws'}
+  return {type:'discardWins',discarder:estimateDiscarder(losses,previousWinner)}
+}
+
+function estimateDiscarder(losses,dealer) {
+  const [first,second]=losses
+  if(losses.length===1)return first.id
+  if(losses.length!==2 || first.loss===second.loss)return null
+  // Dealer horse payments can exceed the discarder's loss.
+  if((dealer==null || dealer===first.id) && first.loss<3*second.loss)return null
+  return first.id
 }
 
 function buildSeries(raw,mode) {
@@ -39,7 +49,7 @@ function buildSeries(raw,mode) {
   units.forEach((p,i)=>{for(const id of p.ids || [p.id])index.set(id,i)})
   const balances=units.map(()=>({points:0}))
   const rows=[balances.map(()=>0)]
-  const winRows=[units.map(()=>({wins:0,selfDraws:0,discardWins:0,unknownWins:0}))]
+  const winRows=[units.map(()=>({wins:0,selfDraws:0,discardWins:0,unknownWins:0,dealIns:0}))]
   let previousWinner=null
   let tea=0
   for(const hand of orderedHands(raw.entries)){
@@ -59,10 +69,14 @@ function buildSeries(raw,mode) {
     // Deduplicate by person before combining partners on a shared curve.
     const wins=winRows[winRows.length-1].slice()
     const winner=winners.size===1 ? winners.values().next().value : null
-    const type=estimateWin(net,winner,previousWinner)
+    const {type,discarder}=estimateWin(net,winner,previousWinner)
     for(const id of winners){
       const i=index.get(id),prior=wins[i]
       wins[i]={...prior,wins:prior.wins+1,[type]:prior[type]+1}
+    }
+    if(discarder!=null){
+      const i=index.get(discarder),prior=wins[i]
+      wins[i]={...prior,dealIns:prior.dealIns+1}
     }
     previousWinner=winner
     winRows.push(wins)

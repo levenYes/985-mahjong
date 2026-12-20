@@ -70,6 +70,7 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   const p=a.page,code=p.data.room.code
   const send=(d,action,handId,amount,to='tea')=>d.page.call(action,{code,key:randomUUID(),to,handId,amount})
   const wins=()=>Array.from(p.data.trend.players,s=>s.wins)
+  const deals=()=>p.data.trend.players.map(s=>s.dealIns)
   await a.pay(b.page.profile.id,'100')
   await a.pay(c.page.profile.id,'60')
   const first=p.data.room.hands[0].id
@@ -79,21 +80,26 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   await p.refresh()
   p.openTrend()
   assert.deepEqual(wins(),[0,2,0,0])
+  assert.deepEqual(deals(),[2,0,0,0])
   p.trendStep(event({step:-1}))
   assert.deepEqual(wins(),[0,1,0,0])
+  assert.deepEqual(deals(),[1,0,0,0])
   await send(c,'supplementtea',first,'6')
   await p.refresh()
   assert.deepEqual(wins(),[0,1,1,0])
   assert.deepEqual(p.data.trend.players.map(s=>s.unknownWins),[0,1,1,0])
+  assert.deepEqual(deals(),[0,0,0,0])
   p.trendMode(event({mode:'raw'}))
   assert.deepEqual(wins(),[0,1,1,0])
   p.trendStep(event({step:1}))
   assert.deepEqual(wins(),[0,2,1,0])
+  assert.deepEqual(deals(),[1,0,0,0])
   await send(b,'addscore',first,'100',a.page.profile.id)
   await p.refresh()
   assert.deepEqual(wins(),[0,1,1,0])
   assert.deepEqual(p.data.trend.players.map(s=>s.unknownWins),[0,0,0,0])
   assert.deepEqual(p.data.trend.players.map(s=>s.discardWins),[0,1,1,0])
+  assert.deepEqual(deals(),[2,0,0,0])
 })
 
 test('推算按每把个人净输赢，先排除茶水，再判两家和三家临界比例',()=>{
@@ -138,4 +144,42 @@ test('合计前按人推算，家内转账仍影响自摸，补记上一把会�
   entries.push({handId:1,sender:'b',recipient:'tea',value:100})
   assert.deepEqual(view().players.map(p=>p.unknownWins),[2,0,0])
   assert.deepEqual(view().players.map(p=>p.discardWins),[0,1,0])
+})
+
+test('放炮只从吃胡推算，庄家或庄家未知时两家净输须至少相差三倍',()=>{
+  const seats=['a','b','c','d'].map(id=>({id,name:id}))
+  const tea=id=>[id,'tea',100]
+  const prior=id=>[['d',id,1000],tea(id)]
+  const two=(b,c)=>[['b','a',b],['c','a',c],tea('a')]
+  function latest(...hands){
+    const entries=hands.flatMap((hand,handId)=>hand.map(([sender,recipient,value])=>({handId,sender,recipient,value}))).reverse()
+    const page={profile:seats[0]}
+    refreshTrend(page,{seats,entries},'settled')
+    return page.trendWins.at(-1).map((p,i)=>p.dealIns-page.trendWins.at(-2)[i].dealIns)
+  }
+  const b=[0,1,0,0],c=[0,0,1,0],skip=[0,0,0,0]
+  assert.deepEqual(latest(two(3000,1000)),b)
+  assert.deepEqual(latest(two(2999,1000)),skip)
+  assert.deepEqual(latest(prior('b'),two(2999,1000)),skip)
+  assert.deepEqual(latest(prior('b'),two(3000,1000)),b)
+  assert.deepEqual(latest(prior('b'),two(1000,1001)),c)
+  assert.deepEqual(latest(prior('b'),two(1000,1000)),skip)
+  assert.deepEqual(latest(prior('a'),two(1000,1000)),skip)
+  assert.deepEqual(latest(prior('a'),[...two(4000,2000),['a','b',3000]]),c)
+  assert.deepEqual(latest([...two(9000,1000),['d','a',1]]),skip)
+  assert.deepEqual(latest(prior('b'),[['c','a',1100],['d','a',1000],tea('a')]),skip)
+  assert.deepEqual(latest([['b','a',999],tea('a')]),skip)
+  assert.deepEqual(latest([['b','a',1000]]),skip)
+})
+
+test('放炮按人判定后再合计，同一家既胡又放时两个计数都保留',()=>{
+  const seats=['a','b','c','d'].map(id=>({id,name:id}))
+  const groups=[{id:'a',ids:['a','b']},{id:'c',ids:['c']},{id:'d',ids:['d']}]
+  const entries=[
+    {handId:1,sender:'a',recipient:'tea',value:400},
+    {handId:1,sender:'b',recipient:'a',value:3000},
+    {handId:1,sender:'c',recipient:'a',value:1000}
+  ]
+  const view=refreshTrend({profile:seats[0]},{seats,groups,entries},'settled')
+  assert.deepEqual(view.players.map(p=>[p.wins,p.discardWins,p.dealIns]),[[1,1,1],[0,0,0],[0,0,0]])
 })

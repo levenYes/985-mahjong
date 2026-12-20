@@ -47,10 +47,10 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   const [host,...guests]=devices.map(d=>screen(render,d))
   for(const resume of ['', '28']){
     const home=flatten(render({...devices[0].page.data,resume}))
-    const joinRoom=home.find(n=>n.attr?.['data-sheet']==='join')
-    assert.match(joinRoom.attr.class || '',/\bprimary\b/,'加入记分房应为首页主按钮')
-    assert.ok(home.indexOf(joinRoom)<home.findIndex(n=>n.attr?.bindtap==='create'))
-    assert.ok(flatten(joinRoom).some(n=>n.children?.includes('加入记分房')))
+    const buttons=home.filter(n=>n.attr?.['data-sheet']==='join' || ['resume','create'].includes(n.attr?.bindtap))
+    const labels=buttons.map(n=>flatten(n).flatMap(el=>el.children||[]).filter(c=>typeof c==='string').join(''))
+    assert.deepEqual(labels,resume ? ['回到房间 28','加入记分房','开记分房'] : ['加入记分房','开记分房'])
+    assert.deepEqual(buttons.map(n=>/\bprimary\b/.test(n.attr.class)),resume ? [true,false,false] : [true,false])
   }
   await host.use('bindtap','create')
   const noSettings=()=>assert.ok(!host.all().some(n=>n.attr?.['data-sheet']==='settings' || n.children?.includes('房间设置')))

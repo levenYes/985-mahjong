@@ -20,7 +20,6 @@ button::after {border:0}
 .large {width:140rpx;height:140rpx;font-size:62rpx;}.nickname {font-weight:650;font-size:34rpx}
 .summary {display:flex;align-items:center;justify-content:center;gap:17rpx;margin:34rpx auto 38rpx;font-size:25rpx}
 .tag,.badge {font-weight:500;border-radius:7rpx}.tag {background:var(--action-bg);color:var(--action);padding:4rpx 10rpx}
-.primary {background:var(--action);color:white;border-radius:80rpx;font-weight:600}
 /* Native offline scorekeeper */
 .home-wechat {box-sizing:border-box;height:100vh;min-height:0;overflow-y:auto;justify-content:flex-start;flex-direction:column;padding:clamp(28px,8vh,80px) 7vw max(28px,env(safe-area-inset-bottom));background:var(--paper);color:var(--ink)}
 .home-wechat .profile {width:100%;max-width:500px;text-align:left}
@@ -29,12 +28,11 @@ button::after {border:0}
 .home-wechat .nickname {max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:21px}
 .home-wechat .summary {justify-content:flex-start;flex-wrap:wrap;gap:8px;margin:16px 0 24px;font-size:13px;color:var(--muted)}
 .home-wechat .tag {border-radius:4px;background:var(--action-bg);color:var(--action)}
-.home-wechat .joinRoom,.home-wechat .open {box-sizing:border-box;width:100%;border-radius:12px;font-weight:600}
-.home-wechat .joinRoom {padding:13px 0;background:var(--action);color:#fff;font-size:19px}
-.home-wechat .open {margin-top:12px;border:1px solid #527660;background:#fff;color:var(--action);line-height:48px;font-size:16px}
+.home-wechat .primary,.home-wechat .secondary {box-sizing:border-box;width:100%;border-radius:12px;font-weight:600}
+.home-wechat .primary {padding:13px 0;background:var(--action);color:#fff;font-size:19px}
+.home-wechat .secondary {margin-top:12px;border:1px solid #527660;background:#fff;color:var(--action);line-height:48px;font-size:16px}
 .homeHelp {margin-top:12px;padding:12px 24px;color:#47644e;font-size:14px}
 .bar {position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;background:white;padding:16rpx 18rpx calc(16rpx + env(safe-area-inset-bottom))}
-.textBtn {color:var(--action);padding:16rpx}
 .hallBack {margin-bottom:16px;padding:6px 0;color:#345646;font-size:15px;text-align:left}
 .room {--tools-inset:16rpx;box-sizing:border-box;min-height:100vh;background:var(--paper);padding:0 24rpx calc(146rpx + env(safe-area-inset-bottom))}
 .roomTop,.tea,.inputRow,.actions,.seat,.bar {display:flex;align-items:center}

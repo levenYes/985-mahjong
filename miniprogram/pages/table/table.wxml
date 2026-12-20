@@ -25,11 +25,9 @@
     <button class="hallBack" bindtap="backToHall">‹ 麻将馆</button>
     <button class="identity" data-sheet="profile" bindtap="openSheet"><image wx:if="{{avatarUrl}}" class="avatar large" src="{{avatarUrl}}" mode="aspectFill"/><text wx:else class="avatar large">{{initial}}</text><text class="nickname">{{name}}</text></button>
     <button class="summary" data-sheet="history" bindtap="openSheet"><text class="tag">近30天战绩</text><text>{{history.length}} 场</text><text>胜 {{wins}}</text><text>{{total}} 分 ›</text></button>
-    <button class="primary joinRoom" data-sheet="join" bindtap="openSheet" disabled="{{busy}}">
-      <text>加入记分房</text>
-    </button>
-    <button class="open" bindtap="create" disabled="{{busy}}">开记分房</button>
-    <button wx:if="{{resume}}" class="textBtn" bindtap="resume">回到房间 {{resume}}</button>
+    <button wx:if="{{resume}}" class="resumeRoom primary" bindtap="resume" disabled="{{busy}}">回到房间 {{resume}}</button>
+    <button class="joinRoom {{resume ? 'secondary' : 'primary'}}" data-sheet="join" bindtap="openSheet" disabled="{{busy}}">加入记分房</button>
+    <button class="open secondary" bindtap="create" disabled="{{busy}}">开记分房</button>
   </view>
   <button class="homeHelp" data-sheet="help" bindtap="openSheet">使用说明</button>
 </view>

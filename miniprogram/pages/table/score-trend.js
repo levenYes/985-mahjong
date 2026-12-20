@@ -43,13 +43,35 @@ function estimateDiscarder(losses,dealer) {
   return first.id
 }
 
-function buildSeries(raw,mode) {
+function playerLabels(players,myId) {
+  const names=new Map()
+  for(const p of players)names.set(p.name,(names.get(p.name)||0)+1)
+  return players.map((p,i)=>{
+    if(p.ids?.length===2 && p.ids.includes(myId))return '我家'
+    if(p.id===myId)return '我'
+    return names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
+  })
+}
+
+// Shared curves still identify the two people involved. Never mutate an earlier hand.
+function addDealIn(prior,from,winner,labels) {
+  const details=prior.dealInDetails.slice()
+  const i=details.findIndex(d=>d.from===from && d.winner===winner)
+  if(i>=0)details[i]={...details[i],count:details[i].count+1}
+  else details.push({key:JSON.stringify([from,winner]),from,winner,fromName:labels.get(from),winnerName:labels.get(winner),count:1})
+  details.sort((a,b)=>b.count-a.count)
+  return {...prior,dealIns:prior.dealIns+1,dealInDetails:details}
+}
+
+function buildSeries(raw,mode,myId) {
+  const labels=playerLabels(raw.seats,myId)
+  const names=new Map(raw.seats.map((p,i)=>[p.id,labels[i]]))
   const units=raw.groups || raw.seats
   const index=new Map()
   units.forEach((p,i)=>{for(const id of p.ids || [p.id])index.set(id,i)})
   const balances=units.map(()=>({points:0}))
   const rows=[balances.map(()=>0)]
-  const winRows=[units.map(()=>({wins:0,selfDraws:0,discardWins:0,unknownWins:0,dealIns:0}))]
+  const winRows=[units.map(()=>({wins:0,selfDraws:0,discardWins:0,unknownWins:0,dealIns:0,dealInDetails:[]}))]
   let previousWinner=null
   let tea=0
   for(const hand of orderedHands(raw.entries)){
@@ -76,7 +98,7 @@ function buildSeries(raw,mode) {
     }
     if(discarder!=null){
       const i=index.get(discarder),prior=wins[i]
-      wins[i]={...prior,dealIns:prior.dealIns+1}
+      wins[i]=addDealIn(prior,discarder,winner,names)
     }
     previousWinner=winner
     winRows.push(wins)
@@ -90,15 +112,13 @@ function series(raw,mode) {
 }
 
 function createTrend(raw,myId,mode,previous) {
-  const {rows,winRows}=buildSeries(raw,mode)
+  const {rows,winRows}=buildSeries(raw,mode,myId)
   const last=rows.length-1
   const index=previous && previous.index<previous.last ? Math.min(previous.index,last) : last
-  const names=new Map()
   const units=billSeats(raw)
-  for(const p of units)names.set(p.name,(names.get(p.name)||0)+1)
+  const labels=playerLabels(units,myId)
   const players=units.map((p,i)=>{
-    const label=p.ids?.length===2 && p.ids.includes(myId)?'我家':p.id===myId?'我':names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
-    return {id:p.id,name:label,color:colors[i] || 'hsl('+Math.round(i*137.508%360)+',60%,40%)',
+    return {id:p.id,name:labels[i],color:colors[i] || 'hsl('+Math.round(i*137.508%360)+',60%,40%)',
       score:score(rows[index][i]),...winRows[index][i]}
   })
   return {rows,winRows, view:{players,mode,index,last,hasUnknown:winRows[last].some(p=>p.unknownWins>0),

@@ -71,6 +71,7 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   const send=(d,action,handId,amount,to='tea')=>d.page.call(action,{code,key:randomUUID(),to,handId,amount})
   const wins=()=>Array.from(p.data.trend.players,s=>s.wins)
   const deals=()=>p.data.trend.players.map(s=>s.dealIns)
+  const byWinner=()=>p.data.trend.players[0].dealInDetails.map(x=>[x.winner,x.count])
   await a.pay(b.page.profile.id,'100')
   await a.pay(c.page.profile.id,'60')
   const first=p.data.room.hands[0].id
@@ -81,14 +82,17 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   p.openTrend()
   assert.deepEqual(wins(),[0,2,0,0])
   assert.deepEqual(deals(),[2,0,0,0])
+  assert.deepEqual(byWinner(),[[b.page.profile.id,2]])
   p.trendStep(event({step:-1}))
   assert.deepEqual(wins(),[0,1,0,0])
   assert.deepEqual(deals(),[1,0,0,0])
+  assert.deepEqual(byWinner(),[[b.page.profile.id,1]])
   await send(c,'supplementtea',first,'6')
   await p.refresh()
   assert.deepEqual(wins(),[0,1,1,0])
   assert.deepEqual(p.data.trend.players.map(s=>s.unknownWins),[0,1,1,0])
   assert.deepEqual(deals(),[0,0,0,0])
+  assert.deepEqual(byWinner(),[])
   p.trendMode(event({mode:'raw'}))
   assert.deepEqual(wins(),[0,1,1,0])
   p.trendStep(event({step:1}))
@@ -100,6 +104,7 @@ test('胡牌次数只计交茶水的人，补交追溯原把，补记全退后�
   assert.deepEqual(p.data.trend.players.map(s=>s.unknownWins),[0,0,0,0])
   assert.deepEqual(p.data.trend.players.map(s=>s.discardWins),[0,1,1,0])
   assert.deepEqual(deals(),[2,0,0,0])
+  assert.deepEqual(new Map(byWinner()),new Map([[b.page.profile.id,1],[c.page.profile.id,1]]))
 })
 
 test('推算按每把个人净输赢，先排除茶水，再判两家和三家临界比例',()=>{
@@ -182,4 +187,22 @@ test('放炮按人判定后再合计，同一家既胡又放时两个计数都�
   ]
   const view=refreshTrend({profile:seats[0]},{seats,groups,entries},'settled')
   assert.deepEqual(view.players.map(p=>[p.wins,p.discardWins,p.dealIns]),[[1,1,1],[0,0,0],[0,0,0]])
+  const [detail]=view.players[0].dealInDetails
+  assert.deepEqual([detail.fromName,detail.winnerName,detail.count],['b','我',1])
+})
+
+test('被吃胡按真实对手区分同名和合计牌友，按次数排列，回看不提前计入',()=>{
+  const seats=['甲','小南','小南','阿杰'].map((name,id)=>({id:String(id),name}))
+  const groups=[{id:'0',ids:['0','3']},{id:'1',ids:['1','2']}]
+  const entries=['1','2','2','1'].flatMap((winner,handId)=>[
+    {handId,sender:handId===3?'3':'0',recipient:winner,value:1000},
+    {handId,sender:winner,recipient:'tea',value:100}
+  ]).reverse()
+  const page={profile:seats[0]}
+  const view=refreshTrend(page,{seats,groups,entries},'raw')
+  const pairs=row=>row.dealInDetails.map(d=>[d.fromName,d.winnerName,d.count])
+  assert.deepEqual(pairs(view.players[0]),[['我','3·小南',2],['我','2·小南',1],['阿杰','2·小南',1]])
+  assert.deepEqual(pairs(page.trendWins[1][0]),[['我','2·小南',1]])
+  assert.deepEqual(pairs(view.players[1]),[])
+  for(const row of page.trendWins)for(const p of row)assert.equal(p.dealInDetails.reduce((n,d)=>n+d.count,0),p.dealIns)
 })

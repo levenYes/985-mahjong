@@ -1398,8 +1398,8 @@ Page({
   confirmBots(action,count) {
     if (!count) return this.send(action,{})
     const mixed=count<=2 && !this.data.blood && !this.data.practiceRoom
-    this.openChoice({title:'由 '+count+' 位机器人补齐？',
-      content:(4-count)+' 位真人和 '+count+' 位机器人。'+(mixed?'开局后档位固定。':''),
+    this.openChoice({title:mixed?'选择补位机器人':'由 '+count+' 位机器人补齐？',
+      content:(4-count)+' 位真人和 '+count+' 位机器人'+(mixed?'\n本场统一使用所选档位，开局后固定。':'一起打牌。'),
       ...(mixed?{botLevel:'easy',botLevels:[
         {value:'easy',label:'降级'},{value:'classic',label:'初代'},
         {value:'terminator',label:'终结者'},{value:'tianjiang',label:'天降'}

@@ -94,14 +94,14 @@ test('混合桌换人时只给当场真人自动分机器人，五位真人和�
   await h.use('openCombined')
   const ui=editor(h.events[0]),p=ui.page
   assert.deepEqual(scores(p),{青松:'+100',小红:'-109',小周:'+54',安安:'-35',小石:'-10'})
-  const id=p.data.card.sources.find(s=>s.name==='安安').id
+  const id=p.data.card.sources.find(s=>s.name==='小石').id
   await ui.use('editSeat',{match:{'data-id':id}})
   await ui.use('addGuest')
   await ui.use('nameGuest',{event:'bindinput',value:'阿木'})
   await ui.use('confirmGuest')
   await ui.use('quick',{match:{'data-value':50}})
   await ui.use('apply')
-  assert.deepEqual(scores(p),{青松:'+100',小红:'-109',小周:'+54',安安:'-17.5',小石:'-10',阿木:'-17.5'})
+  assert.deepEqual(scores(p),{青松:'+100',小红:'-109',小周:'+54',安安:'-35',小石:'-5',阿木:'-5'})
 })
 test('同名异人、非连续日期、多局合计与场次去重',options,async()=>{
   const old=hand('room-X',1600,['青松','安安','安安','小红'],[20,0,-10,-10],[0,5,3,1])

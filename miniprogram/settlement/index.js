@@ -67,7 +67,7 @@ Page({
     if (!this.data.problem) this.select(e.currentTarget.dataset.id)
   },
   update(value) {
-    const {id,bot,name,raw}=this.source
+    const {id,bot,name,base}=this.source
     const holder=this.holder
     let problem='',card=this.data.card,hint=''
     try {
@@ -84,7 +84,7 @@ Page({
     } catch(err) { problem=err.message }
     const people=this.people.map(p=>({...p,
       ratio:this.fixed[p.id]==null?(p.auto?'自动':''):percent(this.fixed[p.id])}))
-    this.setData({card,problem,edit:{name,raw,bot,people,value,hint,auto:!!holder?.auto,
+    this.setData({card,problem,edit:{name,base,bot,people,value,hint,auto:!!holder?.auto,
       quarters:!bot && this.seats.length===4 && !card.robots && !this.names.length,canAdd:this.names.length<8,holder:holder?.id ?? -1}})
   },
   quarters() {

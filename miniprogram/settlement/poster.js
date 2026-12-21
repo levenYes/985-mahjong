@@ -112,12 +112,12 @@ function draw(canvas,card,detail,raw=false) {
   if (lines.length) {
     box(40,bottom,520,2,0,'#d8cfb7')
     label('分配明细',45,bottom+35,21,ink,true)
-    label('按各家原分计算',553,bottom+35,16,muted,false,'right')
+    label(showBot && showChange?'先分机器人得分，再按净分占股':'按各家原分计算',553,bottom+35,16,muted,false,'right')
     lines.forEach(({source,text,suffix,amount},i)=>{
       const y=bottom+84+i*56
       if (source) {
         nickname(source.name,45,y,19,121)
-        label(source.raw,237,y,18,muted,false,'right',66)
+        label(source.base,237,y,18,muted,false,'right',66)
       }
       nickname(text,264,y,19,175,false,'left',suffix)
       label(amount,554,y,19,ink,true,'right',109)

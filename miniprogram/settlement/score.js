@@ -1,5 +1,5 @@
 // Points arrive as whole numbers. Keep transfers in hundredths of a point,
-// and percentages in basis points. No seat shares another seat's proceeds.
+// and percentages in basis points. Human transfers never feed into another transfer.
 const amount=n=>(n>0?'+':'')+n/100
 const percent=n=>n/100+'%'
 const sum=values=>values.reduce((a,b)=>a+b,0)
@@ -20,9 +20,9 @@ function people(seats,guests,batch) {
     robot:0,change:0,guest:id>=seats.length,members:seats[id]?.members}))
 }
 
-// Split a single original score. Unassigned robot shares go equally to the
+// Split one robot score or one human balance. Unassigned robot shares go equally to the
 // remaining seated humans. Remainders use a stable order across viewers.
-function divide(source,people,fixed) {
+function divide(source,people,fixed,base) {
   const explicit=Object.keys(fixed).map(key=>{
     const person=people[key],bp=fixed[key]
     if (!person || person===source || person.bot || !Number.isInteger(bp) || bp<0 || bp>10000)
@@ -37,7 +37,7 @@ function divide(source,people,fixed) {
   const parts=explicit.map(p=>({...p,weight:p.bp*scale,label:percent(p.bp)}))
   if (rest) for (const person of others) parts.push({person,weight:rest,
     label:scale===1?percent(rest):'平分'})
-  const total=Math.abs(source.raw)
+  const total=Math.abs(base)
   for (const p of parts) {
     const value=total*p.weight
     p.cents=Math.floor(value/divisor)
@@ -45,7 +45,7 @@ function divide(source,people,fixed) {
   }
   const missing=total-sum(parts.map(p=>p.cents))
   parts.sort((a,b)=>b.remainder-a.remainder || (a.person.name<b.person.name?-1:1))
-  parts.forEach((p,i)=>{p.cents=(p.cents+(i<missing?1:0))*Math.sign(source.raw)})
+  parts.forEach((p,i)=>{p.cents=(p.cents+(i<missing?1:0))*Math.sign(base)})
   parts.sort((a,b)=>a.person.id-b.person.id)
   const assigned=explicit.filter(p=>p.bp>0).map(p=>p.person.name+' '+percent(p.bp))
   if (source.bot && rest) {
@@ -69,9 +69,12 @@ function ranked(rows) {
 function settle(seats,plan={},guests=[],batch) {
   const all=people(seats,guests,batch), originals=all.slice(0,seats.length)
   if (Object.keys(plan).some(k=>!originals[k])) throw Error('找不到这个座位')
-  const notes=[]
-  const sources=originals.map(p=>{
-    const {parts,summary}=divide(p,all,plan[p.id]||{})
+  const notes=[], sources=[]
+  // Finish robot allocations before sharing human balances, regardless of seat order.
+  const bots=originals.filter(p=>p.bot)
+  for (const p of bots.concat(originals.filter(p=>!p.bot))) {
+    const base=p.raw+p.robot
+    const {parts,summary}=divide(p,all,plan[p.id]||{},base)
     for (const {person,cents,weight} of parts) {
       if (weight) person.used=true
       if (p.bot) person.robot+=cents
@@ -83,16 +86,17 @@ function settle(seats,plan={},guests=[],batch) {
     const detail=parts.filter(s=>s.weight && s.person!==p).map(s=>({
       id:s.person.id,name:s.person.name,ratio:s.label,amount:amount(s.cents)
     }))
-    if (p.bot || detail.length) notes.push({name:p.name,bot:p.bot,raw:amount(p.raw),summary,detail})
-    return {id:p.id,name:p.name,raw:amount(p.raw),bot:p.bot,summary,detail,
+    const source={id:p.id,name:p.name,base:amount(base),bot:p.bot,summary,detail,
       long:p.name.length>5 || summary.length>9}
-  })
+    sources[p.id]=source
+    if (p.bot || detail.length) notes.push(source)
+  }
   const humans=all.filter(p=>!p.bot && (!p.guest || p.used))
   const rows=ranked(humans.map(p=>({...p,net:p.raw+p.robot+p.change})))
   const rawRows=ranked(originals.map(p=>({...p,robot:0,change:0,net:p.raw})))
   const stacked=rows.some(p=>p.name.length>5 || p.final.length>7 ||
     [p.raw,p.robot,p.change].some(s=>s.length>5))
-  return {rows,rawRows,sources,notes,stacked,...(batch?{batch}:{}),robots:originals.filter(p=>p.bot).length,
+  return {rows,rawRows,sources,notes,stacked,...(batch?{batch}:{}),robots:bots.length,
     shared:notes.some(n=>!n.bot),changed:Object.values(plan).some(row=>Object.keys(row).length>0)}
 }
 module.exports={settle,parsePercent,percent}

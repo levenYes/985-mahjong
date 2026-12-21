@@ -43,13 +43,13 @@
           <text wx:else class="small">点牌友改比例</text>
         </view>
         <button wx:for="{{card.sources}}" wx:key="id" data-id="{{item.id}}" class="source {{item.long?'long':''}}" bindtap="editSeat">
-          <view class="identity"><text class="who">{{item.name}}</text><text class="raw">{{item.raw}}</text></view>
+          <view class="identity"><text class="who">{{item.name}}</text><text class="raw">{{item.base}}</text></view>
           <text class="summary {{item.bot || item.detail.length?'assigned':''}}">{{item.summary}}</text>
           <text class="next">›</text>
         </button>
       </scroll-view>
       <scroll-view wx:else class="rules editor" scroll-y>
-        <view class="question"><text class="who">{{edit.name}}</text><text class="raw">{{edit.raw}}</text><button wx:if="{{edit.quarters}}" class="quarters" bindtap="quarters">四人各占 25%</button><text wx:else>谁占股？</text></view>
+        <view class="question"><text class="who">{{edit.name}}</text><text class="raw">{{edit.base}}</text><button wx:if="{{edit.quarters}}" class="quarters" bindtap="quarters">四人各占 25%</button><text wx:else>谁占股？</text></view>
         <view class="choices">
           <button wx:for="{{edit.people}}" wx:key="id" class="person {{edit.holder===item.id?'selected':''}}" bindtap="choose" data-id="{{item.id}}">{{item.name}} {{item.ratio}}</button>
           <button wx:if="{{edit.canAdd}}" class="add" bindtap="addGuest">＋ 场外牌友</button>
@@ -67,7 +67,7 @@
       </scroll-view>
     </view>
     <view class="bar">
-      <text class="explain">{{edit?(edit.bot?'未指定的同桌真人平分剩余股份':'按本人牌桌原分计算，输赢同比例分担'):combined?'按所选各场原分合计，统一分配':card.robots===3?'单人桌默认独占机器人，可查看四家原分':'仅用于本张图，原始战绩不变'}}</text>
+      <text class="explain">{{edit?(edit.bot?'未指定的同桌真人平分剩余股份':card.robots?'按分配机器人得分后的净分占股':'按本人牌桌原分计算，输赢同比例分担'):card.robots?'先分机器人得分，再按净分占股':combined?'按所选各场原分合计，统一分配':'仅用于本张图，原始战绩不变'}}</text>
       <block wx:if="{{edit}}">
         <button class="secondary" bindtap="cancel">取消</button>
         <button class="primary" disabled="{{!!problem}}" bindtap="apply">完成</button>

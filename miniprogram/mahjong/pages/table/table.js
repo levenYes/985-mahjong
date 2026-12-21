@@ -1854,7 +1854,7 @@ Page({
       warning: blood?null:activeMeldWarning(g, i),
       honorPayer: assignedHonorPayer(g, i),
       fourthPayer: assignedFourthPayer(g, i),
-      name: g.names[i], botLabel: player.botLabel || '',
+      name: g.names[i], ...(player.botLabel ? {botLabel:player.botLabel} : {}),
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
       score: signedScore(scores[i]),

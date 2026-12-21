@@ -3728,6 +3728,11 @@ function easyAction(view, seat, options, responding) {
   }
   return { kind: "discard", tile };
 }
+function easyActionV2(view, seat, options, responding) {
+  if (view.discards < 32 || view.wall.length <= 28 || view.players.filter((p) => p.riichi).length >= 2)
+    return import_bot.default.chooseAction(view, seat, options, responding);
+  return easyAction(view, seat, options, responding);
+}
 
 // server/peak-bots.mjs
 var import_table2 = __toESM(require_table(), 1);
@@ -4374,7 +4379,8 @@ function decide(v, options, responding) {
 }
 
 // server/peak-bots.mjs
-var easy = "easy-v1";
+var originalEasy = "easy-v1";
+var easy = "easy-v2";
 var classic = "classic-v1";
 var terminator = "terminator-v14";
 var original = "tianjiang-v1";
@@ -4388,7 +4394,7 @@ function versionFor(tier) {
 function botName(version = classic) {
   if (version === original || version === upgraded) return displayName;
   if (version === terminator) return "\u7EC8\u7ED3\u8005";
-  if (version === easy) return "\u964D\u7EA7";
+  if (version === easy || version === originalEasy) return "\u964D\u7EA7";
   if (version === classic) return "\u521D\u4EE3";
   throw Error("\u672A\u77E5\u5DC5\u5CF0\u673A\u5668\u4EBA\u7248\u672C");
 }
@@ -4413,7 +4419,8 @@ function publicView(g, seat, options, responding) {
 function chooseBot(version, g, seat, options, responding) {
   if (version === classic) return import_bot3.default.chooseAction(g, seat, options, responding);
   const view = publicView(g, seat, options, responding);
-  if (version === easy) return easyAction(view, seat, options, responding);
+  if (version === originalEasy) return easyAction(view, seat, options, responding);
+  if (version === easy) return easyActionV2(view, seat, options, responding);
   if (version === terminator) {
     const base2 = import_bot3.default.chooseAction(view, seat, options, responding);
     return base2.kind === "riichi" ? sevenWaitChoice(view, seat, base2, true).selected : twelfthChoice(view, seat, responding ? g.pending.source : null, base2).selected;
@@ -4428,7 +4435,7 @@ function practiceDiscard(g, seat, options) {
   if (action.kind === "discard" || action.kind === "riichi") return action.tile;
 }
 function exchangeBot(version, hand) {
-  if (version === easy) return easyExchange(hand);
+  if (version === originalEasy) return easyExchange(hand);
   return version === original || version === upgraded ? exchange(hand) : import_table2.default.suggestExchange(hand);
 }
 function playBot(engine3, g, seat, version) {

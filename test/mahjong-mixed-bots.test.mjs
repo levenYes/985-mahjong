@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {localTable} from './local-room.mjs'
 import {mounted} from './wechat-page.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
-import {chooseBot,exchangeBot,playBot} from '../server/peak-bots.mjs'
+import {DatabaseSync} from 'node:sqlite'
+import {easy,botName,chooseBot,exchangeBot,playBot} from '../server/peak-bots.mjs'
 import {replayDeal} from '../miniprogram/mahjong/fair/verify.js'
 
 async function table(t,n=2,variant='985'){
@@ -79,8 +80,23 @@ test('三人混合四档均能换牌、机器人行动、读回同桌档位并�
     replayDeal(end,0,()=>{})
   }
 })
-test('降级机器人照常胡牌，能合法打完每局',()=>{
-  const version='easy-v1'
+test('新桌自动补位和手选降级均锁定新版，重启后旧桌仍保留旧版',async t=>{
+  for(const level of [undefined,'easy']){
+    const {h,start,current}=await table(t)
+    const {room}=await start(level)
+    const db=new DatabaseSync(h.file)
+    try{
+      const version=()=>JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(room.id).data).mixedBotVersion
+      assert.equal(version(),'easy-v2')
+      db.prepare("UPDATE mahjong_rooms SET data=json_set(data, '$.mixedBotVersion', 'easy-v1') WHERE id=?").run(room.id)
+      await h.restart()
+      assert.equal((await current(0)).game.players[2].botLabel,'降级3')
+      assert.equal(version(),'easy-v1')
+    }finally{db.close()}
+  }
+})
+for(const version of ['easy-v1',easy])test(version+' 降级机器人照常胡牌，能合法打完每局',()=>{
+  assert.equal(botName(version),'降级')
   for(let n=1;n<=10;n++){
     const g=game.newRound(null,20,{key:n.toString(16).padStart(64,'0')})
     game.exchangeAll(g,g.players.map(p=>exchangeBot(version,p.hand)))
@@ -123,21 +139,23 @@ test('房主续桌档位无效时旧场不变，离桌真人不显示为机器�
   assert.equal(g.players[2].botLabel,'终结者3')
 })
 
-test('换牌与初代有实际差异，摸打只看自己的手牌和公开信息',()=>{
+test('新版降级按初代换牌，旧版保留原换牌，两者都只使用自己的手牌和公开信息',()=>{
   let different=false
   for(let n=0;n<12;n++){
     const g=game.newRound(null,20,{key:n.toString(16).padStart(64,'0')})
     const hand=g.players[0].hand
-    const picks=exchangeBot('easy-v1',hand)
+    const picks=exchangeBot(easy,hand)
+    assert.deepEqual(picks,exchangeBot('classic-v1',hand))
     assert.ok(game.validExchange(picks))
-    if(picks.join()!==exchangeBot('classic-v1',hand).join())different=true
+    if(picks.join()!==exchangeBot('easy-v1',hand).join())different=true
     game.exchangeAll(g,g.players.map(p=>game.suggestExchange(p.hand)))
     const k=g.turn, options=game.turnOptions(g)
-    const expected=chooseBot('easy-v1',g,k,options,false)
+    const versions=['easy-v1',easy]
+    const expected=versions.map(v=>chooseBot(v,g,k,options,false))
     for(const [i,p] of g.players.entries())if(i!==k)
       Object.defineProperty(p,'hand',{get(){throw Error('读取了其他人的手牌')}})
     g.wall={length:g.wall.length}
-    assert.deepEqual(chooseBot('easy-v1',g,k,options,false),expected)
+    assert.deepEqual(versions.map(v=>chooseBot(v,g,k,options,false)),expected)
   }
   assert.equal(different,true)
 })
@@ -155,4 +173,29 @@ test('房主续桌可选档，其他人确认不带档位，满桌与川麻无�
   assert.equal(calls[2][0],'mjstart')
   p.setData({blood:true,emptySeats:1});p.startRoom()
   assert.equal(p.data.choiceCard.botLevels,undefined)
+})
+
+test('新版降级保留中盘简化取舍，开局做牌和残局防守恢复初代判断',()=>{
+  function compare(n,discards,seat,oldTile,classicTile,expected){
+    const g=game.newRound(null,20,{key:n.toString(16).padStart(64,'0')})
+    game.exchangeAll(g,g.players.map(p=>game.suggestExchange(p.hand)))
+    for(let i=0;i<500 && g.phase!=='ended';i++){
+      const k=game.actor(g)
+      if(g.phase==='turn' && k===seat && g.discards===discards){
+        const options=game.turnOptions(g)
+        assert.deepEqual(options,[])
+        const discard=v=>chooseBot(v,g,k,options,false).tile
+        assert.equal(discard('easy-v1'),oldTile)
+        assert.equal(discard('classic-v1'),classicTile)
+        assert.equal(discard(easy),expected)
+        return
+      }
+      playBot(game,g,k,'classic-v1')
+    }
+    assert.fail('未到达目标出牌轮次')
+  }
+  compare(1,0,2,'west','3m','3m')
+  compare(2,32,2,'2s','6m','2s')
+  compare(38,41,0,'8m','1s','1s') // 两家已立直，仍在中盘
+  compare(6,66,1,'7m','7p','7p')
 })

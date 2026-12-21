@@ -51,3 +51,11 @@ export function easyAction(view,seat,options,responding){
   }
   return {kind:'discard',tile}
 }
+
+// V2 keeps the opening plan and takes danger seriously near the end.
+// In a quiet middle game the simpler V1 discard still misses some threats.
+export function easyActionV2(view,seat,options,responding){
+  if(view.discards<32 || view.wall.length<=28 || view.players.filter(p=>p.riichi).length>=2)
+    return bot.chooseAction(view,seat,options,responding)
+  return easyAction(view,seat,options,responding)
+}

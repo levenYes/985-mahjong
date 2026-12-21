@@ -1399,7 +1399,7 @@ Page({
     if (!count) return this.send(action,{})
     const mixed=count<=2 && !this.data.blood && !this.data.practiceRoom
     this.openChoice({title:'由 '+count+' 位机器人补齐？',
-      content:mixed?'选择本场机器人档位，开局后固定。':'本场将由 '+(4-count)+' 位真人和 '+count+' 位机器人一起打牌。',
+      content:(4-count)+' 位真人和 '+count+' 位机器人。'+(mixed?'开局后档位固定。':''),
       ...(mixed?{botLevel:'easy',botLevels:[
         {value:'easy',label:'降级'},{value:'classic',label:'初代'},
         {value:'terminator',label:'终结者'},{value:'tianjiang',label:'天降'}
@@ -1854,7 +1854,7 @@ Page({
       warning: blood?null:activeMeldWarning(g, i),
       honorPayer: assignedHonorPayer(g, i),
       fourthPayer: assignedFourthPayer(g, i),
-      name: player.botLabel || g.names[i],
+      name: g.names[i], botLabel: player.botLabel || '',
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
       score: signedScore(scores[i]),

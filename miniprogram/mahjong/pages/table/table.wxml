@@ -332,7 +332,7 @@
               <text wx:if="{{emptySeats && host && !syncError}}">开局时机器人补齐 {{emptySeats}} 席</text>
             </view>
             <button wx:if="{{!watchMode && !selfReady}}" class="ready-action" disabled="{{roomBusy}}" bindtap="prepare">{{roomAction==='mjready'?'准备中…':'准备'}}</button>
-            <button wx:elif="{{!watchMode && host}}" class="ready-action" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">{{roomAction==='mjstart'?'开局中…':'开始对局'}}</button>
+            <button wx:elif="{{!watchMode && host}}" class="ready-action" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">{{roomAction==='mjstart'?'开局中…':!blood && (emptySeats===1 || emptySeats===2)?'选择机器人':'开始对局'}}</button>
           </view>
         </view>
       </view>

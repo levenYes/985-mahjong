@@ -3,6 +3,13 @@
     <view class="choice-card" catchtap="noop" aria-role="dialog" aria-label="{{card.title}}">
       <text class="choice-title">{{card.title}}</text>
       <text wx:if="{{card.content}}" class="choice-context">{{card.content}}</text>
+      <view wx:if="{{card.botLevels}}" class="bot-levels">
+        <button wx:for="{{card.botLevels}}" wx:key="value" class="bot-level {{card.botLevel===item.value?'active':''}}"
+          data-id="{{card.id}}" data-value="{{item.value}}" bindtap="selectBot" hover-class="choice-pressed"
+          aria-label="{{item.label}}{{card.botLevel===item.value?'，已选中':''}}">
+          {{item.label}}<text>{{card.botLevel===item.value?'✓':''}}</text>
+        </button>
+      </view>
       <view wx:if="{{card.options}}" class="choice-options {{card.grid?'choice-grid':''}}">
         <button wx:for="{{card.options}}" wx:key="value" class="choice-option {{item.value===selected?'choice-selected':''}}" data-id="{{card.id}}" data-value="{{item.value}}" bindtap="submitChoice" hover-class="choice-pressed" aria-label="{{item.label}}{{item.value===selected?'，当前声音':''}}">
           <text>{{item.label}}</text><text class="choice-mark">{{item.value===selected?'✓':''}}</text>
@@ -10,7 +17,7 @@
       </view>
       <view class="choice-actions">
         <button class="choice-back" bindtap="closeChoice" hover-class="choice-pressed">{{card.cancelText || '取消'}}</button>
-        <button wx:if="{{!card.options}}" class="{{card.danger?'choice-danger':'choice-confirm'}}" bindtap="submitChoice" data-id="{{card.id}}" hover-class="choice-pressed">{{card.confirmText}}</button>
+        <button wx:if="{{!card.options}}" class="{{card.danger?'choice-danger':'choice-confirm'}}" bindtap="submitChoice" data-id="{{card.id}}" data-value="{{card.botLevel}}" hover-class="choice-pressed">{{card.confirmText}}</button>
       </view>
     </view>
   </view>

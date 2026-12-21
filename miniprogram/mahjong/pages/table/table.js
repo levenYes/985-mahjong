@@ -1130,7 +1130,7 @@ Page({
         const seat=(self+position)%4
         const person=room.seats[seat]
         return {...person, photo:avatarUrl(person.avatar,position), position, seatLabel:['一席','二席','三席','四席'][seat],
-          name:nextWait ? person.name || '机器人'+(seat+1) : person.name,
+          name:nextWait ? person.name || room.game.players[position]?.botLabel || '机器人'+(seat+1) : person.name,
           ready:nextWait ? room.nextReadySeats[seat] : person.ready}
       })
       if (nextWait) {
@@ -1397,14 +1397,20 @@ Page({
   },
   confirmBots(action,count) {
     if (!count) return this.send(action,{})
-    this.openChoice({title:'由 '+count+' 位机器人补齐？',content:'本场将由 '+(4-count)+' 位真人和 '+count+' 位机器人一起打牌。',
-      cancelText:'再等等',confirmText:action==='mjstart'?'确认开局':'确认续桌'},()=>{
+    const mixed=count<=2 && !this.data.blood && !this.data.practiceRoom
+    this.openChoice({title:'由 '+count+' 位机器人补齐？',
+      content:mixed?'选择本场机器人档位，开局后固定。':'本场将由 '+(4-count)+' 位真人和 '+count+' 位机器人一起打牌。',
+      ...(mixed?{botLevel:'easy',botLevels:[
+        {value:'easy',label:'降级'},{value:'classic',label:'初代'},
+        {value:'terminator',label:'终结者'},{value:'tianjiang',label:'天降'}
+      ]}:{}),
+      cancelText:'再等等',confirmText:action==='mjstart'?'确认开局':'确认续桌'},botLevel=>{
       if (!this.active || !this.data.host) return
       if (action==='mjstart' && (!this.data.waiting || !this.data.allReady)) return
       if (action==='mjrematch' && !this.data.rematch) return
       const current=action==='mjstart' ? this.data.emptySeats : 4-this.data.rematch.total
       if (current!==count) return this.confirmBots(action,current)
-      return this.send(action,{confirmedBots:count})
+      return this.send(action,{confirmedBots:count,...(mixed?{botLevel}:{})})
     })
   },
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
@@ -1848,7 +1854,7 @@ Page({
       warning: blood?null:activeMeldWarning(g, i),
       honorPayer: assignedHonorPayer(g, i),
       fourthPayer: assignedFourthPayer(g, i),
-      name: g.names[i],
+      name: player.botLabel || g.names[i],
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
       score: signedScore(scores[i]),

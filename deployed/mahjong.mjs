@@ -225,19 +225,19 @@ var require_tiles = __commonJS({
     function emptyCounts() {
       return Array.from({ length: exports.TILE_IDS.length }, () => 0);
     }
-    function countsFromTiles5(tiles9) {
+    function countsFromTiles5(tiles10) {
       const counts = emptyCounts();
-      for (const tile of tiles9)
+      for (const tile of tiles10)
         counts[tileIndex5(tile)] += 1;
       return counts;
     }
     function tilesFromCounts(counts) {
-      const tiles9 = [];
+      const tiles10 = [];
       counts.forEach((count, index) => {
         for (let copy = 0; copy < count; copy += 1)
-          tiles9.push(tileFromIndex(index));
+          tiles10.push(tileFromIndex(index));
       });
-      return tiles9;
+      return tiles10;
     }
     function physicalTilesForMeld(meld) {
       const count = meld.kind === "pon" ? 3 : 4;
@@ -487,9 +487,9 @@ var require_scoring = __commonJS({
     function allPhysicalTiles(concealedTiles, melds) {
       return [...concealedTiles, ...melds.flatMap(tiles_js_1.physicalTilesForMeld)];
     }
-    function doraCount(tiles9, indicators) {
+    function doraCount(tiles10, indicators) {
       const doraTargets = indicators.map(tiles_js_1.nextDora);
-      return tiles9.reduce((total2, tile) => total2 + doraTargets.filter((target) => target === tile).length, 0);
+      return tiles10.reduce((total2, tile) => total2 + doraTargets.filter((target) => target === tile).length, 0);
     }
     function qualifiedFourthSetWaits(melds, indicators) {
       const fixedTiles = melds.flatMap(tiles_js_1.physicalTilesForMeld);
@@ -1386,7 +1386,7 @@ var require_bot = __commonJS({
         )
       });
     }
-    function shapeValue(counts, melds, shanten5, dora) {
+    function shapeValue(counts, melds, shanten6, dora) {
       const pairs = counts.reduce((n, c) => n + Math.floor(c / 2), 0);
       const suits = [0, 0, 0];
       let honors = 0, links = 0, treasure = 0, sets2 = 0;
@@ -1415,7 +1415,7 @@ var require_bot = __commonJS({
       const seven = melds.length ? 0 : Math.max(0, pairs - 2) * 13;
       const flush = Math.max(0, 5 - offSuit) * 9;
       const triplets = (sets2 + melds.length) * 5 + Math.min(pairs, 4) * 2;
-      return -15 * shanten5 + Math.max(seven, flush, triplets) + Math.min(3, treasure) * 7 + 0.8 * pairs + 0.7 * links + (offSuit === 0 && !honors ? 2 : 0) + (isClosedHand2(melds) ? 4 : 0);
+      return -15 * shanten6 + Math.max(seven, flush, triplets) + Math.min(3, treasure) * 7 + 0.8 * pairs + 0.7 * links + (offSuit === 0 && !honors ? 2 : 0) + (isClosedHand2(melds) ? 4 : 0);
     }
     function evaluator(g, seen, dora) {
       const fillCache = /* @__PURE__ */ new Map();
@@ -1493,9 +1493,9 @@ var require_bot = __commonJS({
         }
         return function evaluate(hand, canDeclare = false) {
           const counts = countsFromTiles5(hand);
-          const shanten5 = calculateShanten(counts, melds.length);
-          const shape = shapeValue(counts, melds, shanten5, dora);
-          if (shanten5 === 0) {
+          const shanten6 = calculateShanten(counts, melds.length);
+          const shape = shapeValue(counts, melds, shanten6, dora);
+          if (shanten6 === 0) {
             const { copies, points } = waits(counts);
             if (copies) {
               let declare = canDeclare;
@@ -1518,7 +1518,7 @@ var require_bot = __commonJS({
               };
             }
           }
-          const future = shanten5 <= 1 ? nextWaits(counts).reduce(
+          const future = shanten6 <= 1 ? nextWaits(counts).reduce(
             (total2, v, i) => total2 + (4 - seen[i]) * Math.sqrt(v),
             0
           ) : 0;
@@ -1529,8 +1529,8 @@ var require_bot = __commonJS({
               suits,
               seen,
               exposedDora + counts.reduce((n, c, i) => n + c * dora[i], 0),
-              shanten5
-            ) - shanten5),
+              shanten6
+            ) - shanten6),
             declare: false
           };
         };
@@ -2165,23 +2165,23 @@ var require_table = __commonJS({
         nextDealer: dealer
       };
     }
-    function validExchange(tiles9) {
-      return tiles9.length === 3 && (tiles9.every((t) => isTerminalOrHonorIndex(tileIndex5(t))) || ["m", "p", "s"].some(
-        (s) => tiles9.every((t) => t.length === 2 && t[1] === s)
+    function validExchange(tiles10) {
+      return tiles10.length === 3 && (tiles10.every((t) => isTerminalOrHonorIndex(tileIndex5(t))) || ["m", "p", "s"].some(
+        (s) => tiles10.every((t) => t.length === 2 && t[1] === s)
       ));
     }
     function suggestExchange(hand) {
-      const tiles9 = sorted(hand);
-      const seen = countsFromTiles5(tiles9);
+      const tiles10 = sorted(hand);
+      const seen = countsFromTiles5(tiles10);
       const kept = seen.slice();
       let best, bestValue = -Infinity;
-      for (let a = 0; a < tiles9.length - 2; a++) {
-        if (a && tiles9[a] === tiles9[a - 1]) continue;
-        for (let b = a + 1; b < tiles9.length - 1; b++) {
-          if (b > a + 1 && tiles9[b] === tiles9[b - 1]) continue;
-          for (let c = b + 1; c < tiles9.length; c++) {
-            if (c > b + 1 && tiles9[c] === tiles9[c - 1]) continue;
-            const picks = [tiles9[a], tiles9[b], tiles9[c]];
+      for (let a = 0; a < tiles10.length - 2; a++) {
+        if (a && tiles10[a] === tiles10[a - 1]) continue;
+        for (let b = a + 1; b < tiles10.length - 1; b++) {
+          if (b > a + 1 && tiles10[b] === tiles10[b - 1]) continue;
+          for (let c = b + 1; c < tiles10.length; c++) {
+            if (c > b + 1 && tiles10[c] === tiles10[c - 1]) continue;
+            const picks = [tiles10[a], tiles10[b], tiles10[c]];
             if (!validExchange(picks)) continue;
             for (const tile of picks) kept[tileIndex5(tile)]--;
             const value = exchangeValue(kept, seen);
@@ -2880,8 +2880,8 @@ var require_guide = __commonJS({
 // miniprogram/sichuan/engine.js
 var require_engine = __commonJS({
   "miniprogram/sichuan/engine.js"(exports, module) {
-    module.exports = function createRules2(tiles9, shapes, fair2) {
-      const { TILE_IDS: TILE_IDS4, tileIndex: tileIndex5, tileLabel, countsFromTiles: countsFromTiles5 } = tiles9;
+    module.exports = function createRules2(tiles10, shapes, fair2) {
+      const { TILE_IDS: TILE_IDS4, tileIndex: tileIndex5, tileLabel, countsFromTiles: countsFromTiles5 } = tiles10;
       const faces = TILE_IDS4.slice(0, 27);
       const suits = ["m", "p", "s"];
       const seats2 = [0, 1, 2, 3];
@@ -3303,9 +3303,9 @@ var require_wall_tree = __commonJS({
       siblings(start, length, (i) => path.push(tree.nodes[i]));
       return { start, tiles: tree.deck.slice(start, start + length), salts: tree.salts.slice(start, start + length), path };
     }
-    function check(root, start, tiles9, proof, unordered = false, size = 136) {
-      if (!proof || proof.start !== start || !Number.isInteger(start) || start < 0 || !tiles9.length || start + tiles9.length > size || proof.tiles?.length !== tiles9.length || proof.salts?.length !== tiles9.length || !Array.isArray(proof.path) || proof.path.length > 16) return false;
-      const observed = unordered ? tiles9.slice().sort() : tiles9;
+    function check(root, start, tiles10, proof, unordered = false, size = 136) {
+      if (!proof || proof.start !== start || !Number.isInteger(start) || start < 0 || !tiles10.length || start + tiles10.length > size || proof.tiles?.length !== tiles10.length || proof.salts?.length !== tiles10.length || !Array.isArray(proof.path) || proof.path.length > 16) return false;
+      const observed = unordered ? tiles10.slice().sort() : tiles10;
       const supplied = unordered ? proof.tiles.slice().sort() : proof.tiles;
       if (observed.some((t, i) => t !== supplied[i])) return false;
       const nodes = [];
@@ -3313,7 +3313,7 @@ var require_wall_tree = __commonJS({
         nodes[256 + start + i] = hash([format, "leaf", start + i, t, proof.salts[i]]);
       });
       let used = 0;
-      siblings(start, tiles9.length, (i) => {
+      siblings(start, tiles10.length, (i) => {
         nodes[i] = proof.path[used++];
       });
       if (used !== proof.path.length) return false;
@@ -3516,7 +3516,7 @@ function storedRows({ frames, archives }, db, room, round, person) {
 }
 
 // server/mahjong-peak.mjs
-var import_table2 = __toESM(require_table(), 1);
+var import_table3 = __toESM(require_table(), 1);
 var import_protocol = __toESM(require_protocol(), 1);
 var import_match = __toESM(require_match2(), 1);
 import { randomBytes, randomUUID } from "node:crypto";
@@ -3676,30 +3676,83 @@ function peakHistory({ db, all, one, run }, entryRank2) {
 // server/mahjong-peak.mjs
 var import_peak_rank = __toESM(require_peak_rank(), 1);
 
-// server/peak-bots.mjs
+// server/easy-bot.mjs
 var import_table = __toESM(require_table(), 1);
-var import_bot2 = __toESM(require_bot(), 1);
-
-// tools/terminator/twelfth.mjs
-var import_tiles3 = __toESM(require_tiles(), 1);
 var import_bot = __toESM(require_bot(), 1);
-var import_routes2 = __toESM(require_routes(), 1);
-var import_shanten3 = __toESM(require_shanten(), 1);
-
-// tools/terminator/reconsider.mjs
 var import_tiles = __toESM(require_tiles(), 1);
 var import_shanten = __toESM(require_shanten(), 1);
+function connections(hand, indicators = []) {
+  const counts = import_tiles.default.countsFromTiles(hand);
+  const bonuses = import_tiles.default.countsFromTiles(indicators.map(import_tiles.default.nextDora));
+  return (tile) => {
+    const i = import_tiles.default.tileIndex(tile);
+    let value = 4 * (counts[i] - 1) + 2 * bonuses[i];
+    if (i < 27) for (const gap of [-2, -1, 1, 2]) {
+      if (Math.floor((i + gap) / 9) === Math.floor(i / 9) && counts[i + gap]) value += 3 - Math.abs(gap);
+    }
+    return value;
+  };
+}
+function easyExchange(hand) {
+  const value = connections(hand);
+  let best, low = Infinity;
+  for (let i = 0; i < hand.length - 2; i++) for (let j = i + 1; j < hand.length - 1; j++) for (let k = j + 1; k < hand.length; k++) {
+    const group = [hand[i], hand[j], hand[k]];
+    if (!import_table.default.validExchange(group)) continue;
+    const total2 = value(hand[i]) + value(hand[j]) + value(hand[k]);
+    if (total2 < low) {
+      low = total2;
+      best = group;
+    }
+  }
+  return best;
+}
+function easyAction(view, seat, options, responding) {
+  if (options.some((o) => o.kind === "win")) return { kind: "win" };
+  const p = view.players[seat];
+  const counts = import_tiles.default.countsFromTiles(p.hand);
+  if (responding || p.riichi || options.length || import_shanten.default.calculateShanten(counts, p.melds.length) <= 0)
+    return import_bot.default.chooseAction(view, seat, options, responding);
+  const value = connections(p.hand, view.indicators);
+  let tile, low = Infinity;
+  for (const t of new Set(p.hand)) {
+    const i = import_tiles.default.tileIndex(t);
+    counts[i]--;
+    const distance2 = import_shanten.default.calculateShanten(counts, p.melds.length);
+    counts[i]++;
+    const cost2 = distance2 * 10 + value(t);
+    if (cost2 < low) {
+      low = cost2;
+      tile = t;
+    }
+  }
+  return { kind: "discard", tile };
+}
+
+// server/peak-bots.mjs
+var import_table2 = __toESM(require_table(), 1);
+var import_bot3 = __toESM(require_bot(), 1);
+
+// tools/terminator/twelfth.mjs
+var import_tiles4 = __toESM(require_tiles(), 1);
+var import_bot2 = __toESM(require_bot(), 1);
+var import_routes2 = __toESM(require_routes(), 1);
+var import_shanten4 = __toESM(require_shanten(), 1);
+
+// tools/terminator/reconsider.mjs
+var import_tiles2 = __toESM(require_tiles(), 1);
+var import_shanten2 = __toESM(require_shanten(), 1);
 var import_routes = __toESM(require_routes(), 1);
 var import_bot_defense = __toESM(require_bot_defense(), 1);
 var import_risk_features = __toESM(require_risk_features(), 1);
 var import_scoring = __toESM(require_scoring(), 1);
 var import_ma_payments = __toESM(require_ma_payments(), 1);
-var { TILE_IDS, countsFromTiles, tileIndex, nextDora, knownPhysicalCounts } = import_tiles.default;
+var { TILE_IDS, countsFromTiles, tileIndex, nextDora, knownPhysicalCounts } = import_tiles2.default;
 function distance(player, seen, dora, tile) {
   const counts = countsFromTiles(player.hand);
   counts[tileIndex(tile)]--;
   const fixed = player.melds.length;
-  const generic = import_shanten.default.calculateShanten(counts, fixed);
+  const generic = import_shanten2.default.calculateShanten(counts, fixed);
   let treasure = counts.reduce((sum2, n, i) => sum2 + n * dora[i], 0), mask = 0;
   for (const m of player.melds) {
     const i = tileIndex(m.tile);
@@ -3710,8 +3763,8 @@ function distance(player, seen, dora, tile) {
 }
 
 // tools/terminator/tenth.mjs
-var import_tiles2 = __toESM(require_tiles(), 1);
-var import_shanten2 = __toESM(require_shanten(), 1);
+var import_tiles3 = __toESM(require_tiles(), 1);
+var import_shanten3 = __toESM(require_shanten(), 1);
 var import_scoring2 = __toESM(require_scoring(), 1);
 function projectPon(view, seat, source) {
   const tile = view.pending.tile;
@@ -3734,8 +3787,8 @@ function liveWaits(player, indicators, seen, cut) {
   const { melds } = player, hand = player.hand.slice();
   if (cut) hand.splice(hand.indexOf(cut), 1);
   let copies = 0, maxFan = 0;
-  if (import_shanten2.default.calculateShanten(import_tiles2.default.countsFromTiles(hand), melds.length) === 0) {
-    for (const [i, winTile] of import_tiles2.default.TILE_IDS.entries()) {
+  if (import_shanten3.default.calculateShanten(import_tiles3.default.countsFromTiles(hand), melds.length) === 0) {
+    for (const [i, winTile] of import_tiles3.default.TILE_IDS.entries()) {
       const left = 4 - seen[i];
       if (left <= 0) continue;
       let fan = 0;
@@ -3759,11 +3812,11 @@ function twelfthChoice(view, seat, source, classic2) {
   const self = view.players[seat];
   if (!view.pending || self.melds.length || self.riichi || classic2.kind !== "pon" || view.options.some((o) => o.kind === "win")) return keep;
   const tile = view.pending.tile;
-  const honor = import_tiles3.default.tileIndex(tile) >= 27;
-  const counts = import_tiles3.default.countsFromTiles(self.hand);
+  const honor = import_tiles4.default.tileIndex(tile) >= 27;
+  const counts = import_tiles4.default.countsFromTiles(self.hand);
   const pairs = counts.reduce((n, x) => n + (x >> 1), 0);
   if (pairs > 2) return keep;
-  const seen = import_tiles3.default.knownPhysicalCounts({
+  const seen = import_tiles4.default.knownPhysicalCounts({
     concealedTiles: self.hand,
     melds: self.melds,
     doraIndicators: view.indicators,
@@ -3774,11 +3827,11 @@ function twelfthChoice(view, seat, source, classic2) {
   if (!view.options.some((o) => o.kind === "pon")) return keep;
   const next = projectPon(view, seat, source);
   if (!next) return keep;
-  const cut = import_bot.default.chooseAction(next, seat, [], false).tile;
+  const cut = import_bot2.default.chooseAction(next, seat, [], false).tile;
   const after = liveWaits(next.players[seat], view.indicators, seen, cut);
-  const dora = import_tiles3.default.countsFromTiles(view.indicators.map(import_tiles3.default.nextDora));
+  const dora = import_tiles4.default.countsFromTiles(view.indicators.map(import_tiles4.default.nextDora));
   const treasure = counts.reduce((n, c, i) => n + c * dora[i], 0);
-  const before = import_routes2.default.routeDistance(counts, 0, 0, seen, treasure, import_shanten3.default.calculateShanten(counts));
+  const before = import_routes2.default.routeDistance(counts, 0, 0, seen, treasure, import_shanten4.default.calculateShanten(counts));
   const projected = distance(next.players[seat], seen, dora, cut).route;
   const review = { pairs, cut, after, before, projected };
   if (after.copies) return keep;
@@ -3788,7 +3841,7 @@ function twelfthChoice(view, seat, source, classic2) {
 }
 
 // tools/terminator/seven-wait.mjs
-var import_tiles4 = __toESM(require_tiles(), 1);
+var import_tiles5 = __toESM(require_tiles(), 1);
 var import_bot_defense2 = __toESM(require_bot_defense(), 1);
 var import_risk_features2 = __toESM(require_risk_features(), 1);
 var weights = [
@@ -3855,36 +3908,36 @@ var blendedWeights = Object.freeze([
 function waitComparison(view, seat, options, classic2) {
   const p = view.players[seat];
   if (classic2.kind !== "riichi" || p.melds.length) return;
-  const held = import_tiles4.default.countsFromTiles(p.hand);
-  const odd = (tile) => held[import_tiles4.default.tileIndex(tile)] % 2;
+  const held = import_tiles5.default.countsFromTiles(p.hand);
+  const odd = (tile) => held[import_tiles5.default.tileIndex(tile)] % 2;
   if (sum(held.map((n) => n >> 1)) !== 6 || !odd(classic2.tile)) return;
   const other = options.find((o) => o.kind === "riichi" && o.tile !== classic2.tile && odd(o.tile));
   if (!other) return;
   const opponents = view.players.filter((_, j) => j !== seat);
-  const seen = import_tiles4.default.knownPhysicalCounts({
+  const seen = import_tiles5.default.knownPhysicalCounts({
     concealedTiles: p.hand,
     melds: p.melds,
     doraIndicators: view.indicators,
     publicTiles: view.players.flatMap((q) => q.river),
     opponentMelds: opponents.flatMap((q) => q.melds)
   });
-  if (seen[import_tiles4.default.tileIndex(classic2.tile)] >= 4) return;
-  const dora = import_tiles4.default.countsFromTiles(view.indicators.map(import_tiles4.default.nextDora));
+  if (seen[import_tiles5.default.tileIndex(classic2.tile)] >= 4) return;
+  const dora = import_tiles5.default.countsFromTiles(view.indicators.map(import_tiles5.default.nextDora));
   const danger3 = import_bot_defense2.default.discardDanger(view, seat, seen, dora);
   const ready = sum(opponents.map((q) => Number(q.riichi)));
   const wall = view.wall.length;
   const publicViews = opponents.map((q) => import_risk_features2.default.opponentView(q, wall));
   function features2(tile) {
-    const i = import_tiles4.default.tileIndex(tile), rank = i % 9, suit = Math.floor(i / 9);
+    const i = import_tiles5.default.tileIndex(tile), rank = i % 9, suit = Math.floor(i / 9);
     const honor = Number(i >= 27), edge = Number(!honor && (rank === 0 || rank === 8));
     const center = Number(!honor && rank >= 2 && rank <= 6);
     const shape = import_risk_features2.default.tileShape(i, seen);
     const chance = sum(publicViews.map((v) => import_risk_features2.default.ronChance(i, tile, shape, v, dora)));
     const available = (d) => !honor && rank + d >= 0 && rank + d < 9 ? 4 - seen[i + d] : 0;
     const adjacent = available(-1) + available(1), wide = available(-2) + available(2);
-    const same = (t) => !honor && Math.floor(import_tiles4.default.tileIndex(t) / 9) === suit;
+    const same = (t) => !honor && Math.floor(import_tiles5.default.tileIndex(t) / 9) === suit;
     const suits = opponents.map((o) => o.river.filter(same).length);
-    const near = opponents.map((o) => o.river.filter((t) => same(t) && Math.abs(import_tiles4.default.tileIndex(t) - i) <= 2).length);
+    const near = opponents.map((o) => o.river.filter((t) => same(t) && Math.abs(import_tiles5.default.tileIndex(t) - i) <= 2).length);
     const colors = sum(opponents.map((o) => o.melds.filter((m) => same(m.tile)).length));
     const passed = opponents.filter((q) => q.passedDiscards?.includes(tile)).length;
     const rivers = opponents.filter((q) => q.river.includes(tile)).length;
@@ -3942,12 +3995,12 @@ function sevenWaitChoice(view, seat, classic2, blended = false) {
 
 // tools/sparrow/player.mjs
 var import_scoring3 = __toESM(require_scoring(), 1);
-var import_shanten4 = __toESM(require_shanten(), 1);
-var import_tiles8 = __toESM(require_tiles(), 1);
+var import_shanten5 = __toESM(require_shanten(), 1);
+var import_tiles9 = __toESM(require_tiles(), 1);
 
 // tools/sparrow/view.mjs
-var import_tiles5 = __toESM(require_tiles(), 1);
-var { tileIndex: tileIndex2, countsFromTiles: countsFromTiles2, nextDora: nextDora2, TILE_IDS: TILE_IDS2 } = import_tiles5.default;
+var import_tiles6 = __toESM(require_tiles(), 1);
+var { tileIndex: tileIndex2, countsFromTiles: countsFromTiles2, nextDora: nextDora2, TILE_IDS: TILE_IDS2 } = import_tiles6.default;
 function observe(g, seat) {
   const me = g.players[seat];
   const seen = countsFromTiles2([...me.hand, ...g.indicators]);
@@ -4026,8 +4079,8 @@ function features({ left, live, dora }, p, i) {
 }
 
 // tools/sparrow/attack.mjs
-var import_tiles6 = __toESM(require_tiles(), 1);
-var { tileIndex: tileIndex3, isClosedHand, countsFromTiles: countsFromTiles3, isTerminalOrHonorIndex: outside } = import_tiles6.default;
+var import_tiles7 = __toESM(require_tiles(), 1);
+var { tileIndex: tileIndex3, isClosedHand, countsFromTiles: countsFromTiles3, isTerminalOrHonorIndex: outside } = import_tiles7.default;
 var indices = Array.from({ length: 34 }, (_, i) => i);
 var ends = indices.filter(outside);
 var sets = indices.map((i) => [i, i, i]);
@@ -4164,7 +4217,7 @@ function attack(v, hand, melds, cut) {
 }
 
 // tools/sparrow/risk.mjs
-var import_tiles7 = __toESM(require_tiles(), 1);
+var import_tiles8 = __toESM(require_tiles(), 1);
 
 // tools/sparrow/risk.json
 var risk_default = [[[0.913601, 0.38518, 1.138274, 0.390316, 0.202574, 0.017544, -1.581231, 0.08511, 0.218992, 0.635128, -0.110918, 0.063099, -0.545075, -1.176788, -0.366643, 0.15394, -0.090493, 0.121813, 0.072018, -0.173747, 0.080139, 0.20348], [-0.133146, -0.060496, 0.047721, -0.036009, -0.13492, -0.115476, 0.078551, -0.189225, -0.051429, -0.147937, -0.128628, -0.205549, -0.185299, -0.102399, -0.024777, -0.102026, 8185e-6, -0.211839, -0.141938, -0.145496, -0.064216, -0.217987], [0.821358, -0.060446, -0.029532, 0.444998, -0.242038, 0.244308, -0.55926, 0.187972, -0.165048, -0.231311, 0.146357, -0.61339, -1.269103, 0.512045, 0.75661, 0.713853, -0.023848, -0.094558, -0.909006, -341e-5, -0.088287, -0.200117], [0.305957, -0.070439, -0.075582, 0.315488, 0.669571, 2748e-6, -1.22617, -0.239414, -0.703007, 0.048566, 1.449834, 1.626365, -9265e-6, 0.723133, 0.612093, 1.276618, 0.240121, 0.269467, 0.031561, -1.765282, -0.283096, -0.418238], [0.037712, -0.932565, -1.190711, -1.064338, -0.202046, -0.251443, 0.503302, 0.128579, -0.570561, -2.334504, 1.899127, 1.881502, -1.915247, -1.249084, 0.60819, -0.212408, -0.121383, -0.101643, -1.690726, -1.405858, 0.182281, 0.203193], [0.984571, 0.488852, 1.953086, -0.173564, -0.504505, -0.033846, -0.791197, -0.135213, -0.228519, 0.228577, 0.471504, 1.249372, -0.871826, 0.023295, 1.001601, -2.58299, 0.028647, 0.163935, -0.430679, 0.161611, 7747e-6, -0.356917], [0.811296, -1.644956, -1.42113, -0.139806, 0.759114, -0.052153, -0.346856, 0.076103, -0.140826, 0.132114, 0.080249, -1.696932, 0.220214, -0.306026, -1.911261, -0.99515, 0.099313, -0.126477, 0.446731, -0.504347, -0.104764, 0.026677], [0.576207, 0.261943, 0.721216, -0.37194, -0.04345, -0.015863, -1.248329, 0.033979, -0.174751, -0.213277, 0.334439, -0.076526, -1.300924, -161e-5, 0.473725, 0.41436, 5808e-6, -0.319726, 0.287432, 0.459085, -0.120183, 0.213578], [0.578403, -0.328192, 0.970854, 0.011247, -0.13492, -0.074346, -1.214363, 0.068257, 0.663508, -0.65303, -0.268228, -0.881291, 0.058043, 0.298825, -0.202134, 0.028346, -0.089787, 0.518357, -0.169985, 0.158276, 0.05438, 0.191462], [-0.061711, -0.030183, -0.123842, -0.024215, -0.236252, -0.060206, 0.019942, -0.043304, -0.237, 0.102897, -0.198373, -0.118899, -0.175034, 0.017884, 0.067894, -0.08699, -0.241354, -0.193627, -7234e-6, -0.178299, -0.113646, -0.226242], [0.312682, -2.544063, -1.83246, -0.083096, -0.600399, -0.041478, 0.050091, -0.035295, -0.300404, -0.059536, 0.428468, -1.61522, -1.833435, -3.045186, 2.731436, 0.936031, 0.074036, 0.130812, 0.288773, -1.636914, 0.08057, -0.230285], [-0.030741, -0.081233, -0.013343, -6719e-6, 0.02754, -0.05316, -0.057752, -0.146679, -0.175729, 0.040842, -0.151761, -0.131369, -0.282248, -0.181352, -0.317416, -0.049829, 0.051272, -0.19567, -0.15403, -0.294719, -0.012831, -0.32384], [0.029289, 0.015778, -1863e-6, 0.120681, -0.036801, -0.208642, -0.502757, -0.856574, -3.562839, -0.950949, 1.376252, 0.084257, 0.470474, -0.411644, -0.198704, 0.242173, 0.07749, 0.51597, -0.013454, -0.261655, 0.03235, 0.454975], [0.957467, 1.156578, 0.056389, 0.174161, 0.439814, -0.034368, -0.304103, -0.212307, -0.520096, -1.085751, 0.189584, 0.278941, 0.098334, 0.298833, -0.27246, -0.147638, 9239e-6, 0.463907, 0.083892, 1.080429, -1199e-6, -1.142635], [0.125397, -2.018694, -5.827425, -0.986064, 0.201413, 0.05139, 0.600389, 0.167497, 0.269097, 0.09621, 0.331288, -0.070573, -0.519834, -2.715575, 0.856802, 0.338832, -0.165708, 0.073762, 0.16223, -0.425814, -5321e-6, -0.357526], [0.024593, -0.061816, -0.338273, 0.036814, -0.177865, -0.174787, -0.274206, -0.170662, -0.205809, -0.13845, -0.18691, -0.144734, -0.323421, -0.141963, -0.196138, -0.033562, -0.137144, 0.013238, -0.179145, 0.043136, -0.311802, 757e-6], [-0.106965, -0.179713, -0.016302, -0.246811, -0.02944, -0.204234, 0.017619, -389e-6, -0.097056, -0.064092, -0.223934, -0.201124, -0.342679, -0.290966, -0.159488, -0.206084, -0.07441, 0.037218, -0.08644, -0.110119, -0.062239, 0.058602], [0.434494, -0.721873, -0.298729, 0.140536, -0.367237, -0.01186, 0.428493, -0.015777, -0.040328, 0.017504, 2.715161, 1.166789, -0.200378, -0.419268, -5.775405, -1.374255, 0.127376, -0.044857, 0.141864, -0.713065, 0.113666, 0.294717], [0.387903, -0.469658, 0.873032, -1.853352, -0.812844, 0.03165, 0.103814, -0.245132, -0.138353, -0.265168, 1.066472, 1.595185, 0.636123, -0.041997, 0.981014, -0.338733, 0.093199, 0.076443, -1.067005, 1.123466, 0.097182, -0.778769], [0.65446, 2.080182, -0.559513, 0.105317, 0.162351, -0.051947, -2.953246, 0.027215, -0.02916, -0.062675, 0.066988, 0.139567, -0.078049, 0.037394, 0.03947, 0.194184, 0.021724, 0.031139, 0.040014, 3501e-6, -0.047308, 0.575392]], [0.763101, -0.11641, 0.859091, 2006e-6, 0.082152, 0.542259, 0.94392, 1.002344, 0.816536, -0.186308, 0.31256, -0.059014, 0.645312, 0.36938, 0.322228, -0.034536, -0.266694, 0.074339, 0.10306, 1.054065], [[-0.483684, -8287e-6, 0.028516, 0.105985, 0.016239, -0.124006, 0.425078, 0.225097, -307e-6, -0.081616, 0.602127, -0.055428, -0.208803, 0.249555, 0.772359, -0.07054, 0.168348, 0.760504, 0.564049, 0.080669], [0.167313, -0.217952, -0.708543, 1.832604, -1.162763, 0.760515, 0.707864, 0.289301, -0.66667, 8471e-6, -0.636744, -0.165101, 0.848504, -0.226988, -2.546693, 0.067274, -0.16328, 0.895811, 0.274487, 0.368414], [-0.191109, 0.170515, 0.52162, 0.205017, 0.708435, -0.119898, 0.983022, 0.399764, -0.222463, 2558e-6, 1.267402, 0.231587, 0.663975, 0.231182, 1.435339, 0.25099, 0.20431, 1.343355, 0.865598, -0.104481], [-0.061312, -0.212245, -0.168083, -0.313523, -0.319159, -0.247226, -0.093349, -0.122629, -0.357812, 0.145445, -0.222545, -0.214695, 0.069506, -0.45495, -0.177923, -0.213492, 3757e-6, -0.035671, 0.03293, -0.113982], [-0.130313, 0.118867, 0.033369, -0.137343, 0.208076, 0.049378, 0.126464, 0.25373, 0.094545, -0.20122, 0.48983, 0.351126, 0.051915, -0.179066, -1.509541, 0.066569, 0.085887, -0.311853, 0.21606, 3.851818], [0.624258, 0.032098, 0.42637, 0.506295, 0.021768, 0.437268, 0.451375, 0.064862, 0.494637, -0.066744, 0.373413, -2986e-6, -0.455879, 0.585772, 0.403663, -0.057718, -0.049933, 0.164075, 0.173711, 1.502172], [-0.980172, -0.145512, -0.222098, -0.565911, 0.062219, -0.063609, -0.025576, -0.274858, -0.039627, 0.07916, -0.160879, 0.139964, -0.120376, 0.072922, 0.109029, 0.045382, 0.089528, -0.135557, 0.017456, 0.027973], [-0.787638, -0.276434, -0.010985, -0.488147, 0.288423, 1.03271, 0.236652, -0.467713, 0.100853, -0.226847, 7779e-6, 0.065797, -0.2871, -0.731922, 0.154287, -0.257017, -0.03806, -0.882784, -0.558871, 1.047976], [-0.29558, 0.142024, -0.268751, -0.078361, 0.030134, -0.160137, -0.167897, -0.087495, 0.034196, -8193e-6, 0.06316, -6673e-6, -0.180977, -0.193045, 0.013893, 0.222863, -0.121763, 0.075, -0.230791, -0.053502], [1.066546, 0.038973, 6112e-6, 0.33076, -0.420046, 0.682475, 0.323322, 0.456194, 0.975102, 0.311355, 0.119636, 0.162816, -0.485275, 0.569872, -0.024545, 0.089067, -0.019222, -0.595129, 0.240215, 1.665266], [-0.21508, 0.084947, -0.075666, -0.147703, 0.02757, -0.075051, -0.104135, -0.279895, -0.134339, 0.1102, -0.032888, 0.100554, -0.074232, -0.108397, -0.081054, 0.022331, -0.048193, -0.033526, 549e-5, -0.04532], [-1.405324, -0.077912, -0.458249, -0.848408, -0.341953, -0.051172, 0.125479, -0.12124, -0.641762, -0.022881, -0.66987, 0.097083, 3786e-6, -0.530941, -0.098035, -0.090904, -0.193802, -0.14441, 0.121795, -0.050886]], [0.197152, -0.993601, 0.278236, -0.132643, -0.242536, 0.166911, -0.133215, 0.190355, -0.169013, 0.375834, -0.132385, -0.245388], [[-0.761288, -0.447483, -1.287411, -0.034785, 0.181088, -0.497016, -0.045469, -0.212601, -0.109269, 0.016316, -0.305357, 0.054616], [-0.062695, -0.358784, -0.039641, -0.010565, -2.478334, -0.365316, 0.138505, -0.260821, 0.143245, -0.606679, 0.205573, -0.143012]], [-0.31524, -0.216275]];
@@ -4186,7 +4239,7 @@ function danger2(v, i) {
   let loss = 0, feed = 0;
   for (const p of v.rivals) {
     const [ron, pair] = predict(features(v, p, i));
-    if (!p.passed.has(import_tiles7.default.TILE_IDS[i])) loss += ron * (p.ready ? 20 : 11);
+    if (!p.passed.has(import_tiles8.default.TILE_IDS[i])) loss += ron * (p.ready ? 20 : 11);
     if (v.live[i] >= 2 && !p.ready && v.left >= 5) feed += pair * (p.n === 3 ? 2.5 : 0.8);
   }
   return { loss, feed };
@@ -4194,7 +4247,7 @@ function danger2(v, i) {
 
 // tools/sparrow/player.mjs
 var displayName = "\u5929\u964D";
-var { countsFromTiles: countsFromTiles4, tileIndex: tileIndex4, TILE_IDS: TILE_IDS3, isTerminalOrHonorIndex: outside2 } = import_tiles8.default;
+var { countsFromTiles: countsFromTiles4, tileIndex: tileIndex4, TILE_IDS: TILE_IDS3, isTerminalOrHonorIndex: outside2 } = import_tiles9.default;
 function potential(h) {
   const colors = [0, 0, 0, 0];
   let pairs = 0, ends2 = 0, distinct = 0, links = 0, triples = 0;
@@ -4230,7 +4283,7 @@ function exchange(hand) {
           if (tested.has(id)) continue;
           tested.add(id);
           for (const i of send) h[i]--;
-          const mass = attack(view, import_tiles8.default.tilesFromCounts(h), [], false)[34];
+          const mass = attack(view, import_tiles9.default.tilesFromCounts(h), [], false)[34];
           const near = mass[3] * 225 + mass[4] * 15 + mass[5];
           const score = potential(h) + 2.5 * Math.log1p(near / 1500) - 1.2 * (+(send[0] === send[1]) + +(send[1] === send[2]));
           for (const i of send) h[i]++;
@@ -4273,8 +4326,8 @@ function decide(v, options, responding) {
       const i = tileIndex4(tile), row = rows[i], { loss, feed } = risk3(i);
       h[i]--;
       let copies = 0, points = 0;
-      if (import_shanten4.default.calculateShanten(h, groups.length) === 0) {
-        const kept = import_tiles8.default.tilesFromCounts(h);
+      if (import_shanten5.default.calculateShanten(h, groups.length) === 0) {
+        const kept = import_tiles9.default.tilesFromCounts(h);
         for (let j = 0; j < 34; j++)
           if (v.live[j]) {
             const t = TILE_IDS3[j];
@@ -4321,6 +4374,7 @@ function decide(v, options, responding) {
 }
 
 // server/peak-bots.mjs
+var easy = "easy-v1";
 var classic = "classic-v1";
 var terminator = "terminator-v14";
 var original = "tianjiang-v1";
@@ -4334,6 +4388,7 @@ function versionFor(tier) {
 function botName(version = classic) {
   if (version === original || version === upgraded) return displayName;
   if (version === terminator) return "\u7EC8\u7ED3\u8005";
+  if (version === easy) return "\u964D\u7EA7";
   if (version === classic) return "\u521D\u4EE3";
   throw Error("\u672A\u77E5\u5DC5\u5CF0\u673A\u5668\u4EBA\u7248\u672C");
 }
@@ -4356,10 +4411,11 @@ function publicView(g, seat, options, responding) {
   };
 }
 function chooseBot(version, g, seat, options, responding) {
-  if (version === classic) return import_bot2.default.chooseAction(g, seat, options, responding);
+  if (version === classic) return import_bot3.default.chooseAction(g, seat, options, responding);
   const view = publicView(g, seat, options, responding);
+  if (version === easy) return easyAction(view, seat, options, responding);
   if (version === terminator) {
-    const base2 = import_bot2.default.chooseAction(view, seat, options, responding);
+    const base2 = import_bot3.default.chooseAction(view, seat, options, responding);
     return base2.kind === "riichi" ? sevenWaitChoice(view, seat, base2, true).selected : twelfthChoice(view, seat, responding ? g.pending.source : null, base2).selected;
   }
   if (version !== original && version !== upgraded) throw Error("\u672A\u77E5\u5929\u964D\u7248\u672C");
@@ -4368,18 +4424,19 @@ function chooseBot(version, g, seat, options, responding) {
 }
 function practiceDiscard(g, seat, options) {
   const view = publicView(g, seat, options, false);
-  const action = import_table.default.avoidOpenWait(view, seat, chooseBot(classic, view, seat, options, false));
+  const action = import_table2.default.avoidOpenWait(view, seat, chooseBot(classic, view, seat, options, false));
   if (action.kind === "discard" || action.kind === "riichi") return action.tile;
 }
 function exchangeBot(version, hand) {
-  return version === original || version === upgraded ? exchange(hand) : import_table.default.suggestExchange(hand);
+  if (version === easy) return easyExchange(hand);
+  return version === original || version === upgraded ? exchange(hand) : import_table2.default.suggestExchange(hand);
 }
 function playBot(engine3, g, seat, version) {
   if (!version || version === classic || seat === null || g.phase === "kokushiRoll") return engine3.autoStep(g, seat);
   const responding = g.phase !== "turn";
   const options = responding ? engine3.responseOptions(g, seat).map((kind) => ({ kind })) : engine3.turnOptions(g);
   const action = chooseBot(version, g, seat, options, responding);
-  return responding ? engine3.respond(g, action.kind, seat) : engine3.takeTurn(g, import_table.default.avoidOpenWait(g, seat, action));
+  return responding ? engine3.respond(g, action.kind, seat) : engine3.takeTurn(g, import_table2.default.avoidOpenWait(g, seat, action));
 }
 
 // server/mahjong-peak.mjs
@@ -4465,12 +4522,12 @@ function capFor(level) {
 function prepareDeal(botVersion) {
   const ticket = randomUUID(), secret = randomBytes(32).toString("hex");
   const key = import_protocol.default.derive(ticket, secret, [null, null, null, null]);
-  const g = import_table2.default.newRound(null, import_match.default.defaultMinDealerMa, { key });
-  import_table2.default.exchangeAll(g, g.players.map((p, i) => exchangeBot(i === 0 ? classic : botVersion, p.hand)));
+  const g = import_table3.default.newRound(null, import_match.default.defaultMinDealerMa, { key });
+  import_table3.default.exchangeAll(g, g.players.map((p, i) => exchangeBot(i === 0 ? classic : botVersion, p.hand)));
   for (let moves = 0; g.phase !== "ended"; moves++) {
     if (moves >= 600) throw Error("\u540C\u724C\u53C2\u8003\u672A\u5B8C\u6210");
-    const seat = import_table2.default.actor(g);
-    playBot(import_table2.default, g, seat, seat === 0 ? classic : botVersion);
+    const seat = import_table3.default.actor(g);
+    playBot(import_table3.default, g, seat, seat === 0 ? classic : botVersion);
   }
   return { ticket, secret, botVersion, reference: g.players[0].score };
 }
@@ -5140,10 +5197,10 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
     };
   }
   function snapshot(row, r, seat, now) {
-    const game4 = r.game ? board2(r, seat, true) : null;
-    if (game4) delete game4.wallProof;
-    if (game4 && game4.phase !== "ended") {
-      for (const player of game4.players.slice(1)) player.melds = player.melds.map((m) => m.kind === "concealedKan" ? { kind: m.kind } : m);
+    const game5 = r.game ? board2(r, seat, true) : null;
+    if (game5) delete game5.wallProof;
+    if (game5 && game5.phase !== "ended") {
+      for (const player of game5.players.slice(1)) player.melds = player.melds.map((m) => m.kind === "concealedKan" ? { kind: m.kind } : m);
     }
     return {
       ...r.variant ? { variant: r.variant, cap: r.cap } : {},
@@ -5152,7 +5209,7 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
       roundLimit: r.roundLimit,
       minDealerMa: r.minDealerMa,
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", self: i === seat, name: p?.name || "", ...publicSpeaker(p, i), ready: !!p?.ready, host: i === r.host })),
-      game: game4,
+      game: game5,
       exchangeAge: r.exchangedAt == null ? null : now - r.exchangedAt
     };
   }
@@ -5273,12 +5330,12 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
 var import_history_window = __toESM(require_history_window(), 1);
 var import_emotes = __toESM(require_emotes(), 1);
 var import_exchange_clock = __toESM(require_exchange_clock(), 1);
-var import_table5 = __toESM(require_table(), 1);
+var import_table6 = __toESM(require_table(), 1);
 import { createHash as createHash2, randomBytes as randomBytes5, randomUUID as randomUUID6 } from "node:crypto";
 
 // server/wall-proof.mjs
 var import_protocol2 = __toESM(require_protocol(), 1);
-var import_table3 = __toESM(require_table(), 1);
+var import_table4 = __toESM(require_table(), 1);
 var import_sichuan = __toESM(require_sichuan(), 1);
 var import_engine = __toESM(require_engine(), 1);
 var import_wall_tree = __toESM(require_wall_tree(), 1);
@@ -5325,7 +5382,7 @@ function wallOffers({ db, one, run, fail }) {
       const { ticket, secret, byPlayer = {} } = deal || get(scope, now);
       const shares = room.people.map((p) => p && byPlayer[p.id] || null);
       const key = import_protocol2.default.derive(ticket, secret, shares);
-      const g = room.variant === "sichuan" ? sichuan.newRound(room.game, room.cap, { key, bloodVersion: room.bloodVersion || 1 }) : import_table3.default.newRound(deal ? null : room.game, room.minDealerMa, { key });
+      const g = room.variant === "sichuan" ? sichuan.newRound(room.game, room.cap, { key, bloodVersion: room.bloodVersion || 1 }) : import_table4.default.newRound(deal ? null : room.game, room.minDealerMa, { key });
       if (deal && room.game) {
         g.round = room.game.round + 1;
         g.openingScores = room.game.players.map((p) => p.score);
@@ -5391,7 +5448,7 @@ var import_scoring4 = __toESM(require_scoring(), 1);
 var import_match2 = __toESM(require_match2(), 1);
 
 // server/mahjong-responses.mjs
-var import_table4 = __toESM(require_table(), 1);
+var import_table5 = __toESM(require_table(), 1);
 function optionsBySeat(entries, includePass) {
   return [0, 1, 2, 3].map((seat) => {
     const entry = entries.find((item) => item.seat === seat);
@@ -5438,7 +5495,7 @@ function responseHistory(db, sichuan2) {
         source,
         kind: pending?.kind || "discard",
         tile: pending?.tile || g.players[source].river.at(-1),
-        offers: optionsBySeat((g.variant === "sichuan" ? sichuan2 : import_table4.default).activeResponses(g), true)
+        offers: optionsBySeat((g.variant === "sichuan" ? sichuan2 : import_table5.default).activeResponses(g), true)
       };
       if (opened || discarded) detail.candidates = optionsBySeat(g.pending?.seats || [], false);
       if (respondingSeat != null) {
@@ -5456,7 +5513,7 @@ function responseHistory(db, sichuan2) {
 }
 
 // server/mahjong.mjs
-var standard = auditEngine(import_table5.default);
+var standard = auditEngine(import_table6.default);
 var blood = auditEngine(sichuan);
 var rulesFor = (g) => g?.variant === "sichuan" ? blood : standard;
 var variantOf = (r) => r.variant === "sichuan" ? { variant: r.variant, cap: r.cap, bloodVersion: r.bloodVersion === 2 ? 2 : 1 } : {};
@@ -5488,18 +5545,20 @@ function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
     if (copies.get(hand[i])?.pop()) result.push(i);
   return result;
 }
+var mixedLevels = /* @__PURE__ */ new Map([["easy", easy], ["classic", classic], ["terminator", terminator], ["tianjiang", currentTianjiang]]);
+var opponentVersion = (room) => room.peak?.botVersion ?? room.mixedBotVersion ?? classic;
 function moveDelay(room) {
   const g = room.game;
-  const game4 = rulesFor(g);
+  const game5 = rulesFor(g);
   delete room.botReply;
-  if (game4 === blood) return g.phase === "turn" ? 450 : botDelay;
-  if (g.phase === "kokushiRoll" && game4.actor(g) === null) return kokushiRevealMs;
-  if (g.phase === "turn" && !room.people[g.turn] && !game4.turnOptions(g).length)
+  if (game5 === blood) return g.phase === "turn" ? 450 : botDelay;
+  if (g.phase === "kokushiRoll" && game5.actor(g) === null) return kokushiRevealMs;
+  if (g.phase === "turn" && !room.people[g.turn] && !game5.turnOptions(g).length)
     return room.practice ? 400 : 450;
-  const offer = game4.activeResponses(g)[0];
+  const offer = game5.activeResponses(g)[0];
   if (offer && !room.people[offer.seat] && !offer.options.includes("win")) {
     const options = offer.options.map((kind2) => ({ kind: kind2 }));
-    const { kind } = chooseBot(room.peak?.botVersion ?? classic, g, offer.seat, options, true);
+    const { kind } = chooseBot(opponentVersion(room), g, offer.seat, options, true);
     room.botReply = { seat: offer.seat, kind };
     if (kind === "pass") return 150;
   }
@@ -5541,10 +5600,10 @@ function missedVoices(room, body, self, now) {
 function finishExchange(room, now) {
   const g = room.game;
   if (room.people.some((person, i) => person && !room.picks[i])) return;
-  const game4 = rulesFor(g);
-  game4.exchangeAll(g, g.players.map((p, i) => room.picks[i] || (room.peak ? exchangeBot(room.peak.botVersion, p.hand) : game4.suggestExchange(p.hand))));
-  if (game4 === blood) g.players.forEach((p, i) => {
-    if (!room.people[i]) game4.chooseSuit(g, i, game4.suggestSuit(p.hand));
+  const game5 = rulesFor(g);
+  game5.exchangeAll(g, g.players.map((p, i) => room.picks[i] || (game5 === blood ? game5.suggestExchange(p.hand) : exchangeBot(opponentVersion(room), p.hand))));
+  if (game5 === blood) g.players.forEach((p, i) => {
+    if (!room.people[i]) game5.chooseSuit(g, i, game5.suggestSuit(p.hand));
   });
   room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]));
   room.exchangedAt = now;
@@ -5605,7 +5664,7 @@ function seatOptions(g, self, response) {
   return g.phase === "turn" && g.turn === self ? rulesFor(g).turnOptions(g) : [];
 }
 function board(room, self, recording = false, deferKongs = recording) {
-  const g = room.game, game4 = rulesFor(g), acting = game4.actor(g);
+  const g = room.game, game5 = rulesFor(g), acting = game5.actor(g);
   const rel = (i) => i === null ? null : (i + 4 - self) % 4;
   const order2 = seats.map((i) => (self + i) % 4);
   let progress;
@@ -5615,8 +5674,8 @@ function board(room, self, recording = false, deferKongs = recording) {
     progress = nextReadySeats(room).map((ready) => ready ? "ready" : "unready");
   }
   const roll = g.kokushi?.rolls[g.kokushi.index];
-  const response = game4.activeResponses(g).find((entry) => entry.seat === self);
-  const legacy = !deferKongs && g.deferKongs && g.phase !== "ended" && g.kongPayments.length ? import_table5.default.legacyScores(g) : null;
+  const response = game5.activeResponses(g).find((entry) => entry.seat === self);
+  const legacy = !deferKongs && g.deferKongs && g.phase !== "ended" && g.kongPayments.length ? import_table6.default.legacyScores(g) : null;
   const view = {
     ...variantOf(g),
     ...deferKongs && g.deferKongs ? { deferKongs: true } : {},
@@ -5649,18 +5708,19 @@ function board(room, self, recording = false, deferKongs = recording) {
     players: order2.map((i) => {
       const p = g.players[i];
       return {
+        ...room.mixedBotSeats?.includes(i) ? { botLabel: botName(room.mixedBotVersion) + (i + 1) } : {},
         avatar: room.people[i]?.avatar || "",
         ...room.people[i]?.stars ? { stars: room.people[i].stars } : {},
         ...progress ? { progress: progress[i] } : {},
         handCount: p.hand.length,
         ...i === self ? { hand: p.hand } : {},
-        ...game4 === blood ? { won: p.won, missing: g.phase === "dingque" && i !== self ? null : p.missing } : {},
+        ...game5 === blood ? { won: p.won, missing: g.phase === "dingque" && i !== self ? null : p.missing } : {},
         ...i === self && g.bloodVersion === 2 ? { draws: p.draws } : {},
         ...p.openHand ? { openHand: p.openHand } : {},
         ...g.phase === "ended" ? { revealedHand: p.hand } : {},
         ...g.phase === "ended" && Array.isArray(p.fourthSetWaits) && Number.isInteger(p.fourthSetSource ?? p.fourthSetPayer) ? { fourthSetReview: { source: rel(p.fourthSetSource ?? p.fourthSetPayer), waits: p.fourthSetWaits } } : {},
         ...Array.isArray(p.fourthSetWaits) ? { fourthSetByWait: true } : {},
-        ...game4 === standard && p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
+        ...game5 === standard && p.melds.length === 4 ? { fourthSetPayer: Number.isInteger(p.fourthSetPayer) ? rel(p.fourthSetPayer) : null } : {},
         ...p.honorLiability ? { honorLiability: { ...p.honorLiability, payer: rel(p.honorLiability.payer) } } : {},
         score: legacy ? legacy[i] : p.score,
         river: p.river,
@@ -5682,13 +5742,13 @@ function board(room, self, recording = false, deferKongs = recording) {
       ...r,
       seat: rel(r.seat),
       source: rel(r.source),
-      ...game4 === blood && g.phase !== "ended" ? { concealed: void 0, result: { ...r.result, decomposition: void 0 } } : {},
+      ...game5 === blood && g.phase !== "ended" ? { concealed: void 0, result: { ...r.result, decomposition: void 0 } } : {},
       ...r.liability ? { liability: { ...r.liability, payer: rel(r.liability.payer) } } : {},
       ...r.riichiPayment ? { riichiPayment: { ...r.riichiPayment, payers: r.riichiPayment.payers.map(rel) } } : {},
       ...r.payers ? { payers: r.payers.map(rel) } : {}
     }))
   };
-  if (!recording && room.practice && !room.peak && !room.weekend && game4 === standard && g.phase === "turn" && acting === self && !g.players[self].riichi && room.people.filter(Boolean).length === 1) {
+  if (!recording && room.practice && !room.peak && !room.weekend && game5 === standard && g.phase === "turn" && acting === self && !g.players[self].riichi && room.people.filter(Boolean).length === 1) {
     const tile = practiceDiscard(g, self, view.options);
     if (tile) view.botDiscard = tile;
   }
@@ -5733,8 +5793,8 @@ function restoreFourthSetPayers(frames, versions, readHand) {
     }
   }
 }
-function weekendFrames({ game: game4, name }) {
-  const saved = JSON.parse(game4);
+function weekendFrames({ game: game5, name }) {
+  const saved = JSON.parse(game5);
   const room = {
     game: saved,
     people: [{ name }, null, null, null],
@@ -5865,6 +5925,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     )) fail("\u56DE\u653E\u4E0D\u5B58\u5728", 404);
   }
   function startRound(room, offers2, id, scope, now, deal) {
+    if (room.mixedBotVersion && !room.game) room.mixedBotSeats = seats.filter((i) => !room.people[i]);
     delete room.privateDraw;
     delete room.drawVote;
     room.game = offers2.start(room, id, scope, now, deal);
@@ -5944,24 +6005,33 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       );
     }
   }
+  function mixedSelection(room, bots, level) {
+    if (room.practice || room.peak || room.weekend || room.variant === "sichuan" || bots < 1 || bots > 2) {
+      if (level !== void 0) fail("\u4EC5 985 \u6DF7\u5408\u684C\u53EF\u9009\u673A\u5668\u4EBA");
+      return;
+    }
+    if (level === void 0) return easy;
+    if (!mixedLevels.has(level)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u673A\u5668\u4EBA\u6863\u4F4D");
+    return mixedLevels.get(level);
+  }
   function automaticMove(r) {
     const g = r.game;
     if (!g || g.phase === "ended") return null;
-    const game4 = rulesFor(g), actor = game4.actor(g);
-    const response = game4.activeResponses(g).find((entry) => !r.people[entry.seat] || !entry.options.length);
+    const game5 = rulesFor(g), actor = game5.actor(g);
+    const response = game5.activeResponses(g).find((entry) => !r.people[entry.seat] || !entry.options.length);
     if (response && r.botReply?.seat === response.seat && !r.people[response.seat]) {
       const { kind, seat } = r.botReply;
-      return { respondingSeat: seat, apply: (now) => step(r, now, () => game4.respond(g, kind, seat)) };
+      return { respondingSeat: seat, apply: (now) => step(r, now, () => game5.respond(g, kind, seat)) };
     }
     const roll = g.phase === "kokushiRoll" && (actor === null || g.autoRollSeats?.includes(actor));
     const resolved = g.pending && actor === null && (g.phase === "response" || g.phase === "rob");
     if (response || roll || resolved || actor !== null && !r.people[actor]) {
-      return { respondingSeat: response?.seat, apply: (now) => step(r, now, () => playBot(game4, g, response?.seat ?? actor, r.peak?.botVersion)) };
+      return { respondingSeat: response?.seat, apply: (now) => step(r, now, () => playBot(game5, g, response?.seat ?? actor, opponentVersion(r))) };
     }
-    if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !game4.turnOptions(g).length) {
+    if (g.phase === "turn" && g.drawn && g.players[g.turn].riichi && !game5.turnOptions(g).length) {
       return {
         discard: { seat: g.turn, tile: g.drawn, source: "riichiAuto" },
-        apply: (now) => step(r, now, () => game4.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, g.players[g.turn].hand.length - 1)
+        apply: (now) => step(r, now, () => game5.takeTurn(g, { kind: "discard", tile: g.drawn }), g.turn, g.players[g.turn].hand.length - 1)
       };
     }
     return null;
@@ -6306,7 +6376,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       changed = true;
     }
     if (self < 0) fail("\u8BF7\u5148\u52A0\u5165\u623F\u95F4", 403);
-    const g = r.game, game4 = rulesFor(g);
+    const g = r.game, game5 = rulesFor(g);
     const nextScope = id + "/" + (g ? g.round + 1 : 1), rematchScope = id + "/rematch";
     if (action === "mjwalloffer") {
       if (body.for === "mjnext" && body.round !== void 0 && body.round !== g?.round) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
@@ -6321,7 +6391,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       const { target, kind } = body;
       const menu = target === 0 ? [...import_emotes.default.expressions, ...import_emotes.default.quickPhrases] : import_emotes.default.interactions;
       if (!seats.includes(target) || !menu.some((item) => item.kind === kind)) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u8868\u60C5");
-      const response = game4.activeResponses(g).find((entry) => entry.seat === self);
+      const response = game5.activeResponses(g).find((entry) => entry.seat === self);
       if (seatOptions(g, self, response).some((option) => option.kind === "win"))
         fail("\u8BF7\u5148\u5904\u7406\u80E1\u724C\uFF0C\u518D\u53D1\u4E92\u52A8", 409);
       const recent = (r.emotes || []).filter((event) => now - event.at < emoteCooldownMs);
@@ -6444,12 +6514,16 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (!allReady(r.people)) fail("\u7B49\u6240\u6709\u771F\u4EBA\u70B9\u51C6\u5907\u540E\u518D\u5F00\u59CB", 409);
       const bots = r.people.filter((p) => !p).length;
       if ((r.confirmBotFill && bots || body.confirmedBots !== void 0) && body.confirmedBots !== bots) fail("\u5165\u5EA7\u4EBA\u6570\u5DF2\u53D8\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4", 409);
+      r.mixedBotVersion = mixedSelection(r, bots, body.botLevel);
       startRound(r, offers, id, nextScope, now);
       changed = true;
     } else if (action === "mjrematch") {
       if (!matchFinished(r) || r.formerPlayers?.length) fail("\u539F\u73ED\u7EED\u684C\u9700\u8981\u539F\u573A\u7ED3\u675F\u4E14\u6240\u6709\u724C\u53CB\u4ECD\u5728\u684C\u4E0A", 409);
       const bots = r.people.filter((p) => !p).length;
       if (self === r.host && !r.practice && bots && body.confirmedBots !== bots) fail("\u8BF7\u786E\u8BA4\u8865\u4F4D\u673A\u5668\u4EBA\u7684\u4EBA\u6570", 409);
+      if (self !== r.host && body.botLevel !== void 0) fail("\u7531\u623F\u4E3B\u9009\u62E9\u673A\u5668\u4EBA", 403);
+      if (self === r.host && !r.people[self].rematchReady)
+        r.rematchBotVersion = mixedSelection(r, bots, body.botLevel);
       offers.contribute(rematchScope, me.id, body.wallShare, now);
       r.people[self].rematchReady = true;
       if (r.people.every((p) => !p || p.rematchReady)) {
@@ -6460,6 +6534,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
           roundLimit: r.roundLimit,
           minDealerMa: r.minDealerMa,
           previousMatch: id,
+          mixedBotVersion: r.rematchBotVersion ?? mixedSelection(r, bots),
           ...r.practice ? { practice: true } : {},
           people: r.people.map((p) => p && memberWithSpeaker({ id: p.id, name: p.name, ready: true }))
         };
@@ -6503,7 +6578,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     } else if (action === "mjexchange") {
       if (g?.round !== body.round || g.phase !== "exchange") fail("\u6362\u724C\u5DF2\u7ED3\u675F", 409);
       const indices2 = body.indices, hand = g.players[self].hand;
-      if (!Array.isArray(indices2) || indices2.length !== 3 || new Set(indices2).size !== 3 || !indices2.every((i) => Number.isInteger(i) && i >= 0 && i < hand.length) || !game4.validExchange(indices2.map((i) => hand[i]))) fail(game4 === blood ? "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20" : "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20\u6216\u4E09\u5F20\u5E7A\u4E5D\u5B57\u724C");
+      if (!Array.isArray(indices2) || indices2.length !== 3 || new Set(indices2).size !== 3 || !indices2.every((i) => Number.isInteger(i) && i >= 0 && i < hand.length) || !game5.validExchange(indices2.map((i) => hand[i]))) fail(game5 === blood ? "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20" : "\u8BF7\u9009\u62E9\u540C\u95E8\u4E09\u5F20\u6216\u4E09\u5F20\u5E7A\u4E5D\u5B57\u724C");
       if (!r.picks[self]) {
         if (!r.pickIndices) r.pickIndices = seats.map(() => null);
         r.pickIndices[self] = indices2.slice();
@@ -6512,26 +6587,26 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         changed = true;
       }
     } else if (action === "mjdingque") {
-      if (game4 !== blood || g.phase !== "dingque" || g.round !== body.round || g.players[self].missing)
+      if (game5 !== blood || g.phase !== "dingque" || g.round !== body.round || g.players[self].missing)
         fail("\u5B9A\u7F3A\u5DF2\u7ED3\u675F", 409);
       if (!["m", "p", "s"].includes(body.suit)) fail("\u8BF7\u9009\u62E9\u4E07\u3001\u7B52\u6216\u7D22");
-      step(r, now, () => game4.chooseSuit(g, self, body.suit));
+      step(r, now, () => game5.chooseSuit(g, self, body.suit));
       changed = true;
     } else if (action === "mjkokushiroll") {
       if (g?.phase !== "kokushiRoll" || body.round !== g.round || body.version !== row.version) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
-      if (game4.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
-      step(r, now, () => game4.rollKokushi(g));
+      if (game5.actor(g) !== self) fail("\u53EA\u80FD\u7531\u672C\u6B21\u80E1\u724C\u7684\u4EBA\u6447\u9AB0\u5B50", 403);
+      step(r, now, () => game5.rollKokushi(g));
       changed = true;
     } else if (action === "mjturn" || action === "mjrespond") {
       const responding = action === "mjrespond";
-      const response = responding && g && game4.activeResponses(g).find((entry) => entry.seat === self);
+      const response = responding && g && game5.activeResponses(g).find((entry) => entry.seat === self);
       const sameWinOffer = response && response.options.includes("win") && Number.isSafeInteger(body.version) && body.version >= g.pending.sinceVersion && body.version < row.version;
       if (!g || body.version !== row.version && !sameWinOffer) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
-      if (responding ? !response : game4.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
+      if (responding ? !response : game5.actor(g) !== self) fail("\u8FD8\u6CA1\u8F6E\u5230\u4F60", 403);
       if (action === "mjturn" && g.phase !== "turn" || action === "mjrespond" && !["response", "rob"].includes(g.phase)) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const kind = body.kind, index = body.index;
       let tile = body.tile;
-      if (kind === "openRiichi" && (responding || game4 !== standard || body.confirmOpenRiichi !== true))
+      if (kind === "openRiichi" && (responding || game5 !== standard || body.confirmOpenRiichi !== true))
         fail("\u8BF7\u786E\u8BA4\u660E\u724C\u7ACB\u76F4\u540E\u518D\u51FA\u724C");
       if (kind === "discard" || kind === "riichi" || kind === "openRiichi") {
         const p = g.players[self];
@@ -6544,11 +6619,11 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       }
       const lateTurn = !responding && r.weekend?.timeouts != null && now > turnDeadline(r);
       try {
-        if (game4 === standard && kind === "win" && body.manualKokushiRoll !== true) {
+        if (game5 === standard && kind === "win" && body.manualKokushiRoll !== true) {
           g.autoRollSeats = [...g.autoRollSeats || [], self];
         }
         if (responding) respondingSeat = self;
-        step(r, now, () => action === "mjrespond" ? game4.respond(g, kind, self, body.passWin === true) : game4.takeTurn(g, { kind, tile }), self, index);
+        step(r, now, () => action === "mjrespond" ? game5.respond(g, kind, self, body.passWin === true) : game5.takeTurn(g, { kind, tile }), self, index);
       } catch (error) {
         fail(error.message);
       }

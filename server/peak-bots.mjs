@@ -1,11 +1,13 @@
 // Freeze a version at the start of each hand. Existing hands without a
 // version used classic opponents and must finish against the same policy.
+import {easyAction,easyExchange} from './easy-bot.mjs'
 import game from '../miniprogram/mahjong/engine/table.js'
 import bot from '../miniprogram/mahjong/engine/bot.js'
 import {twelfthChoice} from '../tools/terminator/twelfth.mjs'
 import {sevenWaitChoice} from '../tools/terminator/seven-wait.mjs'
 import * as tianjiang from '../tools/sparrow/player.mjs'
 
+export const easy='easy-v1'
 export const classic='classic-v1'
 export const terminator='terminator-v14'
 export const original='tianjiang-v1'
@@ -20,6 +22,7 @@ export function versionFor(tier){
 export function botName(version=classic){
   if(version===original||version===upgraded)return tianjiang.displayName
   if(version===terminator)return '终结者'
+  if(version===easy)return '降级'
   if(version===classic)return '初代'
   throw Error('未知巅峰机器人版本')
 }
@@ -41,6 +44,7 @@ function publicView(g,seat,options,responding){
 export function chooseBot(version,g,seat,options,responding){
   if(version===classic)return bot.chooseAction(g,seat,options,responding)
   const view=publicView(g,seat,options,responding)
+  if(version===easy)return easyAction(view,seat,options,responding)
   if(version===terminator){
     const base=bot.chooseAction(view,seat,options,responding)
     return base.kind==='riichi' ? sevenWaitChoice(view,seat,base,true).selected
@@ -57,6 +61,7 @@ export function practiceDiscard(g,seat,options){
   if(action.kind==='discard'||action.kind==='riichi')return action.tile
 }
 export function exchangeBot(version,hand){
+  if(version===easy)return easyExchange(hand)
   return version===original||version===upgraded?tianjiang.exchange(hand):game.suggestExchange(hand)
 }
 // Use the supplied engine for mutation so wall proofs record the actual action.

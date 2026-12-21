@@ -32,3 +32,7 @@
 .choice-wheel-card { text-align:center; }
 .choice-wheel { display:block; height:144px; max-height:40vh; margin:12px 0; }
 .choice-tick { display:flex; align-items:center; justify-content:center; height:36px; color:#ffedc9; font-size:18px; font-variant-numeric:tabular-nums; }
+.bot-levels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:13px; }
+.choice-card .bot-level { display:flex; align-items:center; justify-content:space-between; margin:0; padding:0 12px; line-height:41px; color:#f0e9d7; background:#17392f; border:1px solid #668474; border-radius:7px; font-size:16px; }
+.choice-card .bot-level.active { border-color:#efcd80; color:#ffe09a; background:#385641; font-weight:600; }
+.bot-level::after { border:0; }

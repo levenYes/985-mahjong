@@ -9,7 +9,7 @@ import historyWindow from '../miniprogram/mahjong/history-window.js'
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
-import {classic,botName,exchangeBot,chooseBot,playBot,practiceDiscard} from './peak-bots.mjs'
+import {easy,classic,terminator,currentTianjiang,botName,exchangeBot,chooseBot,playBot,practiceDiscard} from './peak-bots.mjs'
 import {sichuan,auditEngine,wallOffers,wallPublic,wallWitness} from './wall-proof.mjs'
 const standard=auditEngine(engine), blood=auditEngine(sichuan)
 const rulesFor=g=>g?.variant==='sichuan'?blood:standard
@@ -47,6 +47,8 @@ export function moveMarks(oldHand, marks, hand, freshDraw, tapped) {
     if (copies.get(hand[i])?.pop()) result.push(i)
   return result
 }
+const mixedLevels=new Map([['easy',easy],['classic',classic],['terminator',terminator],['tianjiang',currentTianjiang]])
+const opponentVersion=room=>room.peak?.botVersion ?? room.mixedBotVersion ?? classic
 function moveDelay(room) {
   const g=room.game
   const game=rulesFor(g)
@@ -59,7 +61,7 @@ function moveDelay(room) {
   const offer=game.activeResponses(g)[0]
   if (offer && !room.people[offer.seat] && !offer.options.includes('win')) {
     const options=offer.options.map(kind=>({kind}))
-    const {kind}=chooseBot(room.peak?.botVersion ?? classic,g,offer.seat,options,true)
+    const {kind}=chooseBot(opponentVersion(room),g,offer.seat,options,true)
     room.botReply={seat:offer.seat,kind}
     if (kind==='pass') return 150
   }
@@ -96,7 +98,7 @@ function finishExchange(room, now) {
   const g = room.game
   if (room.people.some((person, i) => person && !room.picks[i])) return
   const game=rulesFor(g)
-  game.exchangeAll(g, g.players.map((p, i) => room.picks[i] || (room.peak ? exchangeBot(room.peak.botVersion,p.hand) : game.suggestExchange(p.hand))))
+  game.exchangeAll(g, g.players.map((p, i) => room.picks[i] || (game===blood ? game.suggestExchange(p.hand) : exchangeBot(opponentVersion(room),p.hand))))
   if (game===blood) g.players.forEach((p,i)=>{
     if (!room.people[i]) game.chooseSuit(g,i,game.suggestSuit(p.hand))
   })
@@ -195,7 +197,8 @@ function board(room, self, recording = false, deferKongs = recording) {
     names:order.map(i => room.finalNames?.[i] || seatName(room,i)),
     players:order.map(i => {
       const p = g.players[i]
-      return {avatar:room.people[i]?.avatar || '',...(room.people[i]?.stars ? {stars:room.people[i].stars} : {}),...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
+      return {...(room.mixedBotSeats?.includes(i) ? {botLabel:botName(room.mixedBotVersion)+(i+1)} : {}),
+        avatar:room.people[i]?.avatar || '',...(room.people[i]?.stars ? {stars:room.people[i].stars} : {}),...(progress ? {progress:progress[i]} : {}),handCount:p.hand.length, ...(i===self ? {hand:p.hand} : {}),
         ...(game===blood ? {won:p.won,missing:g.phase==='dingque' && i!==self?null:p.missing} : {}),
         ...(i===self && g.bloodVersion===2 ? {draws:p.draws} : {}),
         ...(p.openHand ? {openHand:p.openHand} : {}),
@@ -410,6 +413,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       person,id,historyWindow.historyStart(now))) fail('回放不存在',404)
   }
   function startRound(room,offers,id,scope,now,deal) {
+    if(room.mixedBotVersion && !room.game)room.mixedBotSeats=seats.filter(i=>!room.people[i])
     delete room.privateDraw
     delete room.drawVote
     room.game = offers.start(room,id,scope,now,deal)
@@ -487,6 +491,15 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         id,frame.round,person,version,JSON.stringify(frame),ended ? now : null,ended ? outcome : null)
     }
   }
+  function mixedSelection(room,bots,level){
+    if(room.practice || room.peak || room.weekend || room.variant==='sichuan' || bots<1 || bots>2){
+      if(level!==undefined)fail('仅 985 混合桌可选机器人')
+      return
+    }
+    if(level===undefined)return easy
+    if(!mixedLevels.has(level))fail('请选择有效的机器人档位')
+    return mixedLevels.get(level)
+  }
   function automaticMove(r) {
     const g=r.game
     if (!g || g.phase==='ended') return null
@@ -499,7 +512,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     const roll=g.phase==='kokushiRoll' && (actor===null || g.autoRollSeats?.includes(actor))
     const resolved=g.pending && actor===null && (g.phase==='response' || g.phase==='rob')
     if (response || roll || resolved || (actor!==null && !r.people[actor])) {
-      return {respondingSeat:response?.seat, apply:now=>step(r,now,()=>playBot(game,g,response?.seat ?? actor,r.peak?.botVersion))}
+      return {respondingSeat:response?.seat, apply:now=>step(r,now,()=>playBot(game,g,response?.seat ?? actor,opponentVersion(r)))}
     }
     if (g.phase==='turn' && g.drawn && g.players[g.turn].riichi && !game.turnOptions(g).length) {
       return {discard:{seat:g.turn,tile:g.drawn,source:'riichiAuto'},
@@ -944,17 +957,22 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!allReady(r.people)) fail('等所有真人点准备后再开始',409)
       const bots=r.people.filter(p=>!p).length
       if ((r.confirmBotFill && bots || body.confirmedBots!==undefined) && body.confirmedBots!==bots) fail('入座人数已变，请重新确认',409)
+      r.mixedBotVersion=mixedSelection(r,bots,body.botLevel)
       startRound(r,offers,id,nextScope,now)
       changed = true
     } else if (action==='mjrematch') {
       if (!matchFinished(r) || r.formerPlayers?.length) fail('原班续桌需要原场结束且所有牌友仍在桌上',409)
       const bots=r.people.filter(p=>!p).length
       if (self===r.host && !r.practice && bots && body.confirmedBots!==bots) fail('请确认补位机器人的人数',409)
+      if(self!==r.host && body.botLevel!==undefined)fail('由房主选择机器人',403)
+      if(self===r.host && !r.people[self].rematchReady)
+        r.rematchBotVersion=mixedSelection(r,bots,body.botLevel)
       offers.contribute(rematchScope,me.id,body.wallShare,now)
       r.people[self].rematchReady=true
       if (r.people.every(p=>!p || p.rematchReady)) {
         const nextId=randomUUID()
         const next={...variantOf(r),host:r.host,roundLimit:r.roundLimit,minDealerMa:r.minDealerMa,previousMatch:id,
+          mixedBotVersion:r.rematchBotVersion ?? mixedSelection(r,bots),
           ...(r.practice ? {practice:true} : {}),
           people:r.people.map(p=>p && memberWithSpeaker({id:p.id,name:p.name,ready:true}))}
         startRound(next,offers,nextId,rematchScope,now)

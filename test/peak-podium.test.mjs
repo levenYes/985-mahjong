@@ -71,29 +71,23 @@ test('个人段位、领奖台和榜单只显示已获得的金星，零星不�
   assert.deepEqual(icons((await standings(t,[])).draw()),[])
 })
 
-test('前三活跃倒计时按服务端剩余时间变色，展示本场进度和个人扣分记录，退出前三隐藏计时',async t=>{
-  const activity={now:1000,dueAt:1000+86400000,completed:3,history:[{at:1000,previous:1010,rating:1000}]}
-  const board={season:1,endsAt:1e9,qualify:10,official:20,mine:{rank:3,played:23},rows:[],activity}
+test('新赛季移除活跃倒计时和扣分提示，显示每日上限、上季并列及发奖方式',async t=>{
+  const board={season:1,endsAt:1e9,qualify:10,official:20,mine:{rank:3,played:64},rows:[],
+    day:1,limit:64,today:64,prize:300,previousPrize:true,previous:[{rank:1,name:'甲',played:40},{rank:1,name:'乙',played:24}],
+    activity:{now:1000,dueAt:2000,completed:3,history:[{at:1000,previous:1010,rating:1000}]}}
   const ui=mounted('peak',{call:async()=>board},{})
   const p=ui.page
   p.visible=true
   t.after(()=>p.onHide())
   await p.refresh()
-  assert.equal(p.data.clock.time,'24:00:00')
-  assert.equal(nodes(ui.draw(),'done').length,3)
-  assert.match(label(ui.draw()),/再打 1 局重置/)
-  for(const [hours,tone] of [[7,''],[6,'soon'],[1,'urgent']]){
-    activity.dueAt=activity.now+hours*3600000
-    await p.refresh()
-    assert.equal(p.data.clock.tone,tone)
-  }
-  await ui.use('toggleHistory')
-  assert.match(label(ui.draw()),/1010 → 1000/)
-  await ui.use('toggleHistory')
-  activity.dueAt=null
-  await p.refresh()
-  assert.equal(nodes(ui.draw(),'idle-card').length,0)
-  assert.equal(nodes(ui.draw(),'idle-history-link').length,1)
+  assert.doesNotMatch(label(ui.draw()),/扣分|重置|距扣/)
+  assert.match(label(ui.draw()),/今日已打满/)
+  assert.ok(nodes(ui.draw(),'peak-enter')[0].attr.disabled)
+  await ui.use('togglePrevious')
+  assert.match(label(ui.draw()),/并列平分.*甲.*乙/)
+  await ui.use('toggleRules')
+  assert.match(label(ui.draw()),/14 天一季.*第一名奖励 300 元.*线下发奖/)
+  assert.doesNotMatch(label(ui.draw()),/活跃扣分|逐局计分/)
 })
 
 test('巅峰背景随段位资源异步加载，保持铺满整个页面',async t=>{

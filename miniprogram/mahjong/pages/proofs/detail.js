@@ -1,5 +1,6 @@
 // Only the display fields are passed to the renderer. Observed hand digests stay in storage.
 const outcomes={
+  sealed:{title:'同牌赛封存',short:'已封存',symbol:'◇'},
   verified:{title:'本机验牌通过',short:'已通过',symbol:'✓'},
   pending:{title:'等待终局公开',short:'待结算',symbol:'◷'},
   incomplete:{title:'未完成验证',short:'未完成',symbol:'—'},
@@ -12,6 +13,8 @@ function detail(record,context={}) {
   if (status==='verified') {
     message='手机按开局锁定的顺序重算了整局，与你实际收到的'+
       (Number.isInteger(record.count)?' '+record.count+' 次牌面记录':'牌面记录')+'一致。'
+  } else if (status==='sealed' || (status==='pending' && record.daily)) {
+    message='巅峰赛共用同一批牌。为避免泄露牌序，只核对收到的牌，不公开整副牌墙，无法在本机重算整局。'
   } else if (status==='pending') {
     message=record.opened?'手机已保存开局凭证。结算后会自动核对，你可以继续打牌。':'这台手机中途接入，缺少开局凭证，结算后也无法完整核对。'
   } else if (status==='failed') {

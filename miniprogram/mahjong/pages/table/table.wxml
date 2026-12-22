@@ -360,7 +360,7 @@
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
         </view>
       </view>
-      <view class="round-label" wx:elif="{{peak}}">单排 {{round}}/{{roundLimit}}<text wx:if="{{peak.day}}"> · 今日 {{peak.today}}/64</text></view>
+      <view class="round-label" wx:elif="{{peak}}">单排 {{round}}/{{roundLimit}}</view>
       <view class="round-label" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
@@ -855,7 +855,7 @@
         <text wx:if="{{peak.summary.idlePenalty}}">四局合计 {{peak.summary.delta+peak.summary.idlePenalty>0?'+':''}}{{peak.summary.delta+peak.summary.idlePenalty}} · 活跃扣分 −{{peak.summary.idlePenalty}}</text>
         <view class="peak-earned">{{peak.summary.previousTier!==peak.result.tier?peak.summary.previousTier+' → ':''}}{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/></view>
       </block>
-      <block wx:else>
+      <block wx:elif="{{!peak.day}}">
         <view>{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/>　巅峰分 {{peak.result.previous}} → {{peak.result.rating}}（{{peak.result.delta>0?'+':''}}{{peak.result.delta}}）</view>
       </block>
       <block wx:if="{{peak.day}}">

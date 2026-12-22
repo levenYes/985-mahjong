@@ -45,7 +45,7 @@ function observe(room) {
     const offer=pending.find(p=>p.target===key || p.scope===key) || pending.find(p=>p.ticket===h?.ticket)
     matchedOffer=offer
     if (!offer && !h) return
-    item={key,seat,savedAt:Date.now(),number:room.number,round:g.round,opened:g.phase==='exchange' && g.wallProof?.index===0,
+    item={key,seat,...(room.peak?.day?{daily:true}:{}),savedAt:Date.now(),number:room.number,round:g.round,opened:g.phase==='exchange' && g.wallProof?.index===0,
       lock:h && fingerprint(h),observed:{},high:0,status:'pending'}
     if (offer && (!h || offer.ticket!==h.ticket || offer.commit!==h.commit || h.shares?.[seat]!==offer.share)) item.conflict=true
   }
@@ -76,7 +76,8 @@ function observe(room) {
   }
   if (item.conflict) {item.status='failed';item.message='本机记录与服务器凭证冲突'}
   else if (g.phase==='ended') {
-    if (!item.opened || !g.wallProof.secret) {item.status='incomplete';item.message='缺少开局凭证或终局公开数据'}
+    if (room.peak?.day && !g.wallProof.secret) item.status='sealed'
+    else if (!item.opened || !g.wallProof.secret) {item.status='incomplete';item.message='缺少开局凭证或终局公开数据'}
     else {
       try {item.count=verify(item,g);item.status='verified'}
       catch(e) {item.status='failed';item.conflict=true;item.message=e.message}

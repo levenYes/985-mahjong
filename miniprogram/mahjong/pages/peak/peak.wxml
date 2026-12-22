@@ -1,8 +1,8 @@
 <import src="./stars.wxml"/>
-<view class="pg peak {{clock?'has-clock':''}} {{board.day?'daily':''}}">
+<view class="pg peak {{board.day?'daily':''}}">
   <rank-badge class="peak-scene" src="/assets/peak/summit.svg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
-    <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button wx:if="{{history.length}}" class="idle-history-link" bindtap="toggleHistory">活跃扣分 -{{history.length*10}} · 记录 ›</button><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
+    <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">巅峰单排</text>
@@ -24,24 +24,13 @@
             <text>{{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</text>
             <text>{{board.mine.recorded===board.mine.played?'赛季净胜':'已记'+board.mine.recorded+'局净胜'}} {{board.mine.net==null?'—':(board.mine.net>0?'+':'')+board.mine.net}}</text>
           </view>
-          <view wx:if="{{clock}}" class="idle-card {{clock.tone}}">
-            <view class="idle-line">距扣 10 分 <text class="idle-time">{{clock.time}}</text></view>
-            <view class="idle-line"><view class="idle-dots" aria-label="已完成 {{board.activity.completed}} 局"><view wx:for="{{[1,2,3,4]}}" wx:key="*this" class="idle-dot {{item<=board.activity.completed?'done':''}}"/></view>再打 {{4-board.activity.completed}} 局重置</view>
-          </view>
           <view wx:if="{{board.day}}" class="daily-count">今日 {{board.today}} / {{board.limit}} 局 · 零点换牌</view>
           <button class="pg-primary peak-enter" disabled="{{busy || (board.day && board.today>=board.limit)}}" bindtap="enter">{{board.day && board.today>=board.limit?'今日已打满，明天再来':busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
         </block>
         <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
         <text wx:if="{{error}}" class="peak-error">{{error}}</text>
       </view>
-      <view class="pg-surface pg-card idle-history" wx:if="{{historyOpen}}">
-        <view class="idle-head"><text class="pg-list-title">本赛季活跃扣分</text><button bindtap="toggleHistory">返回</button></view>
-        <view class="idle-reason">连续 24 小时未完成一场（4 局），每次扣 10 巅峰分。</view>
-        <scroll-view scroll-y class="idle-log">
-          <view wx:for="{{history}}" wx:key="at" class="idle-entry"><text>{{item.stamp}}</text><text>{{item.previous}} → {{item.rating}}</text><text>−10 分</text></view>
-        </scroll-view>
-      </view>
-      <view class="pg-surface pg-card" wx:elif="{{rules}}">
+      <view class="pg-surface pg-card" wx:if="{{rules}}">
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
           <view>14 天一季，从 1000 分开始。满 10 局定段，满 20 局上正式榜。赛季结束按巅峰分排名，第一名奖励 300 元，并列第一平分，线下发奖。</view>

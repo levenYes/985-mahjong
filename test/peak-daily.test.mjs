@@ -63,6 +63,9 @@ test('新赛季四局才计分，断线重启和重复开桌不换牌，新日�
     assert.equal(room.game.wallProof.secret,undefined)
     const b=await call('mjpeak')
     assert.equal(b.today,round)
+    assert.equal(b.mine.rank,round===4?1:null)
+    assert.equal(b.mine.prizeEligible,false)
+    assert.equal((await peer.page.call('mjpeak')).rows.length,round===4?1:0)
     if(round<4){
       assert.equal(b.mine.rating,1000)
       assert.equal(room.peak.summary,undefined)
@@ -231,4 +234,50 @@ test('升级前已开场不改对手，午夜前心跳取整到零点也要清�
   assert.equal(next.active,false)
   assert.equal(next.today,0)
   assert.equal(next.opponent,'初代')
+})
+
+test('赛季累计四局公开排名，十局定段，二十局才有奖金资格，换日保留',async t=>{
+  const {h,db,call,peer,player}=await setup(t)
+  const id=player.page.profile.id
+  const insert=db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating) VALUES(?,?,?,?,?)')
+  insert.run(start,'other','牌友',20,1050)
+  insert.run(start,id,'我',3,1060)
+  const update=db.prepare('UPDATE mahjong_peak_entries SET played=? WHERE season=? AND person=?')
+  for(const n of [3,4,9,10,19,20]){
+    update.run(n,start,id)
+    const b=await call('mjpeak')
+    assert.deepEqual([b.official,b.qualify,b.prizeMinimum],[4,10,20])
+    assert.equal(b.mine.rank,n<4?null:1)
+    assert.equal(b.mine.provisionalRank,null)
+    assert.equal(b.mine.prizeEligible,n>=20)
+    assert.equal(b.mine.tier==='定位中',n<10)
+    const publicBoard=await peer.page.call('mjpeak')
+    assert.deepEqual(publicBoard.rows.map(r=>[r.name,r.rank,r.prizeEligible]),n<4?
+      [['牌友',1,true]]:[['我',1,n>=20],['牌友',2,true]])
+    if(n===4)h.advance(day)
+  }
+  const b=await call('mjpeak')
+  assert.equal(b.today,0)
+  assert.equal(b.mine.rank,1)
+  assert.equal(b.mine.prizeEligible,true)
+})
+
+test('上季排行保留四局上榜名次和各自资格，旧赛季名单不追溯变更',async t=>{
+  const {h,db,call}=await setup(t)
+  const add=db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating) VALUES(?,?,?,?,?)')
+  for(const season of [start-10*day,start]){
+    for(const [name,n,score] of [['A',3,1200],['B',4,1150],['C',19,1100],['D',20,1100],['E',24,1100],['F',30,1030]])
+      add.run(season,name,name,n,score)
+  }
+  const old=await call('mjpeak')
+  assert.equal(old.previousPrize,false)
+  assert.deepEqual(old.previous.map(r=>r.name),['D','E','F'])
+  assert.deepEqual(old.rows.map(r=>r.rank),[1,2,2,2,5])
+  h.advance(14*day)
+  const b=await call('mjpeak')
+  assert.equal(b.previousPrize,true)
+  assert.deepEqual(b.previous.map(r=>[r.name,r.rank,r.prizeEligible]),[
+    ['B',1,false],['C',2,false],['D',2,true],['E',2,true],['F',5,true]])
+  assert.equal(b.mine.prizeEligible,false)
+  assert.equal(b.mine.rank,null)
 })

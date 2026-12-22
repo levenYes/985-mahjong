@@ -3525,7 +3525,7 @@ import { Worker, parentPort, workerData } from "node:worker_threads";
 // server/peak-activity.mjs
 var day = 864e5;
 var cost = 10;
-function peakActivity({ db, one, all, run }, { official: official2, seasonAt: seasonAt2, seasonLength: seasonLength2, cutoff = Infinity, afterLoss }) {
+function peakActivity({ db, one, all, run }, { official, seasonAt: seasonAt2, seasonLength: seasonLength2, cutoff = Infinity, afterLoss }) {
   const columns = all("PRAGMA table_info(mahjong_peak_entries)").map((c) => c.name);
   for (const name of ["idleDue", "idleLevel"]) {
     if (!columns.includes(name)) db.exec("ALTER TABLE mahjong_peak_entries ADD COLUMN " + name + " INTEGER");
@@ -3540,7 +3540,7 @@ function peakActivity({ db, one, all, run }, { official: official2, seasonAt: se
     SELECT person,idleDue,rank() OVER (ORDER BY rating DESC) AS place FROM mahjong_peak_entries
     WHERE season=? AND played>=?) WHERE place<=3`);
   function align(season, now, finished) {
-    const top = leaders.all(season, official2);
+    const top = leaders.all(season, official);
     const keep = new Set(top.map((p) => p.person));
     for (const { person } of all("SELECT person FROM mahjong_peak_entries WHERE season=? AND idleDue IS NOT NULL", season)) {
       if (!keep.has(person)) run("UPDATE mahjong_peak_entries SET idleDue=NULL WHERE season=? AND person=?", season, person);
@@ -4593,7 +4593,9 @@ var seasonLength = 28 * 864e5;
 var dailySeason = 14 * 864e5;
 var firstSeason = Date.UTC(2026, 11, 11, 16);
 var qualify = 10;
-var official = 20;
+var legacyOfficial = 20;
+var listedMinimum = 4;
+var prizeMinimum = 20;
 var { names: tierNames, borders, protection } = import_peak_rank.default;
 function seasonAt(now) {
   if (now >= launch) return launch + Math.floor((now - launch) / dailySeason) * dailySeason;
@@ -4732,7 +4734,7 @@ function peakContest({ db, one, all, run, fail }) {
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`);
   const activity = peakActivity({ db, one, all, run }, {
-    official,
+    official: legacyOfficial,
     seasonAt,
     seasonLength,
     cutoff: launch,
@@ -4757,6 +4759,7 @@ function peakContest({ db, one, all, run, fail }) {
     sweep(now, true);
     const season = seasonAt(now);
     const entry = currentEntry(season, me.id);
+    const official = now >= launch ? listedMinimum : legacyOfficial;
     const listed = all(`WITH history AS (
       SELECT person,MAX(highest) highest,MAX(through>recorded) partial
       FROM mahjong_peak_totals GROUP BY person
@@ -4769,7 +4772,7 @@ function peakContest({ db, one, all, run, fail }) {
     const rank = listed.find((row) => row.mine)?.rank || null;
     const mine = entry || { played: 0, rating: 1e3, best: 1e3, stars: 0 };
     const above = listed.filter((row) => row.rating > mine.rating);
-    const provisionalRank = !rank && mine.played >= qualify ? above.length + 1 : null;
+    const provisionalRank = now < launch && !rank && mine.played >= qualify ? above.length + 1 : null;
     const last = entry?.last && JSON.parse(entry.last);
     const personal = one(`SELECT MAX(highest) highest,MAX(through>recorded) partial,
       MAX(CASE WHEN season=? THEN net END) net,MAX(CASE WHEN season=? THEN recorded END) recorded
@@ -4780,6 +4783,7 @@ function peakContest({ db, one, all, run, fail }) {
       const high = Math.max(history.highest ?? -1, current.level);
       return {
         ...current,
+        ...now >= launch ? { prizeEligible: row.played >= prizeMinimum } : {},
         highestTier: tierNames[high] || "",
         partialHistory: !!history.partial || recorded < row.played,
         recorded,
@@ -4788,21 +4792,25 @@ function peakContest({ db, one, all, run, fail }) {
     }
     const day2 = dayAt(now);
     const today = now >= launch ? daily.progress(day2, me.id) : 0;
+    const previousPrize = season > launch;
+    const previous = now < launch ? [] : all(
+      `SELECT name,rating,played,person=? AS mine,
+      rank() OVER (ORDER BY rating DESC) AS rank
+      FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
+      me.id,
+      previousPrize ? season - dailySeason : firstSeason,
+      previousPrize ? listedMinimum : legacyOfficial
+    );
     const details = now >= launch ? {
       day: day2,
       today,
       limit: 64,
       prize: 288,
+      prizeMinimum,
       transitionDay: day2 === launch,
       opponent: today >= 64 ? null : botName(entry?.active ? entry.opponentVersion ?? classic : dailyOpponent(today)),
-      previous: all(
-        `SELECT name,rating,played,person=? AS mine,rank() OVER (ORDER BY rating DESC) AS rank
-        FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
-        me.id,
-        season === launch ? firstSeason : season - dailySeason,
-        official
-      ),
-      previousPrize: season > launch
+      previous: previous.map((row) => ({ ...row, prizeEligible: previousPrize && row.played >= prizeMinimum })),
+      previousPrize
     } : {};
     return {
       ...details,
@@ -4904,7 +4912,7 @@ function peakContest({ db, one, all, run, fail }) {
       id
     );
     record(row, score, result.level);
-    if (!modern && now != null && result.number >= official)
+    if (!modern && now != null && result.number >= legacyOfficial)
       activity.align(row.season, now, r.roundLimit === 4 && r.game.round === 4 ? row.person : null);
     r.peak.rankVersion = rankVersion;
     r.peak.result = result;

@@ -6,7 +6,7 @@
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">巅峰单排</text>
-        <text wx:if="{{board.day}}" class="peak-prize">赛季第一名奖金 {{board.prize}} 元</text>
+        <text wx:if="{{board.day}}" class="peak-prize">赛季奖金 {{board.prize}} 元<text wx:if="{{board.mine.prizeEligible}}"> · 已获争奖资格</text><text wx:elif="{{board.prizeMinimum && board.mine.rank}}"> · 再打 {{board.prizeMinimum-board.mine.played}} 局可争奖</text><text wx:elif="{{board.prizeMinimum}}"> · 满 {{board.prizeMinimum}} 局可争奖</text></text>
         <block wx:if="{{board}}">
           <view class="peak-emblem {{board.mine.level===6?'supreme':''}}" aria-hidden="true">
             <view class="peak-orbit"/><view class="peak-spark"/>
@@ -33,7 +33,7 @@
       <view class="pg-surface pg-card" wx:if="{{rules}}">
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
-          <view>14 天一季，从 1000 分开始。满 10 局定段，满 20 局上正式榜。赛季结束按巅峰分排名，第一名奖励 {{board.prize}} 元，并列第一平分，线下发奖。</view>
+          <view>14 天一季，从 1000 分开始。赛季累计满 {{board.official}} 局上榜，满 {{board.qualify}} 局定段，满 {{board.prizeMinimum}} 局才有资格争夺 {{board.prize}} 元奖金。赛季结束按巅峰分排名，符合资格的并列第一平分奖金，线下发奖。</view>
           <view>每场 4 局，每天最多 64 局。每天前 16 局对战初代，第 17 至 32 局对战终结者，第 33 至 64 局对战天降。每场三位对手同档，零点重回初代。</view>
           <view wx:if="{{board.transitionDay}}">今天已开场的对手不变。因旧牌序已锁定，同一组牌可能遇到不同档对手，明天起统一。</view>
           <view>所有人共用当天的牌，每档内打乱场次和局序。每局独立定庄，庄买 20 码。</view>
@@ -50,19 +50,19 @@
         </view>
         <block wx:if="{{board}}">
           <scroll-view wx:if="{{previous}}" scroll-y class="peak-list">
-            <view class="stats-note">{{!board.previous.length?'上季无人满 20 局':board.previousPrize?'第一名奖金 '+board.prize+' 元，并列平分，线下发奖':'旧赛季已留档，奖金从本赛季开始'}}</view>
+            <view class="stats-note">{{!board.previous.length?'上季暂无上榜牌友':board.previousPrize?'上季奖金 '+board.prize+' 元，满 '+board.prizeMinimum+' 局具备争奖资格，线下发奖':'旧赛季已留档，奖金从本赛季开始'}}</view>
             <view wx:for="{{board.previous}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
-              <text class="position">{{item.rank}}</text><text class="name">{{item.name}}</text><text>{{item.played}} 局</text><text class="score">{{item.rating}}</text>
+              <text class="position">{{item.rank}}</text><text class="name">{{item.name}}</text><view class="tier">{{item.played}} 局<text wx:if="{{item.prizeEligible}}" class="eligible">达标</text></view><text class="score">{{item.rating}}</text>
             </view>
           </scroll-view>
           <scroll-view wx:elif="{{stats}}" scroll-y class="peak-list">
             <view class="stats-row stats-header"><text>牌友</text><text>历史最高</text><text>赛季净胜分</text><text>已记 / 总局</text></view>
             <view class="stats-row {{item.mine?'is-me':''}}" wx:for="{{board.rows}}" wx:key="index">
-              <text class="name">{{item.name}}</text><text>{{item.highestTier || '—'}}{{item.partialHistory?'*':''}}</text>
+              <view class="player"><text class="name">{{item.name}}</text><text wx:if="{{item.prizeEligible}}" class="eligible">达标</text></view><text>{{item.highestTier || '—'}}{{item.partialHistory?'*':''}}</text>
               <text>{{item.net==null?'—':(item.net>0?'+':'')+item.net}}{{item.recorded!==item.played?'*':''}}</text>
               <text>{{item.recorded}} / {{item.played}}</text>
             </view>
-            <view class="stats-note">{{board.rows.length?'* 仅统计可查记录。净胜分含庄码和杠分。':'暂无满 20 局的牌友'}}</view>
+            <view class="stats-note">{{board.rows.length?'* 达标表示已满 '+board.prizeMinimum+' 局，可争夺奖金。净胜分含庄码和杠分，仅统计可查记录。':'暂无满 '+board.official+' 局的牌友'}}</view>
           </scroll-view>
           <scroll-view wx:else scroll-y class="peak-list">
             <view class="podium {{board.rows.length<=3?'compact':''}}">
@@ -83,7 +83,7 @@
             </view>
           </scroll-view>
           <view wx:if="{{!previous}}" class="peak-standing">
-            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:elif="{{board.mine.provisionalRank}}">暂定第 {{board.mine.provisionalRank}} 名</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
+            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:elif="{{board.mine.provisionalRank}}">暂定第 {{board.mine.provisionalRank}} 名</text><text wx:elif="{{board.prizeMinimum && board.mine.played<board.official}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
             <text wx:if="{{board.day && board.last.complete}}" class="peak-last {{board.last.delta<0?'loss':''}}">上场 {{board.last.wins}} 胜 · {{board.last.delta>0?'+':''}}{{board.last.delta}} 分</text>
             <text wx:elif="{{board.last && !board.day}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}<text wx:if="{{board.last.bonus}}"> · 整场奖励 +{{board.last.bonus}}</text></text>
             <text wx:if="{{board.mine.provisionalRank}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:elif="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>

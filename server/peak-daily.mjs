@@ -1,0 +1,112 @@
+import {randomBytes,randomUUID,randomInt} from 'node:crypto'
+import {easy,classic,terminator,currentTianjiang,botName,exchangeBot,playBot} from './peak-bots.mjs'
+import game from '../miniprogram/mahjong/engine/table.js'
+import match from '../miniprogram/mahjong/match.js'
+import fair from '../miniprogram/mahjong/fair/protocol.js'
+
+export const launch=Date.UTC(2026,11,21,16)
+const dayMs=86400000
+export const dayAt=now=>launch+Math.floor((now-launch)/dayMs)*dayMs
+const policies=[easy,classic,terminator,currentTianjiang]
+const awards=[-2,3,6,10,15]
+export function compareGroup(total,scores){
+  if(!Number.isSafeInteger(total)||scores.length!==4||!scores.every(Number.isSafeInteger))throw Error('同牌结算数据不完整')
+  const wins=scores.reduce((n,v)=>n+(total>v?1:total===v?0.5:0),0)
+  const delta=Math.round((awards[Math.floor(wins)]+awards[Math.ceil(wins)])/2)
+  return {total,wins,delta,references:scores.map((score,i)=>({name:botName(policies[i]),score}))}
+}
+
+// Compute once per group, off the room event loop. Only seat zero changes policy.
+export function referenceTotals(group){
+  const totals=[0,0,0,0]
+  for(const {ticket,secret} of group){
+    const key=fair.derive(ticket,secret,[null,null,null,null])
+    for(const [i,policy] of policies.entries()){
+      const g=game.newRound(null,match.defaultMinDealerMa,{key})
+      game.exchangeAll(g,g.players.map((p,s)=>exchangeBot(s===0?policy:classic,p.hand)))
+      for(let moves=0;g.phase!=='ended';moves++){
+        if(moves>=600)throw Error('同牌参考未完成')
+        const seat=game.actor(g)
+        playBot(game,g,seat,seat===0?policy:classic)
+      }
+      totals[i]+=g.players[0].score
+    }
+  }
+  return totals
+}
+
+function shuffle(items){
+  for(let i=items.length-1;i>0;i--){
+    const j=randomInt(i+1)
+    ;[items[i],items[j]]=[items[j],items[i]]
+  }
+  return items
+}
+// Keep the four-hand comparison units intact, including for partial attendance.
+export function dailySequence(){
+  return shuffle(Array.from({length:16},(_,i)=>shuffle([0,1,2,3].map(k=>4*i+k)))).flat()
+}
+export function dailyPeak({db,one,run,fail,computeGroup}){
+  db.exec(`CREATE TABLE IF NOT EXISTS mahjong_peak_groups(
+    day INTEGER,idx INTEGER,deals TEXT NOT NULL,totals TEXT,PRIMARY KEY(day,idx));
+    CREATE TABLE IF NOT EXISTS mahjong_peak_days(
+    day INTEGER,person TEXT,sequence TEXT NOT NULL,played INTEGER DEFAULT 0 NOT NULL CHECK(played BETWEEN 0 AND 64),
+    PRIMARY KEY(day,person))`)
+  function progress(day,person){
+    return one('SELECT played FROM mahjong_peak_days WHERE day=? AND person=?',day,person)?.played??0
+  }
+  function group(day,person,offset){
+    const row=one('SELECT * FROM mahjong_peak_days WHERE day=? AND person=?',day,person)
+    if(!row||row.played!==offset||offset>=64)fail('今日单排进度已更新，请刷新榜单',409)
+    const slot=JSON.parse(row.sequence)[offset]
+    const index=Math.floor(slot/4)
+    const pack=one('SELECT * FROM mahjong_peak_groups WHERE day=? AND idx=?',day,index)
+    if(!pack)fail('今日同牌数据缺失，请联系管理员',503)
+    return {pack,slot}
+  }
+  const pending=new Set()
+  function schedule(pack,deals){
+    const key=deals[0].ticket
+    if(pending.has(key))return
+    pending.add(key)
+    computeGroup(deals).then(({ticket,totals})=>{
+      if(!db.isOpen || ticket!==key)return
+      compareGroup(0,totals)
+      // The opener may have rolled back. Only ever update the original pack.
+      run('UPDATE mahjong_peak_groups SET totals=? WHERE day=? AND idx=? AND deals=? AND totals IS NULL',
+        JSON.stringify(totals),pack.day,pack.idx,pack.deals)
+    }).catch(()=>console.error('巅峰同牌参考未完成',pack.day,pack.idx)).finally(()=>pending.delete(key))
+  }
+  function prepare(day,person,offset,resuming=false){
+    // Called inside BEGIN IMMEDIATE. Concurrent openers share one immutable set.
+    if(offset===0){
+      if(!one('SELECT 1 FROM mahjong_peak_groups WHERE day=?',day)){
+        for(let i=0;i<16;i++){
+          const deals=Array.from({length:4},()=>({ticket:randomUUID(),secret:randomBytes(32).toString('hex')}))
+          run('INSERT INTO mahjong_peak_groups(day,idx,deals) VALUES(?,?,?)',day,i,JSON.stringify(deals))
+        }
+      }
+      if(!one('SELECT 1 FROM mahjong_peak_days WHERE day=? AND person=?',day,person))
+        run('INSERT INTO mahjong_peak_days(day,person,sequence) VALUES(?,?,?)',day,person,JSON.stringify(dailySequence()))
+    }
+    const {pack,slot}=group(day,person,offset)
+    const deals=JSON.parse(pack.deals)
+    if(!pack.totals){
+      schedule(pack,deals)
+      if(!resuming && offset%4===3)fail('同牌分计算中，请稍后再点下一局',409)
+    }
+    return {...deals[slot%4],botVersion:classic}
+  }
+  function finish(person,r,now){
+    const {day,today}=r.peak
+    if(day!==dayAt(now)||today%4!==r.game.round-1||r.roundLimit!==4)fail('今日牌局已更新，请刷新榜单',409)
+    const {pack,slot}=group(day,person,today)
+    if(JSON.parse(pack.deals)[slot%4].ticket!==r.game.wallAudit.header.ticket||(r.game.round===4&&!pack.totals))
+      fail('同牌记录不一致，无法结算',409)
+    const comparison=r.game.round===4?compareGroup(r.game.players[0].score,JSON.parse(pack.totals)):null
+    run('UPDATE mahjong_peak_days SET played=played+1 WHERE day=? AND person=? AND played=?',day,person,today)
+    r.peak.today++
+    return comparison
+  }
+  return {progress,prepare,finish}
+}

@@ -2936,12 +2936,12 @@ Page({
   },
   async nextPeak() {
     const peak=this.data.peak
-    if (!this.active || !peak?.result || !this.g?.matchFinished || this.data.openingPeak) return
+    if (!this.active || !peak?.result || peak.today>=64 || !this.g?.matchFinished || this.data.openingPeak) return
     // Starting the next hand retires the old room, including outstanding state polls.
     this.stopReading()
     this.setData({openingPeak:true})
     try {
-      const {room}=await api.call('mjpeakstart',{season:peak.season,played:peak.number,roundLimit:4})
+      const {room}=await api.call('mjpeakstart',{season:peak.season,day:peak.day,played:peak.number,roundLimit:4})
       this.leftRoom=true
       this.peakDestination=room.id
       if (this.active) await this.enterPeakTable()

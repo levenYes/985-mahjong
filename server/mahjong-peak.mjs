@@ -9,13 +9,16 @@ import ranks from '../miniprogram/mahjong/peak-rank.js'
 
 import {classic,botName,versionFor,exchangeBot,playBot} from './peak-bots.mjs'
 
+import {dailyPeak,launch,dayAt,referenceTotals} from './peak-daily.mjs'
 const seasonLength=28*86400000
+const dailySeason=14*86400000
 const firstSeason=Date.UTC(2026,11,11,16) // 12月12日，北京时间零点
 const qualify=10
 const official=20
 const {names:tierNames,borders,protection}=ranks
 
 function seasonAt(now) {
+  if(now>=launch)return launch+Math.floor((now-launch)/dailySeason)*dailySeason
   return firstSeason+Math.floor((now-firstSeason)/seasonLength)*seasonLength
 }
 function levelAt(rating) {
@@ -99,6 +102,9 @@ function prepareDeal(botVersion) {
   }
   return {ticket,secret,botVersion,reference:g.players[0].score}
 }
+if(workerData?.job==='985-peak-group'){
+  parentPort.postMessage({ticket:workerData.group[0].ticket,totals:referenceTotals(workerData.group)})
+}
 if(workerData?.job==='985-peak-deals'){
   parentPort.postMessage(Array.from({length:4},()=>prepareDeal(workerData.version)))
 }
@@ -114,6 +120,19 @@ function refill(queue,version) {
     worker.once('exit',code=>reject(Error('参考牌局准备失败 '+code)))
   }).finally(()=>{queue.pending=null})
   return queue.pending
+}
+// The production host has one core. Bound memory and CPU when friends
+// enter different groups together. No request carries a private work item.
+let queueTail=Promise.resolve()
+function computeGroup(group){
+  const result=queueTail.then(()=>new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL(import.meta.url),{workerData:{job:'985-peak-group',group},execArgv:[]})
+    worker.once('message',resolve)
+    worker.once('error',reject)
+    worker.once('exit',code=>reject(Error('同牌参考准备失败 '+code)))
+  }))
+  queueTail=result.catch(()=>{})
+  return result
 }
 export async function takePeakDeal(version=classic) {
   botName(version) // Validate before allocating a queue.
@@ -131,11 +150,13 @@ export function peakContest({db,one,all,run,fail}) {
     stars INTEGER NOT NULL DEFAULT 0, rating INTEGER NOT NULL DEFAULT 1000, best INTEGER NOT NULL DEFAULT 1000,
     room TEXT UNIQUE, last TEXT, PRIMARY KEY(season,person));
     CREATE INDEX IF NOT EXISTS mahjong_peak_ranking ON mahjong_peak_entries(season,rating DESC) WHERE played>=10;`)
-  const activity=peakActivity({db,one,all,run},{official,seasonAt,seasonLength,
+  const activity=peakActivity({db,one,all,run},{official,seasonAt,seasonLength,cutoff:launch,
     afterLoss(row,rating) {
       const held=entryRank(row).level
       return peakRank(rating,row.played,Math.min(held,levelAt(rating+protection)))
     }})
+  const daily=dailyPeak({db,one,run,fail,computeGroup})
+  const sweep=(now,...args)=>now<launch && activity.sweep(now,...args)
   const record=peakHistory({db,one,all,run},entryRank)
   function currentEntry(season,person) {
     return one(`SELECT e.*,CASE WHEN json_extract(r.data,'$.roundLimit')=4
@@ -146,7 +167,7 @@ export function peakContest({db,one,all,run,fail}) {
       WHERE e.season=? AND e.person=?`,season,person)
   }
   function board(me,now){
-    activity.sweep(now,true)
+    sweep(now,true)
     const season=seasonAt(now)
     const entry=currentEntry(season,me.id)
     // A provisional player can see where they would enter the official
@@ -175,58 +196,84 @@ export function peakContest({db,one,all,run,fail}) {
       return {...current,highestTier:tierNames[high]||'',partialHistory:!!history.partial||recorded<row.played,
         recorded,net:recorded||!row.played ? history.net??0 : null}
     }
-    return {season,endsAt:season+seasonLength,qualify,official,protection,
+    const day=dayAt(now)
+    const details=now>=launch ? {day,today:daily.progress(day,me.id),limit:64,prize:300,
+      previous:all(`SELECT name,rating,played,person=? AS mine,rank() OVER (ORDER BY rating DESC) AS rank
+        FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
+        me.id,season===launch?firstSeason:season-dailySeason,official),
+      previousPrize:season>launch} : {}
+    return {...details,season,endsAt:now>=launch?season+dailySeason:Math.min(launch,season+seasonLength),qualify,official,protection,
       rows:listed.map(row=>({name:row.name,rating:row.rating,played:row.played,mine:row.mine,
         rank:row.rank,...stats(row,row)})),
-      active:!!entry?.active,activity:activity.personal(season,me.id,entry,now),
+      active:!!entry?.active,activity:now>=launch?{now,dueAt:null,history:[]}:activity.personal(season,me.id,entry,now),
       mine:{...stats(mine,personal),played:mine.played,rating:mine.rating,best:mine.best,rank,provisionalRank,
         gap:(rank||provisionalRank)&&above.length?above.at(-1).rating-mine.rating:0},
       thresholds:tierNames.slice(1).map((tier,i)=>({tier,rating:borders[i+1]})),
       last:last ? (last.rankVersion>=2 ? last : legacyResult(last)) : null}
   }
   function enter(me,body,now,deal,create) {
-    activity.sweep(now)
+    sweep(now)
     const season=seasonAt(now)
     if(body.season!==season) fail('赛季已更新，请刷新榜单',409)
     const entry=currentEntry(season,me.id)
     if(body.played!==(entry?.played || 0)) fail('单排进度已更新，请刷新榜单',409)
-    if(entry?.active) return entry.room
+    if(now>=launch){
+      if(body.roundLimit!==4)fail('巅峰单排每场四局，请更新小程序',409)
+      if(body.day==null)fail('已改为同牌赛，请更新小程序后再开局',409)
+      if(body.day!==dayAt(now))fail('今日牌组已更新，请刷新榜单',409)
+    }
+    if(entry?.active){
+      if(now>=launch)daily.prepare(dayAt(now),me.id,daily.progress(dayAt(now),me.id),true)
+      return entry.room
+    }
     const {tier,level,stars,nextTier}=entryRank(entry || {rating:1000,played:0})
-    const botVersion=versionFor(tier)
+    const botVersion=now>=launch?classic:versionFor(tier)
+    let dailyInfo={}
+    if(now>=launch){
+      const day=dayAt(now),today=daily.progress(day,me.id)
+      if(today>=64)fail('今日已打满 64 局，明天再来',409)
+      if(today%4!==0)fail('未完场记录缺失，请联系管理员',409)
+      deal=daily.prepare(day,me.id,today)
+      dailyInfo={day,today,endsAt:day+86400000}
+    }
     if(!deal) return {preparePeak:botVersion}
     if(deal.botVersion!==botVersion) fail('段位已更新，请刷新榜单',409)
     const id=randomUUID()
     if(entry?.room) run('DELETE FROM mahjong_rooms WHERE id=?',entry.room)
     run(`INSERT INTO mahjong_peak_entries(season,person,name,room) VALUES(?,?,?,?)
       ON CONFLICT(season,person) DO UPDATE SET name=excluded.name,room=excluded.room`,season,me.id,me.name,id)
-    create(id,{season,endsAt:season+seasonLength,number:body.played+1,tier,botVersion,stars:nextTier ? stars : null,rankVersion},deal,
+    create(id,{season,endsAt:season+seasonLength,...dailyInfo,number:body.played+1,tier,botVersion,stars:nextTier ? stars : null,rankVersion},deal,
       {rating:entry?.rating ?? 1000,level})
     return id
   }
   function settle(id,r,now) {
-    if(now!=null) activity.sweep(now,false,id)
+    if(now!=null) sweep(now,false,id)
     const row=one('SELECT * FROM mahjong_peak_entries WHERE room=?',id)
     if(!row || row.played!==r.peak.number-1) fail('单排结算进度已更新',409)
     const score=r.game.players[0].score-r.game.openingScores[0],reference=r.peakReference
     const before=entryRank(row)
-    const baseDelta=peakBaseDelta(score-reference,row.rating,row.played,capFor(before.level))
-    const delta=protectPeakDelta(score,baseDelta)
+    const modern=row.season>=launch
+    const comparison=modern?daily.finish(row.person,r,now):null
+    const baseDelta=modern?0:peakBaseDelta(score-reference,row.rating,row.played,capFor(before.level))
+    const delta=modern?(comparison?.delta??0):protectPeakDelta(score,baseDelta)
     const complete=r.peakStart && r.roundLimit===4 && r.game.round===4
-    const cost=complete ? activity.matchCost(id) : 0
+    const cost=!modern && complete ? activity.matchCost(id) : 0
     // The table score is cumulative. Add back any idle deductions only when
     // computing the four-hand floor, never when crediting the actual rating.
     let bonus=0
-    if(complete && row.played>=qualify && before.level<king && r.game.players[0].score>0){
+    if(!modern && complete && row.played>=qualify && before.level<king && r.game.players[0].score>0){
       const subtotal=row.rating+delta-r.peakStart.rating+cost
       bonus=4+Math.max(0,-subtotal)
     }
     const rating=row.rating+delta+bonus
     const level=before.level<0 || r.game.round===r.roundLimit ? settledLevel(rating,before.level) : before.level
-    const result=rankedResult({number:r.peak.number,score,reference,delta,previous:row.rating,rating,baseDelta,scoringVersion:3,...(bonus?{bonus}:{})},before,level)
+    const detail=modern ? {scoringVersion:4,complete,...(comparison?{wins:comparison.wins}:{})}
+      : {reference,baseDelta,scoringVersion:3,...(bonus?{bonus}:{})}
+    const result=rankedResult({number:r.peak.number,score,delta,previous:row.rating,rating,...detail},before,level)
     run(`UPDATE mahjong_peak_entries SET idleLevel=NULL,played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,
       result.stars,rating,rating,JSON.stringify(result),id)
     record(row,score,result.level)
-    if(now!=null && result.number>=official)
+    if(!modern && now!=null && result.number>=official)
       activity.align(row.season,now,r.roundLimit===4 && r.game.round===4 ? row.person : null)
     r.peak.rankVersion=rankVersion
     r.peak.result=result
@@ -234,6 +281,7 @@ export function peakContest({db,one,all,run,fail}) {
     r.peak.stars=result.nextTier ? result.stars : null
     if(r.peakStart && r.game.round===r.roundLimit){
       r.peak.summary=matchSummary(r.peakStart,r.game.round,result)
+      if(comparison)Object.assign(r.peak.summary,comparison)
       if(bonus) r.peak.summary.bonus=bonus
       if(cost) r.peak.summary.idlePenalty=cost
     }
@@ -260,9 +308,19 @@ export function peakContest({db,one,all,run,fail}) {
   }
   function expire(now) {
     const season=seasonAt(now)
+    if(now>=launch){
+      const day=dayAt(now)
+      // The active room is disposable, while entries, results and replay frames survive.
+      const expired=all(`SELECT e.room FROM mahjong_peak_entries e JOIN mahjong_rooms r ON e.room=r.id
+        WHERE e.season=? AND r.updated<?`,season,day)
+      for(const {room} of expired){
+        run('UPDATE mahjong_peak_entries SET room=NULL WHERE room=?',room)
+        run('DELETE FROM mahjong_rooms WHERE id=?',room)
+      }
+    }
     if(!one('SELECT 1 FROM mahjong_peak_entries WHERE season<? AND room IS NOT NULL LIMIT 1',season)) return
     run('DELETE FROM mahjong_rooms WHERE id IN (SELECT room FROM mahjong_peak_entries WHERE season<?)',season)
     run('UPDATE mahjong_peak_entries SET room=NULL WHERE season<? AND room IS NOT NULL',season)
   }
-  return {board,enter,settle,expire,view,nextVersion,sweep:activity.sweep}
+  return {board,enter,settle,expire,view,nextVersion,sweep,daily}
 }

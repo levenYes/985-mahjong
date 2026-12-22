@@ -80,7 +80,7 @@ function present(page) {
     level = tiers.indexOf(tier)
   const kind = outcome(before, level, delta)
   const hands =
-    card.hands.length === 4 && card.hands.every(Number.isFinite) && card.hands.reduce((a, b) => a + b, 0) === delta + idlePenalty - bonus
+    !peak.day && card.hands.length === 4 && card.hands.every(Number.isFinite) && card.hands.reduce((a, b) => a + b, 0) === delta + idlePenalty - bonus
       ? card.hands.slice()
       : null
   const show = {

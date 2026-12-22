@@ -180,7 +180,7 @@ function board(room, self, recording = false, deferKongs = recording) {
     ...variantOf(g),
     ...(deferKongs && g.deferKongs ? {deferKongs:true} : {}),
     ...(g.adjustments ? {adjustments:g.adjustments.map(b=>({...b,to:rel(b.to),payers:b.payers.map(rel)}))} : {}),
-    wallProof:wallPublic(g,!privateWeekendRecords(room.weekend)),
+    wallProof:wallPublic(g,(!room.peak?.day || recording) && !privateWeekendRecords(room.weekend)),
     roundLimit:room.roundLimit, minDealerMa:room.minDealerMa, matchFinished:matchFinished(room),
     dealerMaCount:g.dealerMaCount,
     kongPayments:(g.kongPayments || []).map(({kind,to,payers,amount})=>({kind,to:rel(to),payers:payers.map(rel),amount})),
@@ -993,7 +993,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (matchFinished(r)) fail('本场已结束',409)
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
-      if (r.peak) {
+      if(r.peak?.day){
+        preparedDeal=peak.daily.prepare(r.peak.day,me.id,r.peak.today)
+      }else if (r.peak) {
         const version=peak.nextVersion(id,r.peak)
         if (!preparedDeal) return {preparePeak:version}
         if (preparedDeal.botVersion!==version) fail('段位已更新，请重新开始下一局',409)

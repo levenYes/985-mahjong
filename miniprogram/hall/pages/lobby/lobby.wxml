@@ -20,7 +20,7 @@
           <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
         <view class="contest-links">
-        <navigator class="peak-link" url="/mahjong/pages/peak/peak"><text>巅峰单排</text><text>赛季榜 ›</text></navigator>
+        <navigator class="peak-link" url="/mahjong/pages/peak/peak"><text>巅峰单排</text><text>每日同牌 ›</text></navigator>
         <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
           <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}} ›</text>
         </navigator>

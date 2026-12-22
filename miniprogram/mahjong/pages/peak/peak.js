@@ -10,7 +10,7 @@ function stamp(ms) {
   return day(ms)+' '+pad(date.getUTCHours())+':'+pad(date.getUTCMinutes())
 }
 Page({
-  data:{board:null,historyOpen:false,clock:null,stats:false,busy:false,error:'',rules:false},
+  data:{board:null,previous:false,historyOpen:false,clock:null,stats:false,busy:false,error:'',rules:false},
   onShow(){
     usage.feature('peak')
     this.visible=true;this.refresh()},
@@ -48,17 +48,18 @@ Page({
       }
     }
   },
+  togglePrevious(){this.setData({previous:!this.data.previous,stats:false})},
   toggleStats(){this.setData({stats:!this.data.stats})},
   toggleRules(){this.setData({historyOpen:false,rules:!this.data.rules})},
   async enter(){
     const {board,busy}=this.data
-    if(!board || busy)return
+    if(!board || busy || (board.day && board.today>=board.limit))return
     this.reading=null
     let changed=false
     clearTimeout(this.timer)
     this.setData({busy:true,error:''})
     try{
-      const {room}=await api.call('mjpeakstart',{season:board.season,played:board.mine.played,roundLimit:4})
+      const {room}=await api.call('mjpeakstart',{season:board.season,day:board.day,played:board.mine.played,roundLimit:4})
       if(this.visible)await wx.navigateTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id)})
     } catch(error) {
       changed=error.status===409 && error.message.includes('刷新榜单')

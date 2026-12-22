@@ -2421,3 +2421,5 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 @media (max-width:800px) and (max-aspect-ratio:3/2) {
   .felt { --arrow-size:clamp(14px,4.2vw,20px); }
 }
+
+.peak-result .peak-refs {display:flex;justify-content:center;flex-wrap:wrap;gap:0 12px;color:#ffd985;}

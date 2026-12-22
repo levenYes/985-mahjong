@@ -3,7 +3,7 @@
 const day = 86400000
 const cost = 10
 
-export function peakActivity({db,one,all,run}, {official,seasonAt,seasonLength,afterLoss}) {
+export function peakActivity({db,one,all,run}, {official,seasonAt,seasonLength,cutoff=Infinity,afterLoss}) {
   const columns = all('PRAGMA table_info(mahjong_peak_entries)').map(c=>c.name)
   for (const name of ['idleDue','idleLevel']) {
     if (!columns.includes(name)) db.exec('ALTER TABLE mahjong_peak_entries ADD COLUMN '+name+' INTEGER')
@@ -76,7 +76,7 @@ export function peakActivity({db,one,all,run}, {official,seasonAt,seasonLength,a
   function personal(season,person,entry,now) {
     const dueAt=entry?.idleDue
     const history=all('SELECT at,previous,rating FROM mahjong_peak_deductions WHERE season=? AND person=? ORDER BY at DESC',season,person)
-    return {now,dueAt:dueAt<season+seasonLength ? dueAt : null,completed:entry?.completed || 0,history}
+    return {now,dueAt:dueAt<cutoff && dueAt<season+seasonLength ? dueAt : null,completed:entry?.completed || 0,history}
   }
   function matchCost(room) {
     return one('SELECT coalesce(sum(previous-rating),0) cost FROM mahjong_peak_deductions WHERE room=?',room).cost

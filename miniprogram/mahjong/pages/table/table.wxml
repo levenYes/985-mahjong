@@ -860,7 +860,7 @@
       </block>
       <block wx:if="{{peak.day}}">
         <block wx:if="{{peak.summary}}">
-          <view>四局净分 {{peak.summary.total>0?'+':''}}{{peak.summary.total}} · 同牌 {{peak.summary.wins}} 胜（平局算半胜）</view>
+          <view>四局净分 {{peak.summary.total>0?'+':''}}{{peak.summary.total}} · 同牌 {{peak.summary.wins}} 胜<text wx:if="{{peak.summary.weightPercent}}" class="peak-weight"> · {{peak.summary.rawDelta>0?'+':''}}{{peak.summary.rawDelta}} × {{peak.summary.weightPercent}}%</text><text wx:else class="peak-weight">（平局算半胜）</text></view>
           <view class="peak-refs"><text wx:for="{{peak.summary.references}}" wx:key="name">{{item.name}} {{item.score>0?'+':''}}{{item.score}}</text></view>
         </block>
         <text wx:else>本局净分 {{peak.result.score>0?'+':''}}{{peak.result.score}} · 第 4 局结束后结算巅峰分</text>

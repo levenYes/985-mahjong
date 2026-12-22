@@ -462,7 +462,8 @@ function drawFrame(c, width, height, show, images, seconds) {
     const threshold = down ? borders[before] - protection : borders[level]
     const from = normal || place ? previous : threshold
     const q = normal ? out(age, 0, 0.58) : down || place ? out(age, 0.11, 0.64) : S(age, 0.9, 1.53)
-    const points = Math.round(final ? lerp(from, rating, q) : lerp(previous, threshold, S(t, 2.87, 3.615)))
+    const value = final ? lerp(from, rating, q) : lerp(previous, threshold, S(t, 2.87, 3.615))
+    const points = Math.round(value * 4) / 4
     const index = final ? level : before,
       col = colours[index] || ice
     const reveal = final
@@ -471,9 +472,9 @@ function drawFrame(c, width, height, show, images, seconds) {
     layer(reveal, 0, 15 * (1 - reveal), () => {
       heading(final ? show.title : '当前段位', 67, 120, col)
       text(final ? show.tier : show.from, 800, 556, 69, paper, song, 900)
-      text('巅峰分', 639, 637, 26, paper, sans, 500)
-      text(String(points), 800, 636, 60, white, num)
-      text(signed(points - previous), 965, 636, 43, points < previous ? ice : gold, num)
+      text('巅峰分', 598, 637, 26, paper, sans, 500)
+      text(String(points), 800, 636, Number.isInteger(points) ? 60 : 53, white, num)
+      text(signed(points - previous), 1000, 636, 43, points < previous ? ice : gold, num)
       const lo = borders[index],
         hi = borders[index + 1]
       if (index >= 0 && hi) {

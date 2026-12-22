@@ -9,7 +9,7 @@ import ranks from '../miniprogram/mahjong/peak-rank.js'
 
 import {classic,botName,versionFor,exchangeBot,playBot} from './peak-bots.mjs'
 
-import {dailyPeak,dailyOpponent,launch,dayAt,referenceTotals} from './peak-daily.mjs'
+import {dailyPeak,dailyOpponent,dailyWeight,weightsStart,launch,dayAt,referenceTotals} from './peak-daily.mjs'
 const seasonLength=28*86400000
 const dailySeason=14*86400000
 const firstSeason=Date.UTC(2026,11,11,16) // 12月12日，北京时间零点
@@ -208,6 +208,7 @@ export function peakContest({db,one,all,run,fail}) {
       FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
       me.id,previousPrize?season-dailySeason:firstSeason,previousPrize?listedMinimum:legacyOfficial)
     const details=now>=launch ? {day,today,limit:64,prize:288,prizeMinimum,transitionDay:day===launch,
+      weightPercent:today>=64?null:dailyWeight(day,today),
       opponent:today>=64?null:botName(entry?.active?(entry.opponentVersion??classic):dailyOpponent(today)),
       previous:previous.map(row=>({...row,prizeEligible:previousPrize && row.played>=prizeMinimum})),
       previousPrize} : {}
@@ -277,7 +278,9 @@ export function peakContest({db,one,all,run,fail}) {
     }
     const rating=row.rating+delta+bonus
     const level=before.level<0 || r.game.round===r.roundLimit ? settledLevel(rating,before.level) : before.level
-    const detail=modern ? {scoringVersion:4,complete,...(comparison?{wins:comparison.wins}:{})}
+    const detail=modern ? {scoringVersion:r.peak.day>=weightsStart?5:4,complete,
+      ...(comparison?{wins:comparison.wins}:{}),
+      ...(comparison?.weightPercent?{weightPercent:comparison.weightPercent,rawDelta:comparison.rawDelta}:{})}
       : {reference,baseDelta,scoringVersion:3,...(bonus?{bonus}:{})}
     const result=rankedResult({number:r.peak.number,score,delta,previous:row.rating,rating,...detail},before,level)
     run(`UPDATE mahjong_peak_entries SET idleLevel=NULL,played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,

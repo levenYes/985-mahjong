@@ -24,7 +24,7 @@
             <text>{{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</text>
             <text>{{board.mine.recorded===board.mine.played?'赛季净胜':'已记'+board.mine.recorded+'局净胜'}} {{board.mine.net==null?'—':(board.mine.net>0?'+':'')+board.mine.net}}</text>
           </view>
-          <view wx:if="{{board.day}}" class="daily-count">今日 {{board.today}} / {{board.limit}} 局 · {{board.opponent?"对手 "+board.opponent:"零点换牌"}}</view>
+          <view wx:if="{{board.day}}" class="daily-count">今日 {{board.today}} / {{board.limit}} 局 · {{board.opponent || "零点换牌"}}<text wx:if="{{board.weightPercent}}"> · 计分 {{board.weightPercent}}%</text></view>
           <button class="pg-primary peak-enter" disabled="{{busy || (board.day && board.today>=board.limit)}}" bindtap="enter">{{board.day && board.today>=board.limit?'今日已打满，明天再来':busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
         </block>
         <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
@@ -34,11 +34,12 @@
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
           <view>14 天一季，从 1000 分开始。赛季累计满 {{board.official}} 局上榜，满 {{board.qualify}} 局定段，满 {{board.prizeMinimum}} 局才有资格争夺 {{board.prize}} 元奖金。赛季结束按巅峰分排名，符合资格的并列第一平分奖金，线下发奖。</view>
+          <view><text wx:if="{{board.transitionDay}}">今天全部按原分结算。北京时间 12 月 23 日零点起，</text>每天前 16 局按 100% 计分，第 17 至 32 局按 50%，第 33 至 64 局按 25%。加分和扣分都按比例计算，折算后不取整。</view>
           <view>每场 4 局，每天最多 64 局。每天前 16 局对战初代，第 17 至 32 局对战终结者，第 33 至 64 局对战天降。每场三位对手同档，零点重回初代。</view>
           <view wx:if="{{board.transitionDay}}">今天已开场的对手不变。因旧牌序已锁定，同一组牌可能遇到不同档对手，明天起统一。</view>
           <view>所有人共用当天的牌，每档内打乱场次和局序。每局独立定庄，庄买 20 码。</view>
           <view>降级、初代、终结者、天降分别坐你的位置打同样的四副牌，面对和你相同的对手。用你的四局净分与它们各自的四局净分比较。</view>
-          <view>超过 4 档 +15 分，3 档 +10 分，2 档 +6 分，1 档 +3 分，0 档 −2 分。每平一档算半胜，半档取相邻分值的平均数，四舍五入。</view>
+          <view>基础分按同牌战绩计算。超过 4 档 +15 分，3 档 +10 分，2 档 +6 分，1 档 +3 分，0 档 −2 分。每平一档算半胜，半档取相邻分值的平均数，先四舍五入得到基础分，再乘计分比例。</view>
           <view>每场只在第四局结束时计分。当天可离桌续打，北京时间零点换牌，未打完的场次结束，不计巅峰分。不打不扣分。</view>
           <view>每 16 分一星，四局结束判定升降，晋升线下 {{board.protection}} 分内保段。晋升门槛为<text wx:for="{{board.thresholds}}" wx:key="tier">{{item.tier}} {{item.rating}} 分{{index===board.thresholds.length-1?'。':'、'}}</text></view>
         </scroll-view>

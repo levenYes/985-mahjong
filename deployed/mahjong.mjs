@@ -4453,6 +4453,7 @@ var import_match = __toESM(require_match2(), 1);
 var import_protocol = __toESM(require_protocol(), 1);
 var launch = Date.UTC(2026, 11, 21, 16);
 var dayMs = 864e5;
+var weightsStart = Date.UTC(2026, 11, 22, 16);
 var dayAt = (now) => launch + Math.floor((now - launch) / dayMs) * dayMs;
 var policies = [easy, classic, terminator, currentTianjiang];
 var awards = [-2, 3, 6, 10, 15];
@@ -4487,14 +4488,22 @@ function shuffle(items) {
   return items;
 }
 var bands = [
-  { start: 0, end: 16, opponent: classic },
-  { start: 16, end: 32, opponent: terminator },
-  { start: 32, end: 64, opponent: currentTianjiang }
+  { start: 0, end: 16, opponent: classic, percent: 100 },
+  { start: 16, end: 32, opponent: terminator, percent: 50 },
+  { start: 32, end: 64, opponent: currentTianjiang, percent: 25 }
 ];
-function dailyOpponent(offset) {
+function bandAt(offset) {
   const band = bands.find((b) => offset >= b.start && offset < b.end);
   if (!band) throw Error("\u4ECA\u65E5\u5C40\u6570\u8D85\u51FA\u8303\u56F4");
-  return band.opponent;
+  return band;
+}
+var dailyOpponent = (offset) => bandAt(offset).opponent;
+var dailyWeight = (day2, offset) => day2 < weightsStart ? 100 : bandAt(offset).percent;
+function weightedGroup(day2, offset, total2, scores) {
+  const result = compareGroup(total2, scores);
+  if (day2 < weightsStart) return result;
+  const weightPercent = dailyWeight(day2, offset);
+  return { ...result, rawDelta: result.delta, weightPercent, delta: result.delta * weightPercent / 100 };
 }
 function dailySequence() {
   const groups = Array.from({ length: 16 }, (_, i) => shuffle([0, 1, 2, 3].map((k) => 4 * i + k)));
@@ -4580,7 +4589,7 @@ function dailyPeak({ db, one, run, fail, computeGroup: computeGroup2 }) {
     const { pack, slot } = group(day2, person, today, r.peak.botVersion);
     if (JSON.parse(pack.deals)[slot % 4].ticket !== r.game.wallAudit.header.ticket || r.game.round === 4 && !pack.totals)
       fail("\u540C\u724C\u8BB0\u5F55\u4E0D\u4E00\u81F4\uFF0C\u65E0\u6CD5\u7ED3\u7B97", 409);
-    const comparison = r.game.round === 4 ? compareGroup(r.game.players[0].score, JSON.parse(pack.totals)) : null;
+    const comparison = r.game.round === 4 ? weightedGroup(day2, today, r.game.players[0].score, JSON.parse(pack.totals)) : null;
     run("UPDATE mahjong_peak_days SET played=played+1 WHERE day=? AND person=? AND played=?", day2, person, today);
     r.peak.today++;
     return comparison;
@@ -4808,6 +4817,7 @@ function peakContest({ db, one, all, run, fail }) {
       prize: 288,
       prizeMinimum,
       transitionDay: day2 === launch,
+      weightPercent: today >= 64 ? null : dailyWeight(day2, today),
       opponent: today >= 64 ? null : botName(entry?.active ? entry.opponentVersion ?? classic : dailyOpponent(today)),
       previous: previous.map((row) => ({ ...row, prizeEligible: previousPrize && row.played >= prizeMinimum })),
       previousPrize
@@ -4901,7 +4911,12 @@ function peakContest({ db, one, all, run, fail }) {
     }
     const rating = row.rating + delta + bonus;
     const level = before.level < 0 || r.game.round === r.roundLimit ? settledLevel(rating, before.level) : before.level;
-    const detail = modern ? { scoringVersion: 4, complete, ...comparison ? { wins: comparison.wins } : {} } : { reference, baseDelta, scoringVersion: 3, ...bonus ? { bonus } : {} };
+    const detail = modern ? {
+      scoringVersion: r.peak.day >= weightsStart ? 5 : 4,
+      complete,
+      ...comparison ? { wins: comparison.wins } : {},
+      ...comparison?.weightPercent ? { weightPercent: comparison.weightPercent, rawDelta: comparison.rawDelta } : {}
+    } : { reference, baseDelta, scoringVersion: 3, ...bonus ? { bonus } : {} };
     const result = rankedResult({ number: r.peak.number, score, delta, previous: row.rating, rating, ...detail }, before, level);
     run(
       `UPDATE mahjong_peak_entries SET idleLevel=NULL,played=played+1,stars=?,rating=?,best=MAX(best,?),last=? WHERE room=?`,

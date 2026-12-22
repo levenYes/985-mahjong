@@ -130,3 +130,28 @@ test('四局有名次，奖金资格按赛季累计，进度和空态不混用',
   await ui.use('toggleRules')
   assert.match(label(ui.draw()),/满 4 局上榜.*满 10 局定段.*满 20 局/)
 })
+
+test('开场前能看到实际权重，前一日明确预告，满额不预告下一场',async t=>{
+  const ui=await standings(t,[])
+  const b=ui.page.data.board
+  Object.assign(b,{day:1,today:32,limit:64,prize:288,opponent:'天降',weightPercent:100,transitionDay:true})
+  const count=()=>label(nodes(ui.draw(),'daily-count')[0])
+  assert.match(count(),/天降.*100%/)
+  await ui.use('toggleRules')
+  assert.match(label(ui.draw()),/12 月 23 日.*100%.*50%.*25%/)
+  Object.assign(b,{transitionDay:false,weightPercent:25})
+  assert.match(count(),/天降.*25%/)
+  assert.doesNotMatch(label(ui.draw()),/12 月 23 日/)
+  Object.assign(b,{today:64,weightPercent:null,opponent:null})
+  assert.doesNotMatch(count(),/%/)
+})
+
+test('四局结算显示原分、权重和准确入账分',()=>{
+  const ui=mounted('table',{},{})
+  const result={tier:'白银',rating:1023.75,delta:3.75}
+  const summary={previousTier:'白银',previous:1020,rawDelta:15,weightPercent:25,delta:3.75,wins:4,total:55}
+  Object.assign(ui.page.data,{phase:'ended',round:4,sheet:'result',matchFinished:true,peak:{day:1,result,summary}})
+  const text=label(ui.draw())
+  assert.match(text,/本场巅峰分 \+3\.75.*1020 → 1023\.75/)
+  assert.match(text,/\+15 × 25%/)
+})

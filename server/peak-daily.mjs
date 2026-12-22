@@ -6,6 +6,7 @@ import fair from '../miniprogram/mahjong/fair/protocol.js'
 
 export const launch=Date.UTC(2026,11,21,16)
 const dayMs=86400000
+export const weightsStart=Date.UTC(2026,11,22,16) // 12 月 23 日北京时间零点
 export const dayAt=now=>launch+Math.floor((now-launch)/dayMs)*dayMs
 const policies=[easy,classic,terminator,currentTianjiang]
 const awards=[-2,3,6,10,15]
@@ -44,14 +45,26 @@ function shuffle(items){
 }
 // Offset is the number of completed hands today, not the season count.
 const bands=[
-  {start:0,end:16,opponent:classic},
-  {start:16,end:32,opponent:terminator},
-  {start:32,end:64,opponent:currentTianjiang}
+  {start:0,end:16,opponent:classic,percent:100},
+  {start:16,end:32,opponent:terminator,percent:50},
+  {start:32,end:64,opponent:currentTianjiang,percent:25}
 ]
-export function dailyOpponent(offset){
+function bandAt(offset){
   const band=bands.find(b=>offset>=b.start && offset<b.end)
   if(!band)throw Error('今日局数超出范围')
-  return band.opponent
+  return band
+}
+export const dailyOpponent=offset=>bandAt(offset).opponent
+export const dailyWeight=(day,offset)=>day<weightsStart?100:bandAt(offset).percent
+
+// Use the zero-based offset before incrementing today's progress. The 16th
+// and 32nd hands close the preceding band. Half-wins are rounded only once,
+// in compareGroup. Multiples of 0.25 have an exact binary representation.
+export function weightedGroup(day,offset,total,scores){
+  const result=compareGroup(total,scores)
+  if(day<weightsStart)return result
+  const weightPercent=dailyWeight(day,offset)
+  return {...result,rawDelta:result.delta,weightPercent,delta:result.delta*weightPercent/100}
 }
 // A group must face the same opponents for all players. Existing shuffled
 // orders stay intact on rollout day, so their reference cache also needs a version.
@@ -128,7 +141,7 @@ export function dailyPeak({db,one,run,fail,computeGroup}){
     const {pack,slot}=group(day,person,today,r.peak.botVersion)
     if(JSON.parse(pack.deals)[slot%4].ticket!==r.game.wallAudit.header.ticket||(r.game.round===4&&!pack.totals))
       fail('同牌记录不一致，无法结算',409)
-    const comparison=r.game.round===4?compareGroup(r.game.players[0].score,JSON.parse(pack.totals)):null
+    const comparison=r.game.round===4?weightedGroup(day,today,r.game.players[0].score,JSON.parse(pack.totals)):null
     run('UPDATE mahjong_peak_days SET played=played+1 WHERE day=? AND person=? AND played=?',day,person,today)
     r.peak.today++
     return comparison

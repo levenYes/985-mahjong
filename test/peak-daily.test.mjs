@@ -281,3 +281,84 @@ test('上季排行保留四局上榜名次和各自资格，旧赛季名单不�
   assert.equal(b.mine.prizeEligible,false)
   assert.equal(b.mine.rank,null)
 })
+
+test('12月23日北京时间零点统一启用，每日按场次折算涨跌，不能提前或跨档',async t=>{
+  const {h,db,call,player}=await setup(t)
+  const who=player.page.profile.id
+  const seq=JSON.stringify(Array.from({length:64},(_,i)=>i))
+  const put=db.prepare('INSERT INTO mahjong_peak_days(day,person,sequence,played) VALUES(?,?,?,?) ON CONFLICT(day,person) DO UPDATE SET played=excluded.played')
+  h.advance(day-1001)
+  for(const n of [0,15,16,31,32,63]){
+    put.run(start,who,seq,n)
+    const b=await call('mjpeak')
+    assert.equal(b.day,start)
+    assert.equal(b.weightPercent,100)
+  }
+  h.advance(1)
+  for(const [n,pct] of [[0,100],[15,100],[16,50],[31,50],[32,25],[63,25],[64,null]]){
+    put.run(start+day,who,seq,n)
+    const b=await call('mjpeak')
+    assert.equal(b.day,start+day)
+    assert.equal(b.weightPercent,pct)
+  }
+  h.advance(day)
+  assert.equal((await call('mjpeak')).weightPercent,100)
+})
+
+test('四局先算同牌基础分再乘权重，分档固定到每场最后一局，重启与换日保留小数',async t=>{
+  const {h,db,call,body,player}=await setup(t)
+  h.advance(day)
+  const who=player.page.profile.id, tomorrow=start+day
+  const seq=JSON.stringify(Array.from({length:64},(_,i)=>i))
+  db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played,rating,best) VALUES(?,?,?,?,?,?)')
+    .run(start,who,'玩家',64+12,1000,1000)
+  db.prepare('INSERT INTO mahjong_peak_days(day,person,sequence,played) VALUES(?,?,?,?)').run(tomorrow,who,seq,12)
+  let rating=1000
+  for(const [offset,pct,raw] of [[12,100,15],[16,50,-2],[28,50,15],[32,25,-2],[60,25,15]]){
+    db.prepare('UPDATE mahjong_peak_entries SET played=? WHERE person=?').run(64+offset,who)
+    db.prepare('UPDATE mahjong_peak_days SET played=? WHERE person=?').run(offset,who)
+    const deals=Array.from({length:4},(_,i)=>({ticket:'w-'+offset+'-'+i,secret:String(i+1).repeat(64)}))
+    const totals=JSON.stringify(Array(4).fill(raw>0?-1000000:1000000))
+    db.prepare('INSERT INTO mahjong_peak_groups(day,idx,deals,totals) VALUES(?,?,?,?)').run(tomorrow,offset/4,JSON.stringify(deals),totals)
+    if(offset>=16)db.prepare('INSERT INTO mahjong_peak_references VALUES(?,?,?,?)').run(tomorrow,offset/4,offset<32?terminator:currentTianjiang,totals)
+    let {room}=await call('mjpeakstart',{...body,played:64+offset,day:tomorrow,today:0,weightPercent:100})
+    const id=room.id
+    for(let round=1;round<=4;round++){
+      room=await playHand(h,call,room)
+      if(round<4){
+        assert.equal(room.peak.result.delta,0)
+        assert.equal((await call('mjpeak')).mine.rating,rating)
+        room=(await call('mjnext',{id,round})).room
+      }
+    }
+    const delta=raw*pct/100
+    rating+=delta
+    for(const item of [room.peak.result,room.peak.summary]){
+      assert.deepEqual([item.rawDelta,item.weightPercent,item.delta],[raw,pct,delta])
+    }
+    assert.equal((await call('mjstate',{id})).room.peak.summary.delta,delta)
+    await h.restart()
+    const b=await call('mjpeak')
+    assert.deepEqual([b.mine.rating,b.rows[0].rating,b.last.delta,b.last.weightPercent],[rating,rating,delta,pct])
+  }
+  assert.equal(rating,1024.75)
+  h.advance(day)
+  const b=await call('mjpeak')
+  assert.deepEqual([b.mine.best,b.mine.rating,b.today,b.weightPercent],[rating,rating,0,100])
+})
+
+import {weightedGroup} from '../server/peak-daily.mjs'
+test('上线当天全部原分，次日起九档按每日局号折算，跨赛季继续生效',()=>{
+  const raw=[-2,1,3,5,6,8,10,13,15]
+  for(const n of [0,1,14,15]){
+    for(let i=0;i<64;i++){
+      const pct=n===0||i<16?100:i<32?50:25
+      for(let j=0;j<9;j++){
+        const result=weightedGroup(start+n*day,i,j-1,[0,2,4,6])
+        assert.equal(result.delta,raw[j]*pct/100)
+        assert.equal(result.wins,j/2)
+        if(n===0)assert.deepEqual(result,compareGroup(j-1,[0,2,4,6]))
+      }
+    }
+  }
+})

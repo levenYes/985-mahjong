@@ -24,6 +24,7 @@ async function setup(t){
   assert.equal(board.season,start)
   assert.equal(board.endsAt,start+14*day)
   assert.equal(board.today,0)
+  assert.equal(board.prize,288)
   const body={season:start,day:start,played:0,roundLimit:4}
   return {h,db,call,body,peer,player}
 }
@@ -130,7 +131,7 @@ test('两人同组同席同墙，四档参考固定，无人在打也不扣分�
   assert.equal(after.mine.rating,1000)
   assert.equal(after.mine.played,0)
   assert.equal(after.previousPrize,true)
-  assert.equal(after.prize,300)
+  assert.equal(after.prize,288)
   assert.deepEqual(after.previous.map(r=>r.rank),[1,1])
   assert.equal(after.previous[0].rating,1222)
 })

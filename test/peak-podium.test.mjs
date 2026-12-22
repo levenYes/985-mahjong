@@ -73,7 +73,7 @@ test('个人段位、领奖台和榜单只显示已获得的金星，零星不�
 
 test('新赛季移除活跃倒计时和扣分提示，显示每日上限、上季并列及发奖方式',async t=>{
   const board={season:1,endsAt:1e9,qualify:10,official:20,mine:{rank:3,played:64},rows:[],
-    day:1,limit:64,today:64,prize:300,previousPrize:true,previous:[{rank:1,name:'甲',played:40},{rank:1,name:'乙',played:24}],
+    day:1,limit:64,today:64,prize:288,previousPrize:true,previous:[{rank:1,name:'甲',played:40},{rank:1,name:'乙',played:24}],
     activity:{now:1000,dueAt:2000,completed:3,history:[{at:1000,previous:1010,rating:1000}]}}
   const ui=mounted('peak',{call:async()=>board},{})
   const p=ui.page
@@ -81,12 +81,13 @@ test('新赛季移除活跃倒计时和扣分提示，显示每日上限、上�
   t.after(()=>p.onHide())
   await p.refresh()
   assert.doesNotMatch(label(ui.draw()),/扣分|重置|距扣/)
+  assert.match(label(ui.draw()),/赛季第一名奖金 288 元/)
   assert.match(label(ui.draw()),/今日已打满/)
   assert.ok(nodes(ui.draw(),'peak-enter')[0].attr.disabled)
   await ui.use('togglePrevious')
-  assert.match(label(ui.draw()),/并列平分.*甲.*乙/)
+  assert.match(label(ui.draw()),/第一名奖金 288 元，并列平分.*甲.*乙/)
   await ui.use('toggleRules')
-  assert.match(label(ui.draw()),/14 天一季.*第一名奖励 300 元.*线下发奖/)
+  assert.match(label(ui.draw()),/14 天一季.*第一名奖励 288 元.*线下发奖/)
   assert.doesNotMatch(label(ui.draw()),/活跃扣分|逐局计分/)
 })
 

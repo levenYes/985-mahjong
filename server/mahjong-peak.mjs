@@ -197,7 +197,7 @@ export function peakContest({db,one,all,run,fail}) {
         recorded,net:recorded||!row.played ? history.net??0 : null}
     }
     const day=dayAt(now)
-    const details=now>=launch ? {day,today:daily.progress(day,me.id),limit:64,prize:300,
+    const details=now>=launch ? {day,today:daily.progress(day,me.id),limit:64,prize:288,
       previous:all(`SELECT name,rating,played,person=? AS mine,rank() OVER (ORDER BY rating DESC) AS rank
         FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
         me.id,season===launch?firstSeason:season-dailySeason,official),

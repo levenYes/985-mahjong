@@ -4759,7 +4759,7 @@ function peakContest({ db, one, all, run, fail }) {
       day: day2,
       today: daily.progress(day2, me.id),
       limit: 64,
-      prize: 300,
+      prize: 288,
       previous: all(
         `SELECT name,rating,played,person=? AS mine,rank() OVER (ORDER BY rating DESC) AS rank
         FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,

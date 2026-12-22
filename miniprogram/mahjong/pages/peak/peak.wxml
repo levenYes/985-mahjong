@@ -33,7 +33,7 @@
       <view class="pg-surface pg-card" wx:if="{{rules}}">
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
-          <view>14 天一季，从 1000 分开始。满 10 局定段，满 20 局上正式榜。赛季结束按巅峰分排名，第一名奖励 300 元，并列第一平分，线下发奖。</view>
+          <view>14 天一季，从 1000 分开始。满 10 局定段，满 20 局上正式榜。赛季结束按巅峰分排名，第一名奖励 {{board.prize}} 元，并列第一平分，线下发奖。</view>
           <view>每天 64 局，分 16 场。所有人使用同一批牌，同场四副牌相同，场次和局序各自打乱。固定对战三位初代，独立定庄，庄买 20 码。</view>
           <view>降级、初代、终结者、天降分别坐你的位置打同样的四副牌。用你的四局净分与它们各自的四局净分比较。</view>
           <view>超过 4 档 +15 分，3 档 +10 分，2 档 +6 分，1 档 +3 分，0 档 −2 分。每平一档算半胜，半档取相邻分值的平均数，四舍五入。</view>
@@ -48,7 +48,7 @@
         </view>
         <block wx:if="{{board}}">
           <scroll-view wx:if="{{previous}}" scroll-y class="peak-list">
-            <view class="stats-note">{{!board.previous.length?'上季无人满 20 局':board.previousPrize?'第一名奖金 300 元，并列平分，线下发奖':'旧赛季已留档，奖金从本赛季开始'}}</view>
+            <view class="stats-note">{{!board.previous.length?'上季无人满 20 局':board.previousPrize?'第一名奖金 '+board.prize+' 元，并列平分，线下发奖':'旧赛季已留档，奖金从本赛季开始'}}</view>
             <view wx:for="{{board.previous}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
               <text class="position">{{item.rank}}</text><text class="name">{{item.name}}</text><text>{{item.played}} 局</text><text class="score">{{item.rating}}</text>
             </view>

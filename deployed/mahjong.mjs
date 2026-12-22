@@ -4462,17 +4462,17 @@ function compareGroup(total2, scores) {
   const delta = Math.round((awards[Math.floor(wins)] + awards[Math.ceil(wins)]) / 2);
   return { total: total2, wins, delta, references: scores.map((score, i) => ({ name: botName(policies[i]), score })) };
 }
-function referenceTotals(group) {
+function referenceTotals(group, opponent = classic) {
   const totals = [0, 0, 0, 0];
   for (const { ticket, secret } of group) {
     const key = import_protocol.default.derive(ticket, secret, [null, null, null, null]);
     for (const [i, policy] of policies.entries()) {
       const g = import_table3.default.newRound(null, import_match.default.defaultMinDealerMa, { key });
-      import_table3.default.exchangeAll(g, g.players.map((p, s) => exchangeBot(s === 0 ? policy : classic, p.hand)));
+      import_table3.default.exchangeAll(g, g.players.map((p, s) => exchangeBot(s === 0 ? policy : opponent, p.hand)));
       for (let moves = 0; g.phase !== "ended"; moves++) {
         if (moves >= 600) throw Error("\u540C\u724C\u53C2\u8003\u672A\u5B8C\u6210");
         const seat = import_table3.default.actor(g);
-        playBot(import_table3.default, g, seat, seat === 0 ? policy : classic);
+        playBot(import_table3.default, g, seat, seat === 0 ? policy : opponent);
       }
       totals[i] += g.players[0].score;
     }
@@ -4486,35 +4486,66 @@ function shuffle(items) {
   }
   return items;
 }
+var bands = [
+  { start: 0, end: 16, opponent: classic },
+  { start: 16, end: 32, opponent: terminator },
+  { start: 32, end: 64, opponent: currentTianjiang }
+];
+function dailyOpponent(offset) {
+  const band = bands.find((b) => offset >= b.start && offset < b.end);
+  if (!band) throw Error("\u4ECA\u65E5\u5C40\u6570\u8D85\u51FA\u8303\u56F4");
+  return band.opponent;
+}
 function dailySequence() {
-  return shuffle(Array.from({ length: 16 }, (_, i) => shuffle([0, 1, 2, 3].map((k) => 4 * i + k)))).flat();
+  const groups = Array.from({ length: 16 }, (_, i) => shuffle([0, 1, 2, 3].map((k) => 4 * i + k)));
+  return bands.flatMap(({ start, end }) => shuffle(groups.slice(start / 4, end / 4)).flat());
 }
 function dailyPeak({ db, one, run, fail, computeGroup: computeGroup2 }) {
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_peak_groups(
     day INTEGER,idx INTEGER,deals TEXT NOT NULL,totals TEXT,PRIMARY KEY(day,idx));
+    CREATE TABLE IF NOT EXISTS mahjong_peak_references(
+    day INTEGER,idx INTEGER,opponent TEXT NOT NULL,totals TEXT NOT NULL,PRIMARY KEY(day,idx,opponent));
     CREATE TABLE IF NOT EXISTS mahjong_peak_days(
     day INTEGER,person TEXT,sequence TEXT NOT NULL,played INTEGER DEFAULT 0 NOT NULL CHECK(played BETWEEN 0 AND 64),
     PRIMARY KEY(day,person))`);
   function progress(day2, person) {
     return one("SELECT played FROM mahjong_peak_days WHERE day=? AND person=?", day2, person)?.played ?? 0;
   }
-  function group(day2, person, offset) {
+  function group(day2, person, offset, opponent) {
     const row = one("SELECT * FROM mahjong_peak_days WHERE day=? AND person=?", day2, person);
     if (!row || row.played !== offset || offset >= 64) fail("\u4ECA\u65E5\u5355\u6392\u8FDB\u5EA6\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
     const slot = JSON.parse(row.sequence)[offset];
     const index = Math.floor(slot / 4);
     const pack = one("SELECT * FROM mahjong_peak_groups WHERE day=? AND idx=?", day2, index);
     if (!pack) fail("\u4ECA\u65E5\u540C\u724C\u6570\u636E\u7F3A\u5931\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458", 503);
+    if (opponent !== classic) pack.totals = one(
+      "SELECT totals FROM mahjong_peak_references WHERE day=? AND idx=? AND opponent=?",
+      day2,
+      index,
+      opponent
+    )?.totals;
     return { pack, slot };
   }
   const pending = /* @__PURE__ */ new Set();
-  function schedule(pack, deals) {
-    const key = deals[0].ticket;
+  function schedule(pack, deals, opponent) {
+    const key = deals[0].ticket + ":" + opponent;
     if (pending.has(key)) return;
     pending.add(key);
-    computeGroup2(deals).then(({ ticket, totals }) => {
-      if (!db.isOpen || ticket !== key) return;
+    computeGroup2(deals, opponent).then(({ ticket, totals }) => {
+      if (!db.isOpen || ticket !== deals[0].ticket) return;
       compareGroup(0, totals);
+      if (opponent !== classic) {
+        run(
+          `INSERT OR IGNORE INTO mahjong_peak_references(day,idx,opponent,totals)
+          SELECT day,idx,?,? FROM mahjong_peak_groups WHERE day=? AND idx=? AND deals=?`,
+          opponent,
+          JSON.stringify(totals),
+          pack.day,
+          pack.idx,
+          pack.deals
+        );
+        return;
+      }
       run(
         "UPDATE mahjong_peak_groups SET totals=? WHERE day=? AND idx=? AND deals=? AND totals IS NULL",
         JSON.stringify(totals),
@@ -4524,7 +4555,7 @@ function dailyPeak({ db, one, run, fail, computeGroup: computeGroup2 }) {
       );
     }).catch(() => console.error("\u5DC5\u5CF0\u540C\u724C\u53C2\u8003\u672A\u5B8C\u6210", pack.day, pack.idx)).finally(() => pending.delete(key));
   }
-  function prepare(day2, person, offset, resuming = false) {
+  function prepare(day2, person, offset, opponent = dailyOpponent(offset), resuming = false) {
     if (offset === 0) {
       if (!one("SELECT 1 FROM mahjong_peak_groups WHERE day=?", day2)) {
         for (let i = 0; i < 16; i++) {
@@ -4535,18 +4566,18 @@ function dailyPeak({ db, one, run, fail, computeGroup: computeGroup2 }) {
       if (!one("SELECT 1 FROM mahjong_peak_days WHERE day=? AND person=?", day2, person))
         run("INSERT INTO mahjong_peak_days(day,person,sequence) VALUES(?,?,?)", day2, person, JSON.stringify(dailySequence()));
     }
-    const { pack, slot } = group(day2, person, offset);
+    const { pack, slot } = group(day2, person, offset, opponent);
     const deals = JSON.parse(pack.deals);
     if (!pack.totals) {
-      schedule(pack, deals);
+      schedule(pack, deals, opponent);
       if (!resuming && offset % 4 === 3) fail("\u540C\u724C\u5206\u8BA1\u7B97\u4E2D\uFF0C\u8BF7\u7A0D\u540E\u518D\u70B9\u4E0B\u4E00\u5C40", 409);
     }
-    return { ...deals[slot % 4], botVersion: classic };
+    return { ...deals[slot % 4], botVersion: opponent };
   }
   function finish(person, r, now) {
     const { day: day2, today } = r.peak;
     if (day2 !== dayAt(now) || today % 4 !== r.game.round - 1 || r.roundLimit !== 4) fail("\u4ECA\u65E5\u724C\u5C40\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
-    const { pack, slot } = group(day2, person, today);
+    const { pack, slot } = group(day2, person, today, r.peak.botVersion);
     if (JSON.parse(pack.deals)[slot % 4].ticket !== r.game.wallAudit.header.ticket || r.game.round === 4 && !pack.totals)
       fail("\u540C\u724C\u8BB0\u5F55\u4E0D\u4E00\u81F4\uFF0C\u65E0\u6CD5\u7ED3\u7B97", 409);
     const comparison = r.game.round === 4 ? compareGroup(r.game.players[0].score, JSON.parse(pack.totals)) : null;
@@ -4652,7 +4683,7 @@ function prepareDeal(botVersion) {
   return { ticket, secret, botVersion, reference: g.players[0].score };
 }
 if (workerData?.job === "985-peak-group") {
-  parentPort.postMessage({ ticket: workerData.group[0].ticket, totals: referenceTotals(workerData.group) });
+  parentPort.postMessage({ ticket: workerData.group[0].ticket, totals: referenceTotals(workerData.group, workerData.opponent) });
 }
 if (workerData?.job === "985-peak-deals") {
   parentPort.postMessage(Array.from({ length: 4 }, () => prepareDeal(workerData.version)));
@@ -4673,9 +4704,9 @@ function refill(queue, version) {
   return queue.pending;
 }
 var queueTail = Promise.resolve();
-function computeGroup(group) {
+function computeGroup(group, opponent) {
   const result = queueTail.then(() => new Promise((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { job: "985-peak-group", group }, execArgv: [] });
+    const worker = new Worker(new URL(import.meta.url), { workerData: { job: "985-peak-group", group, opponent }, execArgv: [] });
     worker.once("message", resolve);
     worker.once("error", reject);
     worker.once("exit", (code) => reject(Error("\u540C\u724C\u53C2\u8003\u51C6\u5907\u5931\u8D25 " + code)));
@@ -4714,7 +4745,8 @@ function peakContest({ db, one, all, run, fail }) {
   const sweep = (now, ...args) => now < launch && activity.sweep(now, ...args);
   const record = peakHistory({ db, one, all, run }, entryRank);
   function currentEntry(season, person) {
-    return one(`SELECT e.*,CASE WHEN json_extract(r.data,'$.roundLimit')=4
+    return one(`SELECT e.*,json_extract(r.data,'$.peak.botVersion') AS opponentVersion,
+      CASE WHEN json_extract(r.data,'$.roundLimit')=4
       THEN (json_extract(r.data,'$.game.round')-(json_extract(r.data,'$.game.phase')!='ended'))%4 ELSE 0 END AS completed,
       COALESCE(json_extract(r.data,'$.game.phase')!='ended'
       OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
@@ -4755,11 +4787,14 @@ function peakContest({ db, one, all, run, fail }) {
       };
     }
     const day2 = dayAt(now);
+    const today = now >= launch ? daily.progress(day2, me.id) : 0;
     const details = now >= launch ? {
       day: day2,
-      today: daily.progress(day2, me.id),
+      today,
       limit: 64,
       prize: 288,
+      transitionDay: day2 === launch,
+      opponent: today >= 64 ? null : botName(entry?.active ? entry.opponentVersion ?? classic : dailyOpponent(today)),
       previous: all(
         `SELECT name,rating,played,person=? AS mine,rank() OVER (ORDER BY rating DESC) AS rank
         FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
@@ -4811,17 +4846,18 @@ function peakContest({ db, one, all, run, fail }) {
       if (body.day !== dayAt(now)) fail("\u4ECA\u65E5\u724C\u7EC4\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u699C\u5355", 409);
     }
     if (entry?.active) {
-      if (now >= launch) daily.prepare(dayAt(now), me.id, daily.progress(dayAt(now), me.id), true);
+      if (now >= launch) daily.prepare(dayAt(now), me.id, daily.progress(dayAt(now), me.id), entry.opponentVersion ?? classic, true);
       return entry.room;
     }
     const { tier, level, stars, nextTier } = entryRank(entry || { rating: 1e3, played: 0 });
-    const botVersion = now >= launch ? classic : versionFor(tier);
+    let botVersion = versionFor(tier);
     let dailyInfo = {};
     if (now >= launch) {
       const day2 = dayAt(now), today = daily.progress(day2, me.id);
       if (today >= 64) fail("\u4ECA\u65E5\u5DF2\u6253\u6EE1 64 \u5C40\uFF0C\u660E\u5929\u518D\u6765", 409);
       if (today % 4 !== 0) fail("\u672A\u5B8C\u573A\u8BB0\u5F55\u7F3A\u5931\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458", 409);
-      deal = daily.prepare(day2, me.id, today);
+      botVersion = dailyOpponent(today);
+      deal = daily.prepare(day2, me.id, today, botVersion);
       dailyInfo = { day: day2, today, endsAt: day2 + 864e5 };
     }
     if (!deal) return { preparePeak: botVersion };
@@ -4905,7 +4941,7 @@ function peakContest({ db, one, all, run, fail }) {
     if (now >= launch) {
       const day2 = dayAt(now);
       const expired = all(`SELECT e.room FROM mahjong_peak_entries e JOIN mahjong_rooms r ON e.room=r.id
-        WHERE e.season=? AND r.updated<?`, season, day2);
+        WHERE e.season=? AND r.updated<=? AND COALESCE(json_extract(r.data,'$.peak.day'),0)<?`, season, day2, day2);
       for (const { room } of expired) {
         run("UPDATE mahjong_peak_entries SET room=NULL WHERE room=?", room);
         run("DELETE FROM mahjong_rooms WHERE id=?", room);
@@ -6739,7 +6775,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (body.round === void 0 ? body.version !== row.version : body.round !== g.round) fail("\u724C\u684C\u5DF2\u66F4\u65B0", 409);
       const person = r.people[self];
       if (r.peak?.day) {
-        preparedDeal = peak.daily.prepare(r.peak.day, me.id, r.peak.today);
+        preparedDeal = peak.daily.prepare(r.peak.day, me.id, r.peak.today, r.peak.botVersion);
       } else if (r.peak) {
         const version = peak.nextVersion(id, r.peak);
         if (!preparedDeal) return { preparePeak: version };

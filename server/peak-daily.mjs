@@ -17,17 +17,17 @@ export function compareGroup(total,scores){
 }
 
 // Compute once per group, off the room event loop. Only seat zero changes policy.
-export function referenceTotals(group){
+export function referenceTotals(group,opponent=classic){
   const totals=[0,0,0,0]
   for(const {ticket,secret} of group){
     const key=fair.derive(ticket,secret,[null,null,null,null])
     for(const [i,policy] of policies.entries()){
       const g=game.newRound(null,match.defaultMinDealerMa,{key})
-      game.exchangeAll(g,g.players.map((p,s)=>exchangeBot(s===0?policy:classic,p.hand)))
+      game.exchangeAll(g,g.players.map((p,s)=>exchangeBot(s===0?policy:opponent,p.hand)))
       for(let moves=0;g.phase!=='ended';moves++){
         if(moves>=600)throw Error('同牌参考未完成')
         const seat=game.actor(g)
-        playBot(game,g,seat,seat===0?policy:classic)
+        playBot(game,g,seat,seat===0?policy:opponent)
       }
       totals[i]+=g.players[0].score
     }
@@ -42,42 +42,67 @@ function shuffle(items){
   }
   return items
 }
-// Keep the four-hand comparison units intact, including for partial attendance.
+// Offset is the number of completed hands today, not the season count.
+const bands=[
+  {start:0,end:16,opponent:classic},
+  {start:16,end:32,opponent:terminator},
+  {start:32,end:64,opponent:currentTianjiang}
+]
+export function dailyOpponent(offset){
+  const band=bands.find(b=>offset>=b.start && offset<b.end)
+  if(!band)throw Error('今日局数超出范围')
+  return band.opponent
+}
+// A group must face the same opponents for all players. Existing shuffled
+// orders stay intact on rollout day, so their reference cache also needs a version.
 export function dailySequence(){
-  return shuffle(Array.from({length:16},(_,i)=>shuffle([0,1,2,3].map(k=>4*i+k)))).flat()
+  const groups=Array.from({length:16},(_,i)=>shuffle([0,1,2,3].map(k=>4*i+k)))
+  return bands.flatMap(({start,end})=>shuffle(groups.slice(start/4,end/4)).flat())
 }
 export function dailyPeak({db,one,run,fail,computeGroup}){
   db.exec(`CREATE TABLE IF NOT EXISTS mahjong_peak_groups(
     day INTEGER,idx INTEGER,deals TEXT NOT NULL,totals TEXT,PRIMARY KEY(day,idx));
+    CREATE TABLE IF NOT EXISTS mahjong_peak_references(
+    day INTEGER,idx INTEGER,opponent TEXT NOT NULL,totals TEXT NOT NULL,PRIMARY KEY(day,idx,opponent));
     CREATE TABLE IF NOT EXISTS mahjong_peak_days(
     day INTEGER,person TEXT,sequence TEXT NOT NULL,played INTEGER DEFAULT 0 NOT NULL CHECK(played BETWEEN 0 AND 64),
     PRIMARY KEY(day,person))`)
   function progress(day,person){
     return one('SELECT played FROM mahjong_peak_days WHERE day=? AND person=?',day,person)?.played??0
   }
-  function group(day,person,offset){
+  function group(day,person,offset,opponent){
     const row=one('SELECT * FROM mahjong_peak_days WHERE day=? AND person=?',day,person)
     if(!row||row.played!==offset||offset>=64)fail('今日单排进度已更新，请刷新榜单',409)
     const slot=JSON.parse(row.sequence)[offset]
     const index=Math.floor(slot/4)
     const pack=one('SELECT * FROM mahjong_peak_groups WHERE day=? AND idx=?',day,index)
     if(!pack)fail('今日同牌数据缺失，请联系管理员',503)
+    // Legacy totals always used three classic opponents. Never use them
+    // as a fallback for a stronger table, even while its worker is queued.
+    if(opponent!==classic)pack.totals=one(
+      'SELECT totals FROM mahjong_peak_references WHERE day=? AND idx=? AND opponent=?',day,index,opponent)?.totals
     return {pack,slot}
   }
   const pending=new Set()
-  function schedule(pack,deals){
-    const key=deals[0].ticket
+  function schedule(pack,deals,opponent){
+    const key=deals[0].ticket+':'+opponent
     if(pending.has(key))return
     pending.add(key)
-    computeGroup(deals).then(({ticket,totals})=>{
-      if(!db.isOpen || ticket!==key)return
+    computeGroup(deals,opponent).then(({ticket,totals})=>{
+      if(!db.isOpen || ticket!==deals[0].ticket)return
       compareGroup(0,totals)
       // The opener may have rolled back. Only ever update the original pack.
+      if(opponent!==classic){
+        run(`INSERT OR IGNORE INTO mahjong_peak_references(day,idx,opponent,totals)
+          SELECT day,idx,?,? FROM mahjong_peak_groups WHERE day=? AND idx=? AND deals=?`,
+          opponent,JSON.stringify(totals),pack.day,pack.idx,pack.deals)
+        return
+      }
       run('UPDATE mahjong_peak_groups SET totals=? WHERE day=? AND idx=? AND deals=? AND totals IS NULL',
         JSON.stringify(totals),pack.day,pack.idx,pack.deals)
     }).catch(()=>console.error('巅峰同牌参考未完成',pack.day,pack.idx)).finally(()=>pending.delete(key))
   }
-  function prepare(day,person,offset,resuming=false){
+  function prepare(day,person,offset,opponent=dailyOpponent(offset),resuming=false){
     // Called inside BEGIN IMMEDIATE. Concurrent openers share one immutable set.
     if(offset===0){
       if(!one('SELECT 1 FROM mahjong_peak_groups WHERE day=?',day)){
@@ -89,18 +114,18 @@ export function dailyPeak({db,one,run,fail,computeGroup}){
       if(!one('SELECT 1 FROM mahjong_peak_days WHERE day=? AND person=?',day,person))
         run('INSERT INTO mahjong_peak_days(day,person,sequence) VALUES(?,?,?)',day,person,JSON.stringify(dailySequence()))
     }
-    const {pack,slot}=group(day,person,offset)
+    const {pack,slot}=group(day,person,offset,opponent)
     const deals=JSON.parse(pack.deals)
     if(!pack.totals){
-      schedule(pack,deals)
+      schedule(pack,deals,opponent)
       if(!resuming && offset%4===3)fail('同牌分计算中，请稍后再点下一局',409)
     }
-    return {...deals[slot%4],botVersion:classic}
+    return {...deals[slot%4],botVersion:opponent}
   }
   function finish(person,r,now){
     const {day,today}=r.peak
     if(day!==dayAt(now)||today%4!==r.game.round-1||r.roundLimit!==4)fail('今日牌局已更新，请刷新榜单',409)
-    const {pack,slot}=group(day,person,today)
+    const {pack,slot}=group(day,person,today,r.peak.botVersion)
     if(JSON.parse(pack.deals)[slot%4].ticket!==r.game.wallAudit.header.ticket||(r.game.round===4&&!pack.totals))
       fail('同牌记录不一致，无法结算',409)
     const comparison=r.game.round===4?compareGroup(r.game.players[0].score,JSON.parse(pack.totals)):null

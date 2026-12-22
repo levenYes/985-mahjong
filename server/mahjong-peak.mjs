@@ -9,7 +9,7 @@ import ranks from '../miniprogram/mahjong/peak-rank.js'
 
 import {classic,botName,versionFor,exchangeBot,playBot} from './peak-bots.mjs'
 
-import {dailyPeak,launch,dayAt,referenceTotals} from './peak-daily.mjs'
+import {dailyPeak,dailyOpponent,launch,dayAt,referenceTotals} from './peak-daily.mjs'
 const seasonLength=28*86400000
 const dailySeason=14*86400000
 const firstSeason=Date.UTC(2026,11,11,16) // 12月12日，北京时间零点
@@ -103,7 +103,7 @@ function prepareDeal(botVersion) {
   return {ticket,secret,botVersion,reference:g.players[0].score}
 }
 if(workerData?.job==='985-peak-group'){
-  parentPort.postMessage({ticket:workerData.group[0].ticket,totals:referenceTotals(workerData.group)})
+  parentPort.postMessage({ticket:workerData.group[0].ticket,totals:referenceTotals(workerData.group,workerData.opponent)})
 }
 if(workerData?.job==='985-peak-deals'){
   parentPort.postMessage(Array.from({length:4},()=>prepareDeal(workerData.version)))
@@ -124,9 +124,9 @@ function refill(queue,version) {
 // The production host has one core. Bound memory and CPU when friends
 // enter different groups together. No request carries a private work item.
 let queueTail=Promise.resolve()
-function computeGroup(group){
+function computeGroup(group,opponent){
   const result=queueTail.then(()=>new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL(import.meta.url),{workerData:{job:'985-peak-group',group},execArgv:[]})
+    const worker=new Worker(new URL(import.meta.url),{workerData:{job:'985-peak-group',group,opponent},execArgv:[]})
     worker.once('message',resolve)
     worker.once('error',reject)
     worker.once('exit',code=>reject(Error('同牌参考准备失败 '+code)))
@@ -159,7 +159,8 @@ export function peakContest({db,one,all,run,fail}) {
   const sweep=(now,...args)=>now<launch && activity.sweep(now,...args)
   const record=peakHistory({db,one,all,run},entryRank)
   function currentEntry(season,person) {
-    return one(`SELECT e.*,CASE WHEN json_extract(r.data,'$.roundLimit')=4
+    return one(`SELECT e.*,json_extract(r.data,'$.peak.botVersion') AS opponentVersion,
+      CASE WHEN json_extract(r.data,'$.roundLimit')=4
       THEN (json_extract(r.data,'$.game.round')-(json_extract(r.data,'$.game.phase')!='ended'))%4 ELSE 0 END AS completed,
       COALESCE(json_extract(r.data,'$.game.phase')!='ended'
       OR json_extract(r.data,'$.game.round')<json_extract(r.data,'$.roundLimit'),0) AS active
@@ -197,7 +198,9 @@ export function peakContest({db,one,all,run,fail}) {
         recorded,net:recorded||!row.played ? history.net??0 : null}
     }
     const day=dayAt(now)
-    const details=now>=launch ? {day,today:daily.progress(day,me.id),limit:64,prize:288,
+    const today=now>=launch?daily.progress(day,me.id):0
+    const details=now>=launch ? {day,today,limit:64,prize:288,transitionDay:day===launch,
+      opponent:today>=64?null:botName(entry?.active?(entry.opponentVersion??classic):dailyOpponent(today)),
       previous:all(`SELECT name,rating,played,person=? AS mine,rank() OVER (ORDER BY rating DESC) AS rank
         FROM mahjong_peak_entries WHERE season=? AND played>=? ORDER BY rating DESC,name,person`,
         me.id,season===launch?firstSeason:season-dailySeason,official),
@@ -223,17 +226,18 @@ export function peakContest({db,one,all,run,fail}) {
       if(body.day!==dayAt(now))fail('今日牌组已更新，请刷新榜单',409)
     }
     if(entry?.active){
-      if(now>=launch)daily.prepare(dayAt(now),me.id,daily.progress(dayAt(now),me.id),true)
+      if(now>=launch)daily.prepare(dayAt(now),me.id,daily.progress(dayAt(now),me.id),entry.opponentVersion??classic,true)
       return entry.room
     }
     const {tier,level,stars,nextTier}=entryRank(entry || {rating:1000,played:0})
-    const botVersion=now>=launch?classic:versionFor(tier)
+    let botVersion=versionFor(tier)
     let dailyInfo={}
     if(now>=launch){
       const day=dayAt(now),today=daily.progress(day,me.id)
       if(today>=64)fail('今日已打满 64 局，明天再来',409)
       if(today%4!==0)fail('未完场记录缺失，请联系管理员',409)
-      deal=daily.prepare(day,me.id,today)
+      botVersion=dailyOpponent(today)
+      deal=daily.prepare(day,me.id,today,botVersion)
       dailyInfo={day,today,endsAt:day+86400000}
     }
     if(!deal) return {preparePeak:botVersion}
@@ -312,7 +316,7 @@ export function peakContest({db,one,all,run,fail}) {
       const day=dayAt(now)
       // The active room is disposable, while entries, results and replay frames survive.
       const expired=all(`SELECT e.room FROM mahjong_peak_entries e JOIN mahjong_rooms r ON e.room=r.id
-        WHERE e.season=? AND r.updated<?`,season,day)
+        WHERE e.season=? AND r.updated<=? AND COALESCE(json_extract(r.data,'$.peak.day'),0)<?`,season,day,day)
       for(const {room} of expired){
         run('UPDATE mahjong_peak_entries SET room=NULL WHERE room=?',room)
         run('DELETE FROM mahjong_rooms WHERE id=?',room)

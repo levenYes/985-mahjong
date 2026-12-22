@@ -96,3 +96,12 @@ test('巅峰背景随段位资源异步加载，保持铺满整个页面',async 
   assert.equal(scene.attr.src,'/assets/peak/summit.svg')
   assert.equal(scene.attr.mode,'scaleToFill')
 })
+
+test('巅峰单排进桌前显示实际对手，规则说明每日上限与两次升级',async t=>{
+  const ui=await standings(t,[])
+  Object.assign(ui.page.data.board,{day:1,today:16,limit:64,prize:288,opponent:'终结者'})
+  assert.match(label(nodes(ui.draw(),'daily-count')[0]),/16.*终结者/)
+  await ui.use('toggleRules')
+  assert.match(label(ui.draw()),/每场 4 局.*每天最多 64 局.*前 16 局.*初代.*17.*32.*终结者.*33.*64.*天降/)
+  assert.doesNotMatch(label(ui.draw()),/固定对战三位初代/)
+})

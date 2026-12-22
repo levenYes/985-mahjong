@@ -25,6 +25,7 @@ async function setup(t){
   assert.equal(board.endsAt,start+14*day)
   assert.equal(board.today,0)
   assert.equal(board.prize,288)
+  assert.equal(board.transitionDay,true)
   const body={season:start,day:start,played:0,roundLimit:4}
   return {h,db,call,body,peer,player}
 }
@@ -148,4 +149,86 @@ test('旧赛季保留原榜，取消旧计时，不发旧季奖金，不允许�
   assert.equal(b.rows.length,0)
   await assert.rejects(call('mjpeakstart',{...body,day:undefined}),/更新小程序/)
   assert.equal(db.prepare('SELECT count(*) n FROM mahjong_peak_deductions').get().n,0)
+})
+
+import {classic,terminator,currentTianjiang} from '../server/peak-bots.mjs'
+
+test('新牌序只在同一难度内洗场，前四场初代、接着四场终结者、最后八场天降',()=>{
+  for(let sample=0;sample<50;sample++){
+    const seq=dailySequence()
+    for(const [lo,hi] of [[0,16],[16,32],[32,64]])
+      assert.deepEqual(seq.slice(lo,hi).sort((a,b)=>a-b),Array.from({length:hi-lo},(_,i)=>lo+i))
+  }
+})
+
+// Simulate an existing daily order. The very same pack can still appear in
+// different bands on migration day. A player's season count must not matter.
+async function seedProgress(t,today){
+  const ctx=await setup(t)
+  const {db,body,player}=ctx,who=player.page.profile.id
+  body.played=64+today
+  db.prepare('INSERT INTO mahjong_peak_entries(season,person,name,played) VALUES(?,?,?,?)').run(start,who,'玩家',body.played)
+  const seq=Array.from({length:64},(_,i)=>(i+64-today)%64)
+  db.prepare('INSERT INTO mahjong_peak_days(day,person,sequence,played) VALUES(?,?,?,?)').run(start,who,JSON.stringify(seq),today)
+  const deals=Array.from({length:4},(_,i)=>({ticket:'test-'+i,secret:String(i+1).repeat(64)}))
+  db.prepare('INSERT INTO mahjong_peak_groups(day,idx,deals,totals) VALUES(?,0,?,?)')
+    .run(start,JSON.stringify(deals),JSON.stringify([9001,9002,9003,9004]))
+  return ctx
+}
+for(const [offset,version,name,next] of [[12,classic,'初代','终结者'],[16,terminator,'终结者','终结者'],
+  [28,terminator,'终结者','天降'],[32,currentTianjiang,'天降','天降'],[60,currentTianjiang,'天降',null]]){
+  test('每日第 '+(offset+1)+' 局开启四局，对手、重连、参考与下一档 '+name,async t=>{
+    const {h,db,body,call}=await seedProgress(t,offset)
+    const enter=()=>call('mjpeakstart',{...body,botVersion:'easy-v2',today:0})
+    let {room}=await enter()
+    assert.equal(room.peak.botVersion,version)
+    assert.equal((await call('mjpeak')).opponent,name)
+    const id=room.id
+    for(let round=1;round<=4;round++){
+      assert.equal(room.peak.botVersion,version)
+      assert.deepEqual(room.game.names.slice(1),[2,3,4].map(n=>name+n))
+      room=await playHand(h,call,room)
+      if(round===1){
+        await h.restart()
+        assert.equal((await call('mjpeakstart',{...body,played:body.played+1})).room.id,id)
+      }
+      if(round===3&&version!==classic){
+        for(let i=0;i<600&&!db.prepare('SELECT 1 FROM mahjong_peak_references WHERE opponent=?').get(version);i++)
+          await new Promise(resolve=>setTimeout(resolve,50))
+      }
+      if(round<4)room=(await call('mjnext',{id,round})).room
+    }
+    const scores=room.peak.summary.references.map(r=>r.score)
+    // Fixed walls above give [49,-4,-4,2] against classic if recomputed.
+    // The stored classic sentinel must survive and the stronger tables
+    // must use their own exact replay scores, including exchange decisions.
+    const expected={[classic]:[9001,9002,9003,9004],[terminator]:[49,-4,-4,-178],[currentTianjiang]:[136,24,24,106]}
+    assert.deepEqual(scores,expected[version])
+    assert.equal((await call('mjpeak')).opponent,next)
+    assert.equal(db.prepare('SELECT totals FROM mahjong_peak_groups').get().totals,'[9001,9002,9003,9004]')
+    h.advance(day)
+    const fresh=await call('mjpeak')
+    assert.equal(fresh.today,0)
+    assert.equal(fresh.opponent,'初代')
+    assert.equal(fresh.transitionDay,false)
+  })
+}
+
+test('升级前已开场不改对手，午夜前心跳取整到零点也要清场',async t=>{
+  const {h,db,body,call}=await seedProgress(t,16)
+  const {room}=await call('mjpeakstart',body)
+  db.prepare("UPDATE mahjong_rooms SET data=json_set(data,'$.peak.botVersion',?) WHERE id=?").run(classic,room.id)
+  await h.restart()
+  const resumed=(await call('mjpeakstart',body)).room
+  assert.equal(resumed.peak.botVersion,classic)
+  assert.equal((await call('mjpeak')).opponent,'初代')
+  await playHand(h,call,resumed)
+  const second=(await call('mjnext',{id:room.id,round:1})).room
+  assert.equal(second.peak.botVersion,classic)
+  db.prepare('UPDATE mahjong_rooms SET updated=? WHERE id=?').run(start+day,room.id)
+  h.advance(day)
+  const next=await call('mjpeak')
+  assert.equal(next.active,false)
+  assert.equal(next.today,0)
+  assert.equal(next.opponent,'初代')
 })

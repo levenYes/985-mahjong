@@ -994,7 +994,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
       if(r.peak?.day){
-        preparedDeal=peak.daily.prepare(r.peak.day,me.id,r.peak.today)
+        preparedDeal=peak.daily.prepare(r.peak.day,me.id,r.peak.today,r.peak.botVersion)
       }else if (r.peak) {
         const version=peak.nextVersion(id,r.peak)
         if (!preparedDeal) return {preparePeak:version}

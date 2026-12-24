@@ -2440,3 +2440,15 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 .seat-3 .open-waits { left:0; }
 .seat-2 .open-waits { bottom:auto; top:calc(100% + 3px); }
 .clear-right-rack .seat-2 .open-waits { right:0; }
+.felt:not(.table-ended) .seat-3.show-waits:not(.seat-with-kong) {
+  top:max(20vh,calc(var(--menu-top) + var(--menu-size) + 23px)); transform:none;
+}
+.seat-3:not(.seat-with-kong) .open-waits { position:static; order:-1; margin-bottom:3px; }
+@media (max-height:480px) {
+  .replay-table .seat-0.show-waits,.seat-3.show-waits { --avatar-size:clamp(23px,7.5vh,36px); }
+  .seat-3.show-waits .riichi-label { font-size:10px; }
+  .seat-3.show-waits .riichi-marker { padding:1px; gap:1px; }
+  .seat-3.show-waits .riichi-stick { height:2px; }
+  .seat-3.show-waits .open-waits { padding:2px; line-height:1.1; }
+  .replay-table .seat-0.show-waits .seat-id,.felt:not(.table-ended) .seat-3.show-waits .seat-id { flex-wrap:nowrap; padding:1px; }
+}

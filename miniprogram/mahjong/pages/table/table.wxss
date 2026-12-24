@@ -2430,26 +2430,3 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 
 .peak-result text.peak-weight {display:inline;font-size:inherit;}
 .peak-result .peak-refs {display:flex;justify-content:center;flex-wrap:wrap;gap:0 12px;color:#ffd985;}
-
-.open-waits {
-  position:absolute; bottom:calc(100% + 4px); padding:3px; border-radius:5px;
-  background:#442607; border:1px solid #efbd67; color:#fff0b8; pointer-events:none;
-  font:600 clamp(10px,1.26vw,15px)/1.3 sans-serif; white-space:pre; text-align:center;
-}
-.seat-1 .open-waits { right:0; }
-.seat-3 .open-waits { left:0; }
-.seat-2 .open-waits { bottom:auto; top:calc(100% + 3px); }
-.clear-right-rack .seat-2 .open-waits { right:0; }
-.felt:not(.table-ended) .seat-3.show-waits:not(.seat-with-kong) {
-  top:max(20vh,calc(var(--menu-top) + var(--menu-size) + 23px)); transform:none;
-}
-.seat-3:not(.seat-with-kong) .open-waits { position:static; order:-1; margin-bottom:3px; }
-@media (max-height:480px) {
-  .replay-table .seat-0.show-waits,.seat-3.show-waits { --avatar-size:clamp(23px,7.5vh,36px); }
-  .seat-3.show-waits .riichi-label { font-size:10px; }
-  .seat-3.show-waits .riichi-marker { padding:1px; gap:1px; }
-  .seat-3.show-waits .riichi-stick { height:2px; }
-  .seat-3.show-waits .open-waits { padding:2px; line-height:1.1; }
-  .replay-table .seat-0.show-waits .seat-id,.felt:not(.table-ended) .seat-3.show-waits .seat-id { flex-wrap:nowrap; gap:0 2px; padding:1px; line-height:11px; }
-  .seat-3.show-waits .dealer-ma,.replay-table .seat-0.show-waits .dealer-ma { position:absolute; top:100%; }
-}

@@ -2290,7 +2290,13 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   background:linear-gradient(170deg,#ffeaad,#f5c461); color:#432d13; border-color:#fff1bf;
   box-shadow:inset 0 1px #fff6d4,0 2px 0 #996828;
 }
-.end-actions button.leave-action, .result-footer button.leave-action { order:2; }
+/* Keep the two exit targets aligned even when the rematch count changes. */
+.show-final .end-actions { right:max(6vw,env(safe-area-inset-right)); }
+.settlement.match-final { padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+.match-final .result-footer { padding-bottom:0; }
+.end-actions button.leave-action, .result-footer button.leave-action {
+  order:2; margin-left:clamp(10px,2vw,22px);
+}
 .end-actions button[disabled], .result-footer button[disabled] { opacity:.8; }
 @media (max-width:760px) {
   .end-actions button.ma-summary, .end-actions button.secondary, .result-footer button.secondary,
@@ -2301,7 +2307,7 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .end-actions .finish-order .rank-stars { font-size:11px; }
 }
 @media (max-width:600px) {
-  .end-actions button.ma-summary, .end-actions button.secondary, .end-actions .peak-next {
+  .end-actions button.ma-summary, .end-actions button.secondary, .end-actions .peak-next, .match-final .result-footer button.secondary {
     font-size:11px; min-width:48px; padding:0 6px;
   }
   .show-final .win-receipt, .show-next-round .win-receipt { width:23vw; }

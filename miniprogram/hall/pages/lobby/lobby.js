@@ -1,7 +1,7 @@
 const {usage}=require('../../../usage')
 const api = require('../../room')
 const {showInLobby}=require('../../../weekend-notice')
-const {roomGone,confirmedExit}=require('../../../room-state')
+const {roomGone,resolveExit}=require('../../../room-state')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
 const transient=new Set(['timeout','dns','proxy','reset','refused','unknown'])
@@ -132,9 +132,15 @@ Page({
         }
       }
     } catch (e) {
-      const left=action==='mjleave' && await confirmedExit(api,body.id,e)
+      const exit=action==='mjleave' && await resolveExit(api,body.id,e,!!this.data.room?.rematch)
       if (!this.active || this.sendGeneration!==generation) return
-      if (left) return this.resetRoom()
+      if (exit.left) return this.resetRoom()
+      if (exit.next) {
+        this.setData({room:exit.next,loaded:true,error:''})
+        return wx.showToast({title:'全员已确认，新桌已开，请回到牌桌',icon:'none',duration:3000})
+      }
+      if (exit.unknown || exit.stayed)
+        return wx.showToast({title:exit.stayed?'仍在原桌，请重新退出':'退出结果未确认，正在核对牌桌',icon:'none'})
       this.showDiagnostic()
       if (action==='mjjoin' && (e.status===409 || e.status===404 && e.message==='没有找到这个麻将房间')) {
         refreshNow=true

@@ -12,6 +12,7 @@ function table(t,call) {
   const ui=mounted('table',{call},{
     showToast:({title})=>notices.push(title),
     navigateBack:()=>nav.push('back'),reLaunch:()=>nav.push('lobby'),
+    redirectTo:({url,success})=>{nav.push(url);success?.()},
   })
   const p=ui.page
   p.onLoad({id:'old'})
@@ -74,6 +75,7 @@ test('离桌途中切后台，回前台只返回一次，不再读旧桌或重�
 test('退出碰上已结束的房间，原地成功退出。权限、锁座和网关错误不能伪装成成功',async t=>{
   for(const e of [gone(),error(404,'房间已结束'),error(403,'当前席位无权操作'),error(409,'多人对局已开局，请在整场结束后退出'),error(404,'请求失败')]){
     const {p,nav,notices}=table(t,async a=>{if(a==='mjstate')return {unchanged:true};throw e})
+    p.setData({rematch:null})
     await p.send('mjleave',{})
     const ended=e.message==='房间已结束'||e.message===gone().message
     assert.deepEqual(nav,ended?['back']:[])
@@ -91,6 +93,7 @@ test('离桌回包丢失只核对当前房间，不能重发离桌或退出已�
       if(a==='mjstate')return {unchanged:true}
       throw Object.assign(Error('连接中断'),{connection:'timeout'})
     })
+    p.setData({rematch:null})
     await p.finishMatch()
     assert.deepEqual(calls.slice(0,2),['mjleave','mjcurrent'])
     assert.equal(calls.filter(a=>a==='mjleave').length,1)
@@ -337,4 +340,133 @@ test('迟到的页面切换期间不允许重复打开回放，失败可再次�
   links[0].complete()
   p.openReplay()
   assert.equal(links.length,2)
+})
+
+test('牌桌与总成绩都必须明确确认续桌，取消、失效和重复提交不写入',async t=>{
+  for(const sheet of ['', 'result']) {
+    const {p,use,draw,find}=table(t,()=>assert.fail('unexpected request'))
+    const sent=[]
+    p.send=a=>sent.push(a)
+    p.setData({sheet,host:true,rematch:{mine:false,total:4,count:3}})
+    await use('rematch')
+    assert.deepEqual(sent,[])
+    assert.equal(p.data.choiceCard.confirmText,'确认续桌')
+    await use('closeChoice')
+    assert.deepEqual(sent,[])
+    await use('rematch')
+    p.setData({rematch:null})
+    await use('submitChoice')
+    assert.deepEqual(sent,[])
+    assert.ok(!find(draw(),'bindtap','rematch'))
+    p.setData({rematch:{mine:false,total:4,count:1}})
+    await use('rematch')
+    const id=p.data.choiceCard.id
+    await use('submitChoice')
+    p.submitChoice({currentTarget:{dataset:{id}}})
+    assert.deepEqual(sent,['mjrematch'])
+    await use('finishMatch')
+    assert.deepEqual(sent,['mjrematch','mjleave'])
+  }
+})
+
+test('离桌与最后一人续桌竞争，先到的生效，旧桌请求不能误退新桌',async t=>{
+  for(const first of ['leave','rematch']){
+    const h=await localTable(t),clients=Array.from({length:4},()=>h.device())
+    await Promise.all(clients.map(c=>c.boot()))
+    const call=(i,a,b)=>clients[i].page.call(a,b)
+    const {room:{id,number}}=await call(0,'mjcreate',{roundLimit:4})
+    for(const i of [1,2,3])await call(i,'mjjoin',{number})
+    for(const i of [0,1,2,3])await call(i,'mjready',{id})
+    const current=async i=>(await call(i,'mjcurrent')).room
+    await call(0,'mjstart',{id,version:(await current(0)).version})
+    for(let round=1;round<=4;round++){
+      const {room:{drawConsent:{proposal}}}=await call(0,'mjdrawrequest',{id,round,revision:0})
+      for(const i of [1,2,3])await call(i,'mjdrawvote',{id,round,proposal,agree:true})
+      if(round<4)for(const i of [0,1,2,3])await call(i,'mjnext',{id,round})
+    }
+    for(const i of [0,1,2])await call(i,'mjrematch',{id})
+    const final=await current(0),writes=[],nav=[],notices=[]
+    const {page:p,use}=mounted('table',{call:async(a,b)=>{
+      if(a==='mjleave'){
+        writes.push(b.id)
+        if(first==='rematch')await call(3,'mjrematch',{id})
+      }
+      return call(0,a,b)
+    }},{navigateBack:()=>nav.push('back'),redirectTo:({url,success})=>{nav.push(url);success?.()},showToast:({title})=>notices.push(title)})
+    t.after(()=>p.onUnload())
+    p.onLoad({id})
+    Object.assign(p,{active:true,version:final.version,g:final.game})
+    p.setData({phase:'ended',matchFinished:true,rematch:final.rematch})
+    await use('finishMatch')
+    const after=await current(0)
+    assert.deepEqual(writes,[id])
+    if(first==='leave'){
+      assert.equal(after,null)
+      assert.deepEqual(nav,['back'])
+      await assert.rejects(call(3,'mjrematch',{id}),e=>e.status===409)
+    }else{
+      assert.notEqual(after.id,id)
+      assert.deepEqual(nav,['/mahjong/pages/table/table?id='+after.id])
+      assert.match(notices.join(''),/新桌/)
+    }
+  }
+})
+
+test('已确认后离桌丢包，回前台重读旧桌，不能退出或丢失新桌',async t=>{
+  const read=Promise.withResolvers(),calls=[]
+  const {p,nav}=table(t,async(a,b)=>{
+    calls.push([a,b?.id])
+    if(a==='mjleave')throw Object.assign(Error('超时'),{connection:'timeout'})
+    return read.promise
+  })
+  p.setData({rematch:{mine:true,count:1,total:2}})
+  const exit=p.finishMatch()
+  await setImmediate()
+  p.onHide()
+  read.resolve({room:{id:'next'}})
+  await exit
+  assert.deepEqual(nav,[])
+  assert.equal(p.leftRoom||false,false)
+  assert.deepEqual(calls,[['mjleave','old'],['mjstate','old']])
+  p.onShow()
+  await setImmediate()
+  assert.deepEqual(nav,['/mahjong/pages/table/table?id=next'])
+  assert.deepEqual(calls.at(-1),['mjstate','old'])
+})
+
+test('可续桌时离桌回包丢失，重读原房区分已离桌、仍在座、新桌和断网',async t=>{
+  for(const outcome of ['left','same','next','offline']){
+    const calls=[]
+    const {p,nav,notices}=table(t,async(a,b)=>{
+      calls.push([a,b.id])
+      if(a==='mjleave'||outcome==='offline')throw Object.assign(Error('超时'),{connection:'timeout'})
+      if(outcome==='left')throw gone()
+      if(outcome==='same')return calls.length===2?{room:{id:'old'}}:{unchanged:true}
+      return {room:{id:'new'}}
+    })
+    await p.finishMatch()
+    await setImmediate()
+    assert.equal(calls.filter(([a])=>a==='mjleave').length,1)
+    assert.ok(calls.every(([a,id])=>id==='old' && ['mjleave','mjstate'].includes(a)))
+    assert.deepEqual(nav,outcome==='left'?['back']:outcome==='next'?['/mahjong/pages/table/table?id=new']:[])
+    if(outcome==='same')assert.match(notices.join(''),/仍在原桌/)
+    if(outcome==='offline')assert.match(notices.join(''),/未确认/)
+  }
+})
+
+test('大厅退出遇到原班续桌，保留新桌入口并说明未退出',async t=>{
+  const calls=[],notices=[]
+  const {page:p}=mounted('lobby',{call:async(a,b)=>{
+    calls.push([a,b.id])
+    if(a==='mjleave')throw gone()
+    return {room:{id:'next',game:{round:1}}}
+  }},{showToast:({title})=>notices.push(title)})
+  t.after(()=>p.onUnload())
+  p.active=true
+  p.setData({room:{id:'old',rematch:{mine:true}}})
+  await p.send('mjleave',{id:'old'})
+  assert.deepEqual(calls,[['mjleave','old'],['mjstate','old']])
+  assert.equal(p.data.room.id,'next')
+  assert.match(notices.join(''),/新桌/)
+  p.onHide()
 })

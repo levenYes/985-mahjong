@@ -168,6 +168,8 @@ test('房主续桌可选档，其他人确认不带档位，满桌与川麻无�
   await ui.use('submitChoice')
   assert.equal(calls[0][1].botLevel,'tianjiang')
   p.setData({host:false});p.rematch()
+  assert.equal(calls.length,1)
+  await ui.use('submitChoice')
   assert.equal(calls[1][1].botLevel,undefined)
   p.setData({host:true,waiting:true,allReady:true,emptySeats:0});p.startRoom()
   assert.equal(calls[2][0],'mjstart')

@@ -833,7 +833,7 @@
       </view>
     </view>
   </view>
-  <view wx:elif="{{sheet==='result'}}" class="settlement">
+  <view wx:elif="{{sheet==='result'}}" class="settlement {{matchFinished && !watchMode && !replayMode?'match-final':''}}">
     <view class="result-bar sheet-head">
       <text>{{matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{blood?' · 血战到底':multiWin?' · 一炮多响':''}}</text>
       <button wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" class="share-final" bindtap="shareFinal" disabled="{{sharingFinal || !!roomAction}}">{{sharingFinal?'核对中…':'战绩结算图'}}</button>

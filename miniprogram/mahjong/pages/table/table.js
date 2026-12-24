@@ -15,39 +15,7 @@ const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint
 const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
-const {roomGone,confirmedExit,uncertain}=require('../../../room-state')
-// A delayed write reply can arrive after the live feed has already shown
-// the result. Only a matching snapshot settles the player's intent.
-function alreadyApplied(action,room,before,body) {
-  const g=room?.game, round=before?.round
-  switch (action) {
-    case 'mjturn':
-    case 'mjrespond': {
-      if (!g || g.round!==round) return false
-      const tile=body.tile || before.pending?.tile || before.drawn
-      if (body.kind==='win')
-        return g.results.some(w=>w.seat===0 && w.tile===tile && w.source===(before.pending?.source ?? null))
-      if (!['pon','openKan','concealedKan','addedKan'].includes(body.kind)) return false
-      const matches=m=>m.kind===body.kind && m.tile===tile
-      return g.players[0].melds.some(matches) && !before.players[0].melds.some(matches)
-    }
-    case 'mjready': return room?.selfReady || !!g
-    case 'mjstart': return !!g
-    case 'mjnext': return g?.round>round || g?.round===round && room.selfNextReady
-    case 'mjrematch': return room?.rematch?.mine
-    case 'mjexchange': return g?.round===round && (g.submitted || g.phase!=='exchange')
-    case 'mjdingque': return g?.round===round && g.players[0].missing===body.suit
-    default: return false
-  }
-}
-const staleAction={
-  mjstart:'座位有变化，请重新确认开局',
-  mjrematch:'有牌友离桌，无法原班续桌',
-  mjrespond:'响应时间已过，请看最新牌面',
-  mjturn:'牌面有变化，请看最新牌面',
-  mjdrawvote:'本次流局申请已结束',
-  mjdrawrequest:'流局申请有变化，请重新确认',
-}
+const {roomGone,resolveExit,uncertain,alreadyApplied,staleAction}=require('../../../room-state')
 const emoteMotion = require('./emote-motion')
 const {usage,tableGroup,observeMenu}=require('../../../usage')
 const {newMeldWarnings, activeMeldWarning, honorDiscardRisks, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
@@ -1001,9 +969,23 @@ Page({
     } catch (error) {
       if (action==='mjnext') this.nextOffer=null
       if (this.leftRoom || this.returning || this.redirecting) return
-      if (exiting && await confirmedExit(api,this.id,error)) {
-        try { receipts.abandon(this.id) } catch (_) {}
-        return this.completeExit()
+      if (exiting) {
+        const result=await resolveExit(api,this.id,error,!!this.data.rematch)
+        if (result.left) {
+          try { receipts.abandon(this.id) } catch (_) {}
+          return this.completeExit()
+        }
+        if (result.next || result.unknown) {
+          this.checkingExit=true
+          this.needsSnapshot=true
+          if (this.active && result.next) this.accept(result.next)
+          else if (this.active) wx.showToast({title:'离桌结果未确认，正在核对牌桌',icon:'none'})
+          return
+        }
+        if (result.stayed) {
+          if (this.active) wx.showToast({title:'仍在原桌，请重新离桌',icon:'none'})
+          return
+        }
       }
       if (!this.active) return
       if (roomGone(error)) return this.problem(error)
@@ -1050,12 +1032,15 @@ Page({
     }
   },
   accept(room) {
+    const checkingExit=this.checkingExit
+    this.checkingExit=false
     if (room.peak) rankCeremony.prepare()
     if (room.id && this.id && room.id!==this.id) {
       if (!this.redirecting) {
         this.redirecting=true
         this.stopReading()
         wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(room.id),
+          success:()=>{if (checkingExit) wx.showToast({title:'全员已确认，新桌已开，未能离桌',icon:'none',duration:3000})},
           fail:()=>{
             this.redirecting=false
             if (this.active) wx.showToast({title:'新桌已开，请从大厅回到牌桌',icon:'none'})
@@ -1075,6 +1060,10 @@ Page({
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
     this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:peakSettlement(room.peak) || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
+    if (this.data.choiceCard?.rematch && (!room.rematch || room.rematch.mine)) {
+      this.closeChoice()
+      if (!room.rematch) wx.showToast({title:staleAction.mjrematch,icon:'none'})
+    }
     this.updateDissolve(room.dissolveConsent)
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)
@@ -1393,27 +1382,7 @@ Page({
   prepare() {
     if (this.data.waiting && !this.data.selfReady) return this.send('mjready',{})
   },
-  startRoom() {
-    if (this.data.waiting && this.data.host && this.data.allReady) return this.confirmBots('mjstart',this.data.emptySeats)
-  },
-  confirmBots(action,count) {
-    if (!count) return this.send(action,{})
-    const mixed=count<=2 && !this.data.blood && !this.data.practiceRoom
-    this.openChoice({title:mixed?'选择补位机器人':'由 '+count+' 位机器人补齐？',
-      content:(4-count)+' 位真人和 '+count+' 位机器人'+(mixed?'\n本场统一使用所选档位，开局后固定。':'一起打牌。'),
-      ...(mixed?{botLevel:'easy',botLevels:[
-        {value:'easy',label:'降级'},{value:'classic',label:'初代'},
-        {value:'terminator',label:'终结者'},{value:'tianjiang',label:'天降'}
-      ]}:{}),
-      cancelText:'再等等',confirmText:action==='mjstart'?'确认开局':'确认续桌'},botLevel=>{
-      if (!this.active || !this.data.host) return
-      if (action==='mjstart' && (!this.data.waiting || !this.data.allReady)) return
-      if (action==='mjrematch' && !this.data.rematch) return
-      const current=action==='mjstart' ? this.data.emptySeats : 4-this.data.rematch.total
-      if (current!==count) return this.confirmBots(action,current)
-      return this.send(action,{confirmedBots:count,...(mixed?{botLevel}:{})})
-    })
-  },
+  ...require('../../../hall/pages/choice/match'),
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
   ...require('./dissolve')(title=>wx.showToast({title,icon:'none'})),
   roomDissolved() {
@@ -2960,13 +2929,9 @@ Page({
   },
   finishMatch() {
     if (this.data.openingPeak) return
+    if (this.checkingExit && !this.leftRoom) return this.retryTable()
     if (this.leftRoom || this.data.weekend || this.data.peak) return this.returnToScore()
     if (this.g?.matchFinished) return this.send('mjleave',{})
-  },
-  rematch() {
-    if (!this.g?.matchFinished || !this.data.rematch || this.data.rematch.mine) return
-    const bots=this.data.host && !this.data.practiceRoom ? 4-this.data.rematch.total : 0
-    return this.confirmBots('mjrematch',bots)
   },
   next() {
     if (!this.replayRound && !this.data.selfNextReady && this.g?.phase==='ended' && !this.g.matchFinished) return this.send('mjnext',{})

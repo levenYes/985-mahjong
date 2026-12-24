@@ -2268,7 +2268,7 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 
 /* Reserve one shared strip below the tiles, including the home indicator.
    Keep the exit target in place as rematch confirmations change. */
-.show-final { --controls-foot:calc(54px + env(safe-area-inset-bottom)); }
+.show-final { --controls-foot:calc(54px + max(2vh,env(safe-area-inset-bottom))); }
 .show-final .end-actions, .show-next-round .end-actions {
   right:max(3vw,env(safe-area-inset-right)); bottom:calc(5px + env(safe-area-inset-bottom));
   height:auto; gap:clamp(5px,1vw,10px); max-width:none; overflow:visible;
@@ -2291,9 +2291,9 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   box-shadow:inset 0 1px #fff6d4,0 2px 0 #996828;
 }
 /* Keep the two exit targets aligned even when the rematch count changes. */
-.show-final .end-actions { right:max(6vw,env(safe-area-inset-right)); }
-.settlement.match-final { padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
-.match-final .result-footer { padding-bottom:0; }
+.show-final .end-actions {
+  right:max(6vw,env(safe-area-inset-right)); bottom:calc(4px + max(2vh,env(safe-area-inset-bottom)));
+}
 .end-actions button.leave-action, .result-footer button.leave-action {
   order:2; margin-left:clamp(10px,2vw,22px);
 }
@@ -2307,7 +2307,7 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .end-actions .finish-order .rank-stars { font-size:11px; }
 }
 @media (max-width:600px) {
-  .end-actions button.ma-summary, .end-actions button.secondary, .end-actions .peak-next, .match-final .result-footer button.secondary {
+  .end-actions button.ma-summary, .end-actions button.secondary, .end-actions .peak-next, .result-footer button.leave-action {
     font-size:11px; min-width:48px; padding:0 6px;
   }
   .show-final .win-receipt, .show-next-round .win-receipt { width:23vw; }

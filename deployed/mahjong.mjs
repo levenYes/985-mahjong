@@ -1183,9 +1183,10 @@ var require_call_rules = __commonJS({
   "miniprogram/mahjong/engine/call-rules.js"(exports, module) {
     var windTiles = ["east", "south", "west", "north"];
     var dragonTiles = ["red", "green", "white"];
-    var minWallForRiichiOrPon = 5;
+    var minWallForRiichi = 4;
+    var minWallForPon = 5;
     var minWallForKan = 2;
-    module.exports = { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan };
+    module.exports = { windTiles, dragonTiles, minWallForRiichi, minWallForPon, minWallForKan };
   }
 });
 
@@ -1195,7 +1196,7 @@ var require_bot_defense = __commonJS({
     var { TILE_IDS: TILE_IDS4, tileIndex: tileIndex5 } = require_tiles();
     var { qualifiedFourthSetWaits } = require_scoring();
     var { opponentView, tileShape, ronChance } = require_risk_features();
-    var { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require_call_rules();
+    var { windTiles, dragonTiles, minWallForPon, minWallForKan } = require_call_rules();
     function addHonorCosts(costs, player, exposed, remaining, wallSize) {
       if (player.riichi || exposed.length < 2 || player.melds.length === 4 || wallSize < minWallForKan) return;
       for (const family of [windTiles, dragonTiles]) {
@@ -1205,7 +1206,7 @@ var require_bot_defense = __commonJS({
         for (const tile of missing) {
           const i = tileIndex5(tile);
           const copies = remaining[i];
-          const kanOnly = wallSize < minWallForRiichiOrPon;
+          const kanOnly = wallSize < minWallForPon;
           if (copies < (kanOnly ? 3 : 2)) continue;
           const fourthWind = missing.find((other) => other !== tile);
           if (fourthWind && remaining[tileIndex5(fourthWind)] < 2 && !player.melds.some((m) => m.tile === fourthWind)) continue;
@@ -1220,7 +1221,7 @@ var require_bot_defense = __commonJS({
       if (copies < 2 || wallSize < minWallForKan) return 0;
       let cost2 = 0;
       for (const kind of ["pon", "openKan"]) {
-        if (kind === "pon" ? wallSize < minWallForRiichiOrPon : copies < 3) continue;
+        if (kind === "pon" ? wallSize < minWallForPon : copies < 3) continue;
         const waits = qualifiedFourthSetWaits([...melds, { kind, tile }], indicators);
         const live = waits.reduce((n, wait) => n + remaining[tileIndex5(wait)], 0);
         const callWeight = kind === "pon" ? copies * (copies - 1) / 6 : 0.25;
@@ -2085,7 +2086,7 @@ var require_table = __commonJS({
     var { decomposeStandard, isKokushi, isSevenPairs } = require_decompose();
     var { forEachMaTransfer } = require_ma_payments();
     var { chooseAction, exchangeValue } = require_bot();
-    var { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require_call_rules();
+    var { windTiles, dragonTiles, minWallForRiichi, minWallForPon, minWallForKan } = require_call_rules();
     var SEATS = [0, 1, 2, 3];
     var names = ["\u4F60", "\u4E0B\u5BB6", "\u5BF9\u5BB6", "\u4E0A\u5BB6"];
     var count = (hand, tile) => hand.filter((t) => t === tile).length;
@@ -2299,7 +2300,7 @@ var require_table = __commonJS({
             opts.push({ kind: "addedKan", tile });
         }
       }
-      if (g.wall.length >= minWallForRiichiOrPon && !p.riichi && isClosedHand2(p.melds)) {
+      if (g.wall.length >= minWallForRiichi && !p.riichi && isClosedHand2(p.melds)) {
         for (const tile of unique(p.hand))
           if (canRiichiAfter(g, tile)) opts.push({ kind: "riichi", tile });
       }
@@ -2501,7 +2502,7 @@ var require_table = __commonJS({
       g.phase = "ended";
     }
     function legalClaims(g, candidates) {
-      return candidates.filter((kind) => (kind !== "pon" || g.wall.length >= minWallForRiichiOrPon) && (kind !== "openKan" || g.wall.length >= minWallForKan));
+      return candidates.filter((kind) => (kind !== "pon" || g.wall.length >= minWallForPon) && (kind !== "openKan" || g.wall.length >= minWallForKan));
     }
     function activeResponses(g) {
       if (!g.pending || g.phase !== "response" && g.phase !== "rob") return [];

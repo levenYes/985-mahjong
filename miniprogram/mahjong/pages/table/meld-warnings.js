@@ -1,4 +1,4 @@
-const {windTiles, dragonTiles, minWallForKan, minWallForRiichiOrPon} = require('../../engine/call-rules')
+const {windTiles, dragonTiles, minWallForKan, minWallForPon} = require('../../engine/call-rules')
 const {tileLabel} = require('../../engine/tiles')
 const {unseenCopies} = require('../../engine/wait-hint')
 
@@ -39,7 +39,7 @@ function activeMeldWarning(game, seat) {
   const supplier = seat === 0 ? '其他玩家' : '你'
   const caller = seat === 0 ? '你' : '对方'
   const payer = seat === 0 ? '供牌人' : '你'
-  const claim = game.wallCount < minWallForRiichiOrPon ? '明杠' : '碰或明杠'
+  const claim = game.wallCount < minWallForPon ? '明杠' : '碰或明杠'
   const details = []
   for (const family of [windTiles, dragonTiles]) {
     const called = calledHonors(player.melds, family)
@@ -63,7 +63,7 @@ function activeMeldWarning(game, seat) {
 function honorDiscardRisks(game, players, positions) {
   const risks = {}
   // At the end of the wall only an open kong can claim a discard.
-  const needed = game.wallCount < minWallForRiichiOrPon ? 3 : 2
+  const needed = game.wallCount < minWallForPon ? 3 : 2
   let unseen
   for (const {seat, warning} of players) {
     if (!seat || !warning) continue

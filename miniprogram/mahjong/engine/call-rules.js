@@ -1,6 +1,7 @@
 const windTiles = ['east', 'south', 'west', 'north']
 const dragonTiles = ['red', 'green', 'white']
-const minWallForRiichiOrPon = 5
+const minWallForRiichi = 4
+const minWallForPon = 5
 const minWallForKan = 2
 
-module.exports = { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan }
+module.exports = { windTiles, dragonTiles, minWallForRiichi, minWallForPon, minWallForKan }

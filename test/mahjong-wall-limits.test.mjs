@@ -12,10 +12,39 @@ function turn(left,hand) {
   for (const p of g.players.slice(1)) p.hand=['2s']
   return g
 }
+
+for (const left of [4,3]) for (const kind of ['riichi','openRiichi']) {
+  test(`摸四筒后剩 ${left} 张，打四筒听七万，${kind} 按摸后余量判定`,()=>{
+    const g=turn(left,'12389m 11789s FFF')
+    g.indicators=['4m','8m']
+    g.turn=3
+    g.drawn='north'
+    g.players[3].hand.push(g.drawn)
+    g.wall.unshift('4p')
+    game.takeTurn(g,{kind:'discard',tile:'north'})
+    assert.equal(g.turn,0)
+    assert.equal(g.drawn,'4p')
+    assert.equal(g.wall.length,left)
+    const declare=()=>game.takeTurn(g,{kind,tile:'4p'})
+    if (left===4) {
+      assert.deepEqual(game.turnOptions(g),[{kind:'riichi',tile:'4p'}])
+      declare()
+      assert.equal(g.players[0].riichi,true)
+      assert.equal(!!g.players[0].openHand,kind==='openRiichi')
+      assert.equal(g.players[0].river.at(-1),'4p')
+    } else {
+      assert.deepEqual(game.turnOptions(g),[])
+      assert.throws(declare,/当前不可执行该操作/)
+      assert.equal(g.players[0].riichi,false)
+      assert.equal(g.players[0].hand.at(-1),'4p')
+    }
+  })
+}
+
 for (const left of [5,4,3,2,1,0]) test('牌山剩 '+left+' 张时的立直、碰、三种杠及胡牌',()=>{
   const g=turn(left,'123678m 123p 234s EE')
-  assert.equal(game.turnOptions(g).some(o=>o.kind==='riichi' && o.tile==='4s'),left>4)
-  if (left>4) game.takeTurn(g,{kind:'riichi',tile:'4s'})
+  assert.equal(game.turnOptions(g).some(o=>o.kind==='riichi' && o.tile==='4s'),left>=4)
+  if (left>=4) game.takeTurn(g,{kind:'riichi',tile:'4s'})
   else assert.throws(()=>game.takeTurn(g,{kind:'riichi',tile:'4s'}))
 
   for (const kind of ['concealedKan','addedKan']) {

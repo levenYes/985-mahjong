@@ -2,7 +2,7 @@ const { TILE_IDS, tileIndex } = require('./tiles')
 const { qualifiedFourthSetWaits } = require('./scoring')
 const { opponentView, tileShape, ronChance } = require('./risk-features')
 
-const { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require('./call-rules')
+const { windTiles, dragonTiles, minWallForPon, minWallForKan } = require('./call-rules')
 
 // The extra exposure is the two other shares if this player later self-draws
 // the qualifying hand. Add it only to a tile that can actually be called.
@@ -15,7 +15,7 @@ function addHonorCosts(costs, player, exposed, remaining, wallSize) {
     for (const tile of missing) {
       const i = tileIndex(tile)
       const copies = remaining[i]
-      const kanOnly = wallSize < minWallForRiichiOrPon
+      const kanOnly = wallSize < minWallForPon
       if (copies < (kanOnly ? 3 : 2)) continue
       const fourthWind = missing.find(other => other !== tile)
       if (fourthWind && remaining[tileIndex(fourthWind)] < 2 &&
@@ -35,7 +35,7 @@ function fourthSetCost(melds, tile, remaining, wallSize, indicators) {
   if (copies < 2 || wallSize < minWallForKan) return 0
   let cost = 0
   for (const kind of ['pon','openKan']) {
-    if (kind === 'pon' ? wallSize < minWallForRiichiOrPon : copies < 3) continue
+    if (kind === 'pon' ? wallSize < minWallForPon : copies < 3) continue
     const waits = qualifiedFourthSetWaits([...melds,{kind,tile}],indicators)
     const live = waits.reduce((n,wait) => n + remaining[tileIndex(wait)],0)
     const callWeight = kind === 'pon' ? copies*(copies-1)/6 : 0.25

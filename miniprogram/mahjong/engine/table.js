@@ -14,7 +14,7 @@ const { decomposeStandard, isKokushi, isSevenPairs } = require('./decompose')
 const { forEachMaTransfer } = require('./ma-payments')
 const { chooseAction, exchangeValue } = require('./bot')
 
-const { windTiles, dragonTiles, minWallForRiichiOrPon, minWallForKan } = require('./call-rules')
+const { windTiles, dragonTiles, minWallForRiichi, minWallForPon, minWallForKan } = require('./call-rules')
 const SEATS = [0, 1, 2, 3]
 const names = ['你', '下家', '对家', '上家']
 const count = (hand, tile) => hand.filter((t) => t === tile).length
@@ -265,7 +265,7 @@ function turnOptions(g) {
         opts.push({ kind: 'addedKan', tile })
     }
   }
-  if (g.wall.length >= minWallForRiichiOrPon && !p.riichi && isClosedHand(p.melds)) {
+  if (g.wall.length >= minWallForRiichi && !p.riichi && isClosedHand(p.melds)) {
     for (const tile of unique(p.hand))
       if (canRiichiAfter(g, tile)) opts.push({ kind: 'riichi', tile })
   }
@@ -487,7 +487,7 @@ function settle(g, winners, source, tile, rolls = []) {
 // Recheck saved options too: a room may have queued a response before the rule changed.
 function legalClaims(g, candidates) {
   return candidates.filter(kind =>
-    (kind !== 'pon' || g.wall.length >= minWallForRiichiOrPon) &&
+    (kind !== 'pon' || g.wall.length >= minWallForPon) &&
     (kind !== 'openKan' || g.wall.length >= minWallForKan))
 }
 // A discard can have several winners. Preserve seat order for settlement, while

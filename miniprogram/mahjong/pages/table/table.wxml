@@ -553,6 +553,7 @@
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
           <view class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
+          <view wx:if="{{player.openWaits}}" class="open-waits" data-wait-seat="{{player.seat}}" aria-label="{{player.name}}听{{player.openWaits}}">听 {{player.openWaits}}</view>
           <template wx:if="{{player.seat===2}}" is="seat-progress" data="{{player}}"/>
           <view wx:if="{{player.fourthPayer}}" class="risk-badge payer-badge fourth-payer" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.fourthPayer.label}}，{{player.fourthPayer.detail}}，查看详情">
             <text>{{player.fourthPayer.label}}</text><text class="payer-detail">{{player.fourthPayer.detail}}</text>
@@ -941,7 +942,7 @@
         <view class="rule"><text>四暗刻（大富豪）</text>四组刻子均未碰、未明杠或加杠，计 10 番。暗杠可算一组。吃胡补成第四刻或将牌都算，门清和对对胡不再另计。</view>
         <view class="rule"><text>下一局谁坐庄</text>一人胡牌，由胡牌的人坐庄。双响时，有庄家胡就连庄，两位胡家都是闲家则由放炮者坐庄。三响或流局，原庄家连庄。</view>
         <view class="rule"><text>庄家买码</text>首局买{{minDealerMa}}个。连庄加2个，换庄减2个，最低{{minDealerMa}}个。胡牌后翻码，余牌不足就另开一副翻全部。本局庄家为东，下家为南，对家为西，上家为北。东中一五九归东，南发二六归南，西白三七归西，北四八归北。每个码跟所中座位的胡牌收付和每笔已成杠的收付。一炮多响共翻一次。</view>
-        <view class="rule"><text>宝牌与立直</text>指示牌的下一张是宝牌，每张加 1 番，累计 3 张即可取得资格。杠后翻新指示。门清加 2 番。普通立直加 2 番，明牌立直加 4 番，二者不叠加。明牌立直须二次确认，确认后向全桌公开手牌，不能撤回。两种立直的条件、摸打和放炮规则相同。</view>
+        <view class="rule"><text>宝牌与立直</text>指示牌的下一张是宝牌，每张加 1 番，累计 3 张即可取得资格。杠后翻新指示。门清加 2 番。普通立直加 2 番，明牌立直加 4 番，二者不叠加。明牌立直须二次确认，确认后向全桌公开手牌和听口，不能撤回。两种立直的条件、摸打和放炮规则相同。</view>
         <view class="rule"><text>海底捞月</text>自摸牌墙最后四张中的任意一张，加 2 番。吃胡不加。</view>
         <view class="rule"><text>结算</text>每番 2 分。自摸三家各付，已立直的付款者自己多付2番，庄码也跟该家实际付款计算。放铳者独付，允许一炮多响。暗杠三家各付2分，公杠（碰后加杠）三家各付1分，明杠由点杠一家付3分。成杠只记账，胡牌时统一结算，流局不收杠分。明杠旁的箭头指向放杠人，点箭头可看昵称和座风。杠后补牌，紧接着打出的第一张被胡，算杠炮，每位胡家加 2 番。连续杠按最后一次补牌算一次。立直放炮另加 2 番，两项可叠加，买码按加番后的胡分收付。胡家或放炮者已立直，各多翻一张指示牌。四家都立直时，自摸额外翻两张。不预留牌，结算时从牌山尾部依次翻，剩几张就翻几张。</view>
       </block>

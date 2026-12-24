@@ -2430,3 +2430,13 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 
 .peak-result text.peak-weight {display:inline;font-size:inherit;}
 .peak-result .peak-refs {display:flex;justify-content:center;flex-wrap:wrap;gap:0 12px;color:#ffd985;}
+
+.open-waits {
+  position:absolute; bottom:calc(100% + 4px); padding:3px; border-radius:5px;
+  background:#442607; border:1px solid #efbd67; color:#fff0b8; pointer-events:none;
+  font:600 clamp(10px,1.26vw,15px)/1.3 sans-serif; white-space:pre; text-align:center;
+}
+.seat-1 .open-waits { right:0; }
+.seat-3 .open-waits { left:0; }
+.seat-2 .open-waits { bottom:auto; top:calc(100% + 3px); }
+.clear-right-rack .seat-2 .open-waits { right:0; }

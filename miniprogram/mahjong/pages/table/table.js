@@ -11,7 +11,7 @@ const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
-const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
+const { openWaitLabel, waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
 const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
@@ -1384,7 +1384,7 @@ Page({
   },
   ...require('../../../hall/pages/choice/match'),
   copyRoom() { wx.setClipboardData({data:this.data.number}) },
-  ...require('./dissolve')(title=>wx.showToast({title,icon:'none'})),
+  ...require('../../../hall/pages/choice/dissolve')(title=>wx.showToast({title,icon:'none'})),
   roomDissolved() {
     if (this.leftRoom || this.returning) return
     clearTimeout(this.dissolveTimer)
@@ -1805,6 +1805,7 @@ Page({
       return cards
     }
     const reveals = g.players.map(finalTiles)
+    if (!this.openWaitCache) this.openWaitCache=[]
     const riverGroups = g.players.map(player => Math.max(3, Math.ceil(player.river.length / riverLineSize)))
     const wideRivers=riverGroups.some(groups=>groups>3)
     // Older frames carried provisional kong points before settlement.
@@ -1833,6 +1834,8 @@ Page({
       active: publicSeat === i,
       riichi: player.riichi,
       ...(player.openHand ? {openRiichi:true} : {}),
+      ...(i && !blood && phase!=='ended' && player.riichi && player.openHand
+        ? {openWaits:openWaitLabel(this.openWaitCache,i,player,g.indicators)} : {}),
       winner: wins.has(i),
       dora: seatDora[i],
       hasMelds: player.melds.length > 0,
@@ -2378,7 +2381,7 @@ Page({
     this.setData({passWinDialog:{id,tile,title:'确认明牌立直？',confirmText:'确认明牌立直',
       context:'打出'+tileLabel(tile)+'，听'+hint.cards.map(c=>c.label).join('、'),
       disclosure:(g.options.some(o=>o.kind==='win')?'将放弃本次自摸。':'')+
-        '确认后向全桌亮出手牌，本局不能撤回。明牌立直加 4 番，与普通立直不叠加。'}})
+        '确认后向全桌公开手牌和听口，本局不能撤回。明牌立直加 4 番，与普通立直不叠加。'}})
   },
   confirmPassWin(submit, confirmText = '确认过胡') {
     const g = this.g

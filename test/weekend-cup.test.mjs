@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import news from '../miniprogram/weekend-notice.js'
 import {mounted} from './wechat-page.mjs'
 
 function findAll(node,cls) {
@@ -138,7 +139,7 @@ test('第二期首屏可看升级、奖金和训练提示，点播独立于参�
   assert.deepEqual(ui.calls,[])
 })
 
-test('预告随开赛回到实时榜，只在当期规则中出现，结榜和下周不再预告或承诺本期奖金',async t=>{
+test('预告随开赛回到实时榜，只在当期规则中出现，第三期沿用奖金但不展示第二期预告',async t=>{
   const ui=await contest(t,{open:false})
   await ui.use('playFilm')
   Object.assign(ui.board,liveEdition)
@@ -156,17 +157,47 @@ test('预告随开赛回到实时榜，只在当期规则中出现，结榜和�
   await ui.page.refresh()
   assert.equal(ui.all('trailer').length,0)
   assert.equal(ui.all('film-cover').length,0)
-  assert.doesNotMatch(label(ui.draw()),/288 元|全新升级/)
-  Object.assign(ui.board,{startsAt:featured+7*86400000,endsAt:featured+7*86400000+54*3600000,open:true,total:64,preselected:true})
+  assert.doesNotMatch(label(ui.draw()),/第二期|全新升级/)
+  Object.assign(ui.board,{startsAt:featured+7*86400000,endsAt:featured+7*86400000+52*3600000,open:true,total:64,preselected:true})
   await ui.page.refresh()
   if(!ui.page.data.rules) await ui.use('toggleRules')
   assert.match(label(ui.draw()),/64 副预选牌.*打满 64 局/)
-  assert.doesNotMatch(label(ui.draw()),/288 元|第二期|本期预告/)
+  assert.match(label(ui.draw()),/第三期.*288 元/)
+  assert.doesNotMatch(label(ui.draw()),/第二期|本期预告/)
   assert.equal(ui.all('film-cover').length,0)
   Object.assign(ui.board,{startsAt:featured+14*86400000,endsAt:featured+14*86400000+54*3600000,total:48,preselected:false})
   await ui.page.refresh()
   assert.match(label(ui.draw()),/打满 48 局/)
   assert.doesNotMatch(label(ui.draw()),/288 元|第二期|本期预告|64 副/)
   assert.equal(ui.all('film-cover').length,0)
+  assert.deepEqual(ui.calls,[])
+})
+
+test('第三期赛前介绍与上期成绩切换，开赛先看榜，22 点结榜后撤下文案',async t=>{
+  const startsAt=Date.UTC(2026,11,25,10),endsAt=Date.UTC(2026,11,27,14)
+  const ui=await contest(t,{...liveEdition,open:false,played:64,
+    rows:[{name:'上期牌友',rank:1,position:0,played:64,mine:true,champion:true,score:30}]})
+  assert.equal(news.showInLobby(startsAt-1),true)
+  assert.equal(news.showInLobby(startsAt),false)
+  const text=label(ui.draw())
+  for(const phrase of ['第三期','1023 分','288 元','52 小时','12月25日 18:00 开赛','周日 22:00','20、16、12','10 秒','我的回放','最后一颗','今晚六点'])
+    assert.ok(text.includes(phrase),phrase)
+  assert.doesNotMatch(text,/上期牌友|第二期|24:00|54 小时|打 8 局/)
+  await ui.use('toggleRules')
+  await ui.page.refresh()
+  assert.match(label(ui.draw()),/上期牌友.*64\/64/)
+  await ui.use('toggleRules')
+  Object.assign(ui.board,{startsAt,endsAt,open:true,played:0,rows:[]})
+  await ui.page.refresh()
+  assert.match(label(ui.draw()),/12月27日 22:00 截止.*实时排行榜/)
+  assert.equal(ui.all('pg-primary').length,2)
+  await ui.use('toggleRules')
+  assert.match(label(ui.draw()),/第三期.*1023 分.*288 元/)
+  assert.doesNotMatch(label(ui.draw()),/今晚六点|24:00|第二期/)
+  ui.board.open=false
+  await ui.page.refresh()
+  assert.doesNotMatch(label(ui.draw()),/第三期|288 元|1023 分/)
+  assert.match(label(ui.draw()),/上期成绩/)
+  assert.equal(ui.all('pg-primary').length,0)
   assert.deepEqual(ui.calls,[])
 })

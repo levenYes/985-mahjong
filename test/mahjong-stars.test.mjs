@@ -102,3 +102,16 @@ test('64 局专场不会给只完成 48 局的最高分玩家发星',async t=>{
   const result=await start(4)
   assert.deepEqual(result.ceremony.awards,[{seat:1,played:64,score:30,stars:1,added:1}])
 })
+
+test('第三期周日 22 点起可在四人真人桌颁星',async t=>{
+  const {h,start,entry,call}=await setup(t)
+  h.advance((2*168+52)*hour-1)
+  const before=await start(4)
+  entry(friday+2*168*hour,before.seats[1].playerId,64,38,1)
+  await dissolve(call,before.id)
+  const early=await start(4)
+  assert.ok(!early.ceremony)
+  await dissolve(call,early.id)
+  h.advance(1)
+  assert.equal((await start(4)).ceremony.awards[0].seat,1)
+})

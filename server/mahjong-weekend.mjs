@@ -2,7 +2,7 @@ import {randomBytes,randomInt,randomUUID} from 'node:crypto'
 
 const hour = 3600000
 const week = 168*hour
-const duration = 54*hour
+const endsAtFor = event => event===Date.UTC(2026,11,25,10) ? Date.UTC(2026,11,27,14) : event+54*hour
 const firstFriday = Date.UTC(1970,0,2,10) // 周五 18:00 北京时间
 const selectedWeekends = new Set([Date.UTC(2026,11,18,10),Date.UTC(2026,11,25,10)])
 const roundsFor = startsAt => selectedWeekends.has(startsAt) ? 64 : 48
@@ -34,8 +34,14 @@ export function recordWeekendTimeout(event) {
 
 function period(now) {
   const startsAt = now - (now-firstFriday)%week
-  const endsAt = startsAt+duration
+  const endsAt = endsAtFor(startsAt)
   return {startsAt,endsAt,open:now<endsAt}
+}
+
+// 每周固定周五开赛。回放、颁星和清桌共用最后一个已结榜的开赛时间。
+function closedThrough(now) {
+  const {startsAt,open}=period(now)
+  return open ? startsAt-week : startsAt
 }
 
 export function sequence(total) {
@@ -78,7 +84,7 @@ export function weekendContest({db,one,all,run,fail}) {
     const full=room.people.every(Boolean)
     if (full) {
       const closed=all(`SELECT DISTINCT event FROM mahjong_weekend_entries
-        WHERE event<=? AND event NOT IN (SELECT event FROM mahjong_weekend_stars)`,now-duration)
+        WHERE event<=? AND event NOT IN (SELECT event FROM mahjong_weekend_stars)`,closedThrough(now))
       for (const {event} of closed) {
         const winner=one(`SELECT person,played,score FROM mahjong_weekend_entries
           WHERE event=? AND played=? ORDER BY score DESC,finish_order IS NULL,finish_order,rowid LIMIT 1`,event,roundsFor(event))
@@ -188,7 +194,7 @@ export function weekendContest({db,one,all,run,fail}) {
   function history(me,now) {
     const rows=all(`SELECT r.event,r.played AS round,e.score FROM mahjong_weekend_records r
       JOIN mahjong_weekend_entries e USING(event,person)
-      WHERE r.person=? AND r.event<=? ORDER BY r.event DESC,r.played`,me.id,now-duration)
+      WHERE r.person=? AND r.event<=? ORDER BY r.event DESC,r.played`,me.id,closedThrough(now))
     const items=[]
     for(const {event,round,score} of rows){
       if(items.at(-1)?.event!==event)items.push({event,score,rounds:[]})
@@ -198,7 +204,7 @@ export function weekendContest({db,one,all,run,fail}) {
   }
   function recording(me,{event,round},now) {
     if(!Number.isSafeInteger(event)||!Number.isInteger(round)||round<1||round>roundsFor(event))fail('请选择赛事和局数')
-    if(now<event+duration)fail('本期挑战赛结束后才能回放',403)
+    if(now<endsAtFor(event))fail('本期挑战赛结束后才能回放',403)
     const row=one(`SELECT r.game,e.name FROM mahjong_weekend_records r
       JOIN mahjong_weekend_entries e USING(event,person)
       WHERE r.person=? AND r.event=? AND r.played=?`,me.id,event,round)
@@ -207,10 +213,11 @@ export function weekendContest({db,one,all,run,fail}) {
   }
 
   function expire(now) {
-    if (!one('SELECT 1 FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL LIMIT 1',now-duration)) return
+    const cutoff=closedThrough(now)
+    if (!one('SELECT 1 FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL LIMIT 1',cutoff)) return
     run(`DELETE FROM mahjong_rooms WHERE number IS NULL AND id IN
-      (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`,now-duration)
-    run('UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL',now-duration)
+      (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`,cutoff)
+    run('UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL',cutoff)
   }
   return {standings,enter,deal,settle,expire,startStars,history,recording}
 }

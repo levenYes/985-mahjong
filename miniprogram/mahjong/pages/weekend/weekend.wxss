@@ -124,7 +124,11 @@
   .buttons button.resume { font-size:12px; }
 }
 
-/* The opening spread belongs only to the 18 December event. */
+.third .opener { font-size:clamp(16px,4.6vh,23px); }
+.third .deadline,.third .rematch { display:block; }
+.third .deadline { color:#ffe2a1; font-weight:600; }
+
+/* The film belongs only to the 18 December event. */
 .pg button.film-cover {
   position:relative; flex:none; box-sizing:border-box; width:min(100%,50vh,330px);
   margin:2.1vh 0 1.2vh; overflow:hidden; border:1px solid #ddbc80; border-radius:12px;

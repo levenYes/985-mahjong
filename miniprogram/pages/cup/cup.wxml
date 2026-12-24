@@ -27,7 +27,7 @@
         </block>
         <view wx:else class="empty">
           <text class="headline">{{busy?'正在读取…':'暂无可看的录像'}}</text>
-          <text wx:if="{{!busy}}" class="pg-note">{{mode==='king'?'全员完赛或 48 小时截止后开放。':'周日 24:00 截止后开放。'}}提前打完也要等到揭榜。</text>
+          <text wx:if="{{!busy}}" class="pg-note">{{mode==='king'?'全员完赛或 48 小时截止后开放。':'本期挑战赛截止后开放。'}}提前打完也要等到揭榜。</text>
           <text wx:if="{{!busy && mode==='weekend'}}" class="pg-note">从 2026 年 12 月 18 日这期起保留录像。</text>
         </view>
       </view>

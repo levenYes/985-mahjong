@@ -1,6 +1,6 @@
 const {usage}=require('../../../usage')
 const api = require('../../room')
-const {notice}=require('../../../weekend-notice')
+const {notice,third,editions}=require('../../../weekend-notice')
 
 function day(stamp) {
   const date = new Date(stamp+8*3600000)
@@ -31,16 +31,20 @@ Page({
       const mine=board.rows.find(row=>row.mine)
       const close=day(board.endsAt-1)
       const next=board.startsAt+7*86400000
-      const preview=!board.open && next===notice.startsAt
-      const {startsAt,endsAt,total,timed,preselected}=preview ? notice : board
-      const featured=preview || (board.open && startsAt===notice.startsAt)
-      const rules=preview===!!this.data.preview ? this.data.rules : preview
+      const upcoming=!board.open && editions.find(item=>item.startsAt===next)
+      const preview=!!upcoming
+      const {startsAt,endsAt,total,timed,preselected}=upcoming || board
+      const featured=(preview || board.open) && startsAt===notice.startsAt
+      const thirdEdition=(preview || board.open) && startsAt===third.startsAt
+      const deadline=((new Date(endsAt+8*3600000)).getUTCHours() || 24)+':00'
+      const phase=preview?'preview':board.open?'live':'closed'
+      const rules=phase===this.data.phase ? this.data.rules : preview
       this.setData({board,hasEntries:board.rows.length>0,mine:mine || null,error:'',
-        preview,rules,featured,
+        phase,preview,rules,featured,thirdEdition,
         ...(!featured || !rules ? {film:''} : {}),
-        details:{total,timed,preselected,period:day(startsAt)+' – '+day(endsAt-1)},
+        details:{startsAt,total,timed,preselected,deadline,hours:(endsAt-startsAt)/3600000,period:day(startsAt)+' – '+day(endsAt-1)},
         period:day(board.startsAt)+' – '+close,
-        schedule:board.open ? close+' 24:00 截止' : day(next)+' 18:00 开赛'})
+        schedule:board.open ? close+' '+deadline+' 截止' : day(next)+' 18:00 开赛'})
     } catch(e) {
       if (this.visible && read===this.reading) this.setData({error:e.message})
     } finally {
@@ -48,7 +52,7 @@ Page({
         this.reading=null
         if (this.visible && !this.data.busy) {
           // 手机时间只用于对齐一次刷新，能否开桌由服务端判定。
-          const untilStart=notice.startsAt-Date.now()
+          const untilStart=this.data.details?.startsAt-Date.now()
           const delay=this.data.preview && untilStart>0 ? Math.min(untilStart,2000) : 2000
           this.timer=setTimeout(()=>this.refresh(),delay)
         }

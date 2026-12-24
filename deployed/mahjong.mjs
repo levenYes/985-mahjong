@@ -4986,7 +4986,7 @@ import { gzipSync as gzipSync2, gunzipSync as gunzipSync2 } from "node:zlib";
 import { randomBytes as randomBytes3, randomInt as randomInt2, randomUUID as randomUUID3 } from "node:crypto";
 var hour = 36e5;
 var week = 168 * hour;
-var duration = 54 * hour;
+var endsAtFor = (event) => event === Date.UTC(2026, 11, 25, 10) ? Date.UTC(2026, 11, 27, 14) : event + 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
 var selectedWeekends = /* @__PURE__ */ new Set([Date.UTC(2026, 11, 18, 10), Date.UTC(2026, 11, 25, 10)]);
 var roundsFor = (startsAt) => selectedWeekends.has(startsAt) ? 64 : 48;
@@ -5013,8 +5013,12 @@ function recordWeekendTimeout(event) {
 }
 function period(now) {
   const startsAt = now - (now - firstFriday) % week;
-  const endsAt = startsAt + duration;
+  const endsAt = endsAtFor(startsAt);
   return { startsAt, endsAt, open: now < endsAt };
+}
+function closedThrough(now) {
+  const { startsAt, open } = period(now);
+  return open ? startsAt - week : startsAt;
 }
 function sequence(total2) {
   const order2 = Array.from({ length: total2 }, (_, i) => i);
@@ -5050,7 +5054,7 @@ function weekendContest({ db, one, all, run, fail }) {
     const full = room.people.every(Boolean);
     if (full) {
       const closed = all(`SELECT DISTINCT event FROM mahjong_weekend_entries
-        WHERE event<=? AND event NOT IN (SELECT event FROM mahjong_weekend_stars)`, now - duration);
+        WHERE event<=? AND event NOT IN (SELECT event FROM mahjong_weekend_stars)`, closedThrough(now));
       for (const { event } of closed) {
         const winner = one(`SELECT person,played,score FROM mahjong_weekend_entries
           WHERE event=? AND played=? ORDER BY score DESC,finish_order IS NULL,finish_order,rowid LIMIT 1`, event, roundsFor(event));
@@ -5180,7 +5184,7 @@ function weekendContest({ db, one, all, run, fail }) {
   function history(me, now) {
     const rows = all(`SELECT r.event,r.played AS round,e.score FROM mahjong_weekend_records r
       JOIN mahjong_weekend_entries e USING(event,person)
-      WHERE r.person=? AND r.event<=? ORDER BY r.event DESC,r.played`, me.id, now - duration);
+      WHERE r.person=? AND r.event<=? ORDER BY r.event DESC,r.played`, me.id, closedThrough(now));
     const items = [];
     for (const { event, round, score } of rows) {
       if (items.at(-1)?.event !== event) items.push({ event, score, rounds: [] });
@@ -5190,7 +5194,7 @@ function weekendContest({ db, one, all, run, fail }) {
   }
   function recording(me, { event, round }, now) {
     if (!Number.isSafeInteger(event) || !Number.isInteger(round) || round < 1 || round > roundsFor(event)) fail("\u8BF7\u9009\u62E9\u8D5B\u4E8B\u548C\u5C40\u6570");
-    if (now < event + duration) fail("\u672C\u671F\u6311\u6218\u8D5B\u7ED3\u675F\u540E\u624D\u80FD\u56DE\u653E", 403);
+    if (now < endsAtFor(event)) fail("\u672C\u671F\u6311\u6218\u8D5B\u7ED3\u675F\u540E\u624D\u80FD\u56DE\u653E", 403);
     const row = one(`SELECT r.game,e.name FROM mahjong_weekend_records r
       JOIN mahjong_weekend_entries e USING(event,person)
       WHERE r.person=? AND r.event=? AND r.played=?`, me.id, event, round);
@@ -5198,10 +5202,11 @@ function weekendContest({ db, one, all, run, fail }) {
     return row;
   }
   function expire(now) {
-    if (!one("SELECT 1 FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL LIMIT 1", now - duration)) return;
+    const cutoff = closedThrough(now);
+    if (!one("SELECT 1 FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL LIMIT 1", cutoff)) return;
     run(`DELETE FROM mahjong_rooms WHERE number IS NULL AND id IN
-      (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`, now - duration);
-    run("UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL", now - duration);
+      (SELECT room FROM mahjong_weekend_entries WHERE event<=? AND room IS NOT NULL)`, cutoff);
+    run("UPDATE mahjong_weekend_entries SET room=NULL WHERE event<=? AND room IS NOT NULL", cutoff);
   }
   return { standings, enter, deal, settle, expire, startStars, history, recording };
 }
@@ -5210,7 +5215,7 @@ function weekendContest({ db, one, all, run, fail }) {
 var total = 64;
 var freeze = 48;
 var capacity = 8;
-var duration2 = 48 * 36e5;
+var duration = 48 * 36e5;
 var prizes = [200, 125, 75];
 var order = "score DESC,wins DESC,fires,finish,slot";
 function kingContest({ db, one, all, run, fail }) {
@@ -5274,7 +5279,7 @@ function kingContest({ db, one, all, run, fail }) {
           if (!Array.isArray(pack) || pack.length !== total || !pack.every((d) => typeof d?.ticket === "string" && d.ticket && typeof d.secret === "string" && /^[0-9a-f]{64}$/.test(d.secret)) || new Set(pack.map((d) => d.ticket)).size !== total || new Set(pack.map((d) => d.secret)).size !== total)
             fail("\u672C\u5C4A\u724C\u7EC4\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5", 503);
         }
-        run("UPDATE king_cups SET starts=?,ends=? WHERE event=? AND starts IS NULL", now, now + duration2, event);
+        run("UPDATE king_cups SET starts=?,ends=? WHERE event=? AND starts IS NULL", now, now + duration, event);
         run("INSERT INTO king_cups(event) VALUES(?)", event + 1);
       }
     }
@@ -5866,9 +5871,9 @@ function ceremonyView(room, self, now) {
   if (!room.ceremony || room.game?.phase !== "exchange") return;
   const { at, awards: awards2 } = room.ceremony;
   const age = Math.max(0, now - at);
-  const duration3 = 3600;
-  if (age >= duration3 * awards2.length) return;
-  return { age, duration: duration3, awards: awards2.map((a) => ({ ...a, seat: (a.seat + 4 - self) % 4 })) };
+  const duration2 = 3600;
+  if (age >= duration2 * awards2.length) return;
+  return { age, duration: duration2, awards: awards2.map((a) => ({ ...a, seat: (a.seat + 4 - self) % 4 })) };
 }
 var seatName = (room, i) => room.people[i]?.name || (room.peak ? botName(room.peak.botVersion) : "\u673A\u5668\u4EBA") + (i + 1);
 function canRequestDraw(g) {

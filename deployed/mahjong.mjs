@@ -4988,8 +4988,8 @@ var hour = 36e5;
 var week = 168 * hour;
 var duration = 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
-var selectedWeekend = Date.UTC(2026, 11, 18, 10);
-var roundsFor = (startsAt) => startsAt === selectedWeekend ? 64 : 48;
+var selectedWeekends = /* @__PURE__ */ new Set([Date.UTC(2026, 11, 18, 10), Date.UTC(2026, 11, 25, 10)]);
+var roundsFor = (startsAt) => selectedWeekends.has(startsAt) ? 64 : 48;
 var timedFrom = Date.UTC(2026, 11, 18, 10);
 var privateRecordsFrom = Date.UTC(2026, 11, 18, 10);
 var deductions = [0, 0, 1, 2, 4];
@@ -5094,7 +5094,7 @@ function weekendContest({ db, one, all, run, fail }) {
       endsAt,
       open,
       total: total2,
-      preselected: startsAt === selectedWeekend,
+      preselected: selectedWeekends.has(startsAt),
       timed: startsAt >= timedFrom,
       rows,
       played: self?.played || 0,
@@ -5113,7 +5113,7 @@ function weekendContest({ db, one, all, run, fail }) {
     const size = body.roundLimit;
     if (![8, 16].includes(size) || played + size > total2) fail("\u8BF7\u9009\u62E9\u6709\u6548\u7684\u6BD4\u8D5B\u5C40\u6570");
     const pack = one("SELECT json_array_length(deals) AS count FROM mahjong_weekend_deals WHERE event=?", startsAt);
-    if (!pack && startsAt !== selectedWeekend) {
+    if (!pack && !selectedWeekends.has(startsAt)) {
       const deals = Array.from({ length: total2 }, () => ({ ticket: randomUUID3(), secret: randomBytes3(32).toString("hex") }));
       run("INSERT INTO mahjong_weekend_deals VALUES(?,?)", startsAt, JSON.stringify(deals));
     } else if (pack?.count !== total2) fail("\u672C\u671F\u6BD4\u8D5B\u7528\u724C\u5C1A\u672A\u5C31\u7EEA", 503);

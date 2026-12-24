@@ -289,15 +289,17 @@ test('周末赛赛中封存，截止且清理房间后仅本人可逐步回放',
   assert.equal((await playSaved(call)).frames.length,frames.length)
 })
 
-test('12 月 18 日只用预设的 64 副牌，打完 48 局可继续，未满 64 局无最终名次',async t=>{
-  const {h,db,call,start}=await event(t,featured)
+for (const day of [18,25]) test(`12 月 ${day} 日只用预设的 64 副牌，打完 48 局可继续，未满 64 局无最终名次`,async t=>{
+  const startsAt=Date.UTC(2026,11,day,10)
+  const {h,db,call,start}=await event(t,startsAt)
   h.advance(24*hour)
-  assert.equal((await call('mjweekend')).total,64)
+  const live=await call('mjweekend')
+  assert.deepEqual([live.startsAt,live.endsAt,live.total,live.preselected,live.timed],[startsAt,startsAt+54*hour,64,true,true])
   await assert.rejects(start(),/用牌/)
-  seedDeals(db,featured,48)
+  seedDeals(db,startsAt,48)
   await assert.rejects(start(),/用牌/)
-  db.prepare('DELETE FROM mahjong_weekend_deals WHERE event=?').run(featured)
-  seedDeals(db,featured,64)
+  db.prepare('DELETE FROM mahjong_weekend_deals WHERE event=?').run(startsAt)
+  seedDeals(db,startsAt,64)
   const first=await start()
   const {id}=first.room
   const entry=db.prepare('SELECT sequence FROM mahjong_weekend_entries').get()
@@ -312,11 +314,13 @@ test('12 月 18 日只用预设的 64 副牌，打完 48 局可继续，未满 6
   h.advance(54*hour)
   assert.equal((await call('mjweekend')).rows[0].rank,null)
   h.advance(114*hour)
-  assert.equal((await call('mjweekend')).total,48)
+  const nextWeek=await call('mjweekend')
+  assert.equal(nextWeek.startsAt,startsAt+168*hour)
+  assert.deepEqual([nextWeek.total,nextWeek.preselected],day===18?[64,true]:[48,false])
 })
 
-test('周末赛按第 64 局结算顺序一次性奖励前三位，技术加扣分共同决定冠军',async t=>{
-  const startsAt=Date.UTC(2026,11,18,10)
+for (const day of [18,25]) test(`12 月 ${day} 日周末赛按第 64 局结算顺序一次性奖励前三位，技术加扣分共同决定冠军`,async t=>{
+  const startsAt=Date.UTC(2026,11,day,10)
   const {h,db,call,other}=await event(t,startsAt)
   seedDeals(db,startsAt,64)
   h.advance(24*hour)

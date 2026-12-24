@@ -4,8 +4,8 @@ const hour = 3600000
 const week = 168*hour
 const duration = 54*hour
 const firstFriday = Date.UTC(1970,0,2,10) // 周五 18:00 北京时间
-const selectedWeekend = Date.UTC(2026,11,18,10)
-const roundsFor = startsAt => startsAt===selectedWeekend ? 64 : 48
+const selectedWeekends = new Set([Date.UTC(2026,11,18,10),Date.UTC(2026,11,25,10)])
+const roundsFor = startsAt => selectedWeekends.has(startsAt) ? 64 : 48
 const timedFrom = Date.UTC(2026,11,18,10) // 北京时间 12 月 18 日 18:00
 const privateRecordsFrom = Date.UTC(2026,11,18,10)
 const deductions = [0,0,1,2,4]
@@ -113,7 +113,7 @@ export function weekendContest({db,one,all,run,fail}) {
       const ranked = open || played===total
       return {position:i,name,score,penalty,technical,played,mine:!!mine,rank:ranked ? i+1 : null,champion:!open && ranked && i===0}
     })
-    return {startsAt,endsAt,open,total,preselected:startsAt===selectedWeekend,timed:startsAt>=timedFrom,
+    return {startsAt,endsAt,open,total,preselected:selectedWeekends.has(startsAt),timed:startsAt>=timedFrom,
       rows,played:self?.played || 0,target:self?.target || 0}
   }
 
@@ -130,7 +130,7 @@ export function weekendContest({db,one,all,run,fail}) {
     const size=body.roundLimit
     if (![8,16].includes(size) || played+size>total) fail('请选择有效的比赛局数')
     const pack=one('SELECT json_array_length(deals) AS count FROM mahjong_weekend_deals WHERE event=?',startsAt)
-    if (!pack && startsAt!==selectedWeekend) {
+    if (!pack && !selectedWeekends.has(startsAt)) {
       const deals=Array.from({length:total},()=>({ticket:randomUUID(),secret:randomBytes(32).toString('hex')}))
       run('INSERT INTO mahjong_weekend_deals VALUES(?,?)',startsAt,JSON.stringify(deals))
     } else if (pack?.count!==total) fail('本期比赛用牌尚未就绪',503)

@@ -551,7 +551,7 @@
           </view>
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
-          <view class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
+          <view class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text><text class="dealer-ma" wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
           <view wx:if="{{player.openWaits}}" class="open-waits" data-wait-seat="{{player.seat}}" aria-label="{{player.name}}听{{player.openWaits}}">听 {{player.openWaits}}</view>
           <template wx:if="{{player.seat===2}}" is="seat-progress" data="{{player}}"/>

@@ -2450,5 +2450,6 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .seat-3.show-waits .riichi-marker { padding:1px; gap:1px; }
   .seat-3.show-waits .riichi-stick { height:2px; }
   .seat-3.show-waits .open-waits { padding:2px; line-height:1.1; }
-  .replay-table .seat-0.show-waits .seat-id,.felt:not(.table-ended) .seat-3.show-waits .seat-id { flex-wrap:nowrap; padding:1px; }
+  .replay-table .seat-0.show-waits .seat-id,.felt:not(.table-ended) .seat-3.show-waits .seat-id { flex-wrap:nowrap; gap:0 2px; padding:1px; line-height:11px; }
+  .seat-3.show-waits .dealer-ma,.replay-table .seat-0.show-waits .dealer-ma { position:absolute; top:100%; }
 }

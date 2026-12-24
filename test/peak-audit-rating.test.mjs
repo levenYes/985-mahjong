@@ -1,3 +1,4 @@
+import {settlement} from '../miniprogram/mahjong/peak-display.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {DatabaseSync} from 'node:sqlite'
@@ -135,7 +136,7 @@ test('跨定段汇总随新版房间返回，旧版会重算，榜单独立读�
 })
 
 function rendered(ui,patch) {
-  ui.page.setData(patch)
+  ui.page.setData({...patch,peak:settlement(patch.peak)})
   const text=node=>typeof node==='string' ? node : (node.children || []).map(text).join('')
   return text(ui.draw())
 }

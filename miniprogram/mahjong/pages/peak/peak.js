@@ -1,3 +1,4 @@
+const {standings}=require('../../peak-display')
 const {usage}=require('../../../usage')
 const api=require('../../room')
 function day(stamp) {
@@ -16,7 +17,7 @@ Page({
     if(!this.visible || this.reading || this.data.busy)return
     const read=this.reading={}
     try{
-      const board=await api.call('mjpeak')
+      const board=standings(await api.call('mjpeak'))
       if(this.visible && read===this.reading){
         this.setData({board,period:day(board.season)+' – '+day(board.endsAt-1),error:''})
       }

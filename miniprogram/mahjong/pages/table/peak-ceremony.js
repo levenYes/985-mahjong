@@ -84,6 +84,7 @@ function present(page) {
       ? card.hands.slice()
       : null
   const show = {
+    displayRating: Math.round(rating),
     title: titles[kind],
     kind,
     from,

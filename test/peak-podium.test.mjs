@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {settlement} from '../miniprogram/mahjong/peak-display.js'
 import {mounted} from './wechat-page.mjs'
 
 function nodes(root,cls){
@@ -146,12 +147,28 @@ test('开场前能看到实际权重，前一日明确预告，满额不预告�
   assert.doesNotMatch(count(),/%/)
 })
 
-test('四局结算显示原分、权重和准确入账分',()=>{
+test('四局结算保留权重，前后分数和涨跌统一显示整数',()=>{
   const ui=mounted('table',{},{})
   const result={tier:'白银',rating:1023.75,delta:3.75}
   const summary={previousTier:'白银',previous:1020,rawDelta:15,weightPercent:25,delta:3.75,wins:4,total:55}
-  Object.assign(ui.page.data,{phase:'ended',round:4,sheet:'result',matchFinished:true,peak:{day:1,result,summary}})
+  Object.assign(ui.page.data,{phase:'ended',round:4,sheet:'result',matchFinished:true,peak:settlement({day:1,result,summary})})
   const text=label(ui.draw())
-  assert.match(text,/本场巅峰分 \+3\.75.*1020 → 1023\.75/)
+  assert.match(text,/本场巅峰分 \+4.*1020 → 1024/)
   assert.match(text,/\+15 × 25%/)
+})
+
+test('小程序榜单、分差和上场涨跌显示整数，不把小于一分的差距算作并列',async t=>{
+  const mine={rank:2,played:84,rating:1059.75,best:1060.25,gap:0.25,remaining:60.25,nextTier:'铂金'}
+  const board={season:1,endsAt:99,day:1,qualify:10,mine,rows:[{rank:1,rating:1060},mine],
+    last:{complete:true,previous:1060.25,delta:-0.5,wins:1.5}}
+  const ui=mounted('peak',{call:async()=>board},{})
+  ui.page.visible=true
+  t.after(()=>ui.page.onHide())
+  await ui.page.refresh()
+  const text=label(ui.draw())
+  assert.match(text,/1060\s*巅峰分/)
+  assert.match(text,/距上一名 不足 1 分/)
+  assert.match(text,/上场 1\.5 胜 · 0 分/)
+  assert.doesNotMatch(text,/1059\.75|1060\.25|60\.25/)
+  assert.equal(mine.rating,1059.75)
 })

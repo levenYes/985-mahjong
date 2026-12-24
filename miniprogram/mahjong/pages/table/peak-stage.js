@@ -1,4 +1,5 @@
 // All coordinates use the 1600 × 800 design space. Animation time follows the soundtrack, not frame count.
+const { points: rounded, distance } = require('../../peak-display')
 const PI = Math.PI,
   TAU = PI * 2,
   { sin, cos, abs, exp } = Math,
@@ -28,7 +29,7 @@ const { borders, names, protection } = require('../../peak-rank')
 const colours = ['#ffa675', ice, gold, '#68ffca', '#b9afff', '#ffba42', '#ffdf83']
 const signed = (n) => (n > 0 ? '+' + n : String(n))
 function drawFrame(c, width, height, show, images, seconds) {
-  const { kind, before, level, delta, rating, previous } = show
+  const { kind, before, level, rating, previous } = show
   const down = kind === 'down',
     king = kind === 'king',
     place = kind === 'place'
@@ -253,7 +254,7 @@ function drawFrame(c, width, height, show, images, seconds) {
       const reward = show.bonus ? ' · 含净赢奖励 +' + show.bonus : ''
       const cost = show.idlePenalty ? ' · 含活跃扣分 −' + show.idlePenalty : ''
       text('本场巅峰分' + reward + cost, 0, -112, 31, paper, song, 600, 8)
-      text(signed(delta), 0, 18, 190, paper, num, 700)
+      text(signed(rounded(rating) - rounded(previous)), 0, 18, 190, paper, num, 700)
       glint(99, 70, 0.85, gold)
     })
   }
@@ -473,8 +474,8 @@ function drawFrame(c, width, height, show, images, seconds) {
       heading(final ? show.title : '当前段位', 67, 120, col)
       text(final ? show.tier : show.from, 800, 556, 69, paper, song, 900)
       text('巅峰分', 598, 637, 26, paper, sans, 500)
-      text(String(points), 800, 636, Number.isInteger(points) ? 60 : 53, white, num)
-      text(signed(points - previous), 1000, 636, 43, points < previous ? ice : gold, num)
+      text(String(rounded(points)), 800, 636, 60, white, num)
+      text(signed(rounded(points) - rounded(previous)), 1000, 636, 43, points < previous ? ice : gold, num)
       const lo = borders[index],
         hi = borders[index + 1]
       if (index >= 0 && hi) {
@@ -495,8 +496,8 @@ function drawFrame(c, width, height, show, images, seconds) {
         text(names[index + 1] + ' ' + hi, 1118, 740, 22, paper, sans, 500, 0, 'right')
       } else if (index < 0) text('定位进度  ' + show.number + ' / 10', 800, 691, 23, ice, sans)
       if (final && q > 0.95) {
-        if (index >= 0 && hi) text('距' + names[index + 1] + '还差 ' + (hi - rating) + ' 分', 800, 740, 28, gold, sans, 600)
-        else text(previous + '  →  ' + rating, 800, 740, 25, paper, num, 600)
+        if (index >= 0 && hi) text('距' + names[index + 1] + '还差 ' + distance(hi - rating, rating) + ' 分', 800, 740, 28, gold, sans, 600)
+        else text(rounded(previous) + '  →  ' + rounded(rating), 800, 740, 25, paper, num, 600)
       }
     })
   }

@@ -34,7 +34,7 @@
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
           <view>14 天一季，从 1000 分开始。赛季累计满 {{board.official}} 局上榜，满 {{board.qualify}} 局定段，满 {{board.prizeMinimum}} 局才有资格争夺 {{board.prize}} 元奖金。赛季结束按巅峰分排名，符合资格的并列第一平分奖金，线下发奖。</view>
-          <view><text wx:if="{{board.transitionDay}}">今天全部按原分结算。北京时间 12 月 23 日零点起，</text>每天前 16 局按 100% 计分，第 17 至 32 局按 50%，第 33 至 64 局按 25%。加分和扣分都按比例计算，折算后不取整。</view>
+          <view><text wx:if="{{board.transitionDay}}">今天全部按原分结算。北京时间 12 月 23 日零点起，</text>每天前 16 局按 100% 计分，第 17 至 32 局按 50%，第 33 至 64 局按 25%。折算后保留小数。巅峰分四舍五入显示，涨跌按显示分数之差计算。排名和升段按实际分数判定。</view>
           <view>每场 4 局，每天最多 64 局。每天前 16 局对战初代，第 17 至 32 局对战终结者，第 33 至 64 局对战天降。每场三位对手同档，零点重回初代。</view>
           <view wx:if="{{board.transitionDay}}">今天已开场的对手不变。因旧牌序已锁定，同一组牌可能遇到不同档对手，明天起统一。</view>
           <view>所有人共用当天的牌，每档内打乱场次和局序。每局独立定庄，庄买 20 码。</view>

@@ -1,4 +1,5 @@
 const kokushiStage=require('./kokushi-stage')
+const {settlement:peakSettlement}=require('../../peak-display')
 const rankCeremony=require('./peak-ceremony')
 const champion=require('./champion')
 const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
@@ -1073,7 +1074,7 @@ Page({
     }
     this.version=room.version
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:room.peak || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
+    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:peakSettlement(room.peak) || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
     this.updateDissolve(room.dissolveConsent)
     this.updateDrawConsent(room.drawConsent)
     const self=room.seats.findIndex(s=>s.self)

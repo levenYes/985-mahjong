@@ -246,7 +246,7 @@ test('四局成绩卡把补分和奖励计入总分，独立展示末局变化',
   stage.dismiss(p)
 })
 
-test('结算动画保留四分之一分，星级门槛前不提前亮星',async()=>{
+test('结算动画只显示整数，星级门槛前不提前亮星',async()=>{
   const {drawFrame}=await import('../miniprogram/mahjong/pages/table/peak-stage.js')
   const images=Array.from({length:7},()=>({width:520,height:360}))
   for(const [previous,rating] of [[1020,1023.75],[1024.25,1023.75],[1023.75,1024]]){
@@ -255,8 +255,10 @@ test('结算动画保留四分之一分，星级门槛前不提前亮星',async(
       if(this.strokeStyle==='#fff3aa')stars.push(1)
     }},{get:(o,k)=>o[k]??(()=>({addColorStop(){}}))})
     drawFrame(ctx,1280,600,{kind:rating>previous?'gain':'loss',before:1,level:1,previous,rating,delta:rating-previous},images,2.4)
-    assert.ok(labels.includes(String(rating)),labels.join(' '))
-    assert.ok(labels.includes((rating>previous?'+':'')+(rating-previous)))
+    assert.ok(labels.includes(String(Math.round(rating))),labels.join(' '))
+    const shown=Math.round(rating)-Math.round(previous)
+    assert.ok(labels.includes((shown>0?'+':'')+shown))
+    assert.doesNotMatch(labels.join(' '),/\d\.\d/)
     assert.equal(stars.length,rating<1024?3:4)
   }
 })

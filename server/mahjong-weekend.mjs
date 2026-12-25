@@ -4,8 +4,11 @@ const hour = 3600000
 const week = 168*hour
 const endsAtFor = event => event===Date.UTC(2026,11,25,10) ? Date.UTC(2026,11,27,10) : event+54*hour
 const firstFriday = Date.UTC(1970,0,2,10) // 周五 18:00 北京时间
-const selectedWeekends = new Set([Date.UTC(2026,11,18,10),Date.UTC(2026,11,25,10)])
-const roundsFor = startsAt => selectedWeekends.has(startsAt) ? 64 : 48
+const selectedWeekends = new Map([
+  [Date.UTC(2026,11,18,10),64],
+  [Date.UTC(2026,11,25,10),72],
+])
+const roundsFor = startsAt => selectedWeekends.get(startsAt) ?? 48
 const timedFrom = Date.UTC(2026,11,18,10) // 北京时间 12 月 18 日 18:00
 const privateRecordsFrom = Date.UTC(2026,11,18,10)
 const deductions = [0,0,1,2,4]

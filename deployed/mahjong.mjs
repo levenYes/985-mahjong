@@ -4988,8 +4988,11 @@ var hour = 36e5;
 var week = 168 * hour;
 var endsAtFor = (event) => event === Date.UTC(2026, 11, 25, 10) ? Date.UTC(2026, 11, 27, 10) : event + 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
-var selectedWeekends = /* @__PURE__ */ new Set([Date.UTC(2026, 11, 18, 10), Date.UTC(2026, 11, 25, 10)]);
-var roundsFor = (startsAt) => selectedWeekends.has(startsAt) ? 64 : 48;
+var selectedWeekends = /* @__PURE__ */ new Map([
+  [Date.UTC(2026, 11, 18, 10), 64],
+  [Date.UTC(2026, 11, 25, 10), 72]
+]);
+var roundsFor = (startsAt) => selectedWeekends.get(startsAt) ?? 48;
 var timedFrom = Date.UTC(2026, 11, 18, 10);
 var privateRecordsFrom = Date.UTC(2026, 11, 18, 10);
 var deductions = [0, 0, 1, 2, 4];

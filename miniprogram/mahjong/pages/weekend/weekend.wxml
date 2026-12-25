@@ -77,7 +77,7 @@
         <view class="head"><text class="heading">第三期 · 周末挑战赛</text><text>{{details.period}}</text></view>
         <scroll-view scroll-y class="rules special third" show-scrollbar="{{true}}">
           <view class="opener"><text>这个周末，咱们先来 8 局！</text></view>
-          <view>晚饭后来一场，周末有空再来几场。64 局不用一口气打完，中途离桌，回来还能接着打。</view>
+          <view>晚饭后来一场，周末有空再来几场。{{details.total}} 局不用一口气打完，中途离桌，回来还能接着打。</view>
           <view class="upgrades"><text>本期奖金依旧是 288 元！</text></view>
           <view>12 月 25 日（周五）18:00 开赛<text class="deadline">12 月 27 日（周日）{{details.deadline}} 截止</text></view>
           <view class="topic">这周，牌桌上有三个新变化</view>
@@ -85,8 +85,8 @@
           <view><text class="mode">巅峰单排 · 新赛季开打了</text>　14 天一季，每天大家打同一套牌。打满 4 局就能上榜，等朋友上线的工夫，正好来一场。</view>
           <view><text class="mode">牌山剩 4 张，也能立直了</text>　摸完牌还剩 4 张时，普通立直和明牌立直都可以选。</view>
           <view class="topic">周末挑战赛怎么玩？</view>
-          <view>一人对战三个机器人。大家共用 64 副预选牌，每人顺序单独打乱。每局独立定庄，庄买 20 码。每场可选 8 局或 16 局。</view>
-          <view class="topic">打满 64 局，净分最高者夺冠，同分先完赛者胜。</view>
+          <view>一人对战三个机器人。大家共用 {{details.total}} 副预选牌，每人顺序单独打乱。每局独立定庄，庄买 20 码。每场可选 8 局或 16 局。</view>
+          <view class="topic">打满 {{details.total}} 局，净分最高者夺冠，同分先完赛者胜。</view>
           <view>最先完赛的三位牌友，分别奖励 20、16、12 分。</view>
           <view>出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。完赛奖励减去超时扣分就是技术分，已计入净分。</view>
           <view>同一手牌，你碰了，我没碰，后来咱俩各摸到了什么？等周日揭榜，翻翻「我的回放」，再和牌友聊聊那一手。</view>

@@ -294,7 +294,7 @@ for (const day of [18,25]) test(`12 月 ${day} 日只用预设的 64 副牌，�
   const {h,db,call,start}=await event(t,startsAt)
   h.advance(24*hour)
   const live=await call('mjweekend')
-  assert.deepEqual([live.startsAt,live.endsAt,live.total,live.preselected,live.timed],[startsAt,startsAt+(day===25?52:54)*hour,64,true,true])
+  assert.deepEqual([live.startsAt,live.endsAt,live.total,live.preselected,live.timed],[startsAt,startsAt+(day===25?48:54)*hour,64,true,true])
   await assert.rejects(start(),/用牌/)
   seedDeals(db,startsAt,48)
   await assert.rejects(start(),/用牌/)
@@ -385,7 +385,7 @@ test('本期预选牌提前就绪，周五北京时间 18:00 才能开桌，周�
   await assert.rejects(start(),e=>e.status===409)
 })
 
-test('第三期北京时间 21:59:59.999 仍封存，22:00 关桌并开放本人回放',async t=>{
+test('第三期北京时间 17:59:59.999 仍封存，18:00 关桌并开放本人回放',async t=>{
   const startsAt=Date.UTC(2026,11,25,10)
   const {h,db,call,start,other}=await event(t,startsAt)
   seedDeals(db,startsAt,64)
@@ -395,12 +395,12 @@ test('第三期北京时间 21:59:59.999 仍封存，22:00 关桌并开放本人
   await play({advance(ms){elapsed+=ms;h.advance(ms)}},call,room)
   const replay=player=>player('mjweekendreplay',{event:startsAt,round:1})
   const history=()=>call('mjcupreplays',{mode:'weekend'})
-  h.advance(52*hour-elapsed-1)
+  h.advance(48*hour-elapsed-1)
   assert.equal((await call('mjweekend')).open,true)
   await assert.rejects(replay(call),e=>e.status===403)
   assert.deepEqual((await history()).items,[])
   const next=await call('mjnext',{id:room.id,round:1})
-  assert.equal(next.room.weekend.endsAt,Date.UTC(2026,11,27,14))
+  assert.equal(next.room.weekend.endsAt,Date.UTC(2026,11,27,10))
   h.advance(1)
   const final=await call('mjweekend')
   assert.equal(final.open,false)

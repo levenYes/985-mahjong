@@ -4986,7 +4986,7 @@ import { gzipSync as gzipSync2, gunzipSync as gunzipSync2 } from "node:zlib";
 import { randomBytes as randomBytes3, randomInt as randomInt2, randomUUID as randomUUID3 } from "node:crypto";
 var hour = 36e5;
 var week = 168 * hour;
-var endsAtFor = (event) => event === Date.UTC(2026, 11, 25, 10) ? Date.UTC(2026, 11, 27, 14) : event + 54 * hour;
+var endsAtFor = (event) => event === Date.UTC(2026, 11, 25, 10) ? Date.UTC(2026, 11, 27, 10) : event + 54 * hour;
 var firstFriday = Date.UTC(1970, 0, 2, 10);
 var selectedWeekends = /* @__PURE__ */ new Set([Date.UTC(2026, 11, 18, 10), Date.UTC(2026, 11, 25, 10)]);
 var roundsFor = (startsAt) => selectedWeekends.has(startsAt) ? 64 : 48;

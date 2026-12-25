@@ -1,5 +1,38 @@
 <import src="../../../music-settings.wxml"/>
 <import src="../peak/stars.wxml"/>
+<template name="table-sky">
+  <view class="sky climate-{{sky}} cue-{{cue}} {{play?'sky-play':''}}" aria-hidden="true">
+    <block wx:if="{{sky==='warm' || sky==='fire'}}">
+      <view wx:for="{{['left','right']}}" wx:key="*this" class="sky-bank bank-{{item}}">
+        <view class="sky-fire"></view><view class="sky-fire inner-fire"></view>
+        <view class="sky-ember"></view>
+      </view>
+    </block>
+    <block wx:if="{{sky==='leaf' || sky==='wind' || sky==='crow' || cue==='clear' || cue==='fly'}}">
+      <view wx:for="{{sky==='leaf'?[0]:[0,1,2,3,4,5,6,7]}}" wx:key="*this" class="sky-leaf leaf-{{item}}"></view>
+      <view wx:if="{{sky==='wind' || cue==='fly' || cue==='clear'}}" class="sky-breeze"></view>
+    </block>
+    <block wx:if="{{cue==='smoke'}}"><view class="sky-smoke"></view><view class="sky-smoke smoke-far"></view></block>
+    <view wx:if="{{sky==='crow' || cue==='fly'}}" class="sky-crow">
+      <view class="sky-head"></view><view class="sky-wing"></view>
+    </view>
+  </view>
+</template>
+<template name="weather-face">
+  <view class="mood reaction-{{face}} {{play?'mood-play':''}}" aria-hidden="true">
+    <block wx:if="{{face==='tilt' || face==='shades' || face==='halo' || face==='slip' || face==='crack'}}">
+      <view class="dark-glass"></view><view wx:if="{{face==='halo'}}" class="mood-ring"></view>
+    </block>
+    <view wx:elif="{{face==='cloud' || face==='rain' || face==='tea'}}" class="mood-cloud">
+      <view wx:if="{{face!=='cloud'}}" class="mood-drops"></view>
+    </view>
+    <view wx:elif="{{face==='sun'}}" class="mood-sun"></view>
+    <block wx:elif="{{face==='bloom'}}"><text class="mood-flower">🌹</text><text class="mood-flower second-rose">🌹</text></block>
+    <view wx:elif="{{face==='stone'}}" class="mood-stone"></view>
+    <text wx:elif="{{face==='drop'}}" class="mood-cup">🏆</text>
+    <text wx:if="{{face==='tea'}}" class="mood-cup">🍵</text>
+  </view>
+</template>
 <template name="peak-distance">
   <text class="peak-distance" wx:if="{{peak.result.nextTier && peak.result.remaining===0}}">已达{{peak.result.nextTier}}晋升线，场末判定</text>
   <text class="peak-distance" wx:elif="{{peak.result.pending}}">低于保段线，场末判定</text>
@@ -127,6 +160,7 @@
   <view class="frame" wx:else>
     <view style="--river-line:{{riverLineSize}}; {{fieldStyle}}" class="felt {{canToggleNoPon && (noPon || autoDiscardAvailable)?'multiple-switches':''}} {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}} {{phase==='ended' && matchFinished && !replayMode && !watchMode?'show-final':''}}">
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
+      <template wx:if="{{weather && (weather.sky || weather.cue) && !winStage && !nextSeatWait && (!weather.play || phase==='ended')}}" is="table-sky" data="{{sky:weather.sky,cue:weather.cue,play:weather.play}}"/>
       <view wx:if="{{selectedRiverTile && !sheet && !watchMode && !replayMode && !pendingDiscard}}" class="clear-selection" bindtap="clearSelection" aria-label="取消选牌"></view>
       <view wx:if="{{medalTarget}}" class="champion-opening" catchtap="noop" catchtouchmove="noop"
         style="--offset:-{{medalTarget.age}}ms;--landing-x:{{medalTarget.x}}px;--landing-y:{{medalTarget.y}}px;">
@@ -170,6 +204,28 @@
               <template is="music-picker" data="{{musicPanel,musicModes,musicMode,musicTrack,musicTracks,musicPreview,canListen:sound && musicVolume && !watchMode && !replayMode}}"/>
             </scroll-view>
             <scroll-view wx:elif="{{sheet==='settings'}}" class="drawer-settings" scroll-y scroll-into-view="{{musicAnchor}}">
+              <view wx:if="{{!watchMode && !replayMode && !blood && !weekend && !peak}}" class="sky-setting">
+                <view class="sky-heading">牌桌氛围<button class="sky-try" bindtap="tryWeather">{{weatherPreview?'收起':'试看'}}</button></view>
+                <block wx:if="{{weatherPreview}}">
+                  <view wx:for="{{[weatherPreview]}}" wx:key="id" class="sky-stage">
+                    <template is="table-sky" data="{{sky:item.sky,cue:item.cue,play:true}}"/>
+                    <view class="sky-model"><text>•‿•</text>
+                      <template wx:if="{{item.face}}" is="weather-face" data="{{face:item.face,play:true}}"/>
+                    </view>
+                  </view>
+                  <view class="sky-title">{{weatherPreview.title}}</view>
+                  <view class="sky-steps">
+                    <button data-step="-1" bindtap="stepWeather">上一幕</button>
+                    <text>{{weatherPreview.id+1}}/{{weatherCount}}</text>
+                    <button data-step="1" bindtap="stepWeather">下一幕</button>
+                  </view>
+                </block>
+                <view class="sky-modes">
+                  <button wx:for="{{weatherModes}}" wx:key="*this" data-mode="{{index}}" bindtap="setWeather"
+                    aria-label="{{item}}{{index===weatherMode?'，已选':''}}" class="sky-mode {{index===weatherMode?'sky-selected':''}}">{{item}}</button>
+                </view>
+                <text class="setting-hint">只影响本机的 985 好友桌</text>
+              </view>
               <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
                 <text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
@@ -258,7 +314,7 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/watch.png"/>
                 <text>观战管理</text>
               </button>
-              <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row" bindtap="openSettings">
+              <button wx:if="{{!replayMode && !watchMode}}" class="drawer-row table-settings-entry" bindtap="openSettings">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/settings.png"/>
                 <text>设置</text>
               </button>
@@ -513,6 +569,7 @@
           </view>
           <text wx:if="{{item.kind==='bomb'}}" class="fuse-star">✦</text>
         </view>
+        <view wx:if="{{item.warmTea && weatherMode===0}}" class="sky-steam">♨</view>
         <view wx:if="{{item.travel}}" class="emote-ring"></view>
         <block wx:if="{{item.kind==='bomb'}}">
           <view class="bomb-smoke smoke-left"></view><view class="bomb-smoke smoke-right"></view>
@@ -526,6 +583,7 @@
           <view class="seat-identity {{player.stars?'decorated':''}}">
             <view class="avatar" bindtap="openEmotes" data-seat="{{player.seat}}" aria-label="{{player.name}}{{emotesAvailable && !winOffered && phase!=='ended'?(player.seat===0?'，发表情或快捷语音':'，发互动'):''}}">
               <image src="{{player.photo}}"/>
+              <template wx:if="{{weather.faces[player.seat] && !winStage && !nextSeatWait && !medal && (!weather.play || phase==='ended')}}" is="weather-face" data="{{face:weather.faces[player.seat],play:weather.play}}"/>
               <template wx:if="{{player.stars}}" is="champion-stars" data="{{count:medal && medal.hidden[player.seat]!=null && !(medal.landed && medal.seat===player.seat)?medal.hidden[player.seat]:player.stars}}"/>
               <block wx:for="{{emoteEffects}}" wx:key="id" wx:for-item="hit">
                 <view wx:if="{{hit.kind==='bomb' && hit.target===player.seat && hit.round===round && phase!=='ended'}}" class="bomb-soot" aria-hidden="true">

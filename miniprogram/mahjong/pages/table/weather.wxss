@@ -1,0 +1,120 @@
+/* Stage lives below the tile plane. Animated accents settle, never loop during play. */
+.sky,.mood,.sky-steam { position:absolute;inset:0;pointer-events:none; }
+.sky { overflow:hidden;--rim:clamp(13px,3vw,37px);--leaf:clamp(13px,2vw,24px); }
+.sky-stage .sky { --rim:17px;--leaf:13px; }
+.sky-bank { position:absolute;bottom:0;left:0;height:42%;width:var(--rim);background:linear-gradient(90deg,#ff630368,transparent); }
+.bank-right { left:auto;right:0;transform:scaleX(-1); }
+.sky.climate-fire .sky-bank { height:100%; }
+.sky-bank .sky-fire {
+  position:absolute;bottom:0;left:0;width:100%;height:110%;
+  background:linear-gradient(90deg,#ffda69,#fc6611 52%,#f23b0780);
+  clip-path:polygon(0 0,32% 17%,73% 8%,57% 23%,99% 18%,60% 34%,30% 38%,88% 31%,64% 46%,29% 53%,77% 47%,62% 60%,96% 55%,43% 77%,75% 71%,55% 86%,100% 75%,68% 92%,86% 89%,52% 100%,0 100%);
+  transform-origin:0 100%;
+}
+.sky-bank .inner-fire { width:50%;height:95%;background:linear-gradient(90deg,#fffad5,#ffbd23); }
+.sky-ember {
+  position:absolute;bottom:4%;left:64%;width:3px;height:5px;transform:rotate(14deg);border-radius:90% 0;
+  background:#ffcd3e;box-shadow:-7px -21px #ffab26,2px -48px #ffd45b,-15px -77px #fff2b7;
+}
+.sky-play .sky-bank .sky-fire { animation:rim-burn .26s ease-in-out 6 alternate; }
+.sky-play .sky-bank .inner-fire { animation-duration:.19s; }
+.sky-play .sky-ember { animation:rim-spark .75s ease-out 2 both; }
+.sky:not(.sky-play) .sky-bank { opacity:.55; }
+@keyframes rim-burn { from { transform:scale(.75,.93) } to { transform:scale(1.28,1.09) } }
+@keyframes rim-spark { from { transform:translate(0,0) } to { transform:translate(9px,-95px);opacity:0 } }
+.sky-smoke { position:absolute;left:0;bottom:10%;height:34%;width:var(--rim);border-radius:55%;
+  background:radial-gradient(ellipse,#ebf8f2bc,transparent 70%);animation:rim-smoke 1.55s both; }
+.sky-smoke::before { content:"";position:absolute;inset:50% -20% -8%;background:inherit;transform:rotate(-25deg); }
+.sky .smoke-far { left:auto;right:1%; }
+@keyframes rim-smoke { 0% { transform:scale(.6);opacity:0 } 24% { opacity:1 } 100% { transform:translate(8%,-95%) rotate(15deg) scale(1.4);opacity:0 } }
+.sky-leaf { position:absolute;bottom:6%;left:1%;width:var(--leaf);height:calc(var(--leaf) * .58);
+  background:linear-gradient(154deg,#ffc658 43%,#8e4a20 46%,#da691d 53%);border-radius:100% 0 90% 0;
+  transform:rotate(var(--turn,30deg));box-shadow:0 2px 2px #20170750; }
+.sky-leaf::after { content:"";position:absolute;left:-14%;bottom:4%;height:1px;width:40%;background:#ab692d;transform:rotate(-25deg); }
+.leaf-1 { left:3%;bottom:3%;--turn:88deg; }
+.leaf-2 { left:1%;bottom:15%;--turn:-62deg; }
+.leaf-3 { left:7%;bottom:2%;--turn:185deg; }
+.leaf-4 { left:auto;right:2%;bottom:17%;--turn:110deg; }
+.leaf-5 { left:auto;right:3%;bottom:3%;--turn:24deg; }
+.leaf-6 { left:auto;right:1%;bottom:7%;--turn:-34deg; }
+.leaf-7 { left:auto;right:1%;bottom:25%;--turn:56deg; }
+.leaf-1,.leaf-4,.leaf-6 { background:linear-gradient(154deg,#ffe094 44%,#a47630 48%,#eea832 55%); }
+.sky-play.climate-leaf .sky-leaf,.sky-play.climate-wind .sky-leaf { animation:rim-leaf 1.5s ease-out both; }
+.sky-play .leaf-1,.sky-play .leaf-5 { animation-delay:120ms; }
+.sky-breeze { position:absolute;top:10%;width:24%;height:9%;border-radius:50%;border-bottom:2px solid #f9efbf91;opacity:0; }
+.sky-play .sky-breeze { animation:rim-wind 1.3s ease both; }
+.cue-fly .sky-leaf,.cue-clear .sky-leaf { animation:rim-away .98s ease-in both; }
+.cue-fly,.cue-clear { animation:rim-sun 1.4s both; }
+@keyframes rim-sun { 42% { box-shadow:inset 0 0 35px #ffd179b3 } }
+@keyframes rim-wind { 0% { left:-25% } 40% { opacity:.95 } 100% { left:104%;opacity:0 } }
+@keyframes rim-leaf { 0% { transform:translate(-90px,-135px) rotate(-260deg) } 55% { transform:translate(19px,-47px) rotate(110deg) } }
+@keyframes rim-away { to { transform:translate(80px,-100px) rotate(245deg);opacity:0 } }
+.sky-crow { position:absolute;right:1.5%;bottom:25%;width:1em;height:.76em;border-radius:46% 62% 37% 52%;
+  font-size:clamp(19px,2.7vw,32px);background:#101625;filter:drop-shadow(0 1px 1px #c6dbd17a); }
+.sky-crow::before,.sky-crow::after,.sky-head,.sky-head::after,.sky-wing { position:absolute;content:""; }
+.sky-crow::before { width:40%;height:50%;bottom:-29%;left:25%;border:2px solid #131521;border-block:0; }
+.sky-crow::after { width:70%;height:45%;right:-39%;top:36%;background:#141b2c;clip-path:polygon(0 0,100% 100%,0 64%); }
+.sky-head { top:-42%;left:-15%;width:.72em;height:.72em;border-radius:100%;background:radial-gradient(circle at 34% 47%,#0b1521 7%,#fff2bf 9% 16%,#0f1524 18%); }
+.sky-head::after { top:43%;left:-48%;width:55%;height:26%;background:#d69441;clip-path:polygon(0 70%,100% 0,100% 100%); }
+.sky-wing { left:21%;width:96%;height:65%;background:linear-gradient(165deg,#455578,#1e283e);border-radius:80% 30% 70% 35%;transform:rotate(25deg);transform-origin:left center; }
+.cue-arrive .sky-crow { animation:rim-bird 1s ease-out both; }
+.cue-arrive .sky-head { animation:rim-look .5s 1s; }
+.cue-fly .sky-crow { animation:rim-bird .85s ease-in reverse both; }
+.cue-arrive .sky-wing,.cue-fly .sky-wing { animation:rim-wing .19s 4; }
+@keyframes rim-wing { 50% { transform:rotate(-80deg) scale(1.35) } }
+@keyframes rim-look { 55% { transform:rotate(-38deg) } }
+@keyframes rim-bird { from { transform:translate(110%,-235%) } 65% { transform:translate(-42%,-76%) } }
+/* Personal reactions are image overlays, separate from chat and the gift cooldown. */
+.mood { font-size:var(--avatar-size); }
+.dark-glass { position:absolute;top:37%;left:5%;height:10%;width:90%;background:#14192b;border-radius:6px; }
+.dark-glass::before,.dark-glass::after { content:"";position:absolute;top:-35%;width:45%;height:300%;
+  background:linear-gradient(42deg,#0b1424 46%,#99bad5 47% 52%,#152038 54%);border-radius:2px 2px 45% 45%;
+  box-shadow:0 1px 1px #dbab62; }
+.dark-glass::before { left:1%; }
+.dark-glass::after { right:1%; }
+.reaction-tilt .dark-glass { transform:translateY(110%) rotate(9deg); }
+.mood-play .dark-glass { animation:mood-glasses .7s both; }
+.reaction-slip .dark-glass { animation:mood-slip 1.18s ease-in both; }
+.reaction-crack .dark-glass { background:transparent;animation:mood-hit .33s; }
+.reaction-crack .dark-glass::after { animation:mood-crack .88s .18s ease-in both; }
+.reaction-crack .dark-glass::before { animation:mood-slip .88s .18s ease-in both; }
+.mood-ring,.mood-sun { position:absolute;inset:-9%;border:2px solid #fff1a6;border-radius:25%;box-shadow:0 0 9px 3px #ffbc35,inset 0 0 9px #ffac3b; }
+.mood-sun { border:0;inset:-24% -16% 55%;border-radius:70% 70% 0 0;box-shadow:none;animation:mood-fade 1.8s both;
+  background:radial-gradient(ellipse at 50% 100%,transparent 46%,#93cdff 48% 53%,#79df8a 54% 60%,#ffe66c 61% 66%,#f79058 67% 73%,transparent 75%); }
+.mood-cloud { position:absolute;left:19%;top:-17%;width:62%;height:25%;background:linear-gradient(#a7b7cd,#57637f);border-radius:15px;box-shadow:0 2px 3px #28304e88; }
+.mood-cloud::before { content:"";position:absolute;top:-55%;left:20%;width:53%;height:125%;background:linear-gradient(#b9c8db,#8a9bb4);border-radius:100% 100% 20% 20%; }
+.mood-drops { position:absolute;left:10%;top:120%;height:58%;width:2px;transform:rotate(18deg);background:#81dbff;
+  box-shadow:.16em .05em #71c4ff,.36em -.06em #87caff,.5em .03em #88eaff; }
+.mood-play .mood-drops { animation:mood-rain .45s linear 3; }
+.seat-2 .mood-cloud { top:0; }
+.seat-2 .mood-sun { top:-10%; }
+.reaction-tea .mood-cloud,.mood-stone { animation:mood-fade 1.65s both; }
+.mood-stone { position:absolute;inset:0;background:linear-gradient(118deg,#8b96a5cd,#424f63bb);border-radius:4px; }
+.mood-stone::after { content:"";position:absolute;inset:0;background:#293443;clip-path:polygon(36% 0,54% 36%,34% 62%,58% 100%,42% 65%,65% 38%); }
+.mood-flower,.mood-cup,.sky-steam { position:absolute;font-size:.58em;line-height:1;bottom:0;right:-8%;animation:mood-rose 1.5s both; }
+.mood-flower.second-rose { left:-8%;animation-delay:.18s; }
+.mood-cup { bottom:60%;right:18%;animation:mood-trophy 1.65s both; }
+.reaction-tea .mood-cup { bottom:5%;animation:mood-fade 1.65s both; }
+.sky-steam { inset:auto 0 75%;font-size:30px;color:#fce6b8;text-align:center;animation:mood-rose .92s .65s both; }
+@keyframes mood-fade { 0%,100% { opacity:0 } 24%,73% { opacity:1 } }
+@keyframes mood-glasses { from { transform:translateY(-350%) scale(.6);opacity:0 } 72% { transform:translateY(86%) } }
+@keyframes mood-slip { 50% { transform:translateY(140%) rotate(14deg) } 100% { transform:translate(-55%,420%) rotate(64deg);opacity:0 } }
+@keyframes mood-crack { to { transform:translate(87%,180%) rotate(-83deg);opacity:0 } }
+@keyframes mood-hit { 50% { transform:scale(1.3) } }
+@keyframes mood-rain { 0% { opacity:.1 } 40% { opacity:1 } 100% { transform:translate(-.08em,.28em) rotate(18deg);opacity:0 } }
+@keyframes mood-trophy { 0% { transform:translateY(-90%) rotate(12deg) } 44%,74% { transform:translateY(62%) rotate(-16deg) } 54% { transform:translateY(10%) } 100% { transform:translate(57%,115%) rotate(90deg);opacity:0 } }
+@keyframes mood-rose { 0% { transform:scale(.3);opacity:0 } 35% { opacity:1 } 100% { transform:translateY(-130%) rotate(22deg);opacity:0 } }
+.sky-setting { padding:0 2px 8px;border-bottom:1px solid #ffffff28; }
+.sky-heading,.sky-steps,.sky-modes { display:flex;align-items:center;justify-content:space-between; }
+.sky-heading { color:#fff4df;font-size:15px; }
+.sky-setting button { margin:0;padding:0 6px;color:#ffe0a1;background:#254243;border-radius:7px;font:500 13px/34px sans-serif; }
+.sky-setting button::after { border:none; }
+.sky-setting .sky-try { min-width:58px; }
+.sky-setting .sky-modes { margin:7px 0 4px;border-radius:8px;background:#061b1a;padding:2px; }
+.sky-setting .sky-mode { background:transparent;flex:1;padding:0;white-space:nowrap;color:#e1eadf; }
+.sky-setting .sky-selected { background:#88f1df;color:#09362d;font-weight:bold; }
+.sky-stage { position:relative;height:94px;margin:7px 0 0;overflow:hidden;border:1px solid #b98b4e;border-radius:9px;background:radial-gradient(ellipse,#0e806a,#032e2b); }
+.sky-model { --avatar-size:44px;position:absolute;top:26px;left:calc(50% - 22px);width:44px;height:44px;border-radius:13px;background:#ffd582;color:#483024;font:bold 20px/44px sans-serif;text-align:center; }
+.sky-title { color:#ffe3ac;text-align:center;font-size:13px;line-height:28px; }
+.sky-steps { font-size:12px;color:#b2d9d0; }
+.sky-steps button { padding:0 9px; }

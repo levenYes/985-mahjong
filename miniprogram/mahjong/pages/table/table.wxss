@@ -1,6 +1,7 @@
 @import "../../../music-settings.wxss";
 @import "../peak/stars.wxss";
 @import "./champion.wxss";
+@import "./weather.wxss";
 @import "../proofs/detail.wxss";
 @import "../../../hall/pages/choice/cards.wxss";
 @import "../../../hall/pages/tiles/face.wxss";

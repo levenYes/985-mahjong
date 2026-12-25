@@ -16,6 +16,7 @@ const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
 const {roomGone,resolveExit,uncertain,alreadyApplied,staleAction}=require('../../../room-state')
+const weather=require('./weather')
 const emoteMotion = require('./emote-motion')
 const {usage,tableGroup,observeMenu}=require('../../../usage')
 const {newMeldWarnings, activeMeldWarning, honorDiscardRisks, assignedHonorPayer, assignedFourthPayer} = require('./meld-warnings')
@@ -358,6 +359,7 @@ Page({
     riichiNotice: '',
     riichiThrows: {},
     meldNotice: null,
+    weather:null,weatherMode:0,weatherModes:weather.modes,weatherPreview:null,weatherCount:weather.samples.length,
     emoteEffects: [],
     emoteReplies: [],
     emoteCooldownSeconds: 0,
@@ -493,6 +495,7 @@ Page({
     this.reviewSeat = query.fourth === undefined ? null : Number(query.fourth)
     this.initMusic()
     this.coachEnabled=readSetting('985-coach-enabled',false)===true
+    const savedWeather=readSetting(weather.setting,0)
     const botMode=readSetting('985-bot-mode','compare')
     const muted=readSetting('985-coach-muted',[])
     this.mutedTips=Array.isArray(muted) ? muted : []
@@ -502,6 +505,7 @@ Page({
     this.version = 0
     this.setData({
       botMode:botModes.some(item=>item.mode===botMode) ? botMode : 'compare',
+      weatherMode:[0,1,2].find(i=>i===savedWeather) || 0,
       sound:readSetting('practice-sound',true),
       vibration:readSetting('mahjong-turn-vibration',true),
       showNoPonButton:readSetting('mahjong-show-no-pon',true)!==false,
@@ -703,6 +707,7 @@ Page({
     try { wx.setStorageSync(this.muteStorageKey,Array.from(next)) }
     catch (_) { wx.showToast({title:'未能保存，请重试',icon:'none'}); return }
     this.mutedPlayers = next
+    weather.display(this)
     this.setData({emoteMuted:muted})
     if (muted) {
       this.stopSocialAudio(id)
@@ -828,6 +833,7 @@ Page({
           particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated,event.to,farSeat)})
       }
       if (!effects.length) return
+      weather.interact(this,effects)
       const emoteReplies=this.noteGifts(effects,now)
       this.setData({emoteReplies,emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
         if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
@@ -1091,6 +1097,7 @@ Page({
       const stored=readSetting(this.muteStorageKey,[])
       this.mutedPlayers=new Set(Array.isArray(stored) ? stored : [])
     }
+    weather.sync(this,room)
     this.setData({watchOwner:room.seats[self]?.name || ''})
     this.updateWatchInfo(room.watchInfo)
     this.seatSpeakers=room.seats.map((s,i)=>tableSpeaker(s.speaker, i))
@@ -2778,7 +2785,23 @@ Page({
   },
   openSettings() {
     usage.feature('settings')
-    this.setData({sheet:'settings',musicAnchor:'',musicPanel:''})
+    this.setData({sheet:'settings',musicAnchor:'',musicPanel:'',weatherPreview:null})
+  },
+  tryWeather() {
+    this.setData({weatherPreview:this.data.weatherPreview ? null : weather.samples[0]})
+  },
+  stepWeather(e) {
+    const scenes=weather.samples, current=this.data.weatherPreview
+    if(!current)return
+    this.setData({weatherPreview:scenes[(current.id+Number(e.currentTarget.dataset.step)+scenes.length)%scenes.length]})
+  },
+  setWeather(e) {
+    const mode=Number(e.currentTarget.dataset.mode)
+    if(!weather.modes[mode] || mode===this.data.weatherMode)return
+    try {wx.setStorageSync(weather.setting,mode)}
+    catch(_){wx.showToast({title:'氛围设置未保存，请重试',icon:'none'});return}
+    this.setData({weatherMode:mode})
+    weather.display(this)
   },
   openHandGuide() {
     if (this.data.sheet!=='rules') return

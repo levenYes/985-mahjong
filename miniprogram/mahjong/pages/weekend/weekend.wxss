@@ -125,8 +125,7 @@
 }
 
 .third .opener { font-size:clamp(16px,4.6vh,23px); }
-.third .deadline,.third .rematch { display:block; }
-.third .deadline { color:#ffe2a1; font-weight:600; }
+.third .deadline { display:block; color:#ffe2a1; font-weight:600; }
 
 /* The film belongs only to the 18 December event. */
 .pg button.film-cover {

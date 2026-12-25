@@ -76,18 +76,20 @@
       <view wx:elif="{{thirdEdition && rules}}" class="pg-card board">
         <view class="head"><text class="heading">第三期 · 周末挑战赛</text><text>{{details.period}}</text></view>
         <scroll-view scroll-y class="rules special third" show-scrollbar="{{true}}">
-          <view class="opener"><text>这副牌，机器人打出了 1023 分。你呢？</text></view>
+          <view class="opener"><text>这个周末，咱们先来 8 局！</text></view>
+          <view>晚饭后来一场，周末有空再来几场。64 局不用一口气打完，中途离桌，回来还能接着打。</view>
           <view class="upgrades"><text>本期奖金依旧是 288 元！</text></view>
-          <view>这周，我们重新挑选了 64 副牌，提前让初代机器人替大家打了一遍。结果，它赢了整整 1023 分。</view>
-          <view>同样的起手牌，同样的三个对手，换你坐上这个位置，你能打出多少分？</view>
-          <view class="topic">北京时间 · 共 {{details.hours}} 小时</view>
           <view>12 月 25 日（周五）18:00 开赛<text class="deadline">12 月 27 日（周日）{{details.deadline}} 截止</text></view>
-          <view>64 副预选牌，全员同牌，顺序随机。每局独立定庄，庄买 20 码。每场可选 8 局或 16 局，随时退出，随时续打。</view>
+          <view class="topic">这周，牌桌上有三个新变化</view>
+          <view><text class="mode">好友桌 · 三缺一也能挑搭子了</text>　两三个人到齐，房主就能点「选择机器人」。想轻松打几把，或是找个高手过过招，都能自己选。</view>
+          <view><text class="mode">巅峰单排 · 新赛季开打了</text>　14 天一季，每天大家打同一套牌。打满 4 局就能上榜，等朋友上线的工夫，正好来一场。</view>
+          <view><text class="mode">牌山剩 4 张，也能立直了</text>　摸完牌还剩 4 张时，普通立直和明牌立直都可以选。</view>
+          <view class="topic">周末挑战赛怎么玩？</view>
+          <view>一人对战三个机器人。大家共用 64 副预选牌，每人顺序单独打乱。每局独立定庄，庄买 20 码。每场可选 8 局或 16 局。</view>
           <view class="topic">打满 64 局，净分最高者夺冠，同分先完赛者胜。</view>
           <view>最先完赛的三位牌友，分别奖励 20、16、12 分。</view>
           <view>出牌超过 10 秒算超时。每局前 2 次免扣，第 3、4、5 次分别扣 1、2、4 分，第 6 次起每次扣 6 分。完赛奖励减去超时扣分就是技术分，已计入净分。</view>
-          <view>本期结束后，还可以在「我的回放」里逐局复盘，看看究竟是哪一步改变了自己的命运。</view>
-          <view>上期没夺冠的，这周机会又来了。<text class="rematch">上期夺冠的，这周有人要找你复仇了。</text></view>
+          <view>同一手牌，你碰了，我没碰，后来咱俩各摸到了什么？等周日揭榜，翻翻「我的回放」，再和牌友聊聊那一手。</view>
           <view class="topic">2026 年最后一个周末，最后一颗周末挑战赛冠军星，会属于谁？</view>
           <view class="signoff">{{preview?'今晚六点，牌桌上见！':'牌桌上见！'}}</view>
         </scroll-view>

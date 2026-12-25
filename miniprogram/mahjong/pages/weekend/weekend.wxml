@@ -84,6 +84,12 @@
           <view><text class="mode">好友桌 · 三缺一也能挑搭子了</text>　两三个人到齐，房主就能点「选择机器人」。想轻松打几把，或是找个高手过过招，都能自己选。</view>
           <view><text class="mode">巅峰单排 · 新赛季开打了</text>　14 天一季，每天大家打同一套牌。打满 4 局就能上榜，等朋友上线的工夫，正好来一场。</view>
           <view><text class="mode">牌山剩 4 张，也能立直了</text>　摸完牌还剩 4 张时，普通立直和明牌立直都可以选。</view>
+          <view class="king-invite">
+            <view class="mode">王者锦标赛 · 最后 16 局，谁能翻盘？</view>
+            <view>满 8 人就开赛，大家在 48 小时内打完同一套 64 副牌。公开榜只计前 48 局，最后 16 局的胜负，揭榜才见分晓。</view>
+            <view>报名费 50 兑换点，前三名分别奖励 200、125、75 兑换点。</view>
+            <view>想试试？回大厅点「王者锦标赛」报名，满员前可以取消。</view>
+          </view>
           <view class="topic">周末挑战赛怎么玩？</view>
           <view>一人对战三个机器人。大家共用 {{details.total}} 副预选牌，每人顺序单独打乱。每局独立定庄，庄买 20 码。每场可选 8 局或 16 局。</view>
           <view class="topic">打满 {{details.total}} 局，净分最高者夺冠，同分先完赛者胜。</view>

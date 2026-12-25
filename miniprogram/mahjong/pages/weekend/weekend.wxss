@@ -127,6 +127,11 @@
 .third .opener { font-size:clamp(16px,4.6vh,23px); }
 .third .deadline { display:block; color:#ffe2a1; font-weight:600; }
 
+.third view.king-invite {
+  margin-top:3.3vh; padding:2.4vh 3%; border-radius:9px;
+  background:#11474966; border:1px solid #89eddb55;
+}
+
 /* The film belongs only to the 18 December event. */
 .pg button.film-cover {
   position:relative; flex:none; box-sizing:border-box; width:min(100%,50vh,330px);

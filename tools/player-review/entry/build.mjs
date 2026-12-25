@@ -78,7 +78,7 @@ export function rounds(){
 }
 
 export function build(){
-  const images={cloth:asset('mahjong/assets/table/mahjong-table-straight.jpg'),dial:asset('mahjong/assets/table/dial-base.png')}
+  const images={cloth:asset('mahjong/assets/table/mahjong-table-straight.jpg'),dial:asset('assets/dial-base.png')}
   for(const id of ['opposite','side-hand','stack-1','stack-2','side-1','side-2','dial-0','dial-1','dial-2','dial-3'])
     images[id]=asset('mahjong/assets/table/'+id+'.png')
   for(let seat=0;seat<4;seat++) images['portrait'+seat]=asset('assets/portraits/'+seat+'.jpg')

@@ -60,6 +60,7 @@ test('换三张选择与单张撤回只改手牌和换牌框，点重选恢复�
     await use('confirmExchange')
     assert.deepEqual(Array.from(sent[0][1].indices),[5,6,7])
     assert.equal(sent[0][1].quickExchange,true)
+    assert.equal(sent[0][1].quickBotTurns,true)
     p.g.submitted=true
     p.resetExchange()
     assert.equal(p.data.picked,3)

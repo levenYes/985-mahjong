@@ -203,3 +203,21 @@ test('新版降级保留中盘简化取舍，开局做牌和残局防守恢复�
   compare(6,50,1,'4m','4s','4s')
   compare(6,66,1,'7m','7p','7p')
 })
+
+test('快速行牌仅在有机器人且所有真人支持时开启，重发和重进不改变选择',async t=>{
+  for(const [flags,quick] of [[[true,true],true],[[undefined,true],false],[[true,'true'],false],[[true,true,true,true],false]]){
+    const {h,call,start,current}=await table(t,flags.length)
+    await start()
+    for(const [i,quickBotTurns] of flags.entries()){
+      const {game:g}=await current(i),hand=g.players[0].hand,indices=[]
+      for(const tile of game.suggestExchange(hand))indices.push(hand.findIndex((v,k)=>v===tile&&!indices.includes(k)))
+      const submit=flag=>call(i,'mjexchange',{round:1,indices,quickExchange:true,quickBotTurns:flag})
+      const first=await submit(quickBotTurns)
+      if(!i)assert.equal((await submit(!quickBotTurns)).room.version,first.room.version)
+    }
+    await h.restart()
+    const room=await current(0)
+    assert.equal(!!room.quickBotTurns,quick)
+    assert.equal(room.turnRemainingMs,12000)
+  }
+})

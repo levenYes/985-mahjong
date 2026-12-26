@@ -1069,6 +1069,7 @@ Page({
       else this.cancelSwipe()
     }
     this.version=room.version
+    this.quickBotTurns=room.quickBotTurns===true
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
     this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:peakSettlement(room.peak) || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
     if (this.data.choiceCard?.rematch && (!room.rematch || room.rematch.mine)) {
@@ -2325,6 +2326,11 @@ Page({
     audio.onError(finished)
     audio.onStop(() => { if (this.audio === audio) this.stopVoice() })
     audio.src = clip
+    if (tileName && this.quickBotTurns && !this.replayRound && !this.watchMode) {
+      // Keep queued tile names in step with quicker discards. Older audio
+      // backends may only support normal speed; never lose the call to that.
+      try { audio.playbackRate=1.25 } catch (_) {}
+    }
     audio.play()
   },
   stopVoice() {
@@ -2571,7 +2577,7 @@ Page({
     const choice=e?.currentTarget?.dataset?.choice
     if (choice!=null && choice!==this.g.round+'/'+this.picks.join('/')) return
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
-    return this.send('mjexchange',{indices:this.picks.slice(),quickExchange:true})
+    return this.send('mjexchange',{indices:this.picks.slice(),quickExchange:true,quickBotTurns:true})
   },
   actionStart(e) {
     this.pressedMove=e.currentTarget.dataset.command

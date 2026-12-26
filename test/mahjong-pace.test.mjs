@@ -155,3 +155,56 @@ test('机器人过碰在150毫秒后执行，碰牌仍等600毫秒，验牌动�
   assert.deepEqual(choose.mock.calls.map(call=>[call.arguments[1],call.arguments[3]]),
     [[0,false],[1,true],[0,false],[1,true]])
 })
+
+test('机器人普通弃牌只等一段，自动过碰包含在内，旧桌和碰后出牌仍用原节奏',async t=>{
+  const h=await localTable(t),me=h.device()
+  await me.boot()
+  const {room:{id}}=await me.page.call('mjsolo')
+  const db=new DatabaseSync(h.file)
+  t.after(()=>db.close())
+  const read=()=>JSON.parse(db.prepare('SELECT data FROM mahjong_rooms WHERE id=?').get(id).data)
+  const base=read(),start=Date.UTC(2026,0,1,10)
+  const {parseCompactTiles:tiles}=require('../miniprogram/mahjong/engine/tiles')
+  const choose=t.mock.method(require('../miniprogram/mahjong/engine/bot'),'chooseAction')
+  let elapsed=0
+  const advance=ms=>{h.advance(ms);elapsed+=ms}
+  for(const [quick,practice,claim,total] of [
+    [true,false,'',370],[true,true,'',370],[true,false,'pass',370],[true,true,'pass',370],
+    [false,true,'pass',550],[undefined,false,'',450],[false,true,'',400],[true,false,'pon',1050],
+  ]){
+    const r=structuredClone(base),g=r.game
+    r.quickBotTurns=quick
+    r.practice=practice
+    r.eventNumber=8
+    Object.assign(g,{phase:'turn',dealer:0,turn:0,discards:7,drawn:'6s',dice:[2,4],indicators:['south']})
+    g.players[0].hand=tiles('123456789m EEE W 6s')
+    g.players[1].hand=tiles(claim?'147m 147p 29s ESW 66s':'147m 147p 259s ESWN')
+    for(const i of [2,3])g.players[i].hand=tiles('258m 258p 147s ESWN')
+    g.wall[0]='3s'
+    db.prepare('UPDATE mahjong_rooms SET data=? WHERE id=?').run(JSON.stringify(r),id)
+    const current=(await me.page.call('mjcurrent',{})).room
+    if(claim)choose.mock.mockImplementationOnce(()=>({kind:claim}))
+    const at=start+elapsed
+    let {room}=await me.page.call('mjturn',{id,version:current.version,round:g.round,kind:'discard',index:13})
+    const state=()=>me.page.call('mjstate',{id,version:room.version})
+    if(claim){
+      const wait=claim==='pass'?150:600
+      assert.equal(read().due-at,wait)
+      advance(wait)
+      room=(await state()).room
+      assert.deepEqual(read().game.wallAudit.moves.at(-1),['respond',claim,1])
+    }
+    assert.equal(room.game.actor,1)
+    assert.equal(read().due-at,total)
+    const version=room.version
+    if(quick && claim==='pass' && !practice)await h.restart()
+    advance(at+total-1-(start+elapsed))
+    assert.equal((await state()).unchanged,true)
+    advance(1)
+    const next=(await state()).room
+    assert.equal(next.version,version+1)
+    assert.equal(next.game.players[1].river.length,1)
+    assert.equal(read().game.wallAudit.moves.filter(m=>m[0]==='takeTurn').length,2)
+    assert.ok((await me.page.call('mjstate',{id,version:next.version})).unchanged)
+  }
+})

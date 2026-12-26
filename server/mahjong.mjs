@@ -23,6 +23,10 @@ import {responseHistory} from './mahjong-responses.mjs'
 const seats = [0, 1, 2, 3]
 const voiceCatchUpMs = 4000
 const botDelay = 600
+const botPassMs = 150
+// Allow 50 ms after the 320 ms flight into the river.
+const quickDiscardMs = 370
+const declaresRiichi = event => event.text === '立直' || event.text === '明牌立直'
 const kokushiRevealMs = 5000
 const allReady = people => people.every(person => !person || person.ready === true)
 
@@ -52,18 +56,24 @@ const opponentVersion=room=>room.peak?.botVersion ?? room.mixedBotVersion ?? cla
 function moveDelay(room) {
   const g=room.game
   const game=rulesFor(g)
+  const passed = room.botReply?.kind === 'pass'
   delete room.botReply
   if (game===blood) return g.phase==='turn'?450:botDelay
   if (g.phase==='kokushiRoll' && game.actor(g)===null) return kokushiRevealMs
-  if (g.phase==='turn' && !room.people[g.turn] && !game.turnOptions(g).length)
+  if (g.phase==='turn' && !room.people[g.turn] && !game.turnOptions(g).length) {
+    // Passing doesn't put another tile on screen. Count it towards the same
+    // interval, but leave room for calls, declarations and human decisions.
+    if (room.quickBotTurns && g.event.tile && g.event.voice===g.event.tile && !declaresRiichi(g.event))
+      return quickDiscardMs - (passed ? botPassMs : 0)
     return room.practice ? 400 : 450
+  }
   // Decide once, but only apply and log the response when its timer fires.
   const offer=game.activeResponses(g)[0]
   if (offer && !room.people[offer.seat] && !offer.options.includes('win')) {
     const options=offer.options.map(kind=>({kind}))
     const {kind}=chooseBot(opponentVersion(room),g,offer.seat,options,true)
     room.botReply={seat:offer.seat,kind}
-    if (kind==='pass') return 150
+    if (kind==='pass') return botPassMs
   }
   return botDelay
 }
@@ -79,7 +89,7 @@ function step(room, now, apply, seat, index) {
     if (g.event.voice && g.event.voice !== 'win') {
       const recent = (room.voiceEvents || []).filter(e => now - e.at < voiceCatchUpMs)
       recent.push({number:room.eventNumber, at:now, seat:g.event.seat, voice:g.event.voice,
-        riichi:g.event.text === '立直' || g.event.text === '明牌立直'})
+        riichi:declaresRiichi(g.event)})
       room.voiceEvents = recent
     }
   }
@@ -426,6 +436,8 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     room.pickIndices = seats.map(()=>null)
     room.picks = seats.map(()=>null)
     room.quickExchange = true
+    room.quickBotTurns = rulesFor(room.game)===standard && room.people.some(p=>!p)
+    delete room.botReply
     room.marks = seats.map(()=>[])
     room.voiceEvents = []
     room.eventNumber = 0
@@ -1027,6 +1039,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
         if (!r.pickIndices) r.pickIndices = seats.map(()=>null)
         r.pickIndices[self] = indices.slice()
         if (body.quickExchange!==true) r.quickExchange=false
+        if (body.quickBotTurns!==true) r.quickBotTurns=false
         r.picks[self] = indices.map(i=>hand[i])
         finishExchange(r,now)
         changed = true
@@ -1115,6 +1128,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       } : {}),
       selfReady:r.people[self].ready===true,allReady:allReady(r.people),
       seats:r.people.map((p,i)=>({avatar:p?.avatar || '',playerId:p?.id || '',...publicSpeaker(p,i),ready:p?.ready===true,name:p?.name || '',self:i===self,host:i===r.host})),
+      ...(r.quickBotTurns && r.exchangedAt!=null ? {quickBotTurns:true} : {}),
       turnRemainingMs:r.game?.phase==='turn' && Number.isFinite(r.due)
         ? Math.max(0,turnDeadline(r)-now) : null,
       ceremony:ceremonyView(r,self,now),

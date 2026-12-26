@@ -920,3 +920,37 @@ test('曲包慢回不抢播，静音可选曲，失败逐首跳过且最多一�
   assert.ok(!offline.musicAudio)
   assert.equal(played.length,2)
 })
+
+test('快速牌桌只加快实战牌名，队列里的动作、回放与旧版音速不变',t=>{
+  const clips=[]
+  t.after(()=>{delete globalThis.wx})
+  globalThis.wx={createInnerAudioContext(){
+    const audio={playbackRate:1,onEnded(cb){this.end=cb},onError(){},onStop(){},destroy(){},play(){clips.push(this.playbackRate)}}
+    return audio
+  }}
+  const p={...page,g:{viewSeat:0},active:true,data:{sound:true,effectsVolume:50},quickBotTurns:true}
+  p.play('2s',1)
+  p.play('pon',2)
+  p.play('3p',2)
+  p.audio.end()
+  p.audio.end()
+  p.audio.end()
+  p.replayRound=1;p.play('4s',3);p.audio.end()
+  p.replayRound=0;p.watchMode=true;p.play('6m',2);p.audio.end()
+  p.watchMode=false;p.quickBotTurns=false;p.play('red');p.audio.end()
+  assert.deepEqual(clips,[1.25,1,1.25,1,1,1])
+})
+
+test('旧音频实现拒绝变速时仍播放一次，音量和释放行为不变',t=>{
+  const events=[]
+  t.after(()=>{delete globalThis.wx})
+  globalThis.wx={createInnerAudioContext:()=>({
+    set playbackRate(value){throw Error('unsupported')},
+    onEnded(cb){this.end=cb},onError(){},onStop(){},
+    play(){events.push([this.src,this.volume])},destroy(){events.push('released')}
+  })}
+  const p={...page,g:{viewSeat:0},active:true,data:{sound:true,effectsVolume:45},quickBotTurns:true}
+  p.play('2s',1)
+  p.audio.end()
+  assert.deepEqual(events,[['/table-audio/tile-voice/dylan/2s.mp3',.45],'released'])
+})

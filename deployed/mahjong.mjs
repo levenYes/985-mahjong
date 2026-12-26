@@ -5771,6 +5771,9 @@ var variantOf = (r) => r.variant === "sichuan" ? { variant: r.variant, cap: r.ca
 var seats = [0, 1, 2, 3];
 var voiceCatchUpMs = 4e3;
 var botDelay = 600;
+var botPassMs = 150;
+var quickDiscardMs = 370;
+var declaresRiichi = (event) => event.text === "\u7ACB\u76F4" || event.text === "\u660E\u724C\u7ACB\u76F4";
 var kokushiRevealMs = 5e3;
 var allReady = (people) => people.every((person) => !person || person.ready === true);
 function receivedIndices(hand, incoming) {
@@ -5801,17 +5804,21 @@ var opponentVersion = (room) => room.peak?.botVersion ?? room.mixedBotVersion ??
 function moveDelay(room) {
   const g = room.game;
   const game6 = rulesFor(g);
+  const passed = room.botReply?.kind === "pass";
   delete room.botReply;
   if (game6 === blood) return g.phase === "turn" ? 450 : botDelay;
   if (g.phase === "kokushiRoll" && game6.actor(g) === null) return kokushiRevealMs;
-  if (g.phase === "turn" && !room.people[g.turn] && !game6.turnOptions(g).length)
+  if (g.phase === "turn" && !room.people[g.turn] && !game6.turnOptions(g).length) {
+    if (room.quickBotTurns && g.event.tile && g.event.voice === g.event.tile && !declaresRiichi(g.event))
+      return quickDiscardMs - (passed ? botPassMs : 0);
     return room.practice ? 400 : 450;
+  }
   const offer = game6.activeResponses(g)[0];
   if (offer && !room.people[offer.seat] && !offer.options.includes("win")) {
     const options = offer.options.map((kind2) => ({ kind: kind2 }));
     const { kind } = chooseBot(opponentVersion(room), g, offer.seat, options, true);
     room.botReply = { seat: offer.seat, kind };
-    if (kind === "pass") return 150;
+    if (kind === "pass") return botPassMs;
   }
   return botDelay;
 }
@@ -5830,7 +5837,7 @@ function step(room, now, apply, seat, index) {
         at: now,
         seat: g.event.seat,
         voice: g.event.voice,
-        riichi: g.event.text === "\u7ACB\u76F4" || g.event.text === "\u660E\u724C\u7ACB\u76F4"
+        riichi: declaresRiichi(g.event)
       });
       room.voiceEvents = recent;
     }
@@ -6188,6 +6195,8 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     room.pickIndices = seats.map(() => null);
     room.picks = seats.map(() => null);
     room.quickExchange = true;
+    room.quickBotTurns = rulesFor(room.game) === standard && room.people.some((p) => !p);
+    delete room.botReply;
     room.marks = seats.map(() => []);
     room.voiceEvents = [];
     room.eventNumber = 0;
@@ -6837,6 +6846,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
         if (!r.pickIndices) r.pickIndices = seats.map(() => null);
         r.pickIndices[self] = indices2.slice();
         if (body.quickExchange !== true) r.quickExchange = false;
+        if (body.quickBotTurns !== true) r.quickBotTurns = false;
         r.picks[self] = indices2.map((i) => hand[i]);
         finishExchange(r, now);
         changed = true;
@@ -6944,6 +6954,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       selfReady: r.people[self].ready === true,
       allReady: allReady(r.people),
       seats: r.people.map((p, i) => ({ avatar: p?.avatar || "", playerId: p?.id || "", ...publicSpeaker(p, i), ready: p?.ready === true, name: p?.name || "", self: i === self, host: i === r.host })),
+      ...r.quickBotTurns && r.exchangedAt != null ? { quickBotTurns: true } : {},
       turnRemainingMs: r.game?.phase === "turn" && Number.isFinite(r.due) ? Math.max(0, turnDeadline(r) - now) : null,
       ceremony: ceremonyView(r, self, now),
       game: r.game ? board(r, self, false, body.deferKongs === true) : null,

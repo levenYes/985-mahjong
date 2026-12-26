@@ -147,3 +147,50 @@ for (const name of ['chromium','webkit']) {
       }
     })
 }
+
+// Reproduce a lone declaration and the tighter layout when the right player also declares.
+for(const name of ['chromium','webkit']){
+  const engine=browsers?.[name]
+  test(name+' 对家单独或和下家同时立直，头像保持方形，标牌避开庄码和牌架',
+    {skip:!engine},async t=>{
+      let browser
+      try { browser=await engine.launch({headless:true}) } catch(error) {
+        if(error.message.includes("Executable doesn't exist")) return t.skip('browser missing')
+        throw error
+      }
+      t.after(()=>browser.close())
+      const page=await browser.newPage({offline:true})
+      const rack='<div class="back"></div>'.repeat(14)
+      await page.setContent('<style>body{margin:0}'+css+'</style><div class="felt">'+
+        '<div class="table-plane"><div class="rack rack-2">'+rack+'</div><div class="rack rack-1">'+rack+'</div></div>'+
+        '<div class="seat seat-2"><div class="seat-identity with-dealer-tag">'+
+        '<div class="avatar"><span class="dealer-tag">庄·20码</span></div>'+
+        '<div class="riichi-marker"><div class="riichi-stick"></div><span class="riichi-label"></span></div>'+
+        '</div><div class="seat-id">机器人3</div></div></div>')
+      for(const [width,height] of [[480,320],[568,320],[640,480],[667,375],[720,540],[844,390],[932,430],[1080,720],[1024,768]]){
+        await page.setViewportSize({width,height})
+        for(const right of [false,true]) for(const open of [false,true]){
+          const data=await page.evaluate(({right,open})=>{
+            const find=s=>document.querySelector(s)
+            find('.felt').className='felt live-rack'+(right?' clear-right-rack':'')
+            find('.rack-1').classList.toggle('rack-with-marker',right)
+            find('.riichi-marker').classList.toggle('open-marker',open)
+            find('.riichi-label').textContent=open?'明立直':'立直'
+            const box=s=>find(s).getBoundingClientRect()
+            const avatar=box('.avatar'),tag=box('.riichi-marker')
+            const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5 &&
+              Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5
+            return {size:[avatar.width,avatar.height],gap:tag.left-avatar.right,top:tag.top,
+              clipped:tag.right>innerWidth || box('.riichi-label').bottom>tag.bottom,
+              coversRack:overlaps(box('.seat-id'),box('.rack-1')),
+              overlaps:['.dealer-tag','.seat-id','.rack-1','.rack-2'].filter(s=>overlaps(tag,box(s)))}
+          },{right,open})
+          const message=JSON.stringify({width,right,open,...data})
+          assert.ok(Math.abs(data.size[0]-data.size[1])<.1,message)
+          assert.ok(data.gap>=1 && data.top>=0 && !data.clipped,message)
+          assert.equal(data.coversRack,false,message)
+          assert.deepEqual(data.overlaps,[],message)
+        }
+      }
+    })
+}

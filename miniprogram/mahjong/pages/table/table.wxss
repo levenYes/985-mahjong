@@ -237,8 +237,11 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   position:absolute; left:calc(100% + 3px); bottom:0; padding:1px 4px;
   border-radius:4px; background:#382b1ef2; white-space:nowrap; color:#ffe1a1; font-size:11px;
 }
-@media (min-aspect-ratio:3/2) {
+@media (min-aspect-ratio:1/1) {
   .live-rack:not(.clear-right-rack) .seat-2 { left:70.3vw; width:5.95vw; --avatar-size:min(5.3vw,10vh,62px); }
+  .live-rack:not(.clear-right-rack) .seat-2 .riichi-marker {
+    position:absolute; left:calc(50% + max(21px,3vw) + 3px); top:0;
+  }
   .live-rack:not(.clear-right-rack) .seat-2 .seat-id { width:100%; max-width:100%; padding:1px; flex-direction:column; gap:0; }
   .live-rack .seat-2 .seat-progress { font-size:clamp(10px,2.55vh,13px); padding:1px 2px; }
   .live-rack:not(.clear-right-rack) .seat-2 .dealer-tag { font-size:clamp(9px,1.5vw,10px); }
@@ -2726,14 +2729,19 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .far-melds:not(.table-ended) { --wall-back-clearance:4.4vw; }
   .wall-row-0,.wall-row-2 { --stack-height:3.7vw; }
   .wall-row-1 .wall-stack,.wall-row-3 .wall-stack { height:2.15vw; }
-  .felt:not(.table-ended) .seat-2 { left:auto; right:4vw; }
   .felt { --avatar-size:min(9vw,62px); }
   .actions.tactical { --move-size:min(15vw,90px); }
   .actions.tactical.many-moves { --move-size:min(11.5vw,90px); }
 }
+@media (orientation:portrait) {
+  .seat-2 { left:auto; right:4vw; }
+}
 @media (max-aspect-ratio:9/10) {
   .felt:not(.table-ended) .seat-3 .seat-id { max-width:13vw; }
   .felt:not(.table-ended) .seat-1 .seat-id { max-width:13vw; }
+}
+@media (max-width:768px) {
+  .live-rack .seat-2 .avatar .stars-3 { transform:translateX(-50%) scale(.63); }
 }
 @media (max-width:600px) {
   .swap-anchor { width:90vw; max-width:390px; }
@@ -2785,12 +2793,17 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .clear-right-rack:not(.table-ended) .seat-2 .seat-id {
     max-width:100%; justify-content:center; padding:1px 3px; line-height:13px;
   }
-  .clear-right-rack .seat-2 .riichi-stick { width:12px; }
-  .clear-right-rack .seat-2 .riichi-label { width:1em; word-break:break-all; text-align:center; font-size:12px; }
-  .clear-right-rack .seat-2 .riichi-marker { padding:1px; gap:1px; }
+  /* Keep both kinds of declaration compact beside the far portrait. */
+  .live-rack .seat-2 .avatar { flex:none; }
+  .seat-2 .riichi-stick { width:12px; }
+  .seat-2 .riichi-label { width:1em; word-break:break-all; text-align:center; font-size:12px; }
+  .seat-2 .riichi-marker { padding:1px; gap:1px; }
 }
 @media (min-aspect-ratio:1/1) and (max-aspect-ratio:19/10) {
-  .clear-right-rack:not(.table-ended) .seat-2 { left:73.2vw; --avatar-size:4vw; }
+  .clear-right-rack:not(.table-ended) .seat-2 { --avatar-size:4vw; }
+  .live-rack.clear-right-rack .seat-2 .seat-identity { gap:max(4px,calc(17px - 2vw)); }
+  .live-rack.clear-right-rack .seat-2 .dealer-tag { padding:0; font-size:9px; }
+  .live-rack.clear-right-rack .seat-2 .riichi-marker { padding:1px 0; }
   .clear-right-rack:not(.table-ended) .seat-2 .seat-id { padding:1px; line-height:12px; gap:0 2px; }
   .clear-right-rack:not(.table-ended) .seat-2 .points { font-size:10px; }
   .table-ended .seat-2 { left:68vw; top:.6vh; }

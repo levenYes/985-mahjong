@@ -142,7 +142,7 @@ test('大厅只放九宫格，空房不可选，满员和开局只观战，房�
   tables={}
   await l.page.refresh()
   assert.equal(l.page.data.number,'')
-  assert.ok(button('join').attr.disabled)
+  assert.ok(!button('join') && !button('watch') && !button('selectRoom'))
 })
 
 test('大厅按能做的事标房号，结束房不能选，空场引导组桌，自己的房间可重连',{skip},async t=>{
@@ -158,10 +158,11 @@ test('大厅按能做的事标房号，结束房不能选，空场引导组桌�
   const ended={key:'c',state:'ended'}
   for (const tables of [{},{3:ended}]) {
     page.updateTables(tables)
-    assert.match(text(draw()),/暂无可进房间，可和朋友组桌/)
+    assert.match(text(draw()),tables[3]?/暂无可进房间，可和朋友组桌/:/暂时没有可加入的房间/)
     assert.doesNotMatch(text(draw()),/选择房间号/)
     assert.ok(!button('create').attr.disabled)
-    assert.ok(button('join').attr.disabled && button('watch').attr.disabled)
+    if (tables[3]) assert.ok(button('join').attr.disabled && button('watch').attr.disabled)
+    else assert.ok(!button('join') && !button('watch') && !button('selectRoom'))
   }
   page.setData({error:'无法打开开房设置'})
   assert.doesNotMatch(text(draw()),/暂时无法读取房间/)
@@ -220,10 +221,10 @@ test('大厅房间列表读取失败不报空场，重试后按新列表指引�
   page.active=true
   await page.refresh()
   assert.match(JSON.stringify(draw()),/暂时无法读取房间/)
-  assert.doesNotMatch(JSON.stringify(draw()),/暂无可进房间/)
+  assert.doesNotMatch(JSON.stringify(draw()),/暂无可进房间|暂时没有可加入的房间/)
   failed=false
   await page.refresh()
-  assert.match(JSON.stringify(draw()),/暂无可进房间/)
+  assert.match(JSON.stringify(draw()),/暂时没有可加入的房间/)
 })
 
 test('大厅断网后房号均显示未知且不可操作，组桌入口保留，刷新从最新房号恢复',{skip},async t=>{

@@ -256,3 +256,92 @@ test('周末赛时区只出现一次，结榜或从预告切回上期时紧邻�
   const loading=mounted('weekend',{}, {})
   assert.doesNotMatch(label(loading.draw()),/北京时间/)
 })
+
+test('两期并列时，下期只预告开赛，个人成绩跟随上期榜，开赛恢复实时进度与续打',async t=>{
+  const first={position:0,rank:1,name:'春分',played:64,champion:true,technical:20,score:42}
+  const mine={position:1,rank:2,name:'白露',played:64,mine:true,technical:16,score:22}
+  const ui=await contest(t,{...liveEdition,open:false,played:64,rows:[first,mine]})
+  const hero=()=>label(ui.all('pg-hero')[0])
+  const board=()=>label(ui.all('board')[0])
+  assert.doesNotMatch(label(ui.draw()),/第 2 名|白露/)
+  await ui.use('toggleRules')
+  await ui.page.refresh()
+  assert.match(hero(),/下期.*12月25日 18:00 开赛.*北京时间/)
+  assert.doesNotMatch(hero(),/上期|第 2 名|22 分|局|已完赛/)
+  assert.match(board(),/上期成绩.*12月18日 – 12月20日.*我 · 第 2 名.*\+22 分.*排名.*白露.*64\/64/)
+  assert.equal(ui.all('progress-fill').length,0)
+  assert.equal(ui.all('pg-primary').length,0)
+  for(const score of [null,undefined,0]){
+    Object.assign(mine,{score,technical:score})
+    await ui.page.refresh()
+    const value=score===0?'0':'—'
+    assert.deepEqual(ui.all('points').map(label),[score===0?'0 分':'—'])
+    for(const field of ['score','technical'])assert.equal(label(findAll(ui.all('mine')[0],field)[0]),value)
+  }
+  Object.assign(mine,{rank:null,played:40,score:-12})
+  ui.board.played=40
+  await ui.page.refresh()
+  assert.match(board(),/我 · 未完赛.*-12 分/)
+  assert.doesNotMatch(board(),/第 2 名/)
+  Object.assign(ui.board,{rows:[first],played:0})
+  await ui.page.refresh()
+  assert.match(board(),/未参赛/)
+  assert.doesNotMatch(hero(),/未参赛|局/)
+  ui.board.rows=[]
+  await ui.page.refresh()
+  assert.match(board(),/上期暂无参赛记录/)
+  assert.doesNotMatch(label(ui.draw()),/未参赛|未完赛|第 2 名|22 分/)
+  Object.assign(mine,{rank:1,played:4,score:0})
+  Object.assign(ui.board,{...news.third,open:true,rows:[mine],played:4,target:8})
+  await ui.page.refresh()
+  assert.match(hero(),/暂列第 1 名.*4 \/ 72 局.*继续挑战 · 本场还剩 4 局/)
+  assert.equal(ui.all('progress-fill').length,1)
+  assert.doesNotMatch(label(ui.draw()),/下期|上期/)
+  await ui.use('enter')
+  assert.deepEqual(ui.calls,[['mjweekendstart',{startsAt:news.third.startsAt,played:4,roundLimit:undefined}]])
+})
+
+test('未登记下期预告的跨年结榜也分期，切换规则不把旧进度移回奖杯下',async t=>{
+  const rows=[
+    {position:0,name:'小满',rank:1,champion:true,played:72,technical:20,score:42},
+    {position:1,name:'白露',rank:2,mine:true,played:72,technical:0,score:22},
+  ]
+  const ui=await contest(t,{...news.third,open:true,played:72,target:72,rows})
+  assert.match(label(ui.all('pg-hero')[0]),/72 \/ 72 局.*已完赛/)
+  ui.board.open=false
+  await ui.page.refresh()
+  const hero=()=>label(ui.all('pg-hero')[0])
+  const board=()=>label(ui.all('board')[0])
+  const split=()=>{
+    assert.equal(ui.page.data.preview,false)
+    assert.match(hero(),/^周末挑战赛下期 1月1日 18:00 开赛北京时间$/)
+    assert.equal(ui.all('progress-fill').length,0)
+    assert.equal(ui.all('pg-primary').length,0)
+    assert.doesNotMatch(board(),/1月1日/)
+  }
+  split()
+  assert.match(board(),/上期成绩.*12月25日 – 12月27日.*我 · 第 2 名.*\+22 分.*排名.*白露.*72\/72/)
+  await ui.use('toggleRules')
+  await ui.page.refresh()
+  split()
+  assert.match(board(),/赛事规则.*12月25日 – 12月27日.*打满 72 局/)
+  assert.doesNotMatch(board(),/第 2 名|白露|22 分/)
+  await ui.use('toggleRules')
+  split()
+  assert.match(board(),/我 · 第 2 名.*\+22 分/)
+  Object.assign(ui.board,{rows:[rows[0]],played:0,target:0})
+  await ui.page.refresh()
+  split()
+  assert.match(board(),/未参赛/)
+  ui.board.rows=[]
+  await ui.page.refresh()
+  split()
+  assert.match(board(),/上期暂无参赛记录/)
+  assert.doesNotMatch(board(),/未参赛|第 2 名|22 分/)
+  Object.assign(ui.board,{open:true,startsAt:Date.UTC(2027,0,1,10),endsAt:Date.UTC(2027,0,3,16),total:48})
+  await ui.page.refresh()
+  assert.match(hero(),/1月3日 24:00 截止.*48 局/)
+  assert.match(board(),/实时排行榜.*1月1日 – 1月3日/)
+  assert.equal(ui.all('pg-primary').length,2)
+  assert.doesNotMatch(label(ui.draw()),/下期|上期|12月25日|白露/)
+})

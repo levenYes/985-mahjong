@@ -40,7 +40,7 @@
           </navigator>
         </view>
       </view>
-      <view class="pg-surface pg-card{{hasFailure || error?' with-diagnostic':''}}">
+      <view class="pg-surface pg-card{{vacant && !room && loaded?' vacant':''}}{{hasFailure || error?' with-diagnostic':''}}">
         <navigator wx:if="{{hasFailure}}" class="network-link" url="/mahjong/pages/network/network">
           <text>{{error || '查看最近的连接异常'}}</text>
           <text>网络诊断 ›</text>
@@ -70,7 +70,7 @@
               <text wx:if="{{number}}" class="pg-label">已选 {{number}} 号房 · {{roomStates[tables[number].state].detail}}</text>
               <text wx:else class="pg-label">{{roomHint}}</text>
             </view>
-            <view class="room-controls">
+            <view wx:if="{{!vacant}}" class="room-controls">
               <view class="room-picker">
                 <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{roomStates[tables[item].state].kind || 'empty'}} {{item===number?'selected':''}}"
                   data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !roomStates[tables[item].state].selectable}}" hover-class="room-pressed"
@@ -90,9 +90,9 @@
             </view>
           </view>
           <view class="practice-row">
-            <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">
+            <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}" hover-class="practice-pressed">
               <image class="practice-icon" src="/hall/pages/lobby/icons/practice.svg" mode="aspectFit" aria-hidden="true"/>
-              教学与练习<view class="practice-arrow" aria-hidden="true"></view>
+              <text>教学与练习</text><view class="friends-arrow" aria-hidden="true"></view>
             </button>
             <text wx:if="{{busy && !room && loaded}}" class="pg-label" aria-live="polite">正在准备牌桌…</text>
           </view>

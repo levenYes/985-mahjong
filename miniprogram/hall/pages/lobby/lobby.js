@@ -14,7 +14,7 @@ const roomStates={
 const selectable=table=>!!roomStates[table?.state]?.selectable
 Page({
   ...require('../choice/cards'),
-  data:{room:null, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, loaded:false, busy:false, error:''},
+  data:{room:null, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, vacant:false, loaded:false, busy:false, error:''},
   onShow() {
     usage.feature('lobby')
     this.showProfile()
@@ -67,9 +67,13 @@ Page({
   },
   updateTables(tables) {
     const {numbers,number,tables:previous}=this.data
-    const roomHint=numbers.some(n=>selectable(tables[n])) ? '选择房间号' : '暂无可进房间，可和朋友组桌'
+    const tablesUnavailable=!tables || typeof tables!=='object' || Array.isArray(tables)
+    if (tablesUnavailable) tables={}
+    const vacant=!tablesUnavailable && !Object.keys(tables).length
+    const roomHint=tablesUnavailable ? '暂时无法读取房间' : vacant ? '暂时没有可加入的房间' :
+      numbers.some(n=>selectable(tables[n])) ? '选择房间号' : '暂无可进房间，可和朋友组桌'
     const keep=number && selectable(tables[number]) && tables[number].key===previous[number]?.key
-    this.setData({tables,tablesUnavailable:false,roomHint,number:keep ? number : '',loaded:true,room:null,error:''})
+    this.setData({tables,tablesUnavailable,vacant,roomHint,number:keep ? number : '',loaded:true,room:null,error:''})
   },
   scheduleRefresh(delay) {
     clearTimeout(this.timer)
@@ -97,7 +101,7 @@ Page({
         this.scheduleRefresh(0)
       } else if (result.unchanged && result.dissolveConsent?.revision!==previous?.dissolveConsent?.revision) {
         this.setData({room:{...previous,dissolveConsent:result.dissolveConsent || null},error:''})
-      } else if (!previous && !result.room) this.updateTables(result.tables || {})
+      } else if (!previous && !result.room) this.updateTables(result.tables)
       else this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
       this.showProfile()
     } catch (e) {
@@ -111,7 +115,7 @@ Page({
         if (previous && roomGone(e)) {
           this.resetRoom()
           this.scheduleRefresh(0)
-        } else this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},tablesUnavailable:true,roomHint:'暂时无法读取房间',number:''})
+        } else this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},tablesUnavailable:true,vacant:false,roomHint:'暂时无法读取房间',number:''})
       }
     } finally {
       if (read===this.reading) this.reading=null

@@ -88,7 +88,7 @@ test('图鉴分类可切换，练习答完停留、查看图鉴后仍能返回�
   assert.ok(!p.data.feedback)
 })
 
-test('怎么胡把小鸟标为一索，切换后只突出实际换入的那张牌，组线仍说明牌形',{skip:!existsSync(compiler)},async()=>{
+test('怎么胡只讲选中的索子，顺子和胡牌资格分别说明，实际换入牌和关联组同步高亮',{skip:!existsSync(compiler)},async()=>{
   const ui=mounted('hands',{},{}),p=ui.page
   p.onLoad({})
   const tap=(handler,index)=>ui.use(handler,{match:{'data-index':index}})
@@ -97,22 +97,34 @@ test('怎么胡把小鸟标为一索，切换后只突出实际换入的那张�
     for(const child of node.children || []) found.push(...byClass(child,name))
     return found
   }
-  function check(index,label,prompt) {
+  const text=n=>typeof n==='string'?n:n.children.map(text).join('')
+  function check(index,label,sequence,result) {
     const tree=ui.draw(),cards=byClass(tree,'swap-target')
     assert.equal(cards.length,1)
     assert.equal(byClass(cards[0],'tile-art')[0].attr.ariaLabel,label)
-    assert.equal(byClass(tree,'swap-prompt')[0].children.join(''),prompt)
+    assert.equal(byClass(tree,'card').length,14)
+    assert.doesNotMatch(text(tree),/换成|还能|答对了|再试试/)
+    assert.deepEqual(byClass(tree,'pick').map(text),['一索','四索','五索'])
+    const answers=byClass(tree,'explain')[0]
+    assert.equal(answers.children.length,2)
+    assert.equal(text(answers.children[0]),'成顺了吗'+sequence)
+    assert.equal(text(answers.children[1]),'能胡吗'+result)
+    assert.equal(byClass(tree,'judge').length,0)
     assert.equal(byClass(tree,'key-set').length,index===2?3:1)
     assert.equal(byClass(tree,'pick').find(b=>b.attr.class.includes('active')).attr['data-index'],index)
     assert.equal(p.data.demo.verdict,index)
   }
-  check(2,'1索','把小鸟（一索）换成四索，还能胡吗？')
+  check(2,'1索','是，小鸟是一索，一二三索连续','能，三门都有一二三，三色同顺 3 番 ＋ 门清 2 番 ＝ 5 番')
   await tap('compareTile',1)
-  check(1,'4索','把四索换成五索，还能成顺子吗？')
+  check(1,'4索','是，二三四索连续','不能，牌形齐了，门清只加 2 番，仍缺胡牌资格')
   await tap('compareTile',0)
-  check(0,'5索','把五索换成小鸟（一索），能胡吗？')
+  check(0,'5索','没有，二三五索不连续','不能，还差一组，牌形没齐')
   await tap('compareTile',2)
-  check(2,'1索','把小鸟（一索）换成四索，还能胡吗？')
+  check(2,'1索','是，小鸟是一索，一二三索连续','能，三门都有一二三，三色同顺 3 番 ＋ 门清 2 番 ＝ 5 番')
+  await tap('switchTab',3)
+  assert.equal(byClass(ui.draw(),'judge').length,3)
+  assert.equal(byClass(ui.draw(),'pick').length,0)
+  assert.doesNotMatch(text(ui.draw()),/成顺了吗/)
   await tap('switchTab',1)
   assert.equal(byClass(ui.draw(),'swap-target').length,0)
   const blood=mounted('hands',{}, {})

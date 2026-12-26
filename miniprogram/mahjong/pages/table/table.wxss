@@ -149,6 +149,15 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .exchange-order-setting .drawer-icon { color:#e5c885; font:22px/22px sans-serif; text-align:center; }
 .exchange-order-setting view text { display:block; }
 .setting-hint { display:block; white-space:normal; margin-top:2px; line-height:1.4; color:#c1d0c7; font-size:12px; font-weight:400; text-wrap:balance; }
+.setting-scope { padding:9px 3px 5px; color:#edca84; font:600 13px/1.3 sans-serif; }
+.switch-box { border-radius:9px; background:#173f37; box-shadow:inset 0 0 0 1px #c5e9d63b; }
+.switch-box button.drawer-row { flex-wrap:wrap; gap:0; padding:8px; font-weight:600; border:0; border-radius:9px; }
+.switch-box .drawer-row + .drawer-row { border-top:1px solid #ffffff26; border-top-left-radius:0; border-top-right-radius:0; }
+.switch-box button > .setting-hint { width:100%; }
+.switch-box .drawer-value { font-size:12px; line-height:21px; padding:0 6px; border-radius:5px; color:#12473a; background:#b2e7d7; }
+.switch-box .drawer-off { color:#d4e3dc; background:#32554e; }
+.fold-discard-setting .drawer-value { font-size:14px; line-height:32px; padding:0 10px; background:#edca84; color:#43300d; }
+.fold-discard-setting[disabled] .drawer-value { padding:0 6px; color:#d4e3dc; background:#32554e; }
 .drawer-volume { padding:9px 3px 0; border-bottom:1px solid #edca8433; }
 .drawer-volume slider { margin:3px 9px 5px; }
 .menu-drawer button:active,.menu-drawer button.button-hover,
@@ -670,16 +679,14 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   border-radius: 2.5px;
   box-shadow: inset 0 0 1px #6c786f,0 2px #d8d9d2,0 3.5px #9fa69d,0 5px #2d6537,1px 6px 2px #0b403a99;
 }
-/* Rotate the shared tile artwork toward its seat. Cast the side shadow toward the viewer. */
+/* Inset the bevel across each seven-tile line, leaving the grid and ink untouched. */
+.river-0,.river-2 { --seam:inset 0 .8px #104f44,inset 0 -.5px #104f44,.55px 0 #bcb8a8; }
+.river-1,.river-3 { --seam:inset .8px 0 #104f44,inset -.5px 0 #104f44,0 1px #bcb8a8; }
 .river .small {
   width:var(--tile-w); height:var(--tile-h);
-  --lip:clamp(1px,.48em,3px);
-  --jade:clamp(.75px,.27em,1.7px);
   border-radius:6% / 9%;
   background:linear-gradient(153deg,#eeece6,#e4e2dc 68%,#dad8d2);
-  box-shadow:inset 0 0 0 .55px #9f9b88,
-    0 var(--lip) #bcb8a8,0 calc(var(--lip) + var(--jade)) #316547,
-    0 calc(var(--lip) + var(--jade) + 1px) 2px #123c34ad;
+  box-shadow:var(--seam),inset 0 0 0 .55px #9f9b88,0 .6px 1px #123c34ad;
 }
 /* Crop the painted hand PNGs inside the flat face. Its seat rotation and
    the selection glow stay outside the clip, as does the upright hand. */
@@ -722,6 +729,10 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .melds .table-piece.river-match, .record-meld .dora-inline-face.river-match {
   background: linear-gradient(145deg,#fff4ab,#ffcf57);
   box-shadow: inset 0 0 0 2px #ffa91d, inset 0 0 6px 2px #fff38d, 0 0 6px 2px #ffd258;
+}
+/* Keep the left river's glow off the next tile's dora corner, outside the face. */
+.river-3 .small.river-match:nth-child(n+8) {
+  clip-path:polygon(-100% -100%,200% -100%,200% 0,101% 0,101% 16%,200% 16%,200% 200%,-100% 200%);
 }
 .river-match .discard-art { outline:2px solid #ffa91d; border-radius:8%; }
 .river .river-match .discard-art {
@@ -1216,6 +1227,11 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
 .swap-check { color:#a7ebcf; border:1px solid #7ab39c; border-radius:50%; width:8vh; height:8vh; text-align:center; font-size:5vh; line-height:8vh; }
 .swap-leave .swap-notice { animation:swap-close 140ms cubic-bezier(.3,0,.45,1) var(--delay) both; }
 .swap-leave button,.swap-leave .swap-tile { animation:none; pointer-events:none; }
+.swap-choosing .swap-detail { color:#ffdf92; font-weight:600; font-size:clamp(14px,3.6vh,19px); }
+.swap-mark {
+  position:absolute; z-index:2; left:17%; width:66%; height:min(3px,calc(2px + var(--foot))); bottom:max(-5px,calc(1px - var(--foot)));
+  border-radius:3px; background:#ffda78; box-shadow:0 0 0 1px #493418b3,0 1px 2px #071d18; pointer-events:none;
+}
 .swap-anchor ~ .hand .stone.dim .tile-body { opacity:.75; }
 .release-hand .stone:not(.picked) .tile-body { animation:swap-light 140ms ease-out var(--delay) both; }
 @keyframes swap-close {
@@ -1309,21 +1325,31 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
 .winner,.draw-result { padding:clamp(5px,2vh,12px) 12px; margin-bottom:6px; border-radius:8px; border:1px solid #edca8440; background:#174a3d; overflow-wrap:anywhere; }
 .winner:last-child,.draw-result:last-child { margin-bottom:0; }
 .win-summary,.group-cards,.hand-groups,.fan-line,.win-totals { display: flex; align-items: center; }
-.win-summary { gap: 9px; }
-.win-identity { min-width:0; display:flex; flex-direction:column; gap:2px; font-size:12px; color:#c8dace; }
+.win-summary { gap:clamp(6px,1.2vw,14px); }
+.win-summary .win-title { max-width:30%; font-size:clamp(14px,4.3vh,24px); }
 .win-title,.draw-result > text:first-child { font:bold clamp(18px,5vh,29px)/1.2 "Songti SC",serif; color:#ffdf9e; }
-.win-face { flex:none; width:22px; height:29px; border:1px solid #b9965c; }
+.win-summary .win-face { flex:none; width:clamp(17px,5.3vh,25px); height:clamp(22px,7vh,33px); }
+.win-summary .face.win-face,.hand-groups .face.win-hit { box-shadow:0 0 0 2px #ffd374,0 0 8px 2px #ffbd4c80; }
+.win-hit,.win-hit + .result-face { margin-left:3px; }
+.win-hit::after { content:""; position:absolute; inset:0; background:#ffbf392e; }
 .win-totals { justify-content:flex-end; gap:12px; color:#edca84; font-size:clamp(14px,4vh,20px); font-weight:600; }
-.win-income { margin-left:auto; min-width:0; max-width:53%; text-align:right; }
+.win-summary .win-totals { flex:none; gap:clamp(7px,1.4vw,16px); }
 .win-totals text + text { font-size:clamp(16px,4.6vh,27px); font-weight:700; line-height:1.1; }
 .hand-groups { flex-wrap:wrap; justify-content:center; gap:5px min(2vw,16px); margin:clamp(5px,1.7vh,10px) 0; padding:clamp(4px,1.5vh,8px) 6px; border-radius:5px; background:#0a3029; }
 .result-scroll > .hand-groups { margin-top:0; background:#153d35; }
+.result-scroll > .hand-groups .tile-group:only-child { display:flex; align-items:center; justify-content:center; flex-direction:row-reverse; flex-wrap:wrap; gap:4px 2vw; font-size:12px; }
+.result-scroll > .hand-groups .tile-group:only-child .group-cards { margin:0 0 3px; }
 .tile-group { text-align:center; font-size:11px; line-height:1.15; color:#d3dfce; }
 .group-cards { gap: 1px; margin-bottom: 5px; }
 .result-face { width:clamp(15px,min(4vw,7vh),31px); height:clamp(21px,min(5.1vw,8.8vh),42px); }
 .fan-line { align-items:baseline; gap:8px; font-size:12px; line-height:1.45; }
 .fan-line > text { flex:0 0 55px; color:#edca84; }
-.payment { margin-top:2px; color:#f7edda; font-size:12px; line-height:1.25; }
+.win-math { flex:1; min-width:0; }
+.win-math .fan-line { justify-content:center; flex-wrap:wrap; gap:2px 5px; }
+.win-math .win-fan { font-size:clamp(13px,3.9vh,20px); font-weight:600; }
+.win-math .fan-line > text { flex:0 1 auto; color:#ffdf9e; }
+.win-math .win-add > text { color:#d3dfce; }
+.payment { display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 8px; color:#d3dfce; font-size:12px; line-height:1.45; }
 .draw-result { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-height: 33vh; font-size: 13px; }
 .result-footer { display: flex; justify-content: flex-end; padding: 4px 0; flex: none; }
 .result-footer .next { padding: 3px 28px; margin: 0; line-height: 1.5; font: bold 16px "Songti SC",serif; }
@@ -1333,10 +1359,16 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
 }
 .replay-exchange { pointer-events: none; }
 .replay-controls { position:absolute; bottom:0; left:0; right:0; height:var(--controls-foot); box-sizing:border-box; padding:2px var(--safe-right) calc(2px + env(safe-area-inset-bottom)) var(--safe-left); display:flex; align-items:center; gap:clamp(3px,.65vw,8px); background:#092c26f5; border-top:1px solid #edca8480; color:#fbf5e8; }
-.replay-info { flex:1; min-width:0; display:flex; flex-direction:column; padding:0 4px; }
+.replay-ticks { position:absolute; inset:auto 12px 0; pointer-events:none; }
+.r-tick { position:absolute; display:flex; height:11px; transform:translate(-50%,-50%); color:#ffdb8d; font:600 11px/11px -apple-system,sans-serif; }
+@media(max-width:759px) {
+  .r-tick { font-size:0; }
+  .r-tick::after { content:"◆"; font-size:8px; }
+}
+.replay-info { position:relative; top:-3px; flex:1; min-width:0; display:flex; flex-direction:column; padding:0 4px; }
 .replay-caption { flex:1; min-width:0; color:#fbf5e8; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px; line-height:17px; }
 .replay-progress { display:flex; align-items:center; height:17px; gap:6px; color:#f4dfaf; font:12px/1 -apple-system,sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.replay-info slider { box-sizing:border-box; height:20px; margin:0 8px; padding:2px 0; }
+.replay-info slider { position:relative; top:-4px; box-sizing:border-box; height:20px; margin:0 8px; padding:2px 0; }
 .replay-controls button { flex:none; min-width:44px; margin:0; padding:0 clamp(5px,.85vw,12px); border-radius:8px; font:600 13px/38px -apple-system,"PingFang SC",sans-serif; color:#fbf5e8; background:#235648; box-shadow:inset 0 0 0 1px #e5edca30; }
 .replay-controls button::after,.round-option::after { border:0; }
 .replay-controls .replay-key { background:transparent; color:#f1d395; box-shadow:none; }
@@ -1546,35 +1578,40 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 }
 .felt .actions.tactical.with-claim { right:max(14vw,calc(var(--right-edge) + var(--avatar-size) + 30px)); }
 .actions.tactical.above-auto, .actions.tactical.with-claim { bottom:calc(var(--hand-zone) + 49px); }
-/* A discard can be claimed after its animation has ended. Use the source
-   seat, keeping the offer on the other side of the dial and off the hand. */
+/* Anchor the pass target beside the projected river, below exposed melds.
+   Reserve the same switch lane with and without the switches. */
 .felt .actions.tactical.reply {
-  left:14vw; right:14vw; bottom:calc(var(--hand-zone) + 16px);
-  display:grid; grid-template-columns:max-content max-content;
-  justify-items:center; justify-content:end; gap:clamp(7px,1.3vw,14px);
+  --move-size:clamp(44px,min(8.1vw,17vh),88px);
+  --pass-size:var(--move-size);
+  --space:clamp(7px,1.25vw,14px);
+  left:auto; right:calc(18.4vw - var(--pass-size)); bottom:calc(var(--hand-zone) + 50px);
+  align-items:flex-end; flex-wrap:nowrap; gap:var(--space);
 }
-.felt .actions.tactical.reply-1 { justify-content:start; }
-.felt .actions.tactical.reply.above-auto { bottom:calc(var(--hand-zone) + 52px); }
-.reply-pair .claim-source { grid-column:1 / 3; }
-.felt .actions.tactical.reply:not(.reply-win):not(.reply-pair) {
-  --move-size:clamp(44px,min(9.4vw,18.5vh,calc((100vh - var(--hand-zone) - 100px - 14vh - var(--badge-extra,0px)) / 2)),88px);
-}
-/* Reserve the nameplate above the offer, even with the larger win seal. */
-.felt .actions.tactical.reply-win {
-  --move-size:clamp(44px,min(9.8vw,17.25vh,calc((100vh - var(--hand-zone) - 109px - 14vh - var(--badge-extra,0px)) / 2.28)),88px);
-  gap:clamp(6px,1vw,12px);
-}
-.reply.many-moves .claim-source {
-  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
-  gap:4px; padding:4px 6px;
-}
-@media (max-aspect-ratio:6/5) {
+@media (min-aspect-ratio:2/1) {
   .felt .actions.tactical.reply {
-    display:flex; flex-wrap:nowrap; justify-content:center;
-    left:1vw; right:1vw; gap:1vw;
+    --pass-size:clamp(44px,min(6.8vw,18vw - var(--safe-right) - 48px),88px);
+    right:calc(19.1vw - var(--pass-size)); bottom:calc(var(--hand-zone) + 46px);
   }
-  .felt .actions.tactical.reply.many-moves { --move-size:clamp(44px,11.5vw,90px); }
-  .reply.many-moves .claim-source { position:static; transform:none; }
+}
+.reply .move-pass { order:1; --move-size:var(--pass-size); }
+.reply .claim-source { gap:5px; padding:4px 7px; align-self:center; }
+.reply-3.many-moves .claim-source,.reply-gap.many-moves .claim-source {
+  position:absolute; right:calc(38vw + var(--pass-size)); bottom:calc(100% + var(--space));
+}
+.reply-3.many-moves .claim-source { right:auto; left:4.6vw; }
+/* First column leaves room for one choice between the tile and pass.
+   In the next columns move the choices inward together. */
+.reply-gap .move-pass { margin-left:8vw; }
+.reply-col-1 .move-pass { margin-left:0; }
+.reply-col-1 .move:nth-last-child(2) { margin-left:10vw; }
+.reply-col-2 .move-pass { margin-left:16vw; }
+.reply-col-3 .move-pass { margin-left:12vw; }
+@media (min-aspect-ratio:5/3) and (min-height:320px) {
+  .reply-early .move:nth-last-child(2) { margin-left:10vw; }
+  .reply-early .claim-source {
+    position:absolute; right:calc(3.5vw + var(--pass-size)); padding:3px 7px;
+    bottom:max(calc(var(--move-size) + 5px),calc(67vh - var(--hand-zone) - 87px));
+  }
 }
 .rack-feedback.above-controls { bottom:calc(var(--hand-zone) + 40px); right:max(7vw,env(safe-area-inset-right)); }
 .rack-feedback.honor-risk {
@@ -2483,7 +2520,14 @@ button.ready-number {display:flex;align-items:center;gap:1vw;padding:0;margin:0;
 .ready-host {padding:0 4px;background:#edca84;color:#473216;border-radius:4px;letter-spacing:0;}
 .ready-photo,.ready-vacancy {width:clamp(40px,16vh,83px);height:clamp(40px,16vh,83px);border-radius:50%;box-sizing:border-box;margin:1.8vh 0;}
 .ready-photo {border:2px solid #e7c88a;box-shadow:0 2px 5px #071d1b40;}
-.ready-vacancy {display:flex;align-items:center;justify-content:center;border:1px solid #b5cfb980;color:#c7d9cc;font-size:clamp(22px,6vh,32px);}
+.ready-vacancy {display:flex;flex-direction:column;align-items:center;justify-content:center;color:#b6daca;}
+.ready-vacancy::before,.ready-vacancy view {content:"";box-sizing:border-box;border:clamp(2px,.78vh,3px) solid;}
+.ready-vacancy::before {width:46%;height:30%;border-radius:1.2vh 1.2vh 0 0;border-bottom:0;}
+.ready-vacancy view {position:relative;width:64%;height:19%;margin-bottom:17%;border-radius:1.5vh;}
+.ready-vacancy view::before,.ready-vacancy view::after {content:"";position:absolute;top:100%;height:clamp(8px,3vh,14px);width:clamp(2px,.78vh,3px);border-radius:2px;background:currentColor;transform-origin:top;}
+.ready-vacancy view::before {left:9%;transform:rotate(12deg);}
+.ready-vacancy view::after {right:9%;transform:rotate(-12deg);}
+.open-seat .waiting-identity {margin-top:2vh;}
 .ready-name {min-width:0;padding:0 1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(13px,4.2vh,20px);font-weight:650;}
 .ready-seat .self-mark {padding:0 3px;border-radius:4px;background:#174a3d;color:#fbf5e8;}
 .ready-state,.ready-observers {font-size:clamp(11px,3.2vh,15px);line-height:1.4;margin-top:1vh;}
@@ -2492,6 +2536,8 @@ button.ready-number {display:flex;align-items:center;gap:1vw;padding:0;margin:0;
 .ready-state.prepared::before {content:"";display:inline-block;width:4px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:6px;vertical-align:2px;}
 .ready-foot {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3.5vh;padding-top:3vh;border-top:1px solid #edca8452;}
 .ready-messages {display:flex;flex-direction:column;flex:1;gap:2px;color:#f1ebd9;}
+.ready-count {font-weight:650;font-size:clamp(14px,4.1vh,18px);}
+.ready-fill {color:#ffe2a5;font-size:clamp(13px,3.7vh,17px);}
 .ready-error {color:#ffd0ac;}
 button.ready-action {margin:0;padding:0 20px;min-width:clamp(115px,19vw,210px);border-radius:9px;line-height:clamp(40px,11vh,52px);background:#edca84;color:#163e35;font-size:clamp(15px,4.2vh,20px);font-weight:650;box-shadow:inset 0 1px #ffeac2,0 2px #a78044;}
 button.ready-down {opacity:.75;transform:translateY(1px);}

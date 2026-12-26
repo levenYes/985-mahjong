@@ -8,8 +8,8 @@
       <button wx:if="{{board}}" class="pg-link" bindtap="toggleRules">{{preview?(rules?'上期成绩':'本期规则'):(rules?'查看排行':'赛事规则')}}</button>
     </view>
     <view class="pg-grid">
-      <view class="pg-hero">
-        <text class="pg-title">周末挑战赛</text>
+      <view class="pg-hero {{board && !board.open && !(preview && rules)?'upcoming':''}}">
+        <text class="pg-title">{{preview && !rules?'下期 · ':''}}周末挑战赛</text>
         <view wx:if="{{board}}" class="schedule-row">
           <text class="schedule">{{board.open || preview?'':'下期 '}}{{schedule}}</text>
           <text wx:if="{{!board.open && !(preview && rules)}}" class="schedule-zone">北京时间</text>
@@ -25,20 +25,20 @@
           <text>{{details.total}} 局 · {{details.hours}} 小时同牌挑战</text>
           <text>每场可选 8 局或 16 局</text>
         </view>
-        <view class="personal" wx:elif="{{mine}}">
+        <view class="personal" wx:elif="{{board.open && mine}}">
           <view class="personal-score">
-            <text>{{mine.champion?'上期冠军':mine.rank?(board.open?'我 · 暂列第 ':'我 · 第 ')+mine.rank+' 名':'我 · 未完赛'}}</text>
-            <text class="points">{{mine.score>0?'+':''}}{{mine.score}} 分</text>
+            <text>{{mine.rank?'我 · 暂列第 '+mine.rank+' 名':'我 · 未完赛'}}</text>
+            <text class="points">{{mine.score==null?'—':(mine.score>0?'+':'')+mine.score+' 分'}}</text>
           </view>
           <view class="track"><view class="progress-fill" style="width:{{mine.played*100/board.total}}%"/></view>
           <view class="progress-caption">
             <text>{{mine.played}} / {{board.total}} 局</text>
-            <text>{{mine.played===board.total?'已完赛':board.open?'还剩 '+(board.total-mine.played)+' 局':'已截止'}}</text>
+            <text>{{mine.played===board.total?'已完赛':'还剩 '+(board.total-mine.played)+' 局'}}</text>
           </view>
         </view>
-        <view wx:elif="{{board}}" class="intro">
+        <view wx:elif="{{board.open}}" class="intro">
           <text>{{board.total}} 局 · 同牌挑战</text>
-          <text>{{board.open?'打满全程，净分最高者夺冠':'上期未参赛'}}</text>
+          <text>打满全程，净分最高者夺冠</text>
         </view>
         <view class="buttons" wx:if="{{board.open}}">
           <text wx:if="{{board.played===board.total}}" class="done">等待周日揭榜</text>
@@ -115,10 +115,14 @@
           </block>
         </scroll-view>
       </view>
-      <view wx:else class="pg-card board">
+      <view wx:else class="pg-card board {{!board.open && hasEntries?'recap':''}}">
         <view class="head">
           <view class="heading"><view wx:if="{{board.open}}" class="live"/>{{!board?'排行榜':board.open?'实时排行榜':'上期成绩'}}</view>
           <text>{{period}}</text>
+        </view>
+        <view wx:if="{{!board.open && hasEntries}}" class="personal personal-score">
+          <text>我 · {{!mine?'未参赛':mine.champion?'冠军':mine.rank?'第 '+mine.rank+' 名':'未完赛'}}</text>
+          <text wx:if="{{mine}}" class="points">{{mine.score==null?'—':(mine.score>0?'+':'')+mine.score+' 分'}}</text>
         </view>
         <view class="line labels"><text>{{board.open?'暂列':'排名'}}</text><text>昵称</text><text>局数</text><text wx:if="{{board.timed}}">技术分</text><text>净分</text></view>
         <scroll-view wx:if="{{hasEntries}}" scroll-y class="standings">
@@ -131,8 +135,8 @@
               <text wx:if="{{item.mine}}" class="self">我</text>
             </view>
             <text class="rounds">{{item.played}}/{{board.total}}</text>
-            <text wx:if="{{board.timed}}" class="technical">{{item.technical>0?'+':''}}{{item.technical}}</text>
-            <text class="score">{{item.score>0?'+':''}}{{item.score}}</text>
+            <text wx:if="{{board.timed}}" class="technical">{{item.technical==null?'—':(item.technical>0?'+':'')+item.technical}}</text>
+            <text class="score">{{item.score==null?'—':(item.score>0?'+':'')+item.score}}</text>
           </view>
         </scroll-view>
         <view wx:else class="standings empty">

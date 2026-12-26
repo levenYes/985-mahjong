@@ -1,8 +1,8 @@
 const {usage}=require('../../../usage')
 const {groups,bonuses,compare,drills,evaluate}=require('./examples')
 const verdicts=['牌形没齐','缺胡牌资格','可以胡']
-function breakdown(score) {
-  return score.qualifications.concat(score.bonuses).map(e=>e.label+' '+e.fan).join(' ＋ ')
+function breakdown(score,unit='') {
+  return score.qualifications.concat(score.bonuses).map(e=>e.label+' '+e.fan+unit).join(' ＋ ')
 }
 function example(item) {
   const {groups,score,input}=evaluate(item)
@@ -13,8 +13,11 @@ function example(item) {
 }
 function demo(index) {
   const item=compare[index]
-  const {groups,verdict}=evaluate(item)
-  return {index,groups,verdict,label:verdicts[verdict],rule:item.rule,target:item.win,prompt:item.prompt}
+  const {groups,verdict,score}=evaluate(item)
+  const rule=score.legal?'能，三门都有一二三，'+breakdown(score,' 番')+' ＝ '+score.totalFan+' 番'
+    :verdict===1?'不能，牌形齐了，门清只加 '+score.totalFan+' 番，仍缺胡牌资格'
+    :'不能，还差一组，牌形没齐'
+  return {index,groups,verdict,rule,target:item.win,sequence:item.sequence}
 }
 function question(i) {
   const item=drills[i]

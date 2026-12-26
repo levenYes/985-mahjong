@@ -273,3 +273,76 @@ test('四家牌河都有按住和取消入口，面板区分立直和宝牌',{sk
     p.endRiverPeek()
   }
 })
+
+test('按住牌河也能点过，换出牌人后旧按压不能替新牌过，过胡仍需确认',{skip:!existsSync(compiler)},t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {page:p,draw,find}=mounted('table',{},{getStorageSync:key=>key==='practice-sound'?false:''})
+  p.onLoad({id:'pass'})
+  p.active=true
+  t.after(()=>p.onHide())
+  const sent=[]
+  p.send=(action,body)=>sent.push([action,body.kind,body.passWin])
+  const offer=(source,kinds,extra={})=>{
+    const game=frame()
+    game.players[source].river.push('west')
+    p.g={...game,phase:'response',actor:0,turn:source,event:{seat:source,tile:'west',voice:'west'},
+      pending:{source,tile:'west',sinceVersion:++p.version},options:kinds.map(kind=>({kind})),...extra}
+    p.render()
+    const button=find(draw(),'bindtap','action',{ 'data-index':p.data.actions.findIndex(a=>a.kind==='pass') })
+    assert.equal(button.attr.ariaLabel.trim(),'过')
+    return {currentTarget:{dataset:{command:button.attr['data-command'],index:button.attr['data-index']}}}
+  }
+  const first=offer(1,['pon','pass'])
+  p.startRiverPeek(touch(1))
+  t.mock.timers.tick(320)
+  assert.ok(find(draw(),'class','river-peek'))
+  p.actionStart(first)
+  assert.ok(!find(draw(),'class','river-peek'))
+  const next=offer(3,['pon','openKan','pass'])
+  p.action(next)
+  assert.deepEqual(sent,[])
+  p.actionStart(next)
+  p.action(next)
+  assert.deepEqual(sent,[['mjrespond','pass',undefined]])
+  const win=offer(2,['win','pass'],{meldsAfterWin:['pon','openKan']})
+  p.actionStart(win)
+  p.action(win)
+  assert.equal(sent.length,1)
+  assert.match(p.data.passWinDialog.context,/对家.*西/)
+  p.submitPassWin({currentTarget:{dataset:{id:p.data.passWinDialog.id}}})
+  assert.deepEqual(sent[1],['mjrespond','pass',true])
+})
+
+test('应答只为下家牌河落入操作区的那一列留空，换人、抢杠或换行不复用旧位置',()=>{
+  const {p,sends}=table()
+  for(const [source,n,column,phase='response'] of [
+    [1,1,1],[1,5,1],[1,6],[1,7],[1,8,2],[2,8],[1,15,3],[3,15],
+    [1,22,4],[1,22,undefined,'rob'],[1,27],[1,28]
+  ]){
+    const g=frame()
+    g.players[source].river=Array(n-1).fill('2p').concat('west')
+    p.g={...g,phase,actor:0,turn:source,event:{seat:source,text:'动画已结束'},
+      pending:{source,tile:'west',sinceVersion:n},options:[{kind:'win'},{kind:'pass'}]}
+    p.render()
+    assert.equal(p.data.claim.clearColumn,column,source+' 家第 '+n+' 张 '+phase)
+    assert.equal(p.data.actions.at(-1).kind,'pass')
+  }
+  assert.deepEqual(sends,[])
+})
+
+test('开局三动作让出下家首列，任一家到第四张或抢杠时恢复原布局',()=>{
+  const {p,sends}=table()
+  for(const source of [2,3])for(const n of [0,1,2,3])for(const longer of [-1,0,1,2,3]){
+    const g=frame()
+    g.players[1].river=Array(n).fill('2p')
+    if(longer>=0)g.players[longer].river=Array(4).fill('3p')
+    p.g={...g,phase:'response',actor:0,turn:source,pending:{source,tile:'west',sinceVersion:12},
+      options:[{kind:'win'},{kind:'pass'}],meldsAfterWin:['pon']}
+    p.render()
+    assert.equal(!!p.data.claim.earlyGap,n>0 && longer===-1)
+    p.g.phase='rob'
+    p.render()
+    assert.ok(!p.data.claim.earlyGap)
+  }
+  assert.deepEqual(sends,[])
+})

@@ -243,15 +243,19 @@ function replayLandmarks(frames,self) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
     const before = frames[i-1], after = frames[i]
+    const who=s=>{
+      const names=after.names, name=names[s]
+      return name && name.length<=4 && names.indexOf(name)===names.lastIndexOf(name) ? name : resultPosition(after,s,self)
+    }
     let label
     if (before.phase === 'exchange' && ['turn','dingque'].includes(after.phase)) label = '换三张'
     else if (before.phase==='dingque' && after.phase==='turn') label='定缺完成'
     else if (after.variant==='sichuan' && after.results.length>before.results.length)
-      label=after.results.slice(before.results.length).map(w=>after.names[w.seat]+(w.source===null?'自摸':'胡牌')).join('、')
+      label=after.results.slice(before.results.length).map(w=>who(w.seat)+(w.source===null?'自摸':'胡牌')).join('、')
     else if (before.phase !== 'ended' && after.phase === 'ended') label = after.variant==='sichuan'?'血战结算':winSummary(after,self)?.headline || drawLabel(after)
     else if (before.eventNumber !== after.eventNumber &&
       ['碰','明杠','加杠','暗杠','立直','明牌立直'].includes(after.event.text)) {
-      label = after.names[after.event.seat] + after.event.text
+      label = who(after.event.seat) + after.event.text
     }
     if (label) marks.push({index:i-1,label})
   }
@@ -281,6 +285,20 @@ function kokushiRollView(g) {
 }
 
 function winningGroups(win) {
+  const groups = handGroups(win)
+  let hit
+  for (const [i, group] of groups.entries()) {
+    const m = win.result.decomposition?.melds?.[i]
+    if (m && (m.type === 'kong' || m.concealed === false || (m.source && m.source !== 'hand'))) continue
+    const card = group.cards.filter(c => c.tile === win.tile).pop()
+    if (!card) continue
+    if (hit) return groups // More than one possible group. Keep just the title tile.
+    hit = card
+  }
+  if (hit) hit.winning = true
+  return groups
+}
+function handGroups(win) {
   const group = (label, cards) => ({ label, cards: tiles(cards) })
   if (win.result.shape === 'kokushi') return [group('国士无双', win.concealed)]
   if (win.result.shape === 'seven-pairs') {
@@ -349,12 +367,23 @@ function exchangeChoices(hand, picks, rules) {
   return selectable
 }
 
-function exchangeState(hand,picks,rules) {
+function exchangeState(hand,picks,rules,selectable) {
   const exchangeSlots=[0,1,2].map(slot=>{
     const index=picks[slot],tile=hand[index]
     return {slot,index,tile:tile || '',label:tile ? tileLabel(tile) : ''}
   })
-  return {exchangeSlots,exchangeKey:picks.join('/'),picked:picks.length,canExchange:rules.validExchange(picks.map(i=>hand[i]))}
+  let swapHint=''
+  if (picks.length && selectable?.size>picks.length) {
+    // Include the picked tiles: an honor can leave only 1/9 of one suit available.
+    const faces=Array.from(selectable,i=>hand[i])
+    const suit=t=>suitName[t.slice(1)]
+    const first=suit(hand[picks[0]]), name=first?first+'子':'字牌'
+    const count=(3-picks.length)+' 张'
+    const range=faces.every(t=>suit(t)===first) ? name :
+      faces.every(t=>TERMINAL_HONOR_INDICES.includes(tileIndex(t))) ? '幺九字牌' : name+'或 '+count+'幺九字牌'
+    swapHint='再选 '+count+range
+  }
+  return {exchangeSlots,exchangeKey:picks.join('/'),picked:picks.length,swapHint,canExchange:rules.validExchange(picks.map(i=>hand[i]))}
 }
 
 // A position in the button row can become a different command while a
@@ -1084,6 +1113,7 @@ Page({
       this.stopReading()
     }
     this.sending=true
+    if (this.data.sheet==='settings') this.setData({settingsSending:true})
     if (exiting || ballot || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
     const before=this.g, epoch=this.visibilityEpoch
     if (action==='mjdingque') this.setData({pendingSuit:body.suit})
@@ -1169,6 +1199,7 @@ Page({
       if (this.data.pendingMove) this.setData({pendingMove:''})
       if (this.data.pendingSuit) this.setData({pendingSuit:''})
       this.sending=false
+      if (this.data.sheet==='settings') this.setData({settingsSending:false})
       this.exiting=false
       if (this.data.roomAction && !this.returning) this.setData({roomAction:''})
       const advanced=playing && this.version>this.moveVersion
@@ -1914,7 +1945,7 @@ Page({
     const g=this.g, hand=g.players[0].hand
     const rules=g.variant==='sichuan'?require('../../sichuan').get():game
     const selectable=exchangeChoices(hand,this.picks,rules)
-    this.setData({...exchangeState(hand,this.picks,rules),swapHint:'',
+    this.setData({...exchangeState(hand,this.picks,rules,selectable),
       hand:this.data.hand.map((c,i)=>({...c,picked:this.picks.includes(i),dim:!selectable.has(i)}))})
   },
   resetExchange() {
@@ -2095,6 +2126,15 @@ Page({
         concealed: m.kind === 'concealedKan',
       })),
     }))
+    // Only the lower five rows of the right river cross the response lane.
+    if (claim?.seat===1 && phase==='response') {
+      const river=players[1].river, last=river[river.length-1]
+      if (last?.row>2) claim.clearColumn=last.column
+    } else if (phase==='response' && claim?.seat>1 && choices.length===3 &&
+        players[1].river.length && players.every(player=>player.river.length<=3)) {
+      // Once a fourth discard arrives, shifting inward could cover our own river.
+      claim.earlyGap=true
+    }
     if (perspectiveOnly && this.replayRound) return this.setData({players})
     let hint = own
       ? '点两次或上滑出牌，滑回可取消'
@@ -2246,9 +2286,9 @@ Page({
               !options.some((o) => o.kind === 'riichi' && o.tile === t.tile)),
         }),
       ),
-      ...(isExchange && !g.submitted ? exchangeState(p.hand,this.picks,rules) :
-        {exchangeSlots:[],...(this.data.exchangeKey ? {exchangeKey:''} : {}),picked:this.picks.length,canExchange:false}),
-      ...(this.data.swapHint ? {swapHint:''} : {}),
+      ...(isExchange && !g.submitted ? exchangeState(p.hand,this.picks,rules,selectable) :
+        {exchangeSlots:[],...(this.data.exchangeKey ? {exchangeKey:''} : {}),picked:this.picks.length,canExchange:false,
+          ...(this.data.swapHint ? {swapHint:''} : {})}),
       winOffered: options.some(o=>o.kind==='win'),
       hasChoices: choices.length > 0,
       ...(claim || this.data.claim ? {claim} : {}),
@@ -2286,7 +2326,7 @@ Page({
         position: position(r.seat),
         pattern: r.result.qualifications.map(q=>q.label).join(' · '),
         bonusText: r.result.bonuses.map(b=>b.label).join(' · '),
-        title: billNames[r.seat] + (r.source === null ? '自摸' : '胡牌'),
+        title: billNames[r.seat] + (r.source === null ? ' · 自摸' : ' · 胡牌'),
         tile: r.tile,
         fan: r.result.totalFan,
         cappedFrom: blood && r.result.rawFan>r.result.totalFan ? r.result.rawFan : 0,
@@ -2787,7 +2827,7 @@ Page({
     if (g.phase === 'exchange') {
       if (this.picks.includes(i)) this.picks = this.picks.filter((n) => n !== i)
       else if (this.picks.length===3 || this.data.hand[i].dim) {
-        const swapHint=this.picks.length===3?'已选满，点选中的牌撤回':this.picks.length?'选亮着的牌，或点重选':'这张凑不齐三张，换一张试试'
+        const swapHint=this.picks.length===3?'已选满，点选中的牌撤回':this.picks.length?'选带金线的牌，或点重选':'这张凑不齐三张，换一张试试'
         return this.setData({swapHint})
       } else this.picks.push(i)
       return this.updateExchange()
@@ -2929,7 +2969,18 @@ Page({
         ? frames[0].players.map(p=>p.progress==='auto') : null
       this.replayHands = null
       this.landmarks = replayLandmarks(frames,ownsView(this))
-      this.setData({replayReady:true, replayNumber:this.replayRound, godMode:false, replayLast:frames.length-1})
+      const ticks=[], tags=[], replayLast=frames.length-1
+      let at=-Infinity
+      for (const {index,label:l} of this.landmarks) {
+        if ((index-at)*100<6*replayLast) tags[tags.length-1]=''
+        else {
+          at=index
+          ticks.push(Math.round(1000*index/replayLast)/10)
+          tags.push(frames[index+1].phase==='ended'?'结':l==='换三张'?'换':l==='定缺完成'?'缺':
+            l.endsWith('立直')?'立':l.endsWith('杠')?'杠':l.endsWith('碰')?'碰':'胡')
+        }
+      }
+      this.setData({replayReady:true, replayNumber:this.replayRound, godMode:false, replayLast,replayTicks:ticks,replayTags:tags,replayHint:''})
       const frame=Number.isInteger(this.reviewSeat) ? this.fourthFrame(this.reviewSeat) : 0
       this.showReplayFrame(Math.max(0,frame))
       if (this.cupReplay && this.active) {
@@ -3043,7 +3094,7 @@ Page({
   pauseReplay() {
     this.endRiverPeek()
     clearTimeout(this.playbackTimer)
-    if (this.data.playing) this.setData({ playing: false })
+    if (this.data.playing || this.data.replayHint) this.setData({playing:false,replayHint:''})
     if (this.kokushiIntro) kokushiStage.stopSound(this)
   },
   stepReplay(e) {
@@ -3060,9 +3111,23 @@ Page({
     this.pauseReplay()
     this.showReplayFrame(target.index,target.label)
   },
+  previewReplay(e) {
+    if (!this.data.replayMode || !this.landmarks || this.active===false) return
+    if (this.data.playing) this.pauseReplay()
+    let near=Math.max(1,this.data.replayLast*.03), hint=''
+    for (const {index,label} of this.landmarks) {
+      const d=Math.abs(index-e.detail.value)
+      if (d<=near) {
+        near=d
+        hint='第'+(index+2)+'步 · '+label
+      }
+    }
+    if (hint!==this.data.replayHint) this.setData({replayHint:hint})
+  },
   seekReplay(e) {
     this.pauseReplay()
-    this.showReplayFrame(Number(e.detail.value))
+    const i=Number(e.detail.value)
+    if (Number.isInteger(i)) this.showReplayFrame(i,this.landmarks?.find(m=>m.index===i)?.label)
   },
   togglePlayback() {
     if (this.data.playing) return this.pauseReplay()
@@ -3092,7 +3157,7 @@ Page({
   },
   openSettings() {
     usage.feature('settings')
-    this.setData({sheet:'settings',musicAnchor:'',musicPanel:'',weatherPreview:null})
+    this.setData({sheet:'settings',settingsSending:!!this.sending,musicAnchor:'',musicPanel:'',weatherPreview:null})
   },
   tryWeather() {
     const weatherCount=weather.scenes(this.data.weatherMode).length

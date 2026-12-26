@@ -30,6 +30,12 @@ button::after {border:0}
 .miss {background:#ffd7be;color:#8a311b}
 .explain {margin:1.5vh auto;padding:1.5vh 2vw;border-radius:9px;background:#062e2aa8}
 .explain text,.bill {color:#ffe0a0;font-weight:600}
+.compare .heading {margin:1vh 0}
+.choices {gap:1vw}
+.choices .pick {min-width:max(78px,11vw);min-height:38px}
+.answers {width:min(100%,34em);box-sizing:border-box;text-align:left;font-weight:600;line-height:1.7;padding:1.2vh 1.5em}
+.answers text {display:inline-block;width:5em;color:#c2e2d5}
+.answers>view:first-child {color:#a4edda}
 .note {font-size:clamp(12px,3.45vh,18px);color:#cae2d7}
 .categories,.names {gap:1vw;margin-top:1vh}
 .category,.entry {flex:1;padding:2vh .35vw}

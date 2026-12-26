@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {compiler,mounted} from './wechat-page.mjs'
 import {roundBills} from '../miniprogram/mahjong/pages/table/round-bills.js'
+import {parseCompactTiles,tileLabel} from '../miniprogram/mahjong/engine/tiles.js'
+import {scoreWinningHand} from '../miniprogram/mahjong/engine/scoring.js'
 
 const seats=[0,1,2,3]
 const text=node=>typeof node==='string'?node:(node?.children||[]).map(text).join('')
@@ -147,4 +149,72 @@ test('流局说明核对四席本局分差，查看零分席也不误报全桌�
       assert.match(message,/查看账单/)
     } else assert.match(message,/四家本局均为 0 分/)
   }
+})
+
+test('点炮家先见胡牌张、资格番与胡分，切到胡家后杠分仍只计入净账',{skip:!existsSync(compiler)},async()=>{
+  const {page,draw,find,use}=mounted('table',{},{}),room=fixture()
+  room.game.kongPayments=[{kind:'openKan',to:1,payers:[3],amount:3}]
+  room.game.players[1].score=-19
+  room.game.players[3].score=19
+  page.onLoad({id:room.id})
+  page.accept(room)
+  await use('showRevealedHand',{match:{'data-rack-seat':1}})
+  assert.match(text(find(draw(),'class','bill-line')),/北家 小满.*点炮 -22.*杠分 \+3.*合计 -19 分/)
+  for(const seat of [1,3]){
+    if(seat===3)await use('inspectWinner',{match:{'data-seat':3}})
+    const t=draw(),win=find(t,'id','winner-3')
+    assert.equal(!!find(t,'id','hand-1'),seat===1)
+    const title=find(win,'class','win-summary')
+    assert.match(text(title).replace(/\s/g,''),/南家小满·胡牌.*七对5番＋清一色6番.*11番.*胡牌\+22分/)
+    assert.equal(find(find(title,'class','face win-face'),'class','tile-art').attr.ariaLabel,'7万')
+    const groups=find(win,'class','hand-groups').children
+    assert.equal(groups.length,7)
+    const hit=groups.flatMap(g=>find(g,'class','group-cards').children).filter(c=>c.attr.class.includes('win-hit'))
+    assert.equal(hit.length,1)
+    assert.equal(find(hit[0],'class','tile-art').attr.ariaLabel,'7万')
+    assert.deepEqual(Array.from(groups,g=>Array.from(find(g,'class','group-cards').children,
+      tile=>find(tile,'class','tile-art').attr.ariaLabel)),Array.from({length:7},(_,i)=>Array(2).fill(i+1+'万')))
+    assert.match(text(win),/清一色.*北家 小满点炮.*北家 小满付22 分/)
+  }
+  assert.match(text(find(draw(),'class','bill-line')),/南家 小满.*胡牌 \+22.*杠分 -3.*合计 \+19 分/)
+})
+
+// Positions are [group, card] in the actual scoring decomposition, both zero-based.
+for(const [title,hand,tile,shape,hits,melds=[]] of [
+  ['顺子里的唯一二万','12334567878999m','2m','standard',[[0,1]]],
+  ['三万分属两个顺子，仅标题标示','12334567878999m','3m','standard',[]],
+  ['九万同时在顺子和将牌里，仅标题标示','12334567878999m','9m','standard',[]],
+  ['已碰的二万不参与定位','12334567899m','2m','standard',[[1,1]],[{kind:'pon',tile:'2m'}]],
+  ['暗刻只标最后一张','11133355588899m','8m','standard',[[3,2]]],
+  ['将牌只标最后一张','11133355588899m','9m','standard',[[4,1]]],
+  ['国士无双的第二张东','19m 19p 19s EESWNPFC','east','kokushi',[[0,7]]],
+  ['龙七对两对一万，仅标题标示','11112233445566m','1m','seven-pairs',[]],
+  ['龙七对另一组唯一对子','11112233445566m','2m','seven-pairs',[[2,1]]]
+])test('成牌定位 · '+title,{skip:!existsSync(compiler)},()=>{
+  const {page,draw,find}=mounted('table',{},{}),room=fixture(),g=room.game
+  const concealed=parseCompactTiles(hand)
+  const result=scoreWinningHand({concealedTiles:concealed,winTile:tile,melds})
+  assert.ok(result.legal)
+  assert.equal(result.shape,shape)
+  Object.assign(g.results[0],{concealed,tile,result})
+  g.players[1].river=[tile]
+  g.players[1].score=-result.totalIncome
+  g.players[3].score=result.totalIncome
+  g.players[3].melds=melds
+  page.onLoad({id:room.id})
+  page.accept(room)
+  page.setData({sheet:'result'})
+  const win=find(draw(),'id','winner-3')
+  const face=el=>find(el,'class','tile-art').attr.ariaLabel
+  assert.equal(face(find(win,'class','face win-face')),tileLabel(tile))
+  const marked=[]
+  find(win,'class','hand-groups').children.forEach((group,i)=>{
+    find(group,'class','group-cards').children.forEach((card,j)=>{
+      if(card.attr.class.includes('win-hit')){
+        assert.equal(face(card),tileLabel(tile))
+        marked.push([i,j])
+      }
+    })
+  })
+  assert.deepEqual(marked,hits)
 })

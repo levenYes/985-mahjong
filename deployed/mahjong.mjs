@@ -5582,7 +5582,11 @@ function mahjongWatch({ db, one, all, run, fail, board: board2, matchFinished: m
     run("UPDATE mahjong_watch SET status='closed' WHERE room=? AND target=?", id, person);
     run("DELETE FROM mahjong_watch_frames WHERE room=? AND target=?", id, person);
   }
-  return { handle, info, record, joining, leaving };
+  function clearForRematch(id) {
+    run("DELETE FROM mahjong_watch_frames WHERE room=?", id);
+    run("DELETE FROM mahjong_watch WHERE room=?", id);
+  }
+  return { handle, info, record, joining, leaving, clearForRematch };
 }
 
 // server/mahjong.mjs
@@ -6809,7 +6813,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
           people: r.people.map((p) => p && memberWithSpeaker({ id: p.id, name: p.name, ready: true }))
         };
         startRound(next, offers, nextId, rematchScope, now);
-        for (const p of r.people) if (p) watch.leaving(id, p.id);
+        watch.clearForRematch(id);
         run("UPDATE mahjong_rooms SET id=?,data=?,updated=?,version=1 WHERE id=?", nextId, JSON.stringify(next), now, id);
         run("UPDATE mahjong_members SET room=? WHERE room=?", nextId, id);
         record(next, nextId, 1, now);

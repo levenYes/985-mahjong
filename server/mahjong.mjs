@@ -993,7 +993,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
           ...(r.practice ? {practice:true} : {}),
           people:r.people.map(p=>p && memberWithSpeaker({id:p.id,name:p.name,ready:true}))}
         startRound(next,offers,nextId,rematchScope,now)
-        for (const p of r.people) if (p) watch.leaving(id,p.id)
+        watch.clearForRematch(id)
         run('UPDATE mahjong_rooms SET id=?,data=?,updated=?,version=1 WHERE id=?',nextId,JSON.stringify(next),now,id)
         run('UPDATE mahjong_members SET room=? WHERE room=?',nextId,id)
         record(next,nextId,1,now)

@@ -1,5 +1,5 @@
 // All coordinates use the 1600 × 800 design space. Animation time follows the soundtrack, not frame count.
-const { points: rounded, distance } = require('../../peak-display')
+const { points: rounded, distance, changeLabel } = require('../../peak-display')
 const PI = Math.PI,
   TAU = PI * 2,
   { sin, cos, abs, exp } = Math,
@@ -244,6 +244,8 @@ function drawFrame(c, width, height, show, images, seconds) {
       text('轻触继续', 1500, 719, 25, paper, sans, 500, 0, 'right')
     })
   }
+  const net = rounded(rating) - rounded(previous)
+  const small = net===0 && show.delta
   function total(t) {
     let q = out(t, 2.07, 2.35),
       a = S(t, 2.02, 2.16) * (1 - S(t, 2.44, 2.6))
@@ -254,7 +256,7 @@ function drawFrame(c, width, height, show, images, seconds) {
       const reward = show.bonus ? ' · 含净赢奖励 +' + show.bonus : ''
       const cost = show.idlePenalty ? ' · 含活跃扣分 −' + show.idlePenalty : ''
       text('本场巅峰分' + reward + cost, 0, -112, 31, paper, song, 600, 8)
-      text(signed(rounded(rating) - rounded(previous)), 0, 18, 190, paper, num, 700)
+      text(changeLabel(net,show.delta), 0, 18, small?78:190, paper, small?sans:num, 700)
       glint(99, 70, 0.85, gold)
     })
   }
@@ -475,7 +477,8 @@ function drawFrame(c, width, height, show, images, seconds) {
       text(final ? show.tier : show.from, 800, 556, 69, paper, song, 900)
       text('巅峰分', 598, 637, 26, paper, sans, 500)
       text(String(rounded(points)), 800, 636, 60, white, num)
-      text(signed(rounded(points) - rounded(previous)), 1000, 636, 43, points < previous ? ice : gold, num)
+      if (small && final) text(changeLabel(net,show.delta), 1015, 636, 27, show.delta<0 ? ice : gold, sans)
+      else text(signed(rounded(points) - rounded(previous)), 1000, 636, 43, points < previous ? ice : gold, num)
       const lo = borders[index],
         hi = borders[index + 1]
       if (index >= 0 && hi) {

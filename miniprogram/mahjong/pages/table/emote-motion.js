@@ -22,8 +22,10 @@ const particles = {}
 for (const kind of Object.keys(palettes)) {
   particles[kind] = makeParticles(palettes[kind], kind==='bomb' ? 12 : 7)
 }
-function effectStyle(from, to, animated, seat, farSeat) {
-  const x = to.left+to.width/2, y = to.top+to.height/2
+function effectStyle(from, to, animated, seat, farSeat, kind) {
+  const beside = ['tea','trophy','clover','flower','toast','high-five'].includes(kind)
+  const x = beside ? (seat===0 || seat===3 ? to.left+to.width+27 : (farSeat?.left ?? to.left)-27) : to.left+to.width/2
+  const y = Math.max(26,to.top+to.height/2)
   if (animated) {
     // Put the 68px sticker beside the avatar, clear of the notch and the name below.
     const left=seat===2 && farSeat ? farSeat.left : to.left

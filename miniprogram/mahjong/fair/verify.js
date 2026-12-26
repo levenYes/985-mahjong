@@ -93,7 +93,7 @@ function replayDeal(final,seat,visit) {
 
 // A frame is not a move: multiple players can confirm the exchange at the
 // same proof index. Keep a separate hand snapshot in the viewer's seat order.
-function replayHands(frames,id,round) {
+function replayHands(frames,id,round,drawSeats) {
   const final=frames[frames.length-1],h=final?.wallProof?.header,seat=final?.viewSeat
   if (!h || h.format!==format || h.id!==id || h.round!==round || final.phase!=='ended' ||
       !Number.isInteger(seat) || seat<0 || seat>3 || frames[0].wallProof?.index!==0)
@@ -106,6 +106,11 @@ function replayHands(frames,id,round) {
       if (frame.viewSeat!==seat || frame.round!==round || fingerprint(frame.wallProof.header)!==lock ||
           stateDigest(g,seat,true)!==stateDigest(frame,seat,false)) throw Error('回放牌面与操作记录不符')
       if (!snapshot) snapshot=[0,1,2,3].map(n=>g.players[(seat+n)%4].hand.slice())
+      // Keep the real draw separate from calls that also leave 14 tiles.
+      if (drawSeats) {
+        const hand=g.players[g.turn]?.hand
+        drawSeats.push(g.phase==='turn' && g.drawn && hand?.[hand.length-1]===g.drawn ? (g.turn-seat+4)%4 : -1)
+      }
       hands.push(snapshot)
     }
   })

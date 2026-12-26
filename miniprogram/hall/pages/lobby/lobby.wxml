@@ -48,12 +48,13 @@
           <view class="join-area">
             <view class="room-picker-head">
               <text class="pg-label">{{number?'已选 '+number+' 号房':'选择房间号'}}</text>
-              <view class="room-legend"><view class="room-dot open"/>已开房<view class="room-dot"/>空房</view>
+              <view class="room-legend"><view class="room-dot open"/>可加入<view class="room-dot"/>空房</view>
             </view>
             <view class="room-controls">
               <view class="room-picker">
-                <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{tables[item]?'occupied':'empty'}} {{item===number?'selected':''}}" data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !tables[item]}}" hover-class="room-pressed" aria-label="{{item}} 号房，{{tables[item]?'已开房':'空房'}}{{item===number?'，已选中':''}}">
-                  <view wx:if="{{item===number}}" class="room-check"/>
+                <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{tables[item]?(tables[item].state==='open'?'occupied':'watch-only'):'empty'}} {{item===number?'selected':''}}" data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !tables[item]}}" hover-class="room-pressed" aria-label="{{item}} 号房，{{!tables[item]?'空房':tables[item].state==='open'?'可加入':tables[item].state==='full'?'满员':tables[item].state==='playing'?'局中':'结束'}}{{item===number?'，已选中':''}}">
+                  <text wx:if="{{tables[item] && tables[item].state!=='open'}}" class="room-state">{{tables[item].state==='full'?'满':tables[item].state==='playing'?'局中':'结束'}}</text>
+                  <view wx:elif="{{item===number}}" class="room-check"/>
                   <view wx:else class="room-dot {{tables[item]?'open':''}}"/>{{item}}
                 </button>
               </view>

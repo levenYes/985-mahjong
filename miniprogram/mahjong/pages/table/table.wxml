@@ -21,7 +21,7 @@
 <template name="weather-face">
   <view class="mood reaction-{{face}} {{play?'mood-play':''}}" aria-hidden="true">
     <block wx:if="{{face==='tilt' || face==='shades' || face==='halo' || face==='slip' || face==='crack'}}">
-      <view class="dark-glass"></view><view wx:if="{{face==='halo'}}" class="mood-ring"></view>
+      <view class="dark-glass"></view><text wx:if="{{face==='halo'}}" class="mood-stars">✧✦✧</text>
     </block>
     <view wx:elif="{{face==='cloud' || face==='rain' || face==='tea'}}" class="mood-cloud">
       <view wx:if="{{face!=='cloud'}}" class="mood-drops"></view>
@@ -209,7 +209,7 @@
                 <block wx:if="{{weatherPreview}}">
                   <view wx:for="{{[weatherPreview]}}" wx:key="id" class="sky-stage">
                     <template is="table-sky" data="{{sky:item.sky,cue:item.cue,play:true}}"/>
-                    <view class="sky-model"><text>•‿•</text>
+                    <view wx:if="{{item.face}}" class="sky-model"><text>•‿•</text>
                       <template wx:if="{{item.face}}" is="weather-face" data="{{face:item.face,play:true}}"/>
                     </view>
                   </view>
@@ -425,7 +425,7 @@
         <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}">教学助手 {{coachEnabled?'开':'关'}}</button>
         <button wx:if="{{practice && (phase==='turn' || phase==='response' || phase==='rob') && !drawConsent.privateDraw.enabled}}" class="bot-shortcut {{botMode==='off'?'bot-off':''}}"
           bindtap="toggleMenu" aria-label="切换机器人出牌提示，当前{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'关闭'}}">
-          <view class="bot-symbol" aria-hidden="true"></view>{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'已关'}}
+          机器人{{botMode==='follow'?'跟打':botMode==='compare'?'建议':'提示关'}}
         </button>
         <view wx:if="{{coachTip && !flashTile && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
           <view class="coach-bar">
@@ -436,7 +436,7 @@
         </view>
       </block>
       <view class="table-counters {{!blood && showExchangeOrder && direction && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}">
-        <text wx:if="{{wallCount!=null}}" class="wall-count" aria-label="牌墙剩余 {{wallCount}} 张">{{wallCount}}</text>
+        <text wx:if="{{wallCount!=null}}" class="wall-count" bindtap="showSheet" data-sheet="{{blood?'rules':'record'}}" aria-role="button" aria-label="牌墙剩余 {{wallCount}} 张，查看{{blood?'规则':'桌面记录'}}">{{wallCount}}</text>
         <view wx:if="{{!blood}}" class="indicator" bindtap="showSheet" data-sheet="record" aria-role="button" aria-label="宝牌指示，查看桌面记录">
           <view wx:if="{{awaitingIndicator}}" class="back single"></view>
           <view wx:for="{{indicators}}" wx:key="key" class="tiny" aria-label="指示牌{{item.label}}，宝牌{{item.dora}}">
@@ -464,6 +464,7 @@
           <image wx:if="{{activeSeat>=0}}" class="dial-metal {{phase==='turn' && !motionStage && !replayMode?'turn-pulse':''}}" src="/mahjong/assets/table/dial-{{activeSeat}}.png" mode="scaleToFill"/>
           <text wx:for="{{players}}" wx:key="seat" class="dial-wind dial-{{item.seat}} {{item.active?'lit':''}} {{item.active && phase==='turn' && !motionStage && !replayMode?'turn-letter':''}}">{{item.wind}}</text>
           <view wx:if="{{phase==='turn' && !motionStage && !replayMode && turnSeconds!==null}}" class="hub-inner {{turnSeconds<=3?'clock-urgent':''}}" aria-label="出牌倒计时{{turnSeconds}}秒"><text class="turn-number">{{turnSeconds}}</text><text class="hub-foot">秒</text></view>
+          <view wx:elif="{{wallCount!=null && motionStage!=='dice'}}" class="hub-inner hub-rest"><text>余 {{wallCount}}</text></view>
         </view>
         <view wx:if="{{!blood && phase!=='ended' && phase!=='exchange'}}" class="deposit-tray" aria-hidden="true">
           <block wx:for="{{players}}" wx:key="seat">
@@ -473,8 +474,8 @@
           </block>
         </view>
         <block wx:for="{{players}}" wx:key="seat" wx:for-item="player">
-          <view wx:if="{{player.seat!==0 && player.showReveal}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} revealed-rack {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}" data-sheet="result" bindtap="showRevealedHand">
-            <view class="face rack-face {{item.winning?'winning-piece':''}}" wx:for="{{player.reveal}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile}}"/><text wx:if="{{player.dora[item.tile]}}" class="dora-badge">宝</text></view>
+          <view wx:if="{{player.seat!==0 && player.showReveal}}" data-rack-seat="{{player.seat}}" style="--rack-count:{{player.hasMelds?14:(player.reveal.length || 14)}}" class="rack rack-{{player.seat}} revealed-rack {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}" data-sheet="result" bindtap="showRevealedHand">
+            <view class="face rack-face {{item.winning?'winning-piece':item.drawn?'draw-piece':''}}" wx:for="{{player.reveal}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile}}"/><text wx:if="{{player.dora[item.tile]}}" class="dora-badge">宝</text></view>
             <template is="seat-melds" data="{{player,selectedRiverTile}}"/>
           </view>
           <view wx:elif="{{player.seat!==0}}" data-rack-seat="{{player.seat}}" class="rack rack-{{player.seat}} {{player.riichi || (player.seat===3 && players[0].riichi)?'rack-with-marker':''}} {{player.hasMelds?'with-melds':''}}"><view class="back {{motionStage==='flight' && item>=5 && item<=7?'exchange-ghost':''}}" wx:for="{{player.backs}}" wx:key="*this"><image src="/mahjong/assets/table/{{player.seat===2?'opposite':'side-hand'}}.png" mode="scaleToFill"/></view>
@@ -609,7 +610,7 @@
           </view>
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
-          <view class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text><text wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
+          <view class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text><text class="dealer-tag" wx:if="{{player.dealer && dealerMaCount && phase!=='ended'}}">庄·{{dealerMaCount}}码</text><text wx:if="{{phase!=='ended'}}" class="points score-{{player.scoreTone}}">{{player.score}}</text>
             <block wx:else><text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></block></view>
           <template wx:if="{{player.seat===2}}" is="seat-progress" data="{{player}}"/>
           <view wx:if="{{player.fourthPayer}}" class="risk-badge payer-badge fourth-payer" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.fourthPayer.label}}，{{player.fourthPayer.detail}}，查看详情">
@@ -667,14 +668,14 @@
             <text wx:if="{{winReveal.sourceAction}}">{{winReveal.sourcePosition}} · {{winReveal.sourceName}} {{winReveal.sourceAction}}</text>
           </view>
         </view>
-        <scroll-view scroll-y class="win-call-winners">
+        <scroll-view scroll-y enhanced show-scrollbar="{{multiWin}}" class="win-call-winners">
           <view class="win-call-row" wx:for="{{results}}" wx:key="seat">
             <view class="win-call-person"><text>胡家　{{item.position}} · {{item.name}}</text><text class="win-call-fan">{{item.fan}} 番</text></view>
-            <text class="win-call-pattern">{{item.pattern}}<text wx:if="{{item.bonusText}}">　加番：{{item.bonusText}}</text></text>
+            <text class="win-call-pattern">{{item.pattern}}<text class="win-bonus" wx:if="{{item.bonusText}}">　加番：{{item.bonusText}}</text></text>
           </view>
         </scroll-view>
       </view>
-      <view wx:if="{{phase==='ended' && winReveal && !winStage && !replayMode}}" class="win-receipt" bindtap="showSheet" data-sheet="result" aria-role="button">
+      <view wx:if="{{phase==='ended' && winReveal && !winStage && !replayMode && !sheet}}" class="win-receipt" bindtap="showSheet" data-sheet="result" aria-role="button">
         <text>{{winReveal.headline}} · {{winReveal.tileName}}</text>
         <text class="receipt-pattern">{{multiWin?winReveal.method+' · 查看各家牌型 ›':results[0].pattern+' · '+results[0].fan+' 番'}}</text>
       </view>
@@ -778,12 +779,14 @@
         <button class="replay-play" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>
         <button class="replay-step" bindtap="stepReplay" data-delta="1" disabled="{{replayIndex===replayLast}}" aria-label="下一步">下一步</button>
         <button class="replay-key" bindtap="jumpReplay" data-delta="1" disabled="{{!canJumpForward}}" aria-label="下一个关键动作">关键 ›</button>
-        <button wx:if="{{phase==='ended' && dealerMa.count}}" class="replay-key" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
-        <button wx:if="{{phase==='ended'}}" class="replay-key" bindtap="showSheet" data-sheet="result">结算</button>
+        <view wx:if="{{phase==='ended'}}" class="replay-end">
+          <button wx:if="{{dealerMa.count}}" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
+          <button bindtap="showSheet" data-sheet="result">结算</button>
+        </view>
       </view>
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
       <view class="actions end-actions{{peak?' peak-actions':''}}" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal' && !peak.summary)}}">
-        <view wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/><text wx:if="{{peak.summary}}"> · 本场巅峰分 {{peak.display.delta>0?'+':''}}{{peak.display.delta}}</text><text wx:elif="{{peak.day}}"> · 第 4 局结算巅峰分</text><text wx:else> · 巅峰分 {{peak.display.handDelta>0?'+':''}}{{peak.display.handDelta}}</text><block wx:if="{{!matchFinished}}"><template is="peak-distance" data="{{peak}}"/></block></view>
+        <view wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/><text wx:if="{{peak.summary}}"> · 本场巅峰分 {{peak.display.label}}</text><text wx:elif="{{peak.day}}"> · 第 4 局结算巅峰分</text><text wx:else> · 巅峰分 {{peak.display.handLabel}}</text><block wx:if="{{!matchFinished}}"><template is="peak-distance" data="{{peak}}"/></block></view>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <button wx:if="{{dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
         <button class="secondary summary-action" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</button>
@@ -901,20 +904,20 @@
     <view class="scoreboard">
       <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{item.name}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>
-        <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}}{{item.winner && (multiWin || blood)?' ›':''}}</text></view>
+        <view class="score-identity"><text class="score-name">{{item.name}}</text><text class="score-wind">· {{item.wind}} ›</text></view>
         <text class="round-change score-{{matchFinished?item.scoreTone:item.roundTone}}">{{matchFinished?item.score:item.roundChange}}</text>
         <view class="score-detail"><text>{{matchFinished?'本局':'累计'}} <text class="score-{{matchFinished?item.roundTone:item.scoreTone}}">{{matchFinished?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
       </view>
     </view>
     <view wx:if="{{peak.result}}" class="round-bill peak-result">
       <block wx:if="{{peak.summary}}">
-        <view>本场巅峰分 {{peak.display.delta>0?'+':''}}{{peak.display.delta}}（{{peak.display.previous}} → {{peak.display.rating}}）</view>
+        <view>本场巅峰分 {{peak.display.label}}（{{peak.display.previous}} → {{peak.display.rating}}）</view>
         <text wx:if="{{peak.summary.bonus}}">四局净赢奖励 +4{{peak.summary.bonus>4?' · 保底补分 +'+(peak.summary.bonus-4):''}}</text>
         <text wx:if="{{peak.summary.idlePenalty}}">四局合计 {{peak.summary.delta+peak.summary.idlePenalty>0?'+':''}}{{peak.summary.delta+peak.summary.idlePenalty}} · 活跃扣分 −{{peak.summary.idlePenalty}}</text>
         <view class="peak-earned">{{peak.summary.previousTier!==peak.result.tier?peak.summary.previousTier+' → ':''}}{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/></view>
       </block>
       <block wx:elif="{{!peak.day}}">
-        <view>{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/>　巅峰分 {{peak.display.previous}} → {{peak.display.rating}}（{{peak.display.handDelta>0?'+':''}}{{peak.display.handDelta}}）</view>
+        <view>{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/>　巅峰分 {{peak.display.previous}} → {{peak.display.rating}}（{{peak.display.handLabel}}）</view>
       </block>
       <block wx:if="{{peak.day}}">
         <block wx:if="{{peak.summary}}">
@@ -923,12 +926,12 @@
         </block>
         <text wx:else>本局净分 {{peak.result.score>0?'+':''}}{{peak.result.score}} · 第 4 局结束后结算巅峰分</text>
       </block>
-      <text wx:elif="{{peak.result.score!=null}}" class="peak-breakdown">{{peak.summary?'末局':'本局'}}净分 {{peak.result.score>0?'+':''}}{{peak.result.score}} · 同牌参考 {{peak.result.reference>0?'+':''}}{{peak.result.reference}} · 差额 {{peak.result.score>peak.result.reference?'+':''}}{{peak.result.score-peak.result.reference}} · 巅峰分 {{peak.display.handDelta>0?'+':''}}{{peak.display.handDelta}}{{peak.result.baseDelta!=null && peak.result.baseDelta!==peak.result.delta?(peak.result.score>0?'（净赢保底）':'（持平保护）'):''}}</text>
+      <text wx:elif="{{peak.result.score!=null}}" class="peak-breakdown">{{peak.summary?'末局':'本局'}}净分 {{peak.result.score>0?'+':''}}{{peak.result.score}} · 同牌参考 {{peak.result.reference>0?'+':''}}{{peak.result.reference}} · 差额 {{peak.result.score>peak.result.reference?'+':''}}{{peak.result.score-peak.result.reference}} · 巅峰分 {{peak.display.handLabel}}{{peak.result.baseDelta!=null && peak.result.baseDelta!==peak.result.delta?(peak.result.score>0?'（净赢保底）':'（持平保护）'):''}}</text>
       <template is="peak-distance" data="{{peak}}"/>
     </view>
     <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次，扣 {{weekend.penalty}} 分<text wx:if="{{weekend.finishOrder}}">　第 {{weekend.finishOrder}} 位完赛，奖励 {{weekend.bonus}} 分</text>　本局净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>
     <view wx:if="{{bills[billSeat]}}" class="round-bill">
-      <view><text>{{billSeat===0?'我的':players[billSeat].name+'的'}}本局账单</text><block wx:for="{{bills[billSeat].amounts}}" wx:key="label">　{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></block></view>
+      <view><text>{{billSeat===0?'我的':players[billSeat].name+'的'}}本局账单</text><text class="bill-switch">点上方玩家切换</text><block wx:for="{{bills[billSeat].amounts}}" wx:key="label">　{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></block></view>
       <text wx:if="{{bills[billSeat].peers}}" class="bill-peers">{{bills[billSeat].peers}}</text>
     </view>
     <scroll-view scroll-y scroll-into-view="{{winnerAnchor}}" class="result-scroll">

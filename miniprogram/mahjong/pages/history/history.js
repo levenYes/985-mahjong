@@ -17,7 +17,7 @@ function favorites() {
 
 function matrix(card,items,avatars,cached) {
   if (!card) return []
-  const columns=card.seats.map((p,i)=>({...p,photo:avatarUrl(avatars?.[i],i)}))
+  const columns=card.seats.map((p,i)=>({...p,photo:avatarUrl(avatars?.[i],i,p.name)}))
   const rounds=new Map((cached||[]).filter(r=>r.id===card.id).map(r=>[r.round,r]))
   const amounts=items.map(row=>{
     const source=rounds.get(row.round)

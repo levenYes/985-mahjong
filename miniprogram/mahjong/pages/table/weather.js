@@ -3,12 +3,16 @@
 const modes = ['完整','仅桌景','关闭']
 const setting = '985-table-weather-v1'
 const samples = [
-  ['两局大牌 · 桌角冒火','warm','','tilt'],
-  ['三连胡 · 戴上墨镜','fire','','shades'],
-  ['突然流局 · 熄火','leaf','smoke','slip'],
+  ['近三局两局大牌 · 桌角冒火','warm','',''],
+  ['连续三局大牌 · 火势升高','fire','',''],
+  ['热桌流局 · 熄火','leaf','smoke',''],
   ['连着流局 · 秋风','wind','',''],
   ['三次流局 · 乌鸦落桌','crow','arrive',''],
-  ['终于胡了 · 惊飞','clear','fly','sun'],
+  ['流局后胡牌 · 惊飞','clear','fly',''],
+  ['两连胡 · 墨镜上扬','','','tilt'],
+  ['三连胡 · 戴上墨镜','','','shades'],
+  ['连胡中断 · 墨镜滑落','','','slip'],
+  ['连负后赢分 · 放晴','','','sun'],
   ['连负两局 · 乌云','','','cloud'],
   ['连负三局 · 下雨','','','rain'],
   ['雨中收到一杯茶','','','tea'],
@@ -16,7 +20,7 @@ const samples = [
   ['大输 · 石化','','','stone'],
   ['戴墨镜放大炮','','','crack'],
   ['雀神放炮 · 奖杯落下','','','drop'],
-  ['四连胡 · 光环','','','halo'],
+  ['四连胡 · 星光','','','halo'],
 ].map(([title,sky,cue,face],id)=>({id,title,sky,cue,face}))
 
 function eligible(room,page){

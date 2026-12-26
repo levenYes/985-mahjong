@@ -78,7 +78,8 @@
 .reaction-crack .dark-glass { background:transparent;animation:mood-hit .33s; }
 .reaction-crack .dark-glass::after { animation:mood-crack .88s .18s ease-in both; }
 .reaction-crack .dark-glass::before { animation:mood-slip .88s .18s ease-in both; }
-.mood-ring,.mood-sun { position:absolute;inset:-9%;border:2px solid #fff1a6;border-radius:25%;box-shadow:0 0 9px 3px #ffbc35,inset 0 0 9px #ffac3b; }
+.mood-stars { position:absolute; left:50%; top:-12%; transform:translateX(-50%); white-space:nowrap; color:#fff0a2; font:bold 13px/1 sans-serif; text-shadow:0 1px 3px #854807; }
+.mood-sun { position:absolute;inset:-9%;border:2px solid #fff1a6;border-radius:25%;box-shadow:0 0 9px 3px #ffbc35,inset 0 0 9px #ffac3b; }
 .mood-sun { border:0;inset:-24% -16% 55%;border-radius:70% 70% 0 0;box-shadow:none;animation:mood-fade 1.8s both;
   background:radial-gradient(ellipse at 50% 100%,transparent 46%,#93cdff 48% 53%,#79df8a 54% 60%,#ffe66c 61% 66%,#f79058 67% 73%,transparent 75%); }
 .mood-cloud { position:absolute;left:19%;top:-17%;width:62%;height:25%;background:linear-gradient(#a7b7cd,#57637f);border-radius:15px;box-shadow:0 2px 3px #28304e88; }

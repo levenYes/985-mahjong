@@ -24,7 +24,7 @@
         </view>
         <view class="personal" wx:elif="{{mine}}">
           <view class="personal-score">
-            <text>{{mine.champion?'上期冠军':mine.rank?'我 · 第 '+mine.rank+' 名':'我 · 未完赛'}}</text>
+            <text>{{mine.champion?'上期冠军':mine.rank?(board.open?'我 · 暂列第 ':'我 · 第 ')+mine.rank+' 名':'我 · 未完赛'}}</text>
             <text class="points">{{mine.score>0?'+':''}}{{mine.score}} 分</text>
           </view>
           <view class="track"><view class="progress-fill" style="width:{{mine.played*100/board.total}}%"/></view>
@@ -117,10 +117,10 @@
           <view class="heading"><view wx:if="{{board.open}}" class="live"/>{{!board?'排行榜':board.open?'实时排行榜':'上期成绩'}}</view>
           <text>{{period}}</text>
         </view>
-        <view class="line labels"><text>排名</text><text>昵称</text><text>局数</text><text wx:if="{{board.timed}}">技术分</text><text>净分</text></view>
+        <view class="line labels"><text>{{board.open?'暂列':'排名'}}</text><text>昵称</text><text>局数</text><text wx:if="{{board.timed}}">技术分</text><text>净分</text></view>
         <scroll-view wx:if="{{hasEntries}}" scroll-y class="standings">
-          <view wx:for="{{board.rows}}" wx:key="position" class="line entry {{item.mine?'mine':''}} {{item.rank && item.rank<=3?'prize place-'+item.rank:''}}">
-            <image wx:if="{{item.rank && item.rank<=3}}" class="medal" src="../peak/medal-{{item.rank}}.svg" mode="aspectFit" aria-label="第{{item.rank}}名"/>
+          <view wx:for="{{board.rows}}" wx:key="position" class="line entry {{item.mine?'mine':''}} {{!board.open && item.rank && item.rank<=3?'prize place-'+item.rank:''}}">
+            <image wx:if="{{!board.open && item.rank && item.rank<=3}}" class="medal" src="../peak/medal-{{item.rank}}.svg" mode="aspectFit" aria-label="第{{item.rank}}名"/>
             <text wx:else class="rank">{{item.rank || '—'}}</text>
             <view class="player {{item.champion?'winner':''}}">
               <text class="name">{{item.name}}</text>

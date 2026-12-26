@@ -22,7 +22,10 @@
           <view class="title"><text>{{selected.label}}</text><text class="result">净分 {{selected.score>0?'+':''}}{{selected.score}}</text></view>
           <view class="pg-note">选择要回看的局数</view>
           <scroll-view scroll-y class="games">
-            <view class="rounds"><button class="round" wx:for="{{selected.rounds}}" wx:key="*this" data-round="{{item}}" bindtap="play" aria-label="回放第 {{item}} 局">{{item}}</button></view>
+            <block wx:for="{{selected.bands}}" wx:key="first" wx:for-item="band">
+              <view class="round-band">第 {{band.first}}{{band.first===band.last?'':' – '+band.last}} 局</view>
+              <view class="rounds"><button class="round" wx:for="{{band.rounds}}" wx:key="*this" data-round="{{item}}" bindtap="play" aria-label="回放第 {{item}} 局">{{item}}</button></view>
+            </block>
           </scroll-view>
         </block>
         <view wx:else class="empty">

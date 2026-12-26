@@ -75,6 +75,14 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   assert.equal(table.page.data.godMode,true)
   assert.ok(racks().every(row=>row.length>=13))
   const firstHands=structuredClone(racks())
+  const drawn=table.page.replayDraws.findIndex(seat=>seat>0)
+  if(drawn>=0){
+    await table.use('seekReplay',{event:'bindchange',value:drawn})
+    const seat=table.page.replayDraws[drawn]
+    assert.equal(table.page.data.players[seat].reveal.at(-1).drawn,true)
+    assert.equal(table.page.data.players.flatMap(p=>p.reveal.filter(t=>t.drawn)).length,1)
+    await table.use('seekReplay',{event:'bindchange',value:0})
+  }
   await table.use('stepReplay',{match:{'data-delta':'1'}})
   assert.equal(table.page.data.replayIndex,1)
   assert.deepEqual(structuredClone(racks()),table.page.replayHands[1].slice(1))
@@ -337,6 +345,7 @@ test('胡牌与流局四席原位核对，点炮标在末张，抢杠不误标�
     assert.equal(calls.length,0)
     assert.equal(table.page.data.sheet,seats.length?'winReveal':'')
     const announcement=table.find(table.draw(),'class','win-announcement')
+    if (announcement) assert.equal(table.find(table.draw(),'class','win-receipt'),undefined)
     assert.equal(!!announcement,!!seats.length)
     if(announcement){
       const word=table.find(announcement,'data-win-call',source===null?'self-draw':'discard-win')

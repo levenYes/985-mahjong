@@ -32,6 +32,8 @@
 }
 .pg button.room-key.empty { opacity:1; background:#eeeadd; color:#787f75; border-color:#d6d3c7; box-shadow:none; }
 .room-key .room-dot,.room-check { position:absolute; left:12%; }
+.pg button.watch-only { background:#f5f1e7; border-color:#c8c4b7; color:#605e53; box-shadow:none; gap:3px; padding:0; flex-direction:row-reverse; }
+.room-state { font-size:10px; font-weight:500; }
 .pg button.room-key.selected { background:#205947; color:#fff4ce; border-color:#174737; box-shadow:inset 0 0 0 2px #ebca82,0 2px 0 #123e33; }
 .room-check { width:4px; height:8px; transform:translateY(-1px) rotate(45deg); border:solid #f5d798; border-width:0 2px 2px 0; }
 .pg button.room-pressed { transform:translateY(2px); box-shadow:none; }

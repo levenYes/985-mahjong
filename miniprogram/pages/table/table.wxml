@@ -297,6 +297,15 @@
       </view>
       <scroll-view class="billScroll {{room.bill.compact?'billCompact':''}} {{room.spectator?'billObserver':room.closed?'':'billActive'}}" scroll-y enhanced bounces="{{false}}">
         <view class="billPad">
+          <view class="billPaper" wx:if="{{room.closed && room.bill.transfers[0].mine}}">
+            <view class="billSection">与我有关的转账</view>
+            <view wx:if="{{item.mine}}" class="planRow involved" wx:for="{{room.bill.transfers}}" wx:key="index">
+              <view class="planRoute">
+                <text>{{item.from}}</text><view class="planArrow" aria-label="转给"></view><text>{{item.to}}</text>
+              </view>
+              <view class="planAmount">{{item.amount}}<text> 分</text></view>
+            </view>
+          </view>
           <view class="billOverview">
             <view class="billFigures {{room.bill.hasExpense?'':'noExpense'}}">
               <view><text>茶水总额</text><text>{{room.teaScore}}</text></view>
@@ -339,7 +348,7 @@
             </view>
           </view>
           <view class="billPaper" wx:if="{{room.closed && room.bill.transfers.length}}">
-            <view class="billSection">建议转账</view>
+            <view class="billSection">全桌建议转账</view>
             <view class="planRow {{item.mine?'involved':''}}" wx:for="{{room.bill.transfers}}" wx:key="index">
               <view class="planRoute">
                 <text>{{item.from}}</text><view class="planArrow" aria-label="转给"></view><text>{{item.to}}</text>

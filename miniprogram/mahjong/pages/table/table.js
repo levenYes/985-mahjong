@@ -834,7 +834,7 @@ Page({
     const epoch=this.visibilityEpoch
     const query=wx.createSelectorQuery().in(this)
     query.selectAll('.avatar').boundingClientRect()
-    if (animated.some(e=>e.from===2 && e.to===2)) query.select('.seat-2').boundingClientRect()
+    if (animated.some(e=>e.to===2)) query.select('.seat-2').boundingClientRect()
     query.exec(([rects,farSeat])=>{
       if (!this.active || this.visibilityEpoch!==epoch || this.g?.round!==fresh[0].round || this.g.phase==='ended' || rects?.length!==4) return
       const effects = []
@@ -846,7 +846,7 @@ Page({
         const duration=option.animated ? emoteMotion.animatedDuration
           : event.kind==='bomb' ? emoteMotion.bombDuration : emoteMotion.duration
         effects.push({...option,from:event.from,sender:event.sender,id:event.id,target:event.to,round:event.round,expires:now+duration,travel:event.from!==event.to,
-          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated,event.to,farSeat)})
+          particles:emoteMotion.particles[event.kind] || [],style:emoteMotion.effectStyle(from,to,option.animated,event.to,event.to===2?farSeat:null,event.kind)})
       }
       if (!effects.length) return
       weather.interact(this,effects)
@@ -1145,7 +1145,7 @@ Page({
       const waitSeats=room.seats.map((_,position)=>{
         const seat=(self+position)%4
         const person=room.seats[seat]
-        return {...person, photo:avatarUrl(person.avatar,position), position, seatLabel:['一席','二席','三席','四席'][seat],
+        return {...person, photo:avatarUrl(person.avatar,position,person.name), position, seatLabel:['一席','二席','三席','四席'][seat],
           name:nextWait ? person.name || room.game.players[position]?.botLabel || '机器人'+(seat+1) : person.name,
           ready:nextWait ? room.nextReadySeats[seat] : person.ready}
       })
@@ -1818,7 +1818,10 @@ Page({
     const finalTiles = (player, seat) => {
       if (phase !== 'ended') {
         const visible=seat && (allHands?.[seat] || player.openHand)
-        return visible ? tiles(visible) : []
+        const rack=visible ? tiles(visible) : []
+        if (rack.length && allHands && this.replayDraws?.[this.data.replayIndex]===seat)
+          rack[rack.length-1].drawn=true
+        return rack
       }
       const win = wins.get(seat)
       if (!win) return tiles(player.revealedHand || (seat === 0 && player.hand) || [])
@@ -1836,7 +1839,7 @@ Page({
     // Older frames carried provisional kong points before settlement.
     const scores = !blood && phase!=='ended' ? g.openingScores : g.players.map(p=>p.score)
     const players = g.players.map((player, i) => ({
-      photo:avatarUrl(player.avatar,i),
+      photo:avatarUrl(player.avatar,i,player.botLabel ? null : g.names[i]),
       stars:player.stars || 0,
       riverGroups: riverGroups[i],
       // Avoid adding a grid row or crossing the deep-river layout boundary.
@@ -2707,7 +2710,9 @@ Page({
       if (final.phase!=='ended' || !final.wallProof?.moves)
         return wx.showToast({title:'这局缺少完整记录，无法还原手牌',icon:'none'})
       try {
-        this.replayHands=require('../../fair/verify').replayHands(this.frames,this.id,this.replayRound)
+        const draws=[]
+        this.replayHands=require('../../fair/verify').replayHands(this.frames,this.id,this.replayRound,draws)
+        this.replayDraws=draws
       } catch (_) {
         return wx.showToast({title:'牌谱校验未通过，保留本人视角',icon:'none'})
       }
@@ -2807,10 +2812,11 @@ Page({
     this.setData({sheet:'settings',musicAnchor:'',musicPanel:'',weatherPreview:null})
   },
   tryWeather() {
-    this.setData({weatherPreview:this.data.weatherPreview ? null : weather.samples[0]})
+    const weatherCount=this.data.weatherMode===1 ? weather.samples.filter(s=>!s.face).length : weather.samples.length
+    this.setData({weatherCount,weatherPreview:this.data.weatherPreview ? null : weather.samples[0]})
   },
   stepWeather(e) {
-    const scenes=weather.samples, current=this.data.weatherPreview
+    const scenes=weather.samples.slice(0,this.data.weatherCount), current=this.data.weatherPreview
     if(!current)return
     this.setData({weatherPreview:scenes[(current.id+Number(e.currentTarget.dataset.step)+scenes.length)%scenes.length]})
   },
@@ -2819,7 +2825,7 @@ Page({
     if(!weather.modes[mode] || mode===this.data.weatherMode)return
     try {wx.setStorageSync(weather.setting,mode)}
     catch(_){wx.showToast({title:'氛围设置未保存，请重试',icon:'none'});return}
-    this.setData({weatherMode:mode})
+    this.setData({weatherMode:mode,weatherPreview:null})
     weather.display(this)
   },
   openHandGuide() {

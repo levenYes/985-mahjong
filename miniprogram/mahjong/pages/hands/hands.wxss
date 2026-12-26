@@ -10,7 +10,7 @@ button {margin:0;padding:0;font:inherit;line-height:1.25;border-radius:7px;backg
 button::after {border:0}
 .nav,.category,.entry {font-size:clamp(12px,min(1.9vw,3.95vh),20px)}
 .tab {padding:2vh 1.6vw;color:#e0eddf}
-.active {background:linear-gradient(#ffebb6,#e9be67);color:#3a2d11;font-weight:650;box-shadow:0 2px #a97e3c}
+.active {background:#a4edda;color:#103d34;font-weight:650;box-shadow:0 2px #488d79}
 .content {height:86vh}
 .lesson {padding:1vh 0 max(6vh,env(safe-area-inset-bottom));text-align:center}
 .heading {font:bold clamp(18px,5.7vh,35px)/1.3 "Songti SC",serif;color:#fff0c4;margin:2vh 0}
@@ -32,7 +32,7 @@ button::after {border:0}
 .categories,.names {gap:1vw;margin-top:1vh}
 .category,.entry {flex:1;padding:2vh .35vw}
 .category {border-radius:0;color:#cddece;border-bottom:2px solid transparent}
-.chosen {color:#ffdf9b;border-color:#ffdf9b;font-weight:650}
+.chosen {color:#a4edda;border-color:#a4edda;font-weight:650}
 .names {margin:1.5vh 0}
 .rule {min-height:12vh;padding:0 1vw;display:flex;align-items:center;justify-content:center}
 .bill {margin-top:.5vh}

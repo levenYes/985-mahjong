@@ -38,7 +38,7 @@ Page({
       const {name,gender,avatar,king}=await this.account.call('myprofile')
       if(king?.games)this.setData({king,kingRate:Math.round(100*(king.crowns+king.silver+king.bronze)/king.games)})
       this.originalName=name
-      this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
+      this.setData({name,gender,avatar,initial:Array.from(name)[0],preview:avatarUrl(avatar,null,name),loaded:true,...nameLimit(name,name)})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
   },
   toggleUsage(e) {

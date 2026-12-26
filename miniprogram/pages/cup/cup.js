@@ -19,7 +19,14 @@ Page({
     try{
       const result=await getApp().account.call('mjcupreplays',{mode:this.mode})
       if(request!==this.request)return
-      const items=result.items.map(r=>({...r,label:title(this.mode,r.event)}))
+      const items=result.items.map(r=>{
+        const bands=[]
+        for(let i=0;i<r.rounds.length;i+=16){
+          const rounds=r.rounds.slice(i,i+16)
+          bands.push({rounds,first:rounds[0],last:rounds[rounds.length-1]})
+        }
+        return {...r,bands,label:title(this.mode,r.event)}
+      })
       const event=this.data.selected?.event || this.preferred
       const selected=items.find(x=>x.event===event)||items[0]||null
       this.setData({items,selected,busy:false})

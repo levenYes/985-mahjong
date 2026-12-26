@@ -1,4 +1,4 @@
-const historyDays = 15
+const historyDays = 30
 const dayMs = 86400000
 const beijingOffset = 8 * 3600000
 

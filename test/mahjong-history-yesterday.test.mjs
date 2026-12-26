@@ -18,8 +18,8 @@ test('昨天快捷筛选按北京时间自然日跨年取数，无记录且来�
     item('yesterday-end',Date.parse('2025-12-31T23:59:59+08:00'),2),
     item('yesterday-start',Date.parse('2025-12-31T00:00:00+08:00'),1),
     item('before-yesterday',Date.parse('2025-12-30T23:59:59+08:00'),-4),
-    item('month-start',Date.parse('2025-12-03T00:00:00+08:00'),5),
-    item('before-month',Date.parse('2025-12-02T23:59:59+08:00'),99)
+    item('window-start',Date.parse('2025-12-18T00:00:00+08:00'),5),
+    item('before-window',Date.parse('2025-12-17T23:59:59+08:00'),99)
   ]
   const h=mounted('history',{call:async()=>({historyNow,items:rows})},{})
   await h.page.onLoad({})

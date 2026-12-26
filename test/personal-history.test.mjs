@@ -98,7 +98,7 @@ test('战绩分批补充同桌，慢请求不阻塞查分，关闭后迟到数�
   assert.ok(requests.length<=8)
 })
 
-test('线下战绩只查北京时间含今天30日，边界整场保留，旧房号与请求重放不可回读',async t=>{
+test('线下战绩只查北京时间含今天15日，边界整场保留，旧房号与请求重放不可回读',async t=>{
   const table=await localTable(t),[a,b]=await table.four()
   const day=86400000
   const call=(action,body={})=>a.page.call(action,body)
@@ -114,10 +114,11 @@ test('线下战绩只查北京时间含今天30日，边界整场保留，旧房
   await call('transfer',{...transfer,code,amount:'4'})
   table.advance(1)
   await call('end',{code}) // 1 月 2 日 00:00，保留上一日的流水
-  table.advance(29*day-1)
+  table.advance(14*day-1)
   const before=await call('history')
   assert.deepEqual(before.list.map(r=>r.code),[code,old])
-  table.advance(1) // 1 月 31 日，最早可查 1 月 2 日
+  assert.equal(before.historyExpiry,before.serverTime+1)
+  table.advance(1) // 1 月 16 日，最早可查 1 月 2 日
   const after=await call('history',{since:0})
   assert.deepEqual(after.list.map(r=>r.code),[code])
   assert.equal(after.list[0].points,-400)
@@ -125,7 +126,7 @@ test('线下战绩只查北京时间含今天30日，边界整场保留，旧房
   await assert.rejects(call('clearhistory',{version:before.version}),e=>e.status===409)
   for(const [action,body] of [['state',{code:old}],['join',{code:old}],['end',{code:old}],['create',{key:createKey}],
       ['transfer',transfer],['deletehistory',{code:old}],['invite',{code:old}]]){
-    await assert.rejects(call(action,body),e=>e.status===404 && /30/.test(e.message),action)
+    await assert.rejects(call(action,body),e=>e.status===404 && /近 15 天/.test(e.message),action)
   }
   await a.page.loadHistory()
   assert.equal(a.page.data.total,'-4')
@@ -144,7 +145,7 @@ test('自动结束以最后流水归日，过期后已打开的详情和列表�
   const table=await localTable(t),[a,b]=await table.four()
   const page=a.page,code=page.data.room.code
   await a.pay(b.page.profile.id,'8')
-  table.advance(29*86400000)
+  table.advance(14*86400000)
   await page.refresh()
   await page.home()
   await page.openSheet({currentTarget:{dataset:{sheet:'history'}}})
@@ -178,7 +179,7 @@ test('战绩列表跨过北京零点后清除到期的缓存与统计，即使�
   assert.equal(a.page.historyCache.size,0)
 })
 
-test('近30天每场、每日合计、总分和柱图均取最终实结，胜负按战绩，撤销不计',async t=>{
+test('近15天每场、每日合计、总分和柱图均取最终实结，胜负按战绩，撤销不计',async t=>{
   const table=await localTable(t),[a,b,c,d]=await table.four()
   const p=a.page,code=p.data.room.code
   await a.pay(b.page.profile.id,'5')

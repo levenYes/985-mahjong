@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { randomInt, randomUUID, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 
-import { mahjongRooms,takePeakDeal } from './mahjong.mjs'
+import { mahjongRooms,takePeakDeal,historyWindow } from './mahjong.mjs'
 import QRCode from 'qrcode'
 import { settlementScores } from './settlement.mjs'
 import { exchangeLoginCode } from './wechat.mjs'
@@ -15,12 +15,9 @@ const quickTeaPoints = netCents => Math.floor(Math.max(0,netCents) / 1000)
 const handGapMs = 140 * 1000
 const idle = 60 * 60_000
 // Keep entire rooms, using the same Beijing calendar as the replay history.
-const dayMs=86400000
-const beijingDay=stamp=>Math.floor((stamp+28800000)/dayMs)*dayMs-28800000
-const historyStart=stamp=>beijingDay(stamp)-29*dayMs
-const historyExpiry=stamp=>beijingDay(stamp)+30*dayMs
+const {historyDays,historyStart,historyExpiry}=historyWindow
 function checkHistory(room,stamp) {
-  if(room.closed && room.active_at<historyStart(stamp)) fail('仅可查看近 30 天的线下战绩',404)
+  if(room.closed && room.active_at<historyStart(stamp)) fail('仅可查看近 '+historyDays+' 天的线下战绩',404)
 }
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }) }
 function nickname(value,current) {

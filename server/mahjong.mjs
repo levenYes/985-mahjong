@@ -5,7 +5,8 @@ import {kingContest} from './mahjong-king.mjs'
 import {weekendContest,resetWeekendTimer,recordWeekendTimeout,privateWeekendRecords} from './mahjong-weekend.mjs'
 import {mahjongWatch} from './mahjong-watch.mjs'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import historyWindow from '../miniprogram/mahjong/history-window.js'
+import historyWindow from '../miniprogram/history-window.js'
+export {historyWindow}
 import emoteMenu from '../miniprogram/mahjong/emotes.js'
 import exchangeClock from '../miniprogram/mahjong/exchange-clock.js'
 import engine from '../miniprogram/mahjong/engine/table.js'
@@ -761,11 +762,13 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
           return {revoked:true}
         }
         const previous=one('SELECT code,expires FROM mahjong_replay_codes WHERE room=? AND round=? AND person=?',...key)
-        if (previous) return previous
-        const code=randomBytes(8).toString('hex').toUpperCase()
-        const expires=Math.min(now+historyWindow.dayMs,historyWindow.dayStart(
+        const deadline=historyWindow.historyExpiry(
           one('SELECT MAX(finished) AS last FROM mahjong_frames WHERE room=? AND person=?',body.id,me.id).last
-        )+30*historyWindow.dayMs)
+        )
+        // Codes issued before the window changed may have a later stored expiry.
+        if (previous) return {code:previous.code,expires:Math.min(previous.expires,deadline)}
+        const code=randomBytes(8).toString('hex').toUpperCase()
+        const expires=Math.min(now+historyWindow.dayMs,deadline)
         run('INSERT INTO mahjong_replay_codes(room,round,person,code,expires) VALUES(?,?,?,?,?)',...key,code,expires)
         return {code,expires}
       }

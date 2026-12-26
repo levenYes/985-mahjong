@@ -1,4 +1,4 @@
-const {beijingMinute}=require('../history-window')
+const {beijingMinute}=require('../../history-window')
 const {roles}=require('./settlement')
 
 function eligible(card) {

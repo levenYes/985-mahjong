@@ -1366,25 +1366,27 @@ async function pickHistoryRange(screen, edge, value) {
   await screen.use('confirmRangeWheel')
 }
 
-test('自选滚轮最多30个北京时间日期，跨闰日且取消保留原选', {skip:!existsSync(compiler)}, async () => {
+test('自选滚轮最多15个北京时间日期，跨闰日且取消保留原选', {skip:!existsSync(compiler)}, async () => {
   const historyNow=Date.parse('2024-03-01T00:00:00+08:00')
   const h=mounted('history',{call:async()=>({historyNow,items:[]})},{})
   await h.page.onLoad({})
   assert.equal(h.page.data.range,'month')
+  assert.match(JSON.stringify(h.draw()),/近15天/)
+  assert.deepEqual([h.page.data.start,h.page.data.end],['2024-02-16','2024-03-01'])
   assert.ok(!h.find(h.draw(),'bindtap','selectRange',{'data-range':'all'}))
   h.page.applyRange('custom',{start:'1970-01-01',end:'2030-01-01',startTime:'00:00',endTime:'23:59'})
   await h.use('openRangeWheel',{match:{'data-edge':'start'}})
   const dates=h.page.data.rangeWheel.columns[0].values
-  assert.deepEqual([dates.length,dates[0],dates[28],dates[29]],[30,'2024-02-01','2024-02-29','2024-03-01'])
-  await h.use('changeRangeWheel',{event:'bindchange',value:[28]})
+  assert.deepEqual([dates.length,dates[0],dates[13],dates[14]],[15,'2024-02-16','2024-02-29','2024-03-01'])
+  await h.use('changeRangeWheel',{event:'bindchange',value:[13]})
   await h.use('cancelRangeWheel')
-  assert.deepEqual([h.page.data.start,h.page.data.end],['2024-02-01','2024-03-01'])
+  assert.deepEqual([h.page.data.start,h.page.data.end],['2024-02-16','2024-03-01'])
 })
 
 test('场次筛选按本地自然日含首尾，按同一批场次统计净分和胜负平', {skip:!existsSync(compiler)}, async ()=>{
   const now = new Date()
   const stamp = (offset,hour) => new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset,hour).getTime()
-  const rows = [[0,0,12],[-6,23,-5],[-7,12,0],[-29,0,10],[-30,23,-4]].map(([day,hour,total],i)=>({
+  const rows = [[0,0,12],[-6,23,-5],[-7,12,0],[-14,0,10],[-15,23,-4]].map(([day,hour,total],i)=>({
     finished:stamp(day,hour),total,round:i+1,id:String(i),names:['我','东','南','北']
   }))
   const h = mounted('history',{call:async()=>({items:rows})},{})
@@ -1649,12 +1651,12 @@ test('跨午夜按末局结算分钟整场归属，同桌牌友按场统计并�
   assert.deepEqual([data.net,data.rounds,data.items[0].clock],['-3 分',2,'00:02'])
 })
 
-test('末局跨近30天边界仍可查看整场，胜负平、得失与同桌按场算', {skip:!existsSync(compiler)},async()=>{
+test('末局跨近15天边界仍可查看整场，胜负平、得失与同桌按场算', {skip:!existsSync(compiler)},async()=>{
   const now=Date.parse('2026-12-14T02:00:00+08:00'), day=86400000
   const round=(id,n,ago,total)=>({id,round:n,finished:now-ago,total,delta:total,names:['我','甲'],
     participants:[{key:'me',name:'我',score:total},{key:'a',name:'甲',score:-total}]})
   const items=[round('win',2,1,-20),round('win',1,day,30),round('tie',2,6*day,-5),
-    round('tie',1,7*day,5),round('loss',2,29*day,2),round('loss',1,30*day,-8),round('old',1,31*day,11)]
+    round('tie',1,7*day,5),round('loss',2,14*day,2),round('loss',1,15*day,-8),round('old',1,16*day,11)]
   const ui=mounted('history',{call:async()=>({historyNow:now,byRound:true,items})},{})
   await ui.page.onLoad({})
   const d=ui.page.data

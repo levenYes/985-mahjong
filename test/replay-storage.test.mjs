@@ -119,12 +119,12 @@ test('归档让出进行中的牌桌，写入校验失败时保留原帧，可�
   assert.throws(read,/校验失败/)
 })
 
-test('最近30个北京时间自然日限制列表、场次与直达回放，原帧和归档保留',async t=>{
+test('最近15个北京时间自然日限制列表、场次与直达回放，原帧和归档保留',async t=>{
   const {db,call,table,id}=await finishedGame(t)
   const {finished}=db.prepare('SELECT finished FROM mahjong_frames WHERE finished IS NOT NULL').get()
   const day=86400000
   const midnight=Math.floor((finished+8*3600000)/day)*day-8*3600000
-  table.advance(midnight+30*day-1-finished)
+  table.advance(midnight+15*day-1-finished)
   assert.equal((await call('mjmatches',{byRound:true})).items.length,1)
   assert.equal((await call('mjmatchrounds',{id})).items.length,1)
   assert.ok((await call('mjreplay',{id,round:1})).frames.length)
@@ -133,7 +133,7 @@ test('最近30个北京时间自然日限制列表、场次与直达回放，原
   for (const [action,args] of [['mjmatches',{}],['mjmatches',{byRound:true,start:0}],['mjreplays',{}]]) {
     assert.deepEqual((await call(action,args)).items,[])
   }
-  for (const action of ['mjmatchrounds','mjreplay']) {
+  for (const action of ['mjmatchrounds','mjreplay','mjreplaycode']) {
     await assert.rejects(call(action,{id,round:1}),e=>e.status===404)
   }
   assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_frames WHERE finished IS NOT NULL').get().n,settled)
@@ -141,17 +141,33 @@ test('最近30个北京时间自然日限制列表、场次与直达回放，原
   assert.ok(replayRows(db,id,1,person).length)
 })
 
-test('跨30天的同一场按末局整场进出，归档回放仅本人可看',async t=>{
+test('回放码期限不越过战绩最后一个可见日，旧码也不能延长查询时间',async t=>{
+  const {db,call,table,id}=await finishedGame(t)
+  const {finished}=db.prepare('SELECT finished FROM mahjong_frames WHERE finished IS NOT NULL').get()
+  const expires=Date.parse('2026-01-16T00:00:00+08:00')
+  table.advance(expires-finished-1)
+  const body={id,round:1}
+  const issued=await call('mjreplaycode',body)
+  assert.equal(issued.expires,expires)
+  const shared={code:issued.code}
+  assert.ok((await call('mjreplay',shared)).frames.length)
+  db.prepare('UPDATE mahjong_replay_codes SET expires=? WHERE code=?').run(expires+3600000,issued.code)
+  assert.deepEqual(await call('mjreplaycode',body),issued)
+  table.advance(1)
+  await assert.rejects(call('mjreplay',shared),e=>e.status===404)
+})
+
+test('跨15天的同一场按末局整场进出，归档回放仅本人可看',async t=>{
   const {db,table,call,id}=await finishedGame(t)
   const old=db.prepare('SELECT * FROM mahjong_frames WHERE finished IS NOT NULL').get()
   const first=JSON.parse(old.frame)
   first.players.forEach((p,i)=>{p.score=[20,-20,0,0][i]})
   db.prepare('UPDATE mahjong_frames SET frame=? WHERE room=? AND finished IS NOT NULL').run(JSON.stringify(first),id)
-  const day=86400000, recent=old.finished+30*day
+  const day=86400000, recent=old.finished+15*day
   const [entry]=archiveBatch(db,recent)
   if (entry) assert.ok(archiveView(db,entry,recent))
   assert.equal(db.prepare('SELECT count(*) AS n FROM mahjong_replay_archives').get().n,1)
-  table.advance(30*day)
+  table.advance(15*day)
   const frame=JSON.parse(old.frame)
   frame.round=2
   frame.openingScores=[20,-20,0,0]
@@ -172,7 +188,7 @@ test('跨30天的同一场按末局整场进出，归档回放仅本人可看',a
   await stranger.boot()
   for(const a of ['mjmatchrounds','mjreplay'])
     await assert.rejects(stranger.page.call(a,{id,round:1}),e=>e.status===404)
-  table.advance(30*day)
+  table.advance(15*day)
   assert.deepEqual((await call('mjmatches',{byRound:true})).items,[])
   for(const round of [1,2])await assert.rejects(call('mjreplay',{id,round}),e=>e.status===404)
   await assert.rejects(call('mjmatchrounds',{id}),e=>e.status===404)

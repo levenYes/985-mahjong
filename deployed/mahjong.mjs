@@ -2751,21 +2751,25 @@ var require_peak_rank = __commonJS({
   }
 });
 
-// miniprogram/mahjong/history-window.js
+// miniprogram/history-window.js
 var require_history_window = __commonJS({
-  "miniprogram/mahjong/history-window.js"(exports, module) {
+  "miniprogram/history-window.js"(exports, module) {
+    var historyDays = 15;
     var dayMs2 = 864e5;
     var beijingOffset = 8 * 36e5;
     function dayStart(timestamp) {
       return Math.floor((timestamp + beijingOffset) / dayMs2) * dayMs2 - beijingOffset;
     }
     function historyStart(timestamp) {
-      return dayStart(timestamp) - 29 * dayMs2;
+      return dayStart(timestamp) - (historyDays - 1) * dayMs2;
+    }
+    function historyExpiry(timestamp) {
+      return dayStart(timestamp) + historyDays * dayMs2;
     }
     function beijingMinute(timestamp) {
       return new Date(timestamp + beijingOffset).toISOString().slice(0, 16).replace("T", " ");
     }
-    module.exports = { dayMs: dayMs2, dayStart, historyStart, beijingMinute };
+    module.exports = { historyDays, dayMs: dayMs2, dayStart, historyStart, historyExpiry, beijingMinute };
   }
 });
 
@@ -3454,7 +3458,7 @@ var require_verify = __commonJS({
       if (g.phase !== "ended" || stateDigest(g, seat, true) !== stateDigest(final, seat, false))
         throw Error("\u91CD\u7B97\u7EC8\u5C40\u4E0E\u724C\u9762\u4E0D\u7B26");
     }
-    function replayHands(frames, id, round) {
+    function replayHands(frames, id, round, drawSeats) {
       const final = frames[frames.length - 1], h = final?.wallProof?.header, seat = final?.viewSeat;
       if (!h || h.format !== format || h.id !== id || h.round !== round || final.phase !== "ended" || !Number.isInteger(seat) || seat < 0 || seat > 3 || frames[0].wallProof?.index !== 0)
         throw Error("\u56DE\u653E\u7F3A\u5C11\u5B8C\u6574\u724C\u5C40\u8BB0\u5F55");
@@ -3465,6 +3469,10 @@ var require_verify = __commonJS({
           const frame = frames[hands.length];
           if (frame.viewSeat !== seat || frame.round !== round || fingerprint(frame.wallProof.header) !== lock || stateDigest(g, seat, true) !== stateDigest(frame, seat, false)) throw Error("\u56DE\u653E\u724C\u9762\u4E0E\u64CD\u4F5C\u8BB0\u5F55\u4E0D\u7B26");
           if (!snapshot) snapshot = [0, 1, 2, 3].map((n) => g.players[(seat + n) % 4].hand.slice());
+          if (drawSeats) {
+            const hand = g.players[g.turn]?.hand;
+            drawSeats.push(g.phase === "turn" && g.drawn && hand?.[hand.length - 1] === g.drawn ? (g.turn - seat + 4) % 4 : -1);
+          }
           hands.push(snapshot);
         }
       });
@@ -6555,11 +6563,12 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
           return { revoked: true };
         }
         const previous = one("SELECT code,expires FROM mahjong_replay_codes WHERE room=? AND round=? AND person=?", ...key);
-        if (previous) return previous;
-        const code = randomBytes6(8).toString("hex").toUpperCase();
-        const expires = Math.min(now + import_history_window.default.dayMs, import_history_window.default.dayStart(
+        const deadline = import_history_window.default.historyExpiry(
           one("SELECT MAX(finished) AS last FROM mahjong_frames WHERE room=? AND person=?", body.id, me.id).last
-        ) + 30 * import_history_window.default.dayMs);
+        );
+        if (previous) return { code: previous.code, expires: Math.min(previous.expires, deadline) };
+        const code = randomBytes6(8).toString("hex").toUpperCase();
+        const expires = Math.min(now + import_history_window.default.dayMs, deadline);
         run("INSERT INTO mahjong_replay_codes(room,round,person,code,expires) VALUES(?,?,?,?,?)", ...key, code, expires);
         return { code, expires };
       }
@@ -6963,7 +6972,9 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
   }
   return { expire, handle, transferSpeaker, nextDue, tick, peakActivity: peak.sweep, kingStats: king2.statistics };
 }
+var export_historyWindow = import_history_window.default;
 export {
+  export_historyWindow as historyWindow,
   mahjongRooms,
   moveMarks,
   readReplay,

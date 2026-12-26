@@ -89,9 +89,9 @@
       </view>
       <view wx:if="{{loading}}" class="state"><view class="spinner"></view><text>正在读取战绩…</text></view>
       <view wx:elif="{{error}}" class="state"><text>{{error}}</text><button class="retry" bindtap="load">重新读取</button></view>
-      <view wx:elif="{{favoritesOnly && !items.length}}" class="state">当前范围内没有收藏<text class="hint">点场次右侧的星标，可在本机收藏近 30 天的战绩</text></view>
+      <view wx:elif="{{favoritesOnly && !items.length}}" class="state">当前范围内没有收藏<text class="hint">点场次右侧的星标，可在本机收藏近 {{historyDays}} 天的战绩</text></view>
       <view wx:elif="{{!items.length && !(showStandings && standings.length) && !matchId && (tableType!=='all' || playerKey || variant)}}" class="state">暂无符合筛选条件的牌局</view>
-      <view wx:elif="{{!items.length && !(showStandings && standings.length)}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='month'?'近30天的牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='month'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
+      <view wx:elif="{{!items.length && !(showStandings && standings.length)}}" class="state"><text>暂无{{matchId?'可回放的牌局':range==='month'?'近'+historyDays+'天的牌局':'符合时段的场次'}}</text><text class="hint">{{!matchId && range!=='month'?'可调整时间范围查看其他场次':'牌局结算后可在这里回看'}}</text></view>
       <scroll-view wx:else scroll-y class="entries" scroll-into-view="{{scrollTarget}}">
         <text wx:if="{{matchId && partial}}" class="partial">本场部分牌局缺少回放</text>
         <view wx:if="{{!matchId && showStandings}}" class="standings">

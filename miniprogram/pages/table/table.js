@@ -5,6 +5,7 @@ const expenses=require('./expenses')
 const edits=require('./corrections')
 const chart=require('./score-trend')
 const historyView=require('./history')
+const {historyDays}=require('../../history-window')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
@@ -108,7 +109,7 @@ Page({
   ...edits.actions,
   onResize(){if(this.data.sheet==='trend') chart.mount(this)},
   data: {
-    screen:'home',name:'牌友',avatarUrl:avatarUrl(),room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
+    screen:'home',historyDays,name:'牌友',avatarUrl:avatarUrl(),room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
     categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
     selected:'',abnormalTeaOnly:false
@@ -549,9 +550,9 @@ Page({
     const version=this.historyVersion
     return this.act(async()=>{
       const confirmed=await new Promise(resolve=>wx.showModal({
-        title:row?'删除这场战绩？':'清空近 30 天战绩？',
+        title:row?'删除这场战绩？':'清空近 '+historyDays+' 天战绩？',
         content:row ? row.label+' · 房间 '+row.number+' · '+row.score+' 分。仅从你的战绩中删除。'
-                    : '将清空你近 30 天的 '+history.length+' 场战绩，仅对你自己生效。',
+                    : '将清空你近 '+historyDays+' 天的 '+history.length+' 场战绩，仅对你自己生效。',
         confirmText:row?'删除':'清空',confirmColor:'#ad392c',cancelText:'取消',
         success:result=>resolve(result.confirm),fail:()=>resolve(false)
       }))

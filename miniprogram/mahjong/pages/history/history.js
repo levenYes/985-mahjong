@@ -1,5 +1,5 @@
 const {usage}=require('../../../usage')
-const {dayMs, dayStart, historyStart, beijingMinute} = require('../../history-window')
+const {historyDays, dayMs, dayStart, historyStart, beijingMinute} = require('../../../history-window')
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 
@@ -64,7 +64,7 @@ function roundTableType({humansOnly,participants}) {
 const ranges = [
   {key:'today', label:'今天'},
   {key:'yesterday', label:'昨天'},
-  {key:'week', label:'近7天'}, {key:'month', label:'近30天'}, {key:'custom', label:'自选时间'}
+  {key:'week', label:'近7天'}, {key:'month', label:'近'+historyDays+'天'}, {key:'custom', label:'自选时间'}
 ]
 const pad = n => String(n).padStart(2, '0')
 const dateKey = timestamp => beijingMinute(timestamp).slice(0,10)
@@ -166,7 +166,7 @@ function entries(items, rounds, cards, now) {
 }
 
 Page({
-  data: {picking:false,picked:[],pickCount:0,pickRounds:0,matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, ranges, range:'month', variant:'',
+  data: {picking:false,picked:[],pickCount:0,pickRounds:0,matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, historyDays, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     usage.feature(query.id?'detail':'history')
@@ -238,7 +238,7 @@ Page({
     const now = this.now(), today = dateKey(now), earliest=dateKey(historyStart(now))
     if (!ranges.some(option=>option.key===range)) range='month'
     let startTime='00:00', endTime='23:59', end=today
-    let start=dateKey(dayStart(now)-({today:0,yesterday:1,week:6,month:29,custom:6}[range])*dayMs)
+    let start=range==='month' ? earliest : dateKey(dayStart(now)-({today:0,yesterday:1,week:6,custom:6}[range])*dayMs)
     if (range==='yesterday') end=start
     if (range==='custom') {
       const clamp=date=>date<earliest ? earliest : date>today ? today : date
@@ -388,7 +388,7 @@ Page({
   },
   dateWheel(edge) {
     const first=historyStart(this.now())
-    const values=numbers(0,30).map(i=>dateKey(first+i*dayMs))
+    const values=numbers(0,historyDays).map(i=>dateKey(first+i*dayMs))
     return {indices:[Math.max(0,values.indexOf(this.data[edge]))],columns:[{unit:'',values}]}
   },
   changeRangeWheel(e) {

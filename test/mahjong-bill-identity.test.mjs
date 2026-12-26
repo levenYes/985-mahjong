@@ -65,6 +65,9 @@ test('四家同名时顶栏、点侧牌、切换赢家、重连与旁观视角�
   const checkPayer=()=>{
     assert.equal(rendered('bill-owner'),'北家 小满 · 本局账单')
     assert.equal(rendered('bill-peers'),'向南家 小满净付 22 分')
+    const line=rendered('bill-line')
+    assert.match(line,/点炮.*合计 -22 分/)
+    assert.equal(line.split('-22').length-1,1)
     assert.match(text(find(draw(),'id','hand-1')),/北家 小满 · 手牌/)
     assert.match(text(find(draw(),'id','winner-3')),/南家 小满.*胡牌.*北家 小满点炮.*北家 小满付22 分/)
     assert.ok(!text(draw()).includes('胡牌 -22'))
@@ -77,6 +80,8 @@ test('四家同名时顶栏、点侧牌、切换赢家、重连与旁观视角�
   await use('inspectWinner',{match:{'data-seat':3}})
   assert.equal(rendered('bill-owner'),'南家 小满 · 本局账单')
   assert.equal(rendered('bill-peers'),'从北家 小满净收 22 分')
+  assert.match(rendered('bill-line'),/胡牌.*合计 \+22 分/)
+  assert.equal(rendered('bill-line').split('+22').length-1,1)
   assert.equal(page.data.bills[3].summary,'胡牌 +22　合计 +22 分')
   await use('inspectWinner',{match:{'data-seat':0}})
   assert.equal(rendered('bill-owner'),'西家（我） 小满 · 本局账单')
@@ -99,6 +104,7 @@ test('三家同名多响逐家辨认，点炮标签明确，杠分收付使用�
   page.setData({sheet:'result',billSeat:1})
   const root=draw()
   assert.equal(text(find(root,'class','score-payer')),'点炮')
+  assert.match(text(find(root,'class','bill-line')),/点炮 -66.*杠分 \+3.*合计 -63 分/)
   assert.equal(page.data.bills[1].summary,'点炮 -66　杠分 +3　合计 -63 分')
   assert.deepEqual(Array.from(page.data.bills[1].peerLines),[
     '向西家（我） 小满净付 22 分','向东家 小满净付 22 分','向南家 小满净付 19 分'])
@@ -122,5 +128,23 @@ test('本人赛事回放保留我，观战和持码回放不把胡家标作我',
       assert.equal(page.data.results[0].position,'西家')
       assert.doesNotMatch(page.data.winReveal.headline,/我/)
     }
+  }
+})
+
+test('流局说明核对四席本局分差，查看零分席也不误报全桌零分',{skip:!existsSync(compiler)},()=>{
+  for(const changes of [[0,0,0,0],[3,-3,0,0],[0,0,4,-4]]) {
+    const {page,draw,find}=mounted('table',{},{}), room=fixture()
+    room.game.results=[]
+    room.game.event={text:'流局',drawReason:'wall',seat:1}
+    room.game.openingScores=[5,4,-3,-6]
+    room.game.players.forEach((player,i)=>player.score=room.game.openingScores[i]+changes[i])
+    page.onLoad({id:room.id})
+    page.accept(room)
+    page.setData({sheet:'result',billSeat:changes.indexOf(0)})
+    const message=text(find(draw(),'class','draw-result'))
+    if(changes.some(Boolean)) {
+      assert.doesNotMatch(message,/四家本局均为 0 分/)
+      assert.match(message,/查看账单/)
+    } else assert.match(message,/四家本局均为 0 分/)
   }
 })

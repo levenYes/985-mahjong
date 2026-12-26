@@ -19,7 +19,7 @@
           <view class="film-play"><view class="play-icon"/>看预告 · 00:18</view>
         </button>
         <view wx:else class="trophy" aria-hidden="true">
-          <view class="halo"/><image class="cup" src="/assets/weekend-cup.svg" mode="aspectFit"/><view class="glint"/>
+          <view class="halo"/><image class="cup" src="/mahjong/assets/weekend-cup.svg" mode="aspectFit"/><view class="glint"/>
         </view>
         <view wx:if="{{preview && rules}}" class="intro">
           <text>{{details.total}} 局 · {{details.hours}} 小时同牌挑战</text>

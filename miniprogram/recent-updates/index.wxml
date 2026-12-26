@@ -5,11 +5,13 @@
       <text>最近更新</text><text class="updates-date">{{news.date}}</text>
     </view>
     <scroll-view class="updates-body" scroll-y>
-      <view class="updates-row" wx:for="{{news.items}}" wx:key="id">
-        <view class="updates-tile" aria-hidden="true"><template is="tile-face" data="{{tile:tiles[index]}}"/></view>
-        <view class="updates-copy">
-          <text class="updates-title">{{item.title}}</text>
-          <text>{{item.detail}}</text>
+      <view class="updates-list">
+        <view class="updates-row" wx:for="{{news.items}}" wx:key="id">
+          <view class="updates-tile" aria-hidden="true"><template is="tile-face" data="{{tile:tiles[index]}}"/></view>
+          <view class="updates-copy">
+            <text class="updates-title">{{item.title}}</text>
+            <text>{{item.detail}}</text>
+          </view>
         </view>
       </view>
     </scroll-view>

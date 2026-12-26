@@ -266,3 +266,24 @@ test('大厅断网后房号均显示未知且不可操作，组桌入口保留�
   assert.ok(!find(draw(),'bindtap','join').attr.disabled)
   assert.equal(page.data.number,'2')
 })
+
+test('大厅房间操作随选择读出目标，房号被复用时清空旧指向',{skip},async t=>{
+  const {page,draw,find,use}=mounted('lobby',{},{})
+  t.after(()=>page.onHide())
+  const control=name=>find(draw(),'bindtap',name).attr
+  const choose=number=>use('selectRoom',{match:{'data-number':number}})
+  const tables={1:{key:'a',state:'open'},2:{key:'b',state:'playing'}}
+  page.updateTables(tables)
+  await choose('1')
+  assert.match(control('join').ariaLabel,/加入.*1 号房/)
+  assert.match(control('watch').ariaLabel,/申请观战.*1 号房/)
+  await choose('2')
+  assert.ok(control('join').disabled)
+  assert.match(control('join').ariaLabel,/2 号房.*已开局/)
+  assert.match(control('watch').ariaLabel,/申请观战.*2 号房/)
+  page.updateTables({...tables,2:{key:'next',state:'open'}})
+  for (const name of ['join','watch']) {
+    assert.ok(control(name).disabled)
+    assert.doesNotMatch(control(name).ariaLabel,/号房/)
+  }
+})

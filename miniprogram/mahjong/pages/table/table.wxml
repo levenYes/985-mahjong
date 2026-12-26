@@ -47,9 +47,9 @@
 </template>
 <template name="champion-stars">
   <view wx:if="{{count}}" class="champion-stars stars-{{count>3?'many':count}}" aria-label="周末赛冠军 {{count}} 次">
-    <image src="/assets/champion-star.png"/>
-    <image wx:if="{{count===2 || count===3}}" src="/assets/champion-star.png"/>
-    <image wx:if="{{count===3}}" src="/assets/champion-star.png"/>
+    <image src="/mahjong/assets/champion-star.png"/>
+    <image wx:if="{{count===2 || count===3}}" src="/mahjong/assets/champion-star.png"/>
+    <image wx:if="{{count===3}}" src="/mahjong/assets/champion-star.png"/>
     <text wx:if="{{count>3}}">×{{count}}</text>
   </view>
 </template>
@@ -164,13 +164,15 @@
   <view class="swap-notice">
     <view wx:if="{{submitted}}" class="swap-check">✓</view>
     <view wx:else class="swap-slots">
-      <view wx:for="{{exchangeSlots}}" wx:key="slot" class="swap-slot {{item.tile?'swap-filled':''}}">
+      <view wx:for="{{exchangeSlots}}" wx:key="slot" class="swap-slot {{item.tile?'swap-filled':item.slot===picked?'swap-next':''}}">
         <view wx:if="{{item.tile}}" class="swap-tile" hover-class="swap-pressed" hover-start-time="{{0}}" hover-stay-time="40" bindtap="removeExchangeTile" data-index="{{item.index}}" data-slot="{{item.slot}}" aria-role="button" aria-label="撤回{{item.label}}"><template is="tile-face" data="{{tile:item.tile}}"/></view>
+        <text wx:else class="swap-number" aria-hidden="true">{{item.slot+1}}</text>
       </view>
     </view>
     <view class="swap-copy">
       <view class="swap-heading">
         <text class="swap-title">{{submitted?'已确认换牌':'换三张'}}</text>
+        <text wx:if="{{!submitted}}" class="swap-count" aria-hidden="true">{{picked}} / 3</text>
         <button wx:if="{{!submitted && picked}}" class="swap-reset" hover-class="swap-pressed" hover-start-time="{{0}}" hover-stay-time="40" disabled="{{!!roomAction}}" bindtap="resetExchange" aria-label="重新选牌">重选</button>
       </view>
       <text class="swap-detail" aria-live="polite">{{submitted?'等待其他牌友确认':swapHint || (picked===0?(blood?'选同一门的三张牌':'选同门三张，或三张幺九字牌'):picked===3?'三张已选，点牌可撤回':'再选 '+(3-picked)+' 张')}}</text>
@@ -197,7 +199,7 @@
           <text class="champion-result">{{medal.result}}</text>
         </view>
         <view class="champion-rays"></view>
-        <view class="champion-flight"><view wx:if="{{medal.crown}}" class="gold-crown">♛</view><image wx:else src="/assets/champion-star.png"/><text>✦</text></view>
+        <view class="champion-flight"><view wx:if="{{medal.crown}}" class="gold-crown">♛</view><image wx:else src="/mahjong/assets/champion-star.png"/><text>✦</text></view>
         <view class="champion-burst"></view>
       </view>
       <view wx:if="{{watchMode && !waiting}}" class="watch-ribbon">正在观战 · {{watchName}}</view>
@@ -225,10 +227,10 @@
               <button class="music-back" bindtap="backMusic">‹ 返回设置</button>
             </view>
             <text wx:else class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend.king?'王者锦标赛':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
-            <scroll-view wx:if="{{sheet==='settings' && musicPanel}}" class="drawer-settings music-picker" scroll-y>
+            <scroll-view wx:if="{{sheet==='settings' && musicPanel}}" class="drawer-settings music-picker" scroll-y><view class="drawer-body">
               <template is="music-picker" data="{{musicPanel,musicModes,musicMode,musicTrack,musicTracks,musicPreview,canListen:sound && musicVolume && !watchMode && !replayMode}}"/>
-            </scroll-view>
-            <scroll-view wx:elif="{{sheet==='settings'}}" class="drawer-settings" scroll-y scroll-into-view="{{musicAnchor}}">
+            </view></scroll-view>
+            <scroll-view wx:elif="{{sheet==='settings'}}" class="drawer-settings" scroll-y scroll-into-view="{{musicAnchor}}"><view class="drawer-body">
               <view wx:if="{{!watchMode && !replayMode && !blood && !weekend && !peak}}" class="sky-setting">
                 <view class="sky-heading">牌桌氛围<button class="sky-try" bindtap="tryWeather">{{weatherPreview?'收起':'试看'}}</button></view>
                 <block wx:if="{{weatherPreview}}">
@@ -252,35 +254,35 @@
               </view>
               <button wx:if="{{drawConsent.privateDraw && !watchMode && !replayMode}}" class="drawer-row private-draw-setting" bindtap="setPrivateDraw" data-enabled="{{!drawConsent.privateDraw.enabled}}">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/private.png"/>
-                <text>弃胡可流局</text><text class="drawer-value">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
+                <text>弃胡可流局</text><text class="drawer-value {{drawConsent.privateDraw.enabled?'':'drawer-off'}}">{{drawConsent.privateDraw.enabled?'开启':'关闭'}}</text>
               </button>
               <block wx:if="{{!watchMode && !replayMode}}">
                 <button wx:if="{{!waiting && (phase==='turn' || phase==='response' || phase==='rob') && !players[0].riichi && !players[0].winner && (!choosingRiichi || foldDiscardOn)}}"
                   class="drawer-row display-setting fold-discard-setting" bindtap="toggleFoldDiscard" aria-label="弃胡自动舍牌，{{foldDiscardOn?'已开启':'已关闭'}}">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/auto-discard.png"/>
                   <view>弃胡自动舍牌<text class="setting-hint">碰杠自动过，胡自选</text></view>
-                  <text class="drawer-value">{{foldDiscardOn?'开启':'关闭'}}</text>
+                  <text class="drawer-value {{foldDiscardOn?'':'drawer-off'}}">{{foldDiscardOn?'开启':'关闭'}}</text>
                 </button>
                 <button class="drawer-row display-setting" bindtap="toggleNoPonButton">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/no-pon.png"/>
                   <view>本局不碰按钮<text class="setting-hint">手牌满四对且本局未碰杠时可用</text></view>
-                  <text class="drawer-value">{{showNoPonButton?'显示':'隐藏'}}</text>
+                  <text class="drawer-value {{showNoPonButton?'':'drawer-off'}}">{{showNoPonButton?'显示':'隐藏'}}</text>
                 </button>
                 <button class="drawer-row display-setting" bindtap="toggleAutoDiscardButton">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/auto-discard.png"/>
                   <view>自动摸打按钮<text class="setting-hint">{{blood?'听牌后可用':'听牌且未立直时'}}</text></view>
-                  <text class="drawer-value">{{showAutoDiscardButton?'显示':'隐藏'}}</text>
+                  <text class="drawer-value {{showAutoDiscardButton?'':'drawer-off'}}">{{showAutoDiscardButton?'显示':'隐藏'}}</text>
                 </button>
                 <button class="drawer-row display-setting" bindtap="toggleRemainingSetting">
                   <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/remaining.png"/>
                   <view>剩余牌数<text class="setting-hint">长按手牌可切换</text></view>
-                  <text class="drawer-value">{{showUnseenCopies?'显示':'隐藏'}}</text>
+                  <text class="drawer-value {{showUnseenCopies?'':'drawer-off'}}">{{showUnseenCopies?'显示':'隐藏'}}</text>
                 </button>
               </block>
               <button class="drawer-row display-setting exchange-order-setting" bindtap="toggleExchangeOrder" aria-label="始终显示本局换牌顺序，{{showExchangeOrder?'已开启':'已关闭'}}">
                 <text class="drawer-icon" aria-hidden="true">⇄</text>
                 <view>始终显示<text>本局换牌顺序</text></view>
-                <text class="drawer-value">{{showExchangeOrder?'开启':'关闭'}}</text>
+                <text class="drawer-value {{showExchangeOrder?'':'drawer-off'}}">{{showExchangeOrder?'开启':'关闭'}}</text>
               </button>
               <button wx:if="{{practice && hasMutedTips}}" class="drawer-row" bindtap="resetTips">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/reset.png"/>
@@ -288,7 +290,7 @@
               </button>
               <button class="drawer-row" bindtap="toggleSound">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/volume.png"/>
-                <text>牌桌声音</text><text class="drawer-value">{{sound?'开启':'静音'}}</text>
+                <text>牌桌声音</text><text class="drawer-value {{sound?'':'drawer-off'}}">{{sound?'开启':'静音'}}</text>
               </button>
               <view class="drawer-volume" id="tableMusic">
                 <view class="volume-label">
@@ -313,14 +315,14 @@
               </navigator>
               <button class="drawer-row" bindtap="toggleVibration">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/vibrate.png"/>
-                <text>轮到我时振动</text><text class="drawer-value">{{vibration?'开启':'关闭'}}</text>
+                <text>轮到我时振动</text><text class="drawer-value {{vibration?'':'drawer-off'}}">{{vibration?'开启':'关闭'}}</text>
               </button>
               <button class="drawer-row" bindtap="chooseSpeaker">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/speaker.png"/>
                 <text>我的报牌声</text><text class="drawer-value">{{mySpeaker==='dylan'?'男声':'女声'}} ›</text>
               </button>
-            </scroll-view>
-            <scroll-view wx:else class="drawer-settings" scroll-y>
+            </view></scroll-view>
+            <scroll-view wx:else class="drawer-settings" scroll-y><view class="drawer-body">
               <view wx:if="{{practice}}" class="bot-setting">
                 <view class="bot-heading"><view class="bot-symbol" aria-hidden="true"></view>出牌提示</view>
                 <view class="bot-modes">
@@ -334,7 +336,7 @@
               <button wx:if="{{practice}}" class="drawer-row coach-setting" bindtap="toggleCoach"
                 aria-label="文字讲解，当前{{coachEnabled?'开启':'关闭'}}，点按{{coachEnabled?'关闭':'开启'}}">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/coach.png"/>
-                <text>文字讲解</text><text class="drawer-value">{{coachEnabled?'开启':'关闭'}}</text>
+                <text>文字讲解</text><text class="drawer-value {{coachEnabled?'':'drawer-off'}}">{{coachEnabled?'开启':'关闭'}}</text>
               </button>
               <button wx:if="{{!replayMode && !watchMode && watchTarget && !matchFinished}}" class="drawer-row" data-sheet="watch" bindtap="showSheet">
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/watch.png"/>
@@ -380,25 +382,25 @@
                 <image class="drawer-icon" aria-hidden="true" src="/assets/table-menu/{{replayMode?'exit':'home'}}.png"/>
                 <text>{{replayMode?'退出回放':(weekend || peak)?'返回排行榜':practiceRoom && !matchFinished?'保留进度，回大厅':'返回大厅'}}</text>
               </button>
-            </scroll-view>
+            </view></scroll-view>
           </view>
         </block>
-        <button wx:if="{{!sheet || sheet==='menu' || sheet==='settings'}}" class="menu-trigger" bindtap="toggleMenu" aria-label="{{sheet?'收起牌桌菜单':'打开牌桌菜单'}}">
+        <button wx:if="{{!sheet || sheet==='menu' || sheet==='settings'}}" class="menu-trigger" hover-class="hud-press" bindtap="toggleMenu" aria-label="{{sheet?'收起牌桌菜单':'打开牌桌菜单'}}">
           <view class="menu-lines"><view></view><view></view><view></view></view>
         </button>
       </block>
       <view wx:if="{{waiting}}" class="ready-screen">
-        <view class="ready-inner">
+        <view class="ready-inner {{watchPending.length && !watchMode?'ready-request':''}}">
           <view wx:if="{{!dissolveConsent.proposal}}" class="ready-heading"><text>{{blood?'四川 · 血战到底':'组桌准备'}}</text><text class="ready-format">{{roundLimit ? roundLimit+'局 · ' : ''}}{{blood?cap+'番封顶':minDealerMa+'码起'}}</text></view>
           <view class="ready-body">
             <view class="ready-info">
               <text class="ready-label">房间号</text>
-              <button class="ready-number" bindtap="copyRoom" aria-label="复制房间号 {{number}}"><text>{{number}}</text><text class="ready-copy">复制</text></button>
+              <button class="ready-number" hover-class="ready-down" bindtap="copyRoom" aria-label="复制房间号 {{number}}"><text>{{number}}</text><text class="ready-copy">复制</text></button>
               <text class="ready-note">{{4-emptySeats}} / 4 人入座</text>
             </view>
             <view class="ready-seats">
-              <view wx:for="{{waitSeats}}" wx:key="position" class="ready-seat {{item.name?'taken':'open-seat'}}">
-                <text class="ready-seat-label">{{item.seatLabel}}{{item.host?' · 房主':''}}</text>
+              <view wx:for="{{waitSeats}}" wx:key="position" class="ready-seat {{item.name?'taken':'open-seat'}} {{item.self && !watchMode?'ready-self':''}}">
+                <view class="ready-seat-label"><text>{{item.seatLabel}}</text><text wx:if="{{item.host}}" class="ready-host">房主</text></view>
                 <image wx:if="{{item.name}}" class="ready-photo" src="{{item.photo}}" mode="aspectFill"/>
                 <view wx:else class="ready-vacancy" aria-hidden="true">＋</view>
                 <view class="waiting-identity"><text class="ready-name">{{item.name || '空位'}}</text><text wx:if="{{item.self && !watchMode}}" class="self-mark">我</text></view>
@@ -414,8 +416,8 @@
               <text wx:elif="{{selfReady}}">{{allReady ? (host?'全员已准备':'等待房主开局') : '等待牌友准备'}}</text>
               <text wx:if="{{emptySeats && host && !syncError}}">开局时机器人补齐 {{emptySeats}} 席</text>
             </view>
-            <button wx:if="{{!watchMode && !selfReady}}" class="ready-action" disabled="{{roomBusy}}" bindtap="prepare">{{roomAction==='mjready'?'准备中…':'准备'}}</button>
-            <button wx:elif="{{!watchMode && host}}" class="ready-action" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">{{roomAction==='mjstart'?'开局中…':!blood && (emptySeats===1 || emptySeats===2)?'选择机器人':'开始对局'}}</button>
+            <button wx:if="{{!watchMode && !selfReady}}" class="ready-action" hover-class="ready-down" disabled="{{roomBusy}}" bindtap="prepare">{{roomAction==='mjready'?'准备中…':'准备'}}</button>
+            <button wx:elif="{{!watchMode && host}}" class="ready-action" hover-class="ready-down" disabled="{{roomBusy || !allReady}}" bindtap="startRoom">{{roomAction==='mjstart'?'开局中…':!blood && (emptySeats===1 || emptySeats===2)?'选择机器人':'开始对局'}}</button>
           </view>
         </view>
       </view>
@@ -436,24 +438,24 @@
       </block>
       <template wx:elif="{{!phase && !replayMode}}" is="loading-table" data="{{message:syncError || '正在进入牌桌…', moving:!syncError, retryLive:!!syncError}}"/>
       <block wx:else>
-      <view class="round-label" wx:if="{{weekend}}">{{weekend.king?'王者赛':'周末赛'}} {{weekend.offset+round}}/{{weekend.total || 48}}
+      <view class="round-label event-round" wx:if="{{weekend}}">{{weekend.king?'王者赛':'周末赛'}} {{weekend.offset+round}}/{{weekend.total || 48}}
         <view wx:if="{{weekend.timeouts!=null}}" class="turn-penalty">超时 {{weekend.timeouts}} 次
           <view wx:if="{{weekend.penalty}}">已扣 {{weekend.penalty}} 分</view>
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
         </view>
       </view>
       <view class="round-label" wx:elif="{{peak}}">单排 {{round}}/{{roundLimit}}</view>
-      <view class="round-label" wx:elif="{{cupReplay}}" catchtap="pickCupRound" aria-role="button"
+      <view class="round-label cup-round" hover-class="hud-press" wx:elif="{{cupReplay}}" catchtap="pickCupRound" aria-role="button"
         aria-label="赛事第{{replayNumber}}局，返回本期回放列表换局">第{{replayNumber}}局 ▾</view>
-      <view class="round-label {{practice?'practice-round':''}}" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
+      <view class="round-label {{roundLimit>9?'long-round':''}} {{practice?'practice-round':''}}" wx:else>第 {{round}}{{roundLimit ? ' / '+roundLimit : ''}} 局</view>
       <view wx:if="{{drawConsent.privateDraw.enabled && !sheet && !watchMode && !replayMode}}" class="private-draw-status">
         <text>弃胡可流局</text><button class="secondary" bindtap="setPrivateDraw" data-enabled="{{false}}" aria-label="取消弃胡可流局">取消</button>
       </view>
       <block wx:if="{{!sheet && !motionStage && !winStage && !returnNotice && !drawConsent.proposal && !dissolveConsent.proposal}}">
-        <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" class="coach-switch {{coachEnabled?'coach-on':''}}"
+        <button wx:if="{{practice && phase==='exchange' && !submitted}}" bindtap="toggleCoach" hover-class="hud-press" class="coach-switch {{coachEnabled?'coach-on':''}}"
           aria-label="文字讲解，当前{{coachEnabled?'开启':'关闭'}}，点按{{coachEnabled?'关闭':'开启'}}"><text>文字讲解</text><text>{{coachEnabled?'开启':'关闭'}}</text></button>
         <button wx:if="{{practice && (phase==='turn' || phase==='response' || phase==='rob') && !drawConsent.privateDraw.enabled}}" class="bot-shortcut {{botMode==='off'?'bot-off':''}}"
-          bindtap="toggleMenu" aria-label="打开出牌提示设置，当前{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'关闭'}}">
+          hover-class="hud-press" bindtap="toggleMenu" aria-label="打开出牌提示设置，当前{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'关闭'}}">
           <text>出牌提示</text><text>{{botMode==='follow'?'跟打':botMode==='compare'?'对照':'关闭'}}</text>
         </button>
         <view wx:if="{{coachEnabled && coachTip && !flashTile && !meldNotice && !riichiNotice && !passWinDialog}}" class="coach-tip">
@@ -465,7 +467,7 @@
         </view>
       </block>
       <view class="table-counters {{!blood && showExchangeOrder && direction && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}"
-        bindtap="showSheet" data-sheet="{{blood?'rules':'record'}}" aria-role="button" aria-label="{{wallCount!=null?'牌墙剩余 '+wallCount+' 张，':''}}查看{{blood?'规则':'桌面记录'}}">
+        hover-class="hud-press" bindtap="showSheet" data-sheet="{{blood?'rules':'record'}}" aria-role="button" aria-label="{{wallCount!=null?'牌墙剩余 '+wallCount+' 张，':''}}查看{{blood?'规则':'桌面记录'}}">
         <view wx:if="{{!blood || wallCount!=null}}" class="counter-total{{!blood?' record-entry':''}}">
           <text wx:if="{{wallCount!=null}}" class="wall-count">{{wallCount}}</text>
           <text wx:if="{{!blood}}" class="record-label">记录</text>
@@ -822,13 +824,14 @@
         <button wx:if="{{!sharedReplay}}" class="replay-pick" bindtap="pickReplayRound" aria-label="选择回放局数">第{{replayNumber}}局 ▴</button>
         <button wx:elif="{{cupReplay}}" class="replay-pick cup-replay-pick" bindtap="pickCupRound" aria-label="赛事第{{replayNumber}}局，返回本期回放列表换局">赛事 · 第{{replayNumber}}局 换局</button>
         <text wx:else class="shared-label">分享 · 第{{replayNumber}}局</text>
-        <view class="replay-info"><text class="replay-caption">{{replayCaption}}</text>
-          <view class="replay-progress"><slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="12" activeColor="#e8ca87" backgroundColor="#547263" aria-label="回放进度"/><text>{{replayIndex+1}} / {{replayLast+1}}</text></view>
+        <view class="replay-info">
+          <view class="replay-progress"><text class="replay-caption">{{replayCaption}}</text><text>{{replayIndex+1}} / {{replayLast+1}}</text></view>
+          <slider min="0" max="{{replayLast}}" value="{{replayIndex}}" bindchange="seekReplay" block-size="16" block-color="#fbf5e8" activeColor="#edca84" backgroundColor="#678a7a" aria-label="回放进度"/>
         </view>
         <button wx:if="{{!sharedReplay}}" class="replay-vision {{godMode?'vision-on':''}}" bindtap="toggleReplayHands" aria-label="{{godMode?'关闭上帝模式，恢复本人视角':'开启上帝模式，查看四家手牌'}}"><view class="vision-dot"></view>上帝模式</button>
         <button class="replay-key" bindtap="jumpReplay" data-delta="-1" disabled="{{!canJumpBack}}" aria-label="上一个关键动作">‹ 关键</button>
         <button class="replay-step" bindtap="stepReplay" data-delta="-1" disabled="{{replayIndex===0}}" aria-label="上一步">上一步</button>
-        <button class="replay-play" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>
+        <button class="replay-play {{playing?'play-pause':replayIndex===replayLast?'':'play-start'}}" bindtap="togglePlayback">{{playing?'暂停':replayIndex===replayLast?'重播':'播放'}}</button>
         <button class="replay-step" bindtap="stepReplay" data-delta="1" disabled="{{replayIndex===replayLast}}" aria-label="下一步">下一步</button>
         <button class="replay-key" bindtap="jumpReplay" data-delta="1" disabled="{{!canJumpForward}}" aria-label="下一个关键动作">关键 ›</button>
         <view wx:if="{{phase==='ended'}}" class="replay-end">
@@ -954,7 +957,7 @@
       <view bindtap="closeSheet">看牌桌 ›</view>
     </view>
     <view class="scoreboard">
-      <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{bills[item.seat].owner}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected':''}} {{item.winner?'score-win':''}}">
+      <view wx:for="{{players}}" wx:key="seat" bindtap="inspectWinner" hover-class="seat-pressed" aria-pressed="{{item.seat===billSeat}}" data-seat="{{item.seat}}" aria-role="button" aria-label="查看{{bills[item.seat].owner}}的本局账单" class="score-seat {{item.seat===billSeat?'bill-selected score-light':''}} {{item.winner?'score-win':''}}">
         <image src="{{item.photo}}"/>
         <view class="score-identity"><text class="score-wind">{{item.wind}}家{{item.seat===0 && billSelf?'（我）':''}}</text><text class="score-name">{{item.name}}</text></view>
         <text class="round-change score-{{matchFinished && !cupReplay?item.scoreTone:item.roundTone}}">{{matchFinished && !cupReplay?item.score:item.roundChange}}</text>
@@ -982,10 +985,13 @@
       <template is="peak-distance" data="{{peak}}"/>
     </view>
     <view wx:if="{{weekend.net!=null}}" class="round-bill">本局超时 {{weekend.timeouts}} 次，扣 {{weekend.penalty}} 分<text wx:if="{{weekend.finishOrder}}">　第 {{weekend.finishOrder}} 位完赛，奖励 {{weekend.bonus}} 分</text>　本局净分 {{weekend.net>0?'+':''}}{{weekend.net}}</view>
-    <view wx:if="{{bills[billSeat]}}" class="round-bill">
+    <view wx:if="{{bills[billSeat]}}" class="round-bill bill-note score-light">
       <view class="bill-line">
         <text class="bill-owner">{{bills[billSeat].owner}} · 本局账单</text>
-        <text class="bill-amount" wx:for="{{bills[billSeat].amounts}}" wx:key="label">{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></text>
+        <block wx:for="{{bills[billSeat].amounts}}" wx:key="label">
+          <text wx:if="{{bills[billSeat].amounts.length===2 && index===0}}" class="bill-reason">{{item.label}}</text>
+          <text wx:else class="bill-amount {{item.label==='合计'?'bill-total':''}}">{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></text>
+        </block>
         <text class="bill-switch">点上方玩家切换</text>
       </view>
       <text wx:for="{{bills[billSeat].peerLines}}" wx:key="*this" class="bill-peers">{{item}}</text>
@@ -1006,7 +1012,12 @@
         <button wx:if="{{canReviewFourth}}" class="secondary" data-seat="{{item.seat}}" bindtap="replayFourth">回看成第四副</button>
       </view>
       <view wx:if="{{blood && event.drawReason==='wall'}}" class="sc-wall-end"><text>牌墙摸完</text><text>{{wallSummary}}</text></view>
-      <view wx:if="{{drawnRound && !blood}}" class="draw-result"><text>{{drawReasonLabel}}</text><text>{{hasKongs?'本局按旧规则结算。':'流局不收杠分，四家本局均为 0 分。'}}{{matchFinished || cupReplay || weekend || peak?'':'原庄连庄。'}}</text></view>
+      <view wx:if="{{drawnRound && !blood}}" class="draw-result">
+        <text>{{drawReasonLabel}}</text>
+        <text>{{hasKongs?'本局按旧规则结算。':
+          players[0].roundTone==='even' && players[1].roundTone==='even' && players[2].roundTone==='even' && players[3].roundTone==='even'
+            ?'流局不收杠分，四家本局均为 0 分。':'本局分数有变动，点上方玩家查看账单。'}}{{matchFinished || cupReplay || weekend || peak?'':'原庄连庄。'}}</text>
+      </view>
       <view id="winner-{{win.seat}}" class="winner" wx:for="{{results}}" wx:for-item="win" wx:key="seat">
         <view class="win-summary">
           <view class="win-identity"><text class="win-title">{{win.title}}</text><text>{{win.sourceLabel}} · 胡{{win.tileName}}</text></view>
@@ -1079,10 +1090,11 @@
         <view class="rule"><text>结算</text>每番 2 分。自摸三家各付，已立直的付款者自己多付2番，庄码也跟该家实际付款计算。放铳者独付，允许一炮多响。暗杠三家各付2分，公杠（碰后加杠）三家各付1分，明杠由点杠一家付3分。成杠只记账，胡牌时统一结算，流局不收杠分。明杠旁的箭头指向放杠人，点箭头可看昵称和座风。杠后补牌，紧接着打出的第一张被胡，算杠炮，每位胡家加 2 番。连续杠按最后一次补牌算一次。立直放炮另加 2 番，两项可叠加，买码按加番后的胡分收付。胡家或放炮者已立直，各多翻一张指示牌。四家都立直时，自摸额外翻两张。不预留牌，结算时从牌山尾部依次翻，剩几张就翻几张。</view>
       </block>
       <block wx:elif="{{sheet==='record'}}">
-        <view class="rule record-seat" wx:for="{{players}}" wx:key="seat">
+        <view class="rule record-seat{{item.seat===0 && !watchMode && !replayMode?' record-self':''}}" wx:for="{{players}}" wx:key="seat">
           <view class="record-player score-light">
+            <text class="record-wind">{{item.wind}}</text>
             <text class="record-name">{{item.name}}</text>
-            <text>{{item.wind}} · <text class="score-{{item.scoreTone}}">{{item.score}} 分</text></text>
+            <text class="score-{{item.scoreTone}}">{{item.score}} 分</text>
           </view>
           <view class="record-cards">
             <view class="record-row">

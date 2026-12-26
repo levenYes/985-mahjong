@@ -5,8 +5,8 @@
   <view class="pg-inner">
     <view class="pg-bar">
       <navigator class="pg-link profile-link" aria-label="个人信息" url="/pages/profile/profile"><image wx:if="{{profilePhoto}}" src="{{profilePhoto}}" mode="aspectFill"/><text>{{profileName || '个人信息'}}</text></navigator>
-      <button class="pg-link" bindtap="history">战绩与回放</button>
-      <button class="pg-link" bindtap="recentProofs">验牌记录</button>
+      <button class="pg-link" bindtap="history"><image class="bar-icon" src="/hall/pages/lobby/icons/history.svg" mode="aspectFit" aria-hidden="true"/>战绩与回放</button>
+      <button class="pg-link" bindtap="recentProofs"><image class="bar-icon" src="/hall/pages/lobby/icons/proof.svg" mode="aspectFit" aria-hidden="true"/>验牌记录</button>
       <navigator class="pg-link promise-link" url="/mahjong/pages/promise/promise" aria-label="公平承诺，给牌友的一封信"><view class="letter-icon" aria-hidden="true"></view>公平承诺</navigator>
       <navigator class="pg-link score-tool" url="/pages/table/table"><view class="ledger-icon" aria-hidden="true"></view>线下记分</navigator>
     </view>
@@ -26,20 +26,33 @@
           <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
         <view class="contest-links">
-          <navigator class="peak-link" url="/mahjong/pages/peak/peak"><text>巅峰单排</text><text>每日同牌 ›</text></navigator>
-          <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
-            <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}} ›</text>
+          <navigator class="peak-link" url="/mahjong/pages/peak/peak">
+            <image class="contest-emblem" src="/hall/pages/lobby/icons/peak.svg" mode="aspectFit" aria-hidden="true"/>
+            <text>巅峰单排</text><text>每日同牌</text>
           </navigator>
-          <navigator class="king-link" url="/pages/king/king"><text>王者锦标赛</text><text>满 8 人开赛 ›</text></navigator>
+          <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
+            <image class="contest-emblem" src="/hall/pages/lobby/icons/cup.svg" mode="aspectFit" aria-hidden="true"/>
+            <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}}</text>
+          </navigator>
+          <navigator class="king-link" url="/pages/king/king">
+            <image class="contest-emblem" src="/hall/pages/lobby/icons/crown.svg" mode="aspectFit" aria-hidden="true"/>
+            <text>王者锦标赛</text><text>满 8 人开赛</text>
+          </navigator>
         </view>
       </view>
-      <view class="pg-surface pg-card{{hasFailure?' with-diagnostic':''}}">
+      <view class="pg-surface pg-card{{hasFailure || error?' with-diagnostic':''}}">
         <navigator wx:if="{{hasFailure}}" class="network-link" url="/mahjong/pages/network/network">
           <text>{{error || '查看最近的连接异常'}}</text>
           <text>网络诊断 ›</text>
         </navigator>
         <block wx:if="{{room}}">
-          <text class="pg-label">{{room.variant==='sichuan'?'血战到底':'985麻将'}} · 我的房间{{room.game.matchFinished?' · 本场已结束':room.started?' · 可重连':''}}</text><text class="room-number">{{room.number}}</text>
+          <view class="resume-head">
+            <view class="room-number">{{room.number}}<text>号房</text></view>
+            <view class="pg-label">
+              <text>{{room.variant==='sichuan'?'血战到底':'985麻将'}} · 我的房间</text>
+              <text wx:if="{{room.game.matchFinished || room.started}}" class="resume-note">{{room.game.matchFinished?'本场已结束':'可重连'}}</text>
+            </view>
+          </view>
           <button class="pg-primary" bindtap="enter" disabled="{{busy}}">{{room.dissolveConsent.proposal?'查看解散申请':room.game.matchFinished?'查看本场成绩':'回到牌桌'}}</button>
           <navigator wx:if="{{room.practice && !room.variant}}" class="tutorial-link" url="/mahjong/pages/learn/learn">985 新手入门</navigator>
           <button wx:if="{{!room.leaveLocked}}" class="leave" bindtap="leave" disabled="{{busy}}">{{leaving?'退出中…':'退出房间'}}</button>
@@ -48,6 +61,7 @@
         <block wx:elif="{{loaded}}">
           <view class="mode-buttons">
             <button class="friends-cta" bindtap="create" disabled="{{busy}}" hover-class="friends-pressed" aria-label="和朋友组桌">
+              <image class="friends-icon" src="/hall/pages/lobby/icons/friends.svg" mode="aspectFit" aria-hidden="true"/>
               <text>和朋友组桌</text><view class="friends-arrow" aria-hidden="true"></view>
             </button>
           </view>
@@ -61,17 +75,25 @@
                 <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{roomStates[tables[item].state].kind || 'empty'}} {{item===number?'selected':''}}"
                   data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !roomStates[tables[item].state].selectable}}" hover-class="room-pressed"
                   aria-label="{{item}} 号房，{{tablesUnavailable?'状态未知':roomStates[tables[item].state].detail || '空房'}}{{item===number?'，已选中':''}}">
-                  {{item}}<text class="room-state">{{tablesUnavailable?'未知':roomStates[tables[item].state].label || '空房'}}</text>
+                  <text class="room-digit">{{item}}</text><text class="room-state">{{tablesUnavailable?'未知':roomStates[tables[item].state].label || '空房'}}</text>
                 </button>
               </view>
               <view class="join-buttons">
-                <button class="pg-primary" bindtap="join" disabled="{{busy || !number || tables[number].state!=='open'}}">{{!number || tables[number].state==='open'?'加入房间':tables[number].state==='full'?'已满员':tables[number].state==='playing'?'已开局':'已结束'}}</button>
-                <button class="pg-outline" bindtap="watch" disabled="{{busy || !number || !roomStates[tables[number].state].selectable}}">申请观战</button>
+                <button class="pg-primary" bindtap="join" disabled="{{busy || !number || tables[number].state!=='open'}}"
+                  aria-label="{{!number?'加入房间':tables[number].state==='open'?'加入 '+number+' 号房':number+' 号房，'+(tables[number].state==='full'?'已满员':tables[number].state==='playing'?'已开局':'已结束')}}">
+                  {{!number || tables[number].state==='open'?'加入房间':tables[number].state==='full'?'已满员':tables[number].state==='playing'?'已开局':'已结束'}}
+                </button>
+                <button class="pg-outline{{number && roomStates[tables[number].state].kind==='watch-only'?' watch-action':''}}" bindtap="watch"
+                  disabled="{{busy || !number || !roomStates[tables[number].state].selectable}}"
+                  aria-label="{{number?'申请观战 '+number+' 号房':'申请观战'}}">申请观战</button>
               </view>
             </view>
           </view>
           <view class="practice-row">
-            <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">教学与练习<text aria-hidden="true"> ›</text></button>
+            <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">
+              <image class="practice-icon" src="/hall/pages/lobby/icons/practice.svg" mode="aspectFit" aria-hidden="true"/>
+              教学与练习<view class="practice-arrow" aria-hidden="true"></view>
+            </button>
             <text wx:if="{{busy && !room && loaded}}" class="pg-label" aria-live="polite">正在准备牌桌…</text>
           </view>
         </block>

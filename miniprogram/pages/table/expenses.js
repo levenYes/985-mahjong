@@ -5,10 +5,22 @@ const signed=n=>(n>0?'+':'')+amount(n)
 const payment=n=>n>0?'应收 '+amount(n)+' 分':n<0?'应付 '+amount(-n)+' 分':'无需收付'
 
 // Seat order is shared by all participants, including players who now spectate.
-function labels(members) {
-  const counts=new Map()
-  for(const s of members)counts.set(s.name,(counts.get(s.name)||0)+1)
-  return new Map(members.map((s,i)=>[s.id,counts.get(s.name)>1?(i+1)+'·'+s.name:s.name]))
+function labels(members,reserved=[]) {
+  const seats=new Map(), numbered=new Set(reserved)
+  members.forEach(({name},i)=>{
+    if(seats.has(name))numbered.add(name)
+    else seats.set(name,[])
+    seats.get(name).push(i+1)
+  })
+  // A literal nickname can equal another player's numbered label. Newly added
+  // names also get visited, so chains like 小满 → 2·小满 → 1·2·小满 stay unique.
+  for(const name of numbered){
+    for(const seat of seats.get(name)||[]){
+      const label=seat+'·'+name
+      if(seats.has(label))numbered.add(label)
+    }
+  }
+  return new Map(members.map((s,i)=>[s.id,numbered.has(s.name)?(i+1)+'·'+s.name:s.name]))
 }
 function billSeats(raw,members=raw.seats) {
   if(!raw.groups)return members
@@ -143,4 +155,4 @@ const actions={
     if(payer && !this.data.pending)this.setData({preview:preview(this.lastSnapshot,payer.id,this.data.amount),payer:payer.id,payerIndex:Number(e.detail.value),payerName:payer.name})
   }
 }
-module.exports={billSeats,categories,summary,actions,preview}
+module.exports={labels,billSeats,categories,summary,actions,preview}

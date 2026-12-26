@@ -2,7 +2,7 @@
 <template name="grouped-hand">
   <view class="groups {{wide?'wide':''}}">
     <view wx:for="{{sets}}" wx:for-item="set" wx:key="key" class="set {{set.focus?'key-set':''}}">
-      <view wx:for="{{set.cards}}" wx:key="key" class="card">
+      <view wx:for="{{set.cards}}" wx:key="key" class="card {{item.tile===target?'swap-target':''}}">
         <template is="tile-face" data="{{tile:item.tile,label:item.label}}"/>
       </view>
     </view>
@@ -28,9 +28,9 @@
         <view class="line">通常要四组牌和一对将（两张相同）。每组可以是顺子（同门连续三张）、刻子（三张相同）或杠。</view>
         <view class="line">七对和国士无双另有拼法。门清、立直只加番。牌形齐了，还要满足「全部资格」里的至少一项。</view>
       </block>
-      <template is="grouped-hand" data="{{sets:demo.groups}}"/>
+      <template is="grouped-hand" data="{{sets:demo.groups,target:demo.target}}"/>
       <view class="buttons">
-        <text>{{blood?'同一手牌，换个定缺试试':'换一张索子试试'}}</text>
+        <text class="swap-prompt">{{blood?'同一手牌，换个定缺试试':demo.prompt}}</text>
         <button wx:for="{{tiles}}" wx:key="*this" class="pick {{demo.index===index?'active':''}}" data-index="{{index}}" bindtap="compareTile">{{item}}</button>
       </view>
       <view class="explain" aria-live="polite"><text>{{demo.label}} · </text>{{demo.rule}}</view>

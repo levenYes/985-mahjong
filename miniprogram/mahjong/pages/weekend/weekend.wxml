@@ -3,14 +3,17 @@
   <view class="pg-inner">
     <view class="pg-bar">
       <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
-      <text class="pg-bar-title">北京时间{{board.open || (preview && rules)?' 周五 18:00 至周日 '+details.deadline:''}}</text>
+      <text wx:if="{{board.open || (preview && rules)}}" class="pg-bar-title">北京时间 周五 18:00 至周日 {{details.deadline}}</text>
       <navigator class="pg-link recordings" url="/pages/cup/cup?mode=weekend">我的回放</navigator>
       <button wx:if="{{board}}" class="pg-link" bindtap="toggleRules">{{preview?(rules?'上期成绩':'本期规则'):(rules?'查看排行':'赛事规则')}}</button>
     </view>
     <view class="pg-grid">
       <view class="pg-hero">
         <text class="pg-title">周末挑战赛</text>
-        <text class="schedule" wx:if="{{board}}">{{board.open || preview?'':'下期 '}}{{schedule}}</text>
+        <view wx:if="{{board}}" class="schedule-row">
+          <text class="schedule">{{board.open || preview?'':'下期 '}}{{schedule}}</text>
+          <text wx:if="{{!board.open && !(preview && rules)}}" class="schedule-zone">北京时间</text>
+        </view>
         <button wx:if="{{featured && rules}}" class="film-cover" bindtap="playFilm" aria-label="播放本期预告片，到你出牌了，18 秒">
           <image src="/assets/weekend-1218.jpg" mode="aspectFill"/>
           <view class="film-play"><view class="play-icon"/>看预告 · 00:18</view>
@@ -56,7 +59,7 @@
           </view>
           <view class="topic">同样的起手牌，能打出多大的分差？</view>
           <view>一人对战三个机器人。大家共用 64 副预选牌，每人的顺序单独打乱。每局独立定庄，庄买 20 码。</view>
-          <view>北京时间 12 月 18 日周五 18:00 至 12 月 20 日周日 24:00。共 54 小时，每场可选 8 局或 16 局。中途离桌，下次从原局继续。</view>
+          <view>12 月 18 日周五 18:00 至 12 月 20 日周日 24:00。共 54 小时，每场可选 8 局或 16 局。中途离桌，下次从原局继续。</view>
           <view class="topic">谁能摘下这颗冠军星？</view>
           <view>每局结算后更新排名。截止前打满 64 局，净分最高者夺冠，同分先完赛者胜。赛后，冠军参加的第一场四人真人对局将颁发冠军星。</view>
           <view class="topic">抢先完赛，还有额外加分</view>

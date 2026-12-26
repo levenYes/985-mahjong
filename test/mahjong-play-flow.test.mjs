@@ -153,6 +153,31 @@ test('碰杠胡保留牌源，过胡确认展示正确实牌，取消不出手�
   assert.equal(sent[0][1].kind,'win')
 })
 
+test('应答区按待响应牌源避让，不靠出牌动画定位，胡碰杠过顺序和自摸操作不变',async t=>{
+  const {p,show,draw,find,button}=await screen(t)
+  const row=()=>{
+    const visit=node=>/\btactical\b/.test(node?.attr?.class) ? node : node?.children?.map(visit).find(Boolean)
+    return visit(draw())
+  }
+  for(const source of [1,2,3]){
+    for(const kinds of [['pon','pass'],['pon','openKan','pass'],['win','pon','openKan','pass']]){
+      const win=kinds[0]==='win'
+      show({turn:source,pending:{tile:'west',source,sinceVersion:12},event:{seat:source,text:'打出西'},
+        options:(win?['win','pass']:kinds).map(kind=>({kind})),meldsAfterWin:win?['pon','openKan']:null})
+      assert.match(row().attr.class,new RegExp('\\breply-'+source+'\\b'))
+      assert.match(find(draw(),'class','claim-source').attr.ariaLabel,/打出.*西/)
+      assert.deepEqual(Array.from(p.data.actions,a=>a.kind),kinds)
+      kinds.forEach((kind,i)=>assert.equal(button(kind).attr['data-command'],p.data.actions[i].key))
+    }
+  }
+  show({phase:'rob',turn:2,pending:{tile:'west',source:2,sinceVersion:13},options:[{kind:'win'},{kind:'pass'}]})
+  assert.match(row().attr.class,/\breply-2\b/)
+  assert.match(button('win').attr.ariaLabel,/抢杠胡/)
+  show({phase:'turn',turn:0,pending:null,drawn:'west',options:[{kind:'win'}]})
+  assert.doesNotMatch(row().attr.class,/\breply-/)
+  assert.match(button('win').attr.ariaLabel,/自摸/)
+})
+
 test('换牌与轮外查牌不重画牌河，局部渲染与全量渲染结果一致',async t=>{
   const room=await hand(t)
   const {page:p,measure}=tableHarness()

@@ -131,5 +131,54 @@ test('好友桌、比赛、回放、观战不渲染出牌提示及切换入口',
     assert.deepEqual(ui.arrows(),[])
     ui.page.setData({sheet:'menu',watchVisible:true,replayReady:true})
     assert.ok(!ui.find(ui.draw(),'bindtap','setBotMode'))
+    assert.ok(!ui.find(ui.draw(),'bindtap','toggleCoach'))
+    ui.page.setBotMode(event({mode:'off'}))
+    ui.page.toggleCoach()
+    assert.equal(ui.page.data.botMode,'follow')
+    assert.equal(ui.page.data.coachEnabled,false)
   }
+})
+
+test('菜单、桌面和牌边都叫出牌提示，文字讲解可单独开关',async t=>{
+  const {mount,sent}=await fixture(t)
+  const {page:p,draw,use,find,pick,arrows,show}=mount()
+  const text=node=>typeof node==='string'?node.trim():(node?.children||[]).map(text).join('')
+  const byClass=(node,name)=>{
+    if (node?.attr?.class?.split(' ').includes(name)) return node
+    for (const child of node?.children||[]) {
+      const found=byClass(child,name)
+      if (found) return found
+    }
+  }
+  const read=name=>text(byClass(draw(),name))
+  assert.equal(read('bot-shortcut'),'出牌提示对照')
+  pick(9)
+  assert.equal(read('bot-note'),'出牌提示')
+  const menu=async(mode,coach)=>{
+    await use('toggleMenu',{match:{class:byClass(draw(),'bot-shortcut').attr.class}})
+    assert.equal(read('bot-heading'),'出牌提示')
+    assert.equal(read('bot-current'),mode)
+    assert.equal(text(find(draw(),'bindtap','toggleCoach')),'文字讲解'+coach)
+  }
+  await menu('对照','关闭')
+  await use('toggleCoach')
+  assert.deepEqual(arrows(),[0])
+  await menu('对照','开启')
+  await use('setBotMode',{match:{'data-mode':'off'}})
+  assert.equal(read('bot-shortcut'),'出牌提示关闭')
+  assert.deepEqual(arrows(),[])
+  await menu('关闭','开启')
+  await use('setBotMode',{match:{'data-mode':'follow'}})
+  assert.equal(read('bot-shortcut'),'出牌提示跟打')
+  assert.deepEqual(arrows(),[0])
+  show({phase:'exchange',submitted:false,botDiscard:null})
+  assert.equal(read('coach-switch'),'文字讲解开启')
+  await use('toggleCoach')
+  assert.equal(read('coach-switch'),'文字讲解关闭')
+  assert.equal(p.data.coachTip,null)
+  assert.equal(p.data.botMode,'follow')
+  const next=mount()
+  assert.equal(next.page.data.coachEnabled,false)
+  assert.deepEqual(next.arrows(),[0])
+  assert.deepEqual(sent,[])
 })

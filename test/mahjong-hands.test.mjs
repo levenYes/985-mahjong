@@ -87,3 +87,37 @@ test('图鉴分类可切换，练习答完停留、查看图鉴后仍能返回�
   assert.equal(p.data.question,0)
   assert.ok(!p.data.feedback)
 })
+
+test('怎么胡把小鸟标为一索，切换后只突出实际换入的那张牌，组线仍说明牌形',{skip:!existsSync(compiler)},async()=>{
+  const ui=mounted('hands',{},{}),p=ui.page
+  p.onLoad({})
+  const tap=(handler,index)=>ui.use(handler,{match:{'data-index':index}})
+  function byClass(node,name) {
+    const found=node.attr?.class?.split(' ').includes(name)?[node]:[]
+    for(const child of node.children || []) found.push(...byClass(child,name))
+    return found
+  }
+  function check(index,label,prompt) {
+    const tree=ui.draw(),cards=byClass(tree,'swap-target')
+    assert.equal(cards.length,1)
+    assert.equal(byClass(cards[0],'tile-art')[0].attr.ariaLabel,label)
+    assert.equal(byClass(tree,'swap-prompt')[0].children.join(''),prompt)
+    assert.equal(byClass(tree,'key-set').length,index===2?3:1)
+    assert.equal(byClass(tree,'pick').find(b=>b.attr.class.includes('active')).attr['data-index'],index)
+    assert.equal(p.data.demo.verdict,index)
+  }
+  check(2,'1索','把小鸟（一索）换成四索，还能胡吗？')
+  await tap('compareTile',1)
+  check(1,'4索','把四索换成五索，还能成顺子吗？')
+  await tap('compareTile',0)
+  check(0,'5索','把五索换成小鸟（一索），能胡吗？')
+  await tap('compareTile',2)
+  check(2,'1索','把小鸟（一索）换成四索，还能胡吗？')
+  await tap('switchTab',1)
+  assert.equal(byClass(ui.draw(),'swap-target').length,0)
+  const blood=mounted('hands',{}, {})
+  await blood.page.onLoad({variant:'sichuan'})
+  await blood.use('switchTab',{match:{'data-index':0}})
+  assert.equal(byClass(blood.draw(),'swap-target').length,0)
+  assert.match(JSON.stringify(blood.draw()),/同一手牌，换个定缺试试/)
+})

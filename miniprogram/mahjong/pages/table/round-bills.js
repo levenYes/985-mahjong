@@ -6,13 +6,22 @@ function nominalWinPayers(win) {
   return win.source === null ? [0,1,2,3].filter(seat => seat !== win.seat) : [win.source]
 }
 
+// Blood battle may continue after a win. Its last table event cannot
+// describe the source of an earlier win in the same round.
+function winSourceAction(game, win) {
+  if (win.source === null) return ''
+  const robbed = win.liability?.reason === 'rob' || win.result.bonuses?.some(b=>b.code==='robbing-kan') ||
+    (game.variant !== 'sichuan' && game.event?.fromDiscard === false)
+  return robbed ? '被抢杠' : '点炮'
+}
+
 function winPaymentLabel(win, names, blood=false) {
   if (blood) return win.payers.map(i=>names[i]).join('、')+(win.payers.length>1?'各付':'付')+win.result.pointsPerPayer+' 分'
   const supplement = win.riichiPayment
   if (win.liability) {
-    const who = win.liability.payerName || names[win.liability.payer]
+    const who = names[win.liability.payer] || win.liability.payerName
     const reason = liabilityNames[win.liability.reason]
-    return win.payers.length ? reason+'，'+who+ '包付三份' + (supplement ? '，本人立直另付 '+supplement.amount+' 分' : '') + '，共 '+win.result.totalIncome+' 分'
+    return win.payers.length ? reason+'，'+who+ '包付三份' + (supplement ? '，立直另付 '+supplement.amount+' 分' : '') + '，共 '+win.result.totalIncome+' 分'
       : reason+'，'+who+'国士听牌，免胡分和包牌码'
   }
   const nominal = nominalWinPayers(win)
@@ -31,21 +40,25 @@ function winPaymentLabel(win, names, blood=false) {
 }
 
 // Use the recorded opening and closing scores as the total, including in old replays.
-function roundBills(game) {
+function roundBills(game, names=game.names) {
   const seats = game.players.map((_, seat) => seat)
   const hits = seats.map(() => 0)
   for (const card of game.dealerMa?.cards || []) hits[card.seat]++
-  const bills = seats.map(() => ({win:0, kong:0, ma:0, dealerNetPerMa:0, peers:seats.map(() => 0)}))
-  function transfer(kind, from, to, amount) {
+  const bills = seats.map(() => ({win:0, paid:{}, kong:0, ma:0, dealerNetPerMa:0, peers:seats.map(() => 0)}))
+  function transfer(kind, from, to, amount, reason) {
     if (from === to || !amount) return
-    bills[from][kind] -= amount
+    // In blood battle one player can pay another winner and then win too.
+    if (reason) {
+      const paid = bills[from].paid
+      paid[reason] = (paid[reason] || 0) - amount
+    } else bills[from][kind] -= amount
     bills[to][kind] += amount
     bills[from].peers[to] -= amount
     bills[to].peers[from] += amount
   }
-  function payment(kind, bill) {
+  function payment(kind, bill, reason) {
     for (const from of bill.payers) {
-      transfer(kind, from, bill.to, bill.amount * (bill.liability ? 3 : 1))
+      transfer(kind, from, bill.to, bill.amount * (bill.liability ? 3 : 1), reason)
     }
     for (const hit of seats) {
       forEachMaTransfer(hit, game.dealer, bill, (from, to, amount) => {
@@ -56,9 +69,10 @@ function roundBills(game) {
     }
   }
   for (const win of game.results) {
+    const reason = winSourceAction(game,win) || (win.liability ? '包付' : '付自摸分')
     payment('win', {to:win.seat, payers:win.payers || nominalWinPayers(win),
-      amount:win.result.pointsPerPayer, liability:win.liability})
-    if (win.riichiPayment) payment('win', {to:win.seat, ...win.riichiPayment})
+      amount:win.result.pointsPerPayer, liability:win.liability}, reason)
+    if (win.riichiPayment) payment('win', {to:win.seat, ...win.riichiPayment}, reason)
   }
   for (const kong of game.kongPayments || []) payment('kong', kong)
   const labels=['查花猪','查大叫','退税']
@@ -68,42 +82,43 @@ function roundBills(game) {
   return bills.map((bill, seat) => {
     const total = game.players[seat].score - game.openingScores[seat]
     const ma = game.dealerMa?.delta[seat] || 0
-    const remainder = total - bill.win - bill.kong - ma - labels.reduce((n,k)=>n+bill[k],0)
-    const parts = [['胡牌',bill.win], ['杠分',bill.kong], ['买码',ma], ...labels.map(k=>[k,bill[k]]), ['其他已记分',remainder]]
+    const parts = [['胡牌',bill.win], ...Object.entries(bill.paid), ['杠分',bill.kong], ['买码',ma], ...labels.map(k=>[k,bill[k]])]
+    const remainder = total - parts.reduce((sum,[,value])=>sum+value,0)
+    parts.push(['其他已记分',remainder])
     const peers = []
     if (!remainder && bill.ma === ma) {
       bill.peers.forEach((net, other) => {
-        if (net > 0) peers.push('从' + game.names[other] + '净收 ' + net + ' 分')
-        if (net < 0) peers.push('向' + game.names[other] + '净付 ' + (-net) + ' 分')
+        if (net > 0) peers.push('从' + names[other] + '净收 ' + net + ' 分')
+        if (net < 0) peers.push('向' + names[other] + '净付 ' + (-net) + ' 分')
       })
     }
     const amounts = parts.filter(([,n]) => n).concat([['合计',total]]).map(([label,value]) => ({
       label, amount:signed(value) + (label === '合计' ? ' 分' : ''), tone:scoreTone(value)
     }))
-    return {dealerNetPerMa:bill.dealerNetPerMa, amounts,
-      summary:amounts.map(part => part.label+' '+part.amount).join('　'), peers:peers.join(' · ')}
+    return {owner:names[seat], dealerNetPerMa:bill.dealerNetPerMa, amounts,
+      summary:amounts.map(part => part.label+' '+part.amount).join('　'), peerLines:peers, peers:peers.join(' · ')}
   })
 }
-function fourthSetNotes(game, tileLabel) {
+function fourthSetNotes(game, tileLabel, names=game.names) {
   if (game.phase !== 'ended') return []
   return game.players.flatMap((player,seat) => {
     const review = player.fourthSetReview
     if (!review) return []
     const win = game.results.find(result => result.seat === seat)
     const meld = player.melds[3]
-    const intro = game.names[review.source]+'供'+tileLabel(meld.tile)+'，'+game.names[seat]+'成第四副。'
+    const intro = names[review.source]+'供'+tileLabel(meld.tile)+'，'+names[seat]+'成第四副。'
     let reason
     if (!review.waits.length) reason = '成副时没有达到六番的听口。'
-    else if (!win || win.source !== null) reason = '本局未由'+game.names[seat]+'自摸，第四副包付未触发。'
+    else if (!win || win.source !== null) reason = '本局未由'+names[seat]+'自摸，第四副包付未触发。'
     else {
       const final = '最终自摸'+tileLabel(win.tile)+'，共'+win.result.totalFan+'番。'
       if (win.liability && win.liability.reason !== 'fourthSet') reason = final+'优先按'+liabilityNames[win.liability.reason]+'结算。'
       else if (!review.waits.includes(win.tile)) reason = final+'这张牌在成副时未达六番，第四副包付未触发。'
       else if (win.result.totalFan < 6) reason = final+'这张牌成副时达标，最终自摸未满六番。'
-      else if (win.liability?.reason === 'fourthSet') reason = final+'这张牌成副时已达六番，'+winPaymentLabel(win,game.names)+'。'
-      else reason = final+'本局记录为'+winPaymentLabel(win,game.names)+'。'
+      else if (win.liability?.reason === 'fourthSet') reason = final+'这张牌成副时已达六番，'+winPaymentLabel(win,names)+'。'
+      else reason = final+'本局记录为'+winPaymentLabel(win,names)+'。'
     }
     return [{seat,text:intro+reason}]
   })
 }
-module.exports = {roundBills, winPaymentLabel, fourthSetNotes}
+module.exports = {roundBills, winPaymentLabel, winSourceAction, fourthSetNotes}

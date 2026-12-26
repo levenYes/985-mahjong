@@ -61,9 +61,9 @@ const bonuses=[
 ].map(([code,label,rule])=>({code,label,rule,fan:code==='dora'?'每张 +1':code==='open-riichi'?'+4':'+2'}))
 
 const compare=[
-  {tiles:'123m 123p 235s 567m 55p',win:'5s',focus:[2],rule:'二、三、五索凑不成顺子。其余三组和将都齐了，仍然差一组。'},
-  {tiles:ordinary,win:'4s',focus:[2],rule:'二三四索是顺子，牌形齐了。但只有门清加 2 番，缺少胡牌资格。'},
-  {tiles:same,win:'1s',focus:[0,1,2],rule:'万、筒、索都有一二三，组成三色同顺。它给胡牌资格，门清再加 2 番。'}
+  {tiles:'123m 123p 235s 567m 55p',win:'5s',focus:[2],prompt:'把五索换成小鸟（一索），能胡吗？',rule:'二、三、五索凑不成顺子。其余三组和将都齐了，仍然差一组。'},
+  {tiles:ordinary,win:'4s',focus:[2],prompt:'把四索换成五索，还能成顺子吗？',rule:'二三四索是顺子，牌形齐了。但只有门清加 2 番，缺少胡牌资格。'},
+  {tiles:same,win:'1s',focus:[0,1,2],prompt:'把小鸟（一索）换成四索，还能胡吗？',rule:'万、筒、索都有一二三，组成三色同顺。它给胡牌资格，门清再加 2 番。'}
 ]
 const drills=[
   {tiles:ordinary,win:'4s',context:{riichi:true,winMethod:'tsumo'},note:'门清，已立直，普通自摸四索，无宝牌',rule:'四组一对已齐。门清和立直共加 4 番，仍没有胡牌资格。'},

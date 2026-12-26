@@ -482,8 +482,17 @@ function drawFrame(c, width, height, show, images, seconds) {
       const lo = borders[index],
         hi = borders[index + 1]
       if (index >= 0 && hi) {
-        const xx = 482 + 636 * cl((points - lo) / (hi - lo))
+        // Keep the same scale on both sides of the tier floor. Stars still start at lo.
+        const start = index > 0 ? lo - protection : lo
+        const xAt = score => lerp(482, 1118, lin(score, start, hi))
+        const xx = xAt(points)
         line(482, 696, 1118, 696, '#ffffff44', 6)
+        if (start < lo) {
+          const floor = xAt(lo)
+          line(482, 696, floor, 696, '#ff92496b', 14)
+          line(floor, 684, floor, 708, paper, 3)
+          text(names[index] + ' ' + lo, floor, 667, 22, paper, sans, 500)
+        }
         line(482, 696, xx, 696, col, 6)
         glint(xx, 696, 0.87, col)
         gem(482, 696, 6, col)
@@ -493,9 +502,9 @@ function drawFrame(c, width, height, show, images, seconds) {
           if (points < mark) break
           const changed = final && normal && previous < mark
           const pulse = changed ? sin(PI * lin(age, 0.18, 0.87)) : 0
-          rankStar(lerp(482, 1118, i / 5), 696, pulse)
+          rankStar(xAt(mark), 696, pulse)
         }
-        text(index > 0 && points < lo ? '保段线 ' + (lo - protection) : names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
+        text(start < lo ? '保段线 ' + start : names[index] + ' ' + lo, 482, 740, 22, paper, sans, 500, 0, 'left')
         text(names[index + 1] + ' ' + hi, 1118, 740, 22, paper, sans, 500, 0, 'right')
       } else if (index < 0) text('定位进度  ' + show.number + ' / 10', 800, 691, 23, ice, sans)
       if (final && q > 0.95) {

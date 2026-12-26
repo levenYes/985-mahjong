@@ -141,3 +141,43 @@ test('上局余韵在重连时静态恢复，赠茶、奖杯只使用这一局�
   fx.sync(p,{id:'new-room',game:{round:5,phase:'turn'}})
   assert.equal(p.data.weather,null)
 })
+
+test('墨镜试看跟随本人在桌上和等候区的头像，缺图时保留麻雀和特效',{skip:!existsSync(compiler)},async()=>{
+  const {page,draw,find,use}=mounted('table',{}, {getStorageSync:()=>false})
+  const model=()=>find(draw(),'class','sky-model')
+  const photo=()=>model()?.children.find(child=>child.tag==='wx-image')?.attr.src
+  const mine='/assets/portraits/sparro2.jpg', waiting='/assets/portraits/sparro7.jpg'
+  const fallback='/assets/portraits/sparrow.jpg'
+  const players=[mine,'/assets/portraits/1.jpg','/assets/portraits/2.jpg','/assets/portraits/3.jpg'].map((photo,seat)=>({photo,seat}))
+  const waitSeats=[{position:0,photo:waiting},{position:1,photo:mine}]
+  page.setData({sheet:'settings',phase:'turn',players,waitSeats})
+  await use('tryWeather')
+  assert.equal(model(),undefined)
+  for(const sample of fx.samples.filter(s=>['tilt','shades','slip','crack','halo'].includes(s.face))){
+    page.setData({weatherPreview:sample})
+    assert.equal(photo(),mine,sample.title)
+    assert.ok(find(model(),'class','dark-glass'))
+    assert.equal(!!find(model(),'class','mood-stars'),sample.face==='halo')
+    assert.doesNotMatch(JSON.stringify(model()),/•‿•|openEmotes/)
+  }
+  // Gift animations measure exactly four .avatar elements, even with the drawer open.
+  assert.equal(JSON.stringify(draw()).match(/"class":"avatar"/g)?.length,4)
+  const custom='https://example.invalid/avatar/'+'a'.repeat(64)
+  page.setData({players:[{seat:0,photo:custom},...players.slice(1)]})
+  assert.equal(photo(),custom)
+  page.setData({waiting:true,players:[]})
+  assert.equal(photo(),waiting)
+  page.setData({waiting:false,nextSeatWait:true,players})
+  assert.equal(photo(),waiting)
+  page.setData({nextSeatWait:false,players:[{seat:0},...players.slice(1)]})
+  assert.equal(photo(),fallback)
+  page.setData({players})
+  await use('weatherPhotoError',{event:'binderror'})
+  assert.equal(photo(),fallback)
+  assert.ok(find(model(),'class','dark-glass'))
+  assert.equal(find(draw(),'bindtap','openEmotes',{'data-seat':0}).children[0].attr.src,mine)
+  await use('tryWeather')
+  await use('tryWeather')
+  await use('stepWeather',{match:{'data-step':'-1'}})
+  assert.equal(photo(),mine)
+})

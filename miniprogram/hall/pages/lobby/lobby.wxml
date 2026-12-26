@@ -15,7 +15,13 @@
         <view class="lobby-brand" aria-label="985麻将馆"><text class="brand-digits">985</text><text class="brand-name">麻将馆</text></view>
         <view class="tile-still" aria-hidden="true">
           <view class="tile-orbit"></view>
-          <view class="display-tile tile-nine"><template is="tile-face" data="{{tile:'9m'}}"/></view>
+          <view class="display-tile tile-nine">
+            <view class="tile-art">
+              <view class="standing-base"></view>
+              <image class="ceramic-standing" src="/assets/hand/blank.png" mode="scaleToFill"/>
+              <image class="standing-symbol" src="/assets/tiles/9m.png" mode="aspectFit"/>
+            </view>
+          </view>
           <view class="display-tile tile-eight"><template is="tile-face" data="{{tile:'8s'}}"/></view>
           <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
@@ -33,7 +39,7 @@
           <text>网络诊断 ›</text>
         </navigator>
         <block wx:if="{{room}}">
-          <text class="pg-label">{{room.variant==='sichuan'?'血战到底':'985麻将'}} · 我的房间</text><text class="room-number">{{room.number}}</text>
+          <text class="pg-label">{{room.variant==='sichuan'?'血战到底':'985麻将'}} · 我的房间{{room.game.matchFinished?' · 本场已结束':room.started?' · 可重连':''}}</text><text class="room-number">{{room.number}}</text>
           <button class="pg-primary" bindtap="enter" disabled="{{busy}}">{{room.dissolveConsent.proposal?'查看解散申请':room.game.matchFinished?'查看本场成绩':'回到牌桌'}}</button>
           <navigator wx:if="{{room.practice && !room.variant}}" class="tutorial-link" url="/mahjong/pages/learn/learn">985 新手入门</navigator>
           <button wx:if="{{!room.leaveLocked}}" class="leave" bindtap="leave" disabled="{{busy}}">{{leaving?'退出中…':'退出房间'}}</button>
@@ -46,21 +52,21 @@
             </button>
           </view>
           <view class="join-area">
-            <view class="room-picker-head">
-              <text class="pg-label">{{number?'已选 '+number+' 号房':'选择房间号'}}</text>
-              <view class="room-legend"><view class="room-dot open"/>可加入<view class="room-dot"/>空房</view>
+            <view class="room-picker-head" aria-live="polite">
+              <text wx:if="{{number}}" class="pg-label">已选 {{number}} 号房 · {{roomStates[tables[number].state].detail}}</text>
+              <text wx:else class="pg-label">{{roomHint}}</text>
             </view>
             <view class="room-controls">
               <view class="room-picker">
-                <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{tables[item]?(tables[item].state==='open'?'occupied':'watch-only'):'empty'}} {{item===number?'selected':''}}" data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !tables[item]}}" hover-class="room-pressed" aria-label="{{item}} 号房，{{!tables[item]?'空房':tables[item].state==='open'?'可加入':tables[item].state==='full'?'满员':tables[item].state==='playing'?'局中':'结束'}}{{item===number?'，已选中':''}}">
-                  <text wx:if="{{tables[item] && tables[item].state!=='open'}}" class="room-state">{{tables[item].state==='full'?'满':tables[item].state==='playing'?'局中':'结束'}}</text>
-                  <view wx:elif="{{item===number}}" class="room-check"/>
-                  <view wx:else class="room-dot {{tables[item]?'open':''}}"/>{{item}}
+                <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{roomStates[tables[item].state].kind || 'empty'}} {{item===number?'selected':''}}"
+                  data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !roomStates[tables[item].state].selectable}}" hover-class="room-pressed"
+                  aria-label="{{item}} 号房，{{tablesUnavailable?'状态未知':roomStates[tables[item].state].detail || '空房'}}{{item===number?'，已选中':''}}">
+                  {{item}}<text class="room-state">{{tablesUnavailable?'未知':roomStates[tables[item].state].label || '空房'}}</text>
                 </button>
               </view>
               <view class="join-buttons">
                 <button class="pg-primary" bindtap="join" disabled="{{busy || !number || tables[number].state!=='open'}}">{{!number || tables[number].state==='open'?'加入房间':tables[number].state==='full'?'已满员':tables[number].state==='playing'?'已开局':'已结束'}}</button>
-                <button class="pg-outline" bindtap="watch" disabled="{{busy || !number || tables[number].state==='ended'}}">申请观战</button>
+                <button class="pg-outline" bindtap="watch" disabled="{{busy || !number || !roomStates[tables[number].state].selectable}}">申请观战</button>
               </view>
             </view>
           </view>

@@ -59,9 +59,11 @@ button::after {border:0}
 .seatMain .avatar {height:66rpx;width:66rpx;font-size:28rpx}
 .who {display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:4rpx;line-height:1.35;word-break:break-all}
 .badge {font-size:18rpx;background:var(--quiet-bg);color:#505e57;padding:2rpx 8rpx}
-.seatScores {max-width:56%;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;text-align:right;word-break:break-all;font-variant-numeric:tabular-nums}
-.capHint {flex:0 0 100%;min-width:0;font-size:22rpx;line-height:1.4;font-weight:400;color:#95453e;word-break:normal;overflow-wrap:anywhere}
-.capHint text {font-weight:700;font-size:25rpx}
+.seatName,.sourceFrom,.sourceTo,.subtotalName,.recipient-name,.pickPlayer {max-width:100%;min-width:0;word-break:break-all;text-wrap:balance}
+.seatScores {max-width:49.5%;flex:none;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;text-align:right;font-variant-numeric:tabular-nums}
+.seatScores .score,.settledScore,.flowAmount,.subtotalScore {white-space:nowrap}
+.capHint {flex:0 0 100%;min-width:0;font-size:22rpx;line-height:1.4;font-weight:400;color:#95453e;word-break:normal;text-wrap:balance;overflow-wrap:anywhere}
+.capHint text {white-space:nowrap;font-weight:700;font-size:25rpx}
 .score {font-weight:650;font-size:38rpx}
 .editProfile {display:flex;align-items:center;align-self:stretch;gap:14rpx;flex:1;min-width:0;text-align:left}
 .editAvatar {position:relative;display:flex;flex:none}
@@ -85,7 +87,7 @@ button::after {border:0}
 .scoreNegative {color:#000}
 .giveScore,.billLink,.seatSpacer {flex:0 0 74rpx;display:flex;align-items:center;justify-content:center}
 .giveScore text { width:50rpx; height:50rpx; line-height:48rpx; border:2rpx solid #84a392; color:var(--action); border-radius:50%; font-size:38rpx }
-.recipient-name { max-width:100%; overflow-wrap:anywhere; word-break:break-all; text-align:center; }
+.recipient-name { text-align:center; }
 .recipient { display:flex; flex-direction:column; align-items:center; gap:17rpx; margin-bottom:40rpx; font-weight:600 }
 
 .small {font-size:21rpx}
@@ -94,14 +96,17 @@ button::after {border:0}
 .sources {flex:1;min-width:0}
 .sourceLine {display:flex;align-items:baseline;justify-content:space-between;gap:9rpx;font-size:27rpx;line-height:1.5}
 .sourceLine + .sourceLine {margin-top:16rpx}
-.sourceName {min-width:0;word-break:break-all}
-.lateMark {margin-left:8rpx;color:var(--muted);font-size:22rpx;white-space:nowrap}
+.sourceName {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8rpx;min-width:0}
+.sourceFrom {max-width:min(100%,8.5em)}
+.sourceTarget {display:flex;align-items:baseline;gap:8rpx;max-width:min(100%,10em);min-width:0}
+.flowArrow,.sourceNote {flex:none;white-space:nowrap}
+.lateMark {color:var(--muted);font-size:22rpx;white-space:nowrap}
 .flowFocus,.flowAmount {font-weight:600}
 .flowAmount {flex:none;font-variant-numeric:tabular-nums}
 .flowArrow,.flowMe,.feeDetail {color:var(--muted)}
 .flowMe,.feeDetail {font-size:23rpx;font-weight:400}
 .sourceToggle {display:block;width:100%;padding:10rpx 0;text-align:left;font-size:24rpx;color:var(--action)}
-.subtotal {box-sizing:border-box;flex:0 0 32%;min-width:0;border-left:3rpx solid var(--divider);padding-left:18rpx;display:flex;gap:3rpx;flex-direction:column;word-break:break-all;font-size:28rpx}
+.subtotal {box-sizing:border-box;flex:0 0 34%;min-width:min-content;border-left:3rpx solid var(--divider);padding-left:18rpx;display:flex;gap:3rpx;flex-direction:column;word-break:break-all;font-size:28rpx}
 .subtotalScore {font-size:38rpx;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums}
 .actualScore {font-size:25rpx;font-weight:600}
 .quickTea {align-self:flex-start;margin:7rpx 0 0;padding:12rpx 14rpx;background:var(--action);border-radius:12rpx;color:white;font-size:25rpx;font-weight:600;line-height:1.4}
@@ -325,7 +330,7 @@ button::after {border:0}
 .closedResult {padding:0 22rpx;min-height:78rpx;border-radius:15rpx;margin:0 0 12rpx;font-size:27rpx;flex:none}
 .closedResult {width:100%;font-weight:600}
 .closedResult text:last-child {font-size:24rpx;color:#d3e7d8}
-.editHint {font-size:23rpx;color:var(--muted);margin:-6rpx 4rpx 16rpx}
+.editHint {font-size:max(12px,24rpx);color:var(--muted);margin:-6rpx 4rpx 16rpx}
 .editLog {padding:0 22rpx;color:var(--ink);line-height:1.5;font-variant-numeric:tabular-nums}
 .editHeading,.editHead {display:flex;align-items:center;gap:14rpx}
 .editHeading {justify-content:space-between;padding:19rpx 0 15rpx}

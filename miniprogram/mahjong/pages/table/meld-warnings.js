@@ -31,14 +31,15 @@ function newMeldWarnings(previous, game) {
   return notices
 }
 
-function activeMeldWarning(game, seat) {
+function activeMeldWarning(game, seat, observedCaller) {
   const player = game.players[seat]
   if (player.riichi || game.phase === 'exchange' || game.phase === 'ended' ||
       game.wallCount < minWallForKan || player.melds.length >= 4) return null
 
-  const supplier = seat === 0 ? '其他玩家' : '你'
-  const caller = seat === 0 ? '你' : '对方'
-  const payer = seat === 0 ? '供牌人' : '你'
+  const personalRisk = !observedCaller && seat !== 0
+  const supplier = personalRisk ? '你' : '其他玩家'
+  const caller = observedCaller || (seat === 0 ? '你' : '对方')
+  const payer = personalRisk ? '你' : '供牌人'
   const claim = game.wallCount < minWallForPon ? '明杠' : '碰或明杠'
   const details = []
   for (const family of [windTiles, dragonTiles]) {

@@ -72,16 +72,16 @@
                 <image class="avatar" src="{{item.photo}}" mode="aspectFill"/>
                 <text class="editMark">✎</text>
               </view>
-              <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
+              <view class="who"><text class="seatName">{{item.displayName}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
             </button>
             <template is="seatScores" data="{{item}}"/>
           </view>
           <button wx:else class="seatMain" bindlongpress="{{room.host && !room.closed ? 'offerSpectator' : ''}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score">
             <image class="avatar" src="{{item.photo}}" mode="aspectFill"/>
-            <view class="who"><text>{{item.name}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
+            <view class="who"><text class="seatName">{{item.displayName}}</text><text class="badge" wx:if="{{item.host}}">房主</text></view>
             <template is="seatScores" data="{{item}}"/>
           </button>
-        <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.name}}记分"><text>＋</text></button>
+        <button wx:if="{{!item.isMe && !room.closed && !room.spectator}}" class="giveScore" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="score" aria-label="给{{item.displayName}}记分"><text>＋</text></button>
         <button wx:if="{{item.isMe}}" class="billLink" data-sheet="bill" bindtap="openSheet" aria-label="结算明细"><text>明细</text></button>
         <view wx:elif="{{room.closed && !room.spectator}}" class="seatSpacer"></view>
         </view>
@@ -102,11 +102,16 @@
       <view wx:for="{{hand.summaries}}" wx:for-item="summary" wx:key="id" class="receiptGroup">
         <view class="sources">
           <view wx:for="{{summary.lines}}" wx:key="id" class="sourceLine" data-id="{{item.id}}" data-hand="{{hand.id}}" catchlongpress="editLine">
-            <text class="sourceName"><text class="{{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text><text class="flowArrow"> → </text><text class="{{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text><text wx:if="{{item.late}}" class="lateMark">补记</text><text wx:else>{{item.topup ? ' · 补足' : item.supplement ? ' · 补交' : ''}}</text></text><text class="flowAmount">{{item.score}} 分</text>
+            <view class="sourceName">
+              <text class="sourceFrom {{summary.id===item.sender ? 'flowFocus' : ''}}">{{item.from}}</text>
+              <view class="sourceTarget"><text class="flowArrow">→</text><text class="sourceTo {{summary.id===item.recipient ? 'flowFocus' : ''}}">{{item.to}}</text></view>
+              <text wx:if="{{item.late}}" class="lateMark">补记</text><text wx:elif="{{item.topup || item.supplement}}" class="sourceNote">{{item.topup ? '· 补足' : '· 补交'}}</text>
+            </view>
+            <text class="flowAmount">{{item.score}} 分</text>
           </view>
           <button wx:if="{{summary.extraCount}}" class="sourceToggle" data-id="{{summary.groupId}}" bindtap="toggleSources" aria-expanded="{{summary.expanded}}">{{summary.expanded ? '收起' : '展开其余 ' + summary.extraCount + ' 笔'}}</button>
         </view>
-        <view wx:if="{{summary.name}}" class="subtotal"><text class="flowFocus">{{summary.name}}<text wx:if="{{summary.isMe}}" class="flowMe">（我）</text></text><text class="subtotalScore {{summary.isMe ? summary.scoreTone : ''}}">{{summary.total}}</text>
+        <view wx:if="{{summary.name}}" class="subtotal"><text class="subtotalName flowFocus">{{summary.name}}<text wx:if="{{summary.isMe}}" class="flowMe">（我）</text></text><text class="subtotalScore {{summary.isMe ? summary.scoreTone : ''}}">{{summary.total}}</text>
           <text wx:if="{{summary.feeLabel}}" class="feeDetail">{{summary.feeLabel}}</text>
           <text wx:if="{{summary.actual}}" class="actualScore">实得 {{summary.actual}} 分</text>
           <button wx:if="{{!room.closed && !room.spectator && !hand.teaPaid && summary.quickTea}}" class="quickTea" disabled="{{busy || pending}}" data-id="{{hand.id}}" data-amount="{{summary.quickTea}}" bindtap="quickTea">交茶水 {{summary.quickTea}} 分</button>
@@ -249,7 +254,7 @@
     <block wx:elif="{{sheet==='pickScore'}}">
       <view class="pad correction">
         <text class="heading">第 {{scoreHand.number}} 把 · 补给谁？</text>
-        <button wx:for="{{room.seats}}" wx:key="id" wx:if="{{!item.isMe}}" class="pickPlayer" data-id="{{item.id}}" bindtap="score">{{item.name}}</button>
+        <button wx:for="{{room.seats}}" wx:key="id" wx:if="{{!item.isMe}}" class="pickPlayer" data-id="{{item.id}}" bindtap="score">{{item.displayName}}</button>
       </view>
       <button class="dismiss" bindtap="closeSheet">取消</button>
     </block>
@@ -367,7 +372,7 @@
         <text wx:elif="{{scoreHand}}" class="heading">第 {{scoreHand.number}} 把 · 补记分数</text>
         <view wx:if="{{scorePlayer}}" class="recipient">
           <image class="avatar" src="{{scorePlayer.photo}}" mode="aspectFill"/>
-          <text class="recipient-name">给{{scorePlayer.name}}记分</text>
+          <text class="recipient-name">给{{scorePlayer.displayName}}记分</text>
         </view>
         <view wx:if="{{selected!=='tea'}}" class="inputRow"><text>分数</text><input focus type="digit" value="{{amount}}" disabled="{{busy || pending}}" maxlength="10" placeholder="请输入" data-field="amount" bindinput="input"/></view>
       </view>

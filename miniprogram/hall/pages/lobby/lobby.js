@@ -5,9 +5,16 @@ const {roomGone,resolveExit}=require('../../../room-state')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
 const transient=new Set(['timeout','dns','proxy','reset','refused','unknown'])
+const roomStates={
+  open:{kind:'occupied',label:'可加入',detail:'可加入，可申请观战',selectable:true},
+  full:{kind:'watch-only',label:'可观战',detail:'满员，可申请观战',selectable:true},
+  playing:{kind:'watch-only',label:'可观战',detail:'局中，可申请观战',selectable:true},
+  ended:{kind:'ended',label:'已结束',detail:'已结束',selectable:false},
+}
+const selectable=table=>!!roomStates[table?.state]?.selectable
 Page({
   ...require('../choice/cards'),
-  data:{room:null, numbers:Array.from('123456789'), number:'', tables:{}, loaded:false, busy:false, error:''},
+  data:{room:null, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, loaded:false, busy:false, error:''},
   onShow() {
     usage.feature('lobby')
     this.showProfile()
@@ -49,7 +56,7 @@ Page({
   onUnload() { this.onHide() },
   selectRoom(e) {
     const number=String(e.currentTarget.dataset.number)
-    if (!this.data.busy && this.data.numbers.includes(number) && this.data.tables[number]) {
+    if (!this.data.busy && !this.data.room && this.data.numbers.includes(number) && selectable(this.data.tables[number])) {
       this.setData({number,error:''})
       api.prepare?.()
     }
@@ -59,9 +66,10 @@ Page({
     this.setData({room:null,tables:{},number:'',loaded:false,error:''})
   },
   updateTables(tables) {
-    const {number,tables:previous}=this.data
-    const keep=number && tables[number] && tables[number].key===previous[number]?.key
-    this.setData({tables,number:keep ? number : '',loaded:true,room:null,error:''})
+    const {numbers,number,tables:previous}=this.data
+    const roomHint=numbers.some(n=>selectable(tables[n])) ? '选择房间号' : '暂无可进房间，可和朋友组桌'
+    const keep=number && selectable(tables[number]) && tables[number].key===previous[number]?.key
+    this.setData({tables,tablesUnavailable:false,roomHint,number:keep ? number : '',loaded:true,room:null,error:''})
   },
   scheduleRefresh(delay) {
     clearTimeout(this.timer)
@@ -103,7 +111,7 @@ Page({
         if (previous && roomGone(e)) {
           this.resetRoom()
           this.scheduleRefresh(0)
-        } else this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},number:''})
+        } else this.setData({loaded:true,error:fastRetry?'连接不稳，正在重试…':e.message,tables:{},tablesUnavailable:true,roomHint:'暂时无法读取房间',number:''})
       }
     } finally {
       if (read===this.reading) this.reading=null
@@ -189,7 +197,7 @@ Page({
   watch() {
     const {number,tables,busy,room}=this.data
     const table=tables[number]
-    if (table && table.state!=='ended' && !room && !busy)
+    if (selectable(table) && !room && !busy)
       wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+number+'&tableKey='+table.key})
   },
   join() {

@@ -216,8 +216,9 @@ Page({
   showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly) {
     // 先按全桌成员分配头像，合并家庭、筛选观战和生成账单时都沿用本人那一张。
     const photos=avatarList(raw.seats.map(({id,name,avatar})=>({name,avatar,tie:id})))
+    const names=expenses.labels(raw.seats)
     const members = raw.seats.map((seat,i) => ({
-      ...seat, photo:photos[i],
+      ...seat, photo:photos[i], displayName:names.get(seat.id),
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       uncapWin: 0
     }))
@@ -242,7 +243,7 @@ Page({
       }else Object.assign(active[0],actual)
       seats.push(...active)
     }
-    const accounts = new Map(members.map(seat => [seat.id, seat]))
+    const accounts = new Map(members.map(seat => [seat.id, {name:seat.displayName,spectator:seat.spectator}]))
     accounts.set('tea', {name: '茶水'})
     if (this.data.room?.code !== raw.code) {
       this.expandedSources = new Set()
@@ -419,7 +420,7 @@ Page({
     const {room,sheet,busy,pending}=this.data
     const target=room?.seats.find(p=>p.id===e.currentTarget.dataset.id)
     if(!room?.host || room.closed || !target || target.isMe || sheet || busy || pending) return
-    this.setData({sheet:'spectate',spectateId:target.id,spectateName:target.name,error:''})
+    this.setData({sheet:'spectate',spectateId:target.id,spectateName:target.displayName,error:''})
   },
   confirmSpectator() {
     const {room,sheet,spectateId}=this.data

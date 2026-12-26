@@ -13,7 +13,6 @@ page {
 }
 .room, .frame, .felt { position: absolute; inset: 0; overflow: hidden; }
 .felt {
-  --dial-y:44%;
   --controls-foot: max(35px, 9.6vh, env(safe-area-inset-bottom));
   --foot: var(--controls-foot);
   --standing-height: min(9.6vw, clamp(46px, 19.1vh, 119px));
@@ -66,8 +65,8 @@ page {
   z-index: 2; display: flex; align-items: flex-start; gap: var(--counter-gap);
 }
 .table-counters::before { content:""; position:absolute; inset:-4px -3px; }
-.wall-count::before { content:""; position:absolute; right:2px; bottom:2px; width:0; height:0; border:3px solid transparent; border-right-color:#ffebaa; border-bottom-color:#ffebaa; }
-.wall-count {
+.counter-total:not(.record-entry)::before { content:""; position:absolute; right:2px; bottom:2px; width:0; height:0; border:3px solid transparent; border-right-color:#ffebaa; border-bottom-color:#ffebaa; }
+.counter-total {
   position:relative; pointer-events:auto;
   flex: none; width: calc(var(--counter-height) * .83); height: var(--counter-height);
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
@@ -76,6 +75,8 @@ page {
   color: #ffe58e; font-size: calc(var(--counter-height) * .55); font-weight: 750;
   line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 1px #435225;
 }
+.record-entry { flex-direction:column; gap:1px; }
+.record-label { color:#fff5cd; font-size:calc(var(--counter-height) * .33); font-weight:600; white-space:nowrap; }
 button.menu-trigger {
   position:absolute; top:var(--menu-top); left:var(--safe-left); z-index:9;
   width:var(--menu-size); height:var(--menu-size); min-width:0; margin:0; padding:0;
@@ -95,19 +96,14 @@ button.menu-trigger {
 }
 .drawer-settings { height:calc(100% - var(--menu-size) - 3vh); }
 .bot-setting { padding:0 3px 10px; border-bottom:1px solid #b6b39b30; }
-.bot-heading,.bot-modes,button.bot-shortcut { display:flex; align-items:center; }
+.bot-heading,.bot-modes { display:flex; align-items:center; }
 .bot-heading { gap:6px; font-size:15px; color:#fff4df; }
 .bot-modes { margin:8px 0 6px; padding:3px; background:#061b1a; border-radius:9px; }
 button.bot-mode { flex:1; margin:0; padding:0; border-radius:6px; background:transparent; color:#e1eadf; font:500 14px/34px sans-serif; }
 button.bot-mode::after,button.bot-shortcut::after { border:0; }
 button.bot-current { background:#88f1df; color:#0a3a36; font-weight:700; }
 button.bot-shortcut {
-  position:absolute; z-index:3; left:var(--safe-left); top:calc(var(--menu-top) + var(--menu-size) + max(7vh,26px));
-  margin:0; padding:0 6px; gap:3px; border-radius:8px; border:1px solid #74d5c1;
-  color:#e4fff5; background:#073e3b; font:600 12px/26px sans-serif;
-}
-@media (max-width:640px) {
-  button.bot-shortcut { padding:0 3px; gap:1px; }
+  z-index:3; border:1px solid #74d5c1; color:#e4fff5; background:#073e3b;
 }
 button.bot-off { color:#cfdbd2; border-color:#8da99b; }
 .bot-off .bot-symbol { background:#8da99b; }
@@ -181,23 +177,27 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .indicator .single { background: linear-gradient(#efeede 12%,#4c995a 18%,#216938); border-radius: 3px; }
 /* Keep each score on its own baseline, independent of name length. */
 .seat {
-  --plate-width:clamp(44px,11.6vh,64px);
+  --plate-width:clamp(41px,min(11.6vh,9.2vw - var(--right-edge)),64px);
   --portrait-gap:max(0px,calc((var(--plate-width) - var(--avatar-size)) / 2));
   position:absolute; display:flex; flex-direction:column; align-items:center; z-index:2;
 }
 .seat-0 { left:var(--safe-left); bottom:calc(var(--hand-zone) + 4px); }
 .seat-3 { left:max(var(--side-edge),calc(env(safe-area-inset-left) - var(--side-inset-trim))); align-items:flex-start; }
-.live-rack:not(.has-wait-markers) .seat-0 { bottom:calc(var(--hand-zone) + 12px); }
+.live-rack:not(.has-wait-markers) .seat-0 { bottom:calc(var(--hand-zone) + 6px); }
 .seat-2 { top:2vh; left:74%; }
 .seat-1,.seat-3 { top:calc(36.5vh - var(--avatar-size) / 2); }
-.live-rack .seat-1,.live-rack .seat-3 { --avatar-size:clamp(29px,9.4vh,56px); }
+.live-rack .seat-1,.live-rack .seat-3 {
+  --avatar-size:clamp(29px,9.4vh,56px);
+  top:max(99px,calc(33.5vh - var(--avatar-size) / 2));
+}
 .seat-1 { right:var(--right-edge); align-items:flex-end; }
-.avatar {
-  position:relative; box-sizing:border-box; width:var(--avatar-size); height:var(--avatar-size);
+.avatar { position:relative; }
+.avatar,.sky-model {
+  box-sizing:border-box; width:var(--avatar-size); height:var(--avatar-size);
   background:#19372f; border-radius:7px; border:1px solid #b9965c;
   box-shadow:0 1px 0 #32291b,0 2px 4px #04191480;
 }
-.avatar > image { display:block; width:100%; height:100%; border-radius:6px; }
+.avatar > image,.sky-model > image { display:block; width:100%; height:100%; border-radius:6px; }
 .active .avatar { border-color:#ffe1a1; box-shadow:0 0 0 1.5px #edbc69,0 2px 4px #301f10a6; }
 .seat-id {
   display:flex; align-items:center; gap:4px; margin-top:3px; padding:1px 2px 2px; border-radius:5px;
@@ -207,28 +207,42 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 }
 .active .seat-id { color:#ffe3a9; box-shadow:inset 0 0 0 1px #edbc69bf; }
 .points { flex:none; font-weight:700; font-size:clamp(12px,3.3vh,17px); line-height:1.12; font-variant-numeric:tabular-nums; }
-.points.score-long { font-size:clamp(10px,2.6vh,14px); letter-spacing:-.25px; }
-.felt:not(.table-ended) .seat-id { box-sizing:border-box; max-width:19vw; flex-wrap:wrap; gap:1px 4px; justify-content:center; }
-.felt:not(.table-ended) .seat-id > text:first-child { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.felt:not(.table-ended) .seat-id > text:not(:first-child) { white-space:nowrap; }
-.felt:not(.table-ended) .seat-1 .seat-id,.felt:not(.table-ended) .seat-3 .seat-id,.live-rack .rack-side .seat-id {
-  width:var(--plate-width); max-width:var(--plate-width); flex-direction:column; gap:0; text-align:center;
+.points.score-long { font-size:min(clamp(10px,2.6vh,14px),calc(var(--plate-width) / 4)); letter-spacing:-.25px; }
+.felt:not(.table-ended) .seat-id {
+  box-sizing:border-box; width:var(--plate-width); max-width:var(--plate-width);
+  flex-direction:column; gap:0; text-align:center;
 }
+.seat-name { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.seat-id .points { white-space:nowrap; }
 .felt:not(.table-ended) .seat-1 .seat-identity { margin-right:var(--portrait-gap); }
 .felt:not(.table-ended) .seat-3 .seat-identity { margin-left:var(--portrait-gap); }
-.dealer-tag { color:#ffdb96; white-space:nowrap; }
-.seat-1 .dealer-tag,.seat-3 .dealer-tag,.rack-side .dealer-tag,.rack-side .peak-badge {
-  position:absolute; bottom:calc(100% + 3px); padding:1px 4px; border-radius:4px; background:#382b1ef2;
+/* Anchor to the portrait even when a declaration widens the identity row.
+   The championship stars keep their original landing zone above the tag. */
+.seat-identity.with-dealer-tag { margin-bottom:10px; }
+.seat .seat-identity.decorated.with-dealer-tag { margin-bottom:25px; }
+.dealer-tag {
+  position:absolute; left:50%; top:calc(100% - 3px); transform:translateX(-50%);
+  padding:0 2px; border-radius:4px; background:#422b15; color:#ffdf96;
+  box-shadow:inset 0 0 0 1px #c9974c; font:600 10px/13px -apple-system,"PingFang SC",sans-serif;
+  white-space:nowrap; pointer-events:none;
 }
-.live-rack .rack-side .dealer-tag,.live-rack .rack-side .peak-badge { left:calc(100% + 3px); bottom:0; }
-.live-rack .rack-side .peak-badge { bottom:16px; }
-.has-wait-markers .rack-side .dealer-tag { bottom:35px; }
+.decorated .dealer-tag { top:calc(100% + 13px); }
+.felt:not(.table-ended) .avatar .stars-3 { transform:translateX(-50%) scale(.83); }
+.felt:not(.table-ended) .seat-identity { gap:max(4px,calc((41px - var(--avatar-size)) / 2)); }
+.felt:not(.table-ended) .seat-0 {
+  --avatar-size:clamp(27px,8.3vh,56px);
+  left:max(7px,var(--side-edge),calc(env(safe-area-inset-left) - var(--side-inset-trim)));
+}
+.seat > .peak-badge {
+  position:absolute; left:calc(100% + 3px); bottom:0; padding:1px 4px;
+  border-radius:4px; background:#382b1ef2; white-space:nowrap; color:#ffe1a1; font-size:11px;
+}
 @media (min-aspect-ratio:3/2) {
   .live-rack:not(.clear-right-rack) .seat-2 { left:70.3vw; width:5.95vw; --avatar-size:min(5.3vw,10vh,62px); }
   .live-rack:not(.clear-right-rack) .seat-2 .seat-id { width:100%; max-width:100%; padding:1px; flex-direction:column; gap:0; }
   .live-rack .seat-2 .seat-progress { font-size:clamp(10px,2.55vh,13px); padding:1px 2px; }
-  .live-rack .seat-2 .dealer-tag { font-size:clamp(9px,1.25vw,13px); }
-  .live-rack .seat-2 .stars-3 { transform:translateX(-50%) scale(.94); }
+  .live-rack:not(.clear-right-rack) .seat-2 .dealer-tag { font-size:clamp(9px,1.5vw,10px); }
+  .live-rack:not(.clear-right-rack) .seat-2 .points.score-long { font-size:min(clamp(9px,2.6vh,14px),1.45vw); }
 }
 .seat-progress {
   align-self:center; margin-top:2px; padding:1px 5px; border-radius:4px; white-space:nowrap;
@@ -237,16 +251,32 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .progress-chosen,.progress-auto { color:#c2f4dc; background:#184637; }
 .seat-identity .seat-progress { position:absolute; left:calc(100% + 3px); top:50%; transform:translateY(-50%); margin:0; }
 .seat-1 .seat-identity .seat-progress { left:auto; right:calc(100% + 2px); }
+.live-rack .seat-1 .seat-progress { right:calc(100% + var(--portrait-gap) + 1px); }
+.live-rack .seat-3 .seat-progress { left:calc(100% + var(--portrait-gap) + 1px); }
 .live-rack .seat-1 .seat-progress,.live-rack .seat-3 .seat-progress {
   width:1em; padding:1px; white-space:normal; word-break:break-all; text-align:center;
   font-size:clamp(10px,2.56vh,13px); line-height:1;
 }
 .live-rack .rack-side .seat-progress { top:auto; bottom:3px; left:calc(100% + 8px); font-size:clamp(10px,2.55vh,14px); line-height:1.15; transform:none; }
 .live-rack .rack-side .decorated .seat-progress { bottom:-9px; }
+.live-rack .rack-side .with-dealer-tag .seat-progress { bottom:-19px; }
 .live-rack .rack-side .decorated { --avatar-size:clamp(26px,7.4vh,48px); }
 .live-rack .seat-3 .decorated,.live-rack .seat-1 .decorated { margin-bottom:10px; }
 .seat-identity { position:relative; display:flex; align-items:center; gap:4px; }
 .seat-1 .seat-identity { flex-direction:row-reverse; }
+.live-rack .seat-0 .seat-identity,.live-rack .seat-3 .seat-identity { height:var(--avatar-size); }
+.live-rack .seat-0 .riichi-marker,.live-rack .seat-3 .riichi-marker { align-self:flex-start; }
+.live-rack .seat-0:not(.rack-side) { --plate-width:clamp(41px,10.6vh,64px); }
+.live-rack .seat-0 .seat-id { align-self:flex-start; }
+.felt.live-rack .seat-0 .seat-identity { gap:max(4px,calc(var(--plate-width) - var(--avatar-size) + 1px)); }
+@media (max-height:340px) {
+  .live-rack .seat-3 .seat-progress { top:70%; }
+  .live-rack .seat-1 .gift-reply { right:-6px; }
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:3/2) {
+  .live-rack .seat-1 .gift-reply { top:-10vh; }
+  .live-rack .seat-2 .gift-reply { top:0; right:calc(100% + 8px); }
+}
 .riichi-marker {
   display:flex; flex:none; flex-direction:column; align-items:center; justify-content:center; gap:3px;
   border:1px solid #e0b77b; border-radius:3px; padding:3px 2px;
@@ -356,28 +386,37 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   content:""; position:absolute; inset:0 5% auto; height:1px; background:#143c2d69; box-shadow:0 1px #fffff66b;
 }
 .wall-row { pointer-events: none; filter: drop-shadow(.15vh .45vh .3vh #073b35a6); }
-.wall-row-2, .wall-row-0 { left: 50%; transform: translateX(-50%); }
+.wall-row-2, .wall-row-0 {
+  --stack-width: 2.43vw; --stack-height: 5.6vh;
+  left: 50%; transform: translateX(-50%);
+}
 .wall-row-2 { top: 6.5%; z-index: 1; }
-.wall-row-2 .wall-stack { height: 5.6vh; }
-.wall-row-0 { bottom: calc(var(--hand-zone) + 2px); }
+.wall-row-0 { --stack-width: 3.05vw; bottom: calc(var(--hand-zone) + 2px); }
 .wall-row-1 { right: 19%; }
 .wall-row-3 { left: 19%; }
-.wall-stack { position: relative; width: 2.43vw; height: 7vh; }
-.wall-row-0 .wall-stack { width: 3.05vw; height: 5.6vh; }
+.wall-stack { position: relative; }
+/* Shrink the whole stack into the 3.2vh slot, including on narrow screens. */
+.table-ended .wall-row-0, .table-ended .wall-row-2, .far-melds .wall-row-2 {
+  --stack-scale: calc(3.2 / 5.6);
+}
+.wall-row-0 .wall-stack, .wall-row-2 .wall-stack {
+  width: calc(var(--stack-width) * var(--stack-scale,1));
+  height: calc(var(--stack-height) * var(--stack-scale,1));
+}
 .wall-stack image { display: block; width: 100%; height: 100%; }
 .wall-row-1 .wall-stack, .wall-row-3 .wall-stack { width: 3.55vw; height: 3.22vh; }
 .wall-row-1 .wall-stack image, .wall-row-3 .wall-stack image { position: absolute; width: 100%; height: 195%; top: -44%; }
 .wall-row-1 .wall-stack image { transform: scaleX(-1); }
 
 .felt:not(.table-ended):not(.far-melds) .wall-row-2 { top:8.2%; }
-/* A kong extends a quarter tile below the far meld. Keep the wall below its raised edge. */
-.far-melds:not(.table-ended) {
-  --meld-wall-top: calc(.6vh + var(--far-meld-width) * 1.27 * 1.25 + 6px + var(--arrow-gap,0px));
+/* Clear both the far rack and the raised kong, including its source arrow. */
+.far-melds:not(.table-ended) { --wall-back-clearance: clamp(18px,7vh,46px); }
+.far-melds {
+  --meld-wall-top: calc(.6vh + max(var(--wall-back-clearance,0px), var(--far-meld-width) * 1.27 * 1.26 + var(--arrow-gap,0px)) + 6px);
   --meld-wall-height: 3.2vh;
 }
-.far-kong { --arrow-gap:var(--arrow-size); }
+.table-ended.far-kong { --arrow-gap:var(--arrow-size); }
 .far-melds:not(.table-ended) .wall-row-2 { top: var(--meld-wall-top); }
-.far-melds:not(.table-ended) .wall-row-2 .wall-stack { height: var(--meld-wall-height); }
 .hub, .deposit-tray, .river { font-size: min(1vh,.66vw); }
 .hub, .deposit-tray { position: absolute; left:calc(50% + .9em); top:var(--dial-y,40.4%); transform:translate(-50%,-50%); width:26.5em; height:21.6em; }
 .hub { filter: drop-shadow(0 3px 2px #033a36); }
@@ -443,91 +482,129 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .dial-0 { bottom: 9%; } .dial-2 { top: 9%; }
 .dial-1, .dial-3 { top: 50%; transform: translateY(-50%); }
 .dial-1 { right: 10%; } .dial-3 { left: 10%; }
-/* Fixed starts at the four corners of the dial. The empty grid cells extend
-   away from the start so adding a discard never recenters a row. */
+/* The upright peek stays outside the projected clock and the action lane.
+   Both axes constrain its tiles so the complete river fits while held. */
+.river-peek {
+  --peek-edge:max(2vw,var(--side-edge),env(safe-area-inset-left),env(safe-area-inset-right));
+  --peek-limit:calc(50vw - min(17vh,11vw));
+  --peek-span:calc(var(--peek-limit) - var(--peek-edge) - 16px);
+  --peek-top:var(--menu-top);
+  --peek-depth:calc(100vh - var(--peek-top) - var(--hand-zone) - 58px);
+  --peek-width:min(12.5vh,74px,calc((var(--peek-span) + 2px) / var(--peek-cols) - 2px),calc((var(--peek-depth) / var(--peek-rows) - 13px) * .67));
+  position:absolute; top:var(--peek-top); z-index:9; pointer-events:none; box-sizing:content-box;
+  width:min(var(--peek-span),max(148px,calc((var(--peek-width) + 2px) * var(--peek-cols) - 2px)));
+  padding:6px 7px 10px; border:1px solid #d0b278; border-radius:10px;
+  background:linear-gradient(155deg,#184a3f,#082d28 82%); color:#ffe6b3;
+  box-shadow:0 4px 14px #021f1c99,inset 0 1px #fff7d619;
+}
+.river-peek-title {
+  display:flex; align-items:center; gap:5px; height:20px; margin-bottom:8px;
+  font:600 clamp(11px,3.2vh,16px)/1.2 sans-serif; white-space:nowrap;
+}
+.river-peek-wind { color:#ffd68b; }
+.river-peek-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; color:#fffae9; }
+.river-peek-grid { display:grid; grid-template-columns:repeat(var(--peek-cols),var(--peek-width)); justify-content:center; gap:13px 2px; }
+.river-peek-tile { position:relative; height:calc(var(--peek-width) * 1.49); }
+.river-peek-tile .standing-base,.river-peek-tile .ceramic-standing { width:100%; }
+.river-peek-tile .standing-symbol { left:7.5%; width:85%; }
+.river-peek-riichi,.river-peek-dora {
+  position:absolute; padding:1px 2px; border-radius:3px; white-space:nowrap;
+  font:700 clamp(9px,calc(var(--peek-width) * .27),13px)/1 sans-serif;
+  box-shadow:0 1px 2px #10231a66;
+}
+.river-peek-riichi { bottom:-7px; left:50%; transform:translateX(-50%); background:#ffcf77; color:#522f13; }
+.river-peek-dora { top:-6px; left:0; background:#a52d20; color:#fff4cb; }
+/* Independent lanes on the projected plane, including a sideways declaration. */
+.felt {
+  --dial-y:42.8vh;
+  --axis:min(.78vh,.51vw);
+  --pole:calc(11.85 * var(--axis));
+  --pitch:min(6.65vh,3.07vw);
+  --side-start:calc(3.85 * var(--pitch) + .8vh);
+  --side-end:26.65vw;
+  --upper-edge:calc(8.2vh + var(--far-wall) * 5.6vh + 5px);
+  --lower-edge:calc(100vh - var(--hand-zone) - 5px);
+  --side-clearance:max(23vh,calc(14vh + 46px));
+}
+.live-rack { --side-bound:calc(100vh - var(--hand-zone) - 5.6vh - 1px); }
+/* Reserve a compact wall above row four, even while only one row is visible. */
+.felt:not(.table-ended) .river-2 {
+  --upper-edge:calc(var(--meld-wall-top,8.2vh) + 2.05vh + 4px);
+}
+.far-full:not(.table-ended) .wall-row-2 { --stack-scale:calc(2.05 / 5.6); }
+.live-rack .wall-row-0 { bottom:calc(var(--hand-zone) - min(1vh,4px)); }
+.live-rack.near-full .wall-row-0 {
+  --stack-scale:calc(2.05 / 5.6);
+  bottom:calc(var(--hand-zone) - min(1.65vh,6px));
+}
+.far-melds:not(.table-ended) {
+  --upper-edge:calc(var(--meld-wall-top) + var(--far-wall) * var(--meld-wall-height) + 4px);
+}
+.felt.table-ended {
+  --upper-edge:calc(var(--field-top) + 4px);
+  --lower-edge:calc(100vh - var(--field-bottom) - 3px);
+  --side-end:22vw;
+  --side-clearance:22vh;
+}
+/* Keep the replay rack and controls at the same size through the reveal. */
+.felt.replay-table {
+  --controls-foot:calc(44px + env(safe-area-inset-bottom));
+  --standing-height:min(9.6vw,12.5vh,68px);
+  --near-wall-bottom:calc(var(--hand-zone) - min(4.1vh,16px));
+  --lower-edge:calc(100vh - var(--near-wall-bottom) - var(--near-wall) * 3.2vh - 4px);
+}
+.replay-table .wall-row-0 {
+  --stack-scale:calc(3.2 / 5.6);
+  bottom:var(--near-wall-bottom);
+}
+.hub,.deposit-tray { left:50%; font-size:var(--axis); }
 .river {
+  /* Keep the first four rows fixed through the 15th and 22nd discards. */
+  --lanes:max(4,var(--river-groups));
   position:absolute; display:grid;
   grid-template-columns:repeat(var(--river-line),var(--tile-w));
   grid-template-rows:repeat(var(--river-groups),var(--tile-h));
-  transform-origin: top left;
-  gap:.14em .1em;
+  transform-origin:top left;
+  gap:.17em .14em;
 }
+.river-0,.river-2 {
+  --tile-w:min(var(--pitch), calc(var(--tile-h) * 1.06));
+  --tile-h:min(8.3em,calc((var(--depth) + .17em) / var(--lanes) - .17em));
+  --half-width:calc(3.5 * var(--tile-w) + .42em);
+}
+.replay-table .river-0 {
+  --lower-edge:calc(100vh - var(--near-wall-bottom) - var(--near-wall) * 2.05vh - 4px);
+}
+.replay-table.near-full .wall-row-0 { --stack-scale:calc(2.05 / 5.6); }
 .river-0 {
-  --tile-w:6.45em; --tile-h:7.35em;
-  left:calc(50% - 10.7em); top:calc(var(--dial-y,40.4%) + 10.2em);
+  --start:calc(var(--dial-y) + var(--pole));
+  --depth:calc(var(--lower-edge) - var(--start));
+  left:calc(50% - var(--half-width)); top:var(--start);
 }
-/* Keep three rows above even a selected hand tile, including the river tiles' raised edges. */
-.live-rack .river-0 { --tile-h:8.1em; --tile-w:7.1em; }
-.felt:not(.table-ended):not(.wide-rivers) .river-0.river-deep {
-  --tile-h: min(8.1em, calc((45.8vh - var(--hand-zone) - var(--near-wall) * 5.6vh - 8px) / 3));
-  --tile-w: calc(var(--tile-h) * .88);
-}
+.table-ended .river-2 { --lanes:max(calc(4 - var(--far-wall)),var(--river-groups)); }
 .river-2 {
-  transform-origin: bottom right;
-  --tile-w:5.75em; --tile-h:6.25em;
-  right:calc(50% - 12.6em); bottom:calc(100% - var(--dial-y,40.4%) + 11.8em);
-}
-.felt:not(.table-ended):not(.far-melds) .river-2:not(.river-deep) {
-  --tile-w:6.85em; --tile-h:7.5em;
-}
-/* Fit a full three-row river between the wall and its usual edge beside the dial. */
-.far-melds:not(.table-ended):not(.wide-rivers) .river-2.river-deep {
-  --tile-h: min(6.25em,calc((44vh - 11.8em - var(--meld-wall-top) - var(--meld-wall-height) - .28em - 5px) / 3));
-  --tile-w: calc(var(--tile-h) * .92);
-}
-.felt:not(.table-ended):not(.far-melds):not(.wide-rivers) .river-2.river-deep {
-  --tile-h:min(6.25em,calc((32.2vh - var(--far-wall) * 13.8vh - .28em - 5px) / 3));
-  --tile-w:calc(var(--tile-h) * .92);
+  --start:calc(var(--dial-y) - var(--pole));
+  --depth:calc(var(--start) - var(--upper-edge));
+  right:calc(50% - var(--half-width)); bottom:calc(100% - var(--start));
+  transform-origin:bottom right;
 }
 .river-2 .discard-art { transform:rotate(180deg); }
 .river-1,.river-3 {
-  --tile-w:7.95em; --tile-h:4.9em;
+  --tile-w:min(8.4em,calc((var(--side-end) - var(--side-start) + .14em) / var(--lanes) - .14em));
+  --side-top:max(var(--upper-edge),var(--side-clearance));
+  --side-base:var(--side-bound,var(--lower-edge));
+  --tile-h:min(6.45em,calc(var(--tile-w) * .84),calc((var(--side-base) - var(--side-top) - 1.02em) / 7.28));
+  --side-y:clamp(var(--side-top),calc(var(--dial-y) - 3.64 * var(--tile-h) - .51em),calc(var(--side-base) - 7.28 * var(--tile-h) - 1.02em));
   grid-template-columns:repeat(var(--river-groups),var(--tile-w));
   grid-template-rows:repeat(var(--river-line),var(--tile-h));
 }
-.river-1 { transform-origin: bottom left; left:calc(50% + 14.6em); bottom:calc(100% - var(--dial-y,40.4%) - 7.35em); }
-.river-3 { transform-origin: top right; right:calc(50% + 12.55em); top:calc(var(--dial-y,40.4%) - 9.75em); }
-/* On a crowded table, the four rivers share the open felt on either side
-   of the dial. Each seat still grows from a single seven-tile edge. */
-.wide-rivers {
-  --center-height:44vh;
-  --river-span:calc(26vw - 13.6em);
-  --far-limit:13.8vh;
-  --near-limit:calc(var(--hand-zone) + max(2.5vh, var(--near-wall) * 5.6vh + 4px));
+.river-1 {
+  --side-top:max(var(--upper-edge),calc(var(--side-clearance) + var(--badge-extra,0px) * 1.15));
+  transform-origin:bottom left; left:calc(50% + var(--side-start));
+  top:calc(var(--side-y) + .28 * var(--tile-h));
 }
-.wide-rivers.far-melds { --far-limit:calc(var(--meld-wall-top) + var(--meld-wall-height) + 5px); }
-.table-ended.wide-rivers {
-  --center-height:var(--dial-y);
-  --river-span:calc(22vw - 13.6em);
-  --far-limit:var(--field-top);
-  --near-limit:var(--field-bottom);
-}
-.wide-rivers .river-0,.wide-rivers .river-2 {
-  --width-limit:calc(var(--river-span) / 7.4 - .14em);
-  --tile-w:min(7.1em,var(--width-limit),calc(var(--tile-h) * .94));
-}
-.felt.wide-rivers .river-0 {
-  --tile-h:min(8.1em,calc((100vh - var(--center-height) - 1.6em - var(--near-limit)) / var(--river-groups) - .24em));
-  left:calc(50% + 15em); top:calc(var(--dial-y) + 1.6em);
-}
-.felt.wide-rivers .river-2 {
-  --tile-h:min(7.5em,calc((var(--center-height) - 2em - var(--far-limit)) / var(--river-groups) - .24em));
-  right:calc(50% + 13.4em); bottom:calc(100% - var(--dial-y) + 2em);
-}
-.wide-rivers .river-1,.wide-rivers .river-3 {
-  --tile-w:min(7.95em,calc(var(--river-span) / var(--river-groups) - .16em));
-  --tile-h:min(4.7em,calc(var(--tile-w) * .68),calc((var(--lane-height) - 2em) / 7.4 - .15em));
-}
-.wide-rivers .river-1 {
-  --river-span:calc(23vw - 15em);
-  --lane-height:calc(var(--center-height) - var(--far-limit));
-  left:calc(50% + 15em); bottom:calc(100% - var(--dial-y) + 1.6em);
-}
-.table-ended.wide-rivers .river-1 { --river-span:calc(19vw - 15em); }
-.wide-rivers .river-3 {
-  --lane-height:calc(100vh - var(--center-height) - var(--near-limit));
-  right:calc(50% + 13.4em); top:calc(var(--dial-y) + 1.6em);
-}
+.river-3 { transform-origin:top right; right:calc(50% + var(--side-start)); top:var(--side-y); }
+
 .face, .table-piece {
   position: relative;
   display: flex;
@@ -540,15 +617,25 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 /* Rotate the shared tile artwork toward its seat. Cast the side shadow toward the viewer. */
 .river .small {
   width:var(--tile-w); height:var(--tile-h);
-  --lip:clamp(2px,.83em,5px);
-  --jade:clamp(1px,.40em,2.5px);
+  --lip:clamp(1px,.48em,3px);
+  --jade:clamp(.75px,.27em,1.7px);
   border-radius:6% / 9%;
-  background:linear-gradient(153deg,#fffdf4,#f2efe1 76%,#e6e1d3);
+  background:linear-gradient(153deg,#eeece6,#e4e2dc 68%,#dad8d2);
   box-shadow:inset 0 0 0 .55px #9f9b88,
     0 var(--lip) #bcb8a8,0 calc(var(--lip) + var(--jade)) #316547,
     0 calc(var(--lip) + var(--jade) + 1px) 2px #123c34ad;
 }
-.river .ceramic-standing { filter:none; }
+/* Crop the painted hand PNGs inside the flat face. Its seat rotation and
+   the selection glow stay outside the clip, as does the upright hand. */
+.river .discard-ink { position:absolute; inset:0; }
+.river .discard-painted { overflow:hidden; inset:.45px; border-radius:6% / 9%;
+  margin:auto; max-width:calc(100% - .9px); max-height:calc(100% - .9px);
+  aspect-ratio:.825; }
+.river .discard-9s { aspect-ratio:.76; }
+.river .discard-white { aspect-ratio:.78; }
+.river .discard-print { position:absolute; left:-11%; top:-17%; width:122%; height:121%; }
+.river .discard-9p .discard-print { left:-6%; top:-28%; width:112%; height:135%; }
+.river .discard-white .discard-print { left:-9%; top:-23%; width:115%; height:133%; }
 .discard-art { position:relative; flex:none; width:100%; height:100%; pointer-events:none; }
 .river-1 .discard-art,.river-3 .discard-art { width:var(--tile-h); height:var(--tile-w); }
 .river-1 .discard-art { transform:rotate(-90deg); }
@@ -574,8 +661,6 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .river-2 .after-declaration { right:calc(var(--tile-w) * .28); }
 .river-1 .after-declaration { bottom:calc(var(--tile-h) * .28); }
 .river-3 .after-declaration { top:calc(var(--tile-h) * .28); }
-.record-row .small.declaration { width:20px; height:15px; }
-.record-row .small.declaration .discard-art { width:14px; height:19px; flex:none; transform:rotate(-90deg); }
 .river .small.river-match, .record-row .small.river-match,
 .melds .table-piece.river-match, .record-meld .dora-inline-face.river-match {
   background: linear-gradient(145deg,#fff4ab,#ffcf57);
@@ -606,12 +691,17 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .pair-impact { display:block; color:#e7f9e6; }
 .pair-impact.pair-split { color:#ffcf78; }
 .pair-river { display:block; font-size:.83em; font-weight:normal; color:#e6e8db; }
-.last-discard::after {
-  content:""; position:absolute; left:50%; bottom:92%;
-  width:min(4.2vh,3.2vw); height:min(3.9vh,3vw); transform:translateX(-50%);
-  clip-path:polygon(50% 100%,8% 44%,0 27%,7% 11%,32% 1%,67% 0,94% 12%,100% 29%,91% 48%);
-  background:linear-gradient(105deg,#ffdc68,#ffa320 42%,#e97708 92%);
-  box-shadow:inset .12vh .12vh .24vh #fff19c,0 .24vh .34vh #6b391c80;
+/* Keep the latest marker above opaque prints and below the dora corner.
+   Percentage bands follow the actual tile bounds, including sideways riichi. */
+.river .last-discard::before {
+  content:""; position:absolute; inset:0; z-index:2; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(90deg,#ff5000 5%,transparent 5%,transparent 95%,#ff5000 95%),
+    linear-gradient(#ff5000 5%,transparent 5%,transparent 95%,#ff5000 95%);
+  box-shadow:inset 0 0 0 .4px #af3908;
+}
+.river .last-discard::after {
+  content:""; position:absolute; top:0; right:0; z-index:2; width:16%; height:16%;
+  background:#ff5000; clip-path:polygon(0 0,100% 0,100% 100%); pointer-events:none;
 }
 .burst { position: absolute; z-index: 4; top: 31%; left: 50%; transform: translateX(-50%); pointer-events: none; font: bold 36px "Songti SC",serif; color: #ffdb82; text-shadow: 0 2px #834722; animation: burst .9s both; }
 @keyframes burst { 0%,100% { opacity: 0; } 18%,70% { opacity: 1; } }
@@ -639,6 +729,10 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .melds-0 .kong-source,.melds-2 .kong-source { left:50%; transform:translateX(-50%); }
 .melds-0 .kong-source { bottom:calc(126% + 2px); }
 .melds-2 .kong-source { top:calc(126% + 2px); }
+/* Keep the direction attached to its kong without spending a full row above the river. */
+.felt:not(.table-ended) .melds-2 .kong-source {
+  position:relative; flex:none; left:auto; top:auto; transform:none; margin:0 3px;
+}
 .melds-1 .kong-source,.melds-3 .kong-source { top:50%; transform:translateY(-50%); }
 .melds-1 .kong-source { left:calc(100% + 2px); }
 .melds-3 .kong-source { right:calc(100% + 2px); }
@@ -672,7 +766,6 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .melds-1 .stacked-piece, .melds-3 .stacked-piece { top: var(--meld-h); bottom: auto; }
 .melds-1 .stacked-piece { left: -23%; }
 .melds-3 .stacked-piece { left: 23%; }
-.record-meld .dora-inline-face { width: 12px; height: 16px; }
 .revealed-rack { z-index: 2; flex-wrap: nowrap; gap: 1px; }
 .rack-face { flex: none; width: 14px; height: 18px; }
 .rack-1.revealed-rack, .rack-3.revealed-rack {
@@ -944,11 +1037,40 @@ button.move-waiting { opacity:.62; }
   color: #1a5743;
   font-size: 13.5px;
 }
-.record-row .small { width: 15px; height: 20px; }
-.record-row {
-  gap: 3px;
-  flex-wrap: wrap;
+/* Keep the record header below the mini program capsule, even on short screens. */
+.record-shade {
+  --record-top:calc(42px + env(safe-area-inset-top));
+  --record-bottom:max(6px,env(safe-area-inset-bottom));
+  padding:var(--record-top) 0 var(--record-bottom);
 }
+.record-sheet {
+  --record-w:clamp(22px,3.6vw,34px);
+  --record-h:calc(var(--record-w) * 1.36);
+  --record-limit:calc(100vh - var(--record-top) - var(--record-bottom));
+  --record-inset:max(env(safe-area-inset-left),env(safe-area-inset-right));
+  width:min(92vw,840px,calc(100vw - var(--record-inset) * 2)); padding:3px 12px 6px; max-height:var(--record-limit);
+}
+.record-sheet .sheet-head { flex:none; min-height:36px; margin:0; gap:8px; white-space:nowrap; }
+.record-sheet .sheet-head view { padding:0 8px; font-size:14px; line-height:36px; color:#1a5743; }
+.record-tip { margin-right:auto; white-space:normal; font:500 12px/1.3 sans-serif; color:#526b5a; }
+.record-sheet .scroll { max-height:calc(var(--record-limit) - 45px); }
+.record-seat { display:flex; align-items:center; gap:8px; padding:7px 4px 5px 0; }
+.record-player { flex:none; width:clamp(92px,14vw,128px); color:#1a5743; font-weight:600; }
+.record-name { display:block; font-size:14px; overflow-wrap:anywhere; }
+.record-cards { min-width:0; flex:1; display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; }
+.record-row { min-width:0; flex-wrap:wrap; gap:10px 4px; }
+.record-empty { color:#637466; }
+.record-row .small,.record-meld .dora-inline-face { flex:none; width:var(--record-w); height:var(--record-h); }
+.record-row .small.declaration { width:var(--record-h); height:var(--record-w); }
+.record-row .small.declaration .discard-art {
+  width:var(--record-w); height:var(--record-h); transform:rotate(-90deg);
+}
+.record-melds,.record-info,.record-indicators { display:flex; flex-wrap:wrap; gap:4px 12px; }
+.record-melds { row-gap:10px; padding-left:10px; border-left:1px solid #d8d7c7; }
+.record-meld { gap:4px; }
+.record-sheet .record-seat .dora-badge { top:-6px; left:auto; right:-1px; font-size:8px; }
+.record-info { gap:5px 22px; overflow-wrap:anywhere; }
+.record-info view > text:first-child { font-weight:600; color:#1a5743; }
 .scores {
   display: flex;
   justify-content: space-between;
@@ -1002,6 +1124,14 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
 .swap-title { color:#f7edda; font:bold clamp(20px,6.2vh,35px)/1.1 "Songti SC","STSong",serif; letter-spacing:1px; }
 .swap-detail { color:#dce8dc; font-variant-numeric:tabular-nums; line-height:1.35; }
 .swap-check { color:#a7ebcf; border:1px solid #7ab39c; border-radius:50%; width:8vh; height:8vh; text-align:center; font-size:5vh; line-height:8vh; }
+.swap-leave .swap-notice { animation:swap-close 140ms cubic-bezier(.3,0,.45,1) var(--delay) both; }
+.swap-leave button,.swap-leave .swap-tile { animation:none; pointer-events:none; }
+.release-hand .stone:not(.picked) .tile-body { animation:swap-light 140ms ease-out var(--delay) both; }
+@keyframes swap-close {
+  from { opacity:1; transform:translateY(0) scale(1); }
+  to { opacity:0; transform:translateY(6px) scale(.97); }
+}
+@keyframes swap-light { from { opacity:.55; } to { opacity:1; } }
 @keyframes swap-arrive {
   from { opacity:0; transform:translateY(7px) scale(.95); }
   to { opacity:1; transform:translateY(0) scale(1); }
@@ -1011,7 +1141,8 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
   to { opacity:1; transform:translateY(0); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .swap-notice,.swap-tile { animation:none; }
+  .swap-notice,.swap-tile,.release-hand .stone:not(.picked) .tile-body { animation:none; }
+  .swap-leave .swap-notice { display:none; }
 }
 
 /* The dice on the dial report the actual exchange roll. */
@@ -1078,6 +1209,7 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
 .score-detail { flex:0 1 100%; min-width:0; display:flex; flex-wrap:wrap; gap:1px 3px; color:#d1ddce; font-size:10px; line-height:1.25; }
 .round-change { margin-left:auto; white-space:nowrap; font-size:clamp(14px,min(2.1vw,4.4vh),26px); font-weight:700; line-height:1.15; }
 .score-win { background:linear-gradient(115deg,#66462d,#453622); border-color:#b9965c; }
+.score-payer { color:#93e2ff; font-weight:700; }
 .score-hu { color:#39270e; background:#edbc69; border-radius:2px; padding:0 2px; font-weight:700; }
 .result-scroll { height: 0; flex: 1; min-height: 0; }
 .winner,.draw-result { padding:6px 12px; margin-bottom:5px; border-radius:6px; border:1px solid #b9965c99; background:linear-gradient(120deg,#30463a,#183932 70%); overflow-wrap:anywhere; }
@@ -1105,7 +1237,6 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
   .hand-groups { margin: 5px 0; }
 }
 .replay-exchange { pointer-events: none; }
-.felt.replay-table { --controls-foot:calc(49px + env(safe-area-inset-bottom)); }
 .replay-controls { position:absolute; bottom:0; left:0; right:0; height:var(--controls-foot); box-sizing:border-box; padding:3px var(--safe-right) calc(3px + env(safe-area-inset-bottom)) var(--safe-left); display:flex; align-items:center; gap:clamp(3px,.65vw,8px); background:linear-gradient(#082a23be,#041f1aeb); border-top:1px solid #c5ad7280; color:#fff0cc; }
 .replay-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; padding-right:4px; }
 .replay-caption { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px; line-height:17px; }
@@ -1174,24 +1305,80 @@ button.wait-cta { min-width:clamp(105px,19vw,175px); margin:0; padding:4px 16px;
 button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718b76; box-shadow:none; }
 
 /* Four packets move on the same clock. Only this player's two sets have faces. */
-.exchange-ghost { visibility:hidden; }
+.exchange-ghost,.hand.hidden-exchange { visibility:hidden; }
+.recovering-rack {
+  position:absolute; left:0; right:0; bottom:var(--foot); height:var(--standing-height);
+  display:flex; align-items:center; justify-content:center; pointer-events:none;
+  color:#fff3d3; font-size:clamp(12px,3.3vh,18px);
+}
 .route-tile,.arrival-tile {
   position:absolute; box-sizing:border-box; width:5.3vh; height:7.5vh;
   transform-origin:center; pointer-events:none;
 }
 .tile-back,.sent-face,.arrival-face {
   position:absolute; inset:0; box-sizing:border-box; width:100%; height:100%;
-  border:1px solid #68735c; border-radius:8%; box-shadow:0 2px 0 #c5c6ad,0 4px 0 #245733,1px 6px 5px #07322b66;
+  border-radius:8%;
 }
-.tile-back { background:linear-gradient(150deg,#66a360,#38814c 60%,#367648); border-color:#426e4c; box-shadow:inset 0 1px 1px #d5e6b87a,0 2px 0 #e0dfc9,0 4px 0 #396d46,1px 5px 3px #103b3259; }
-.tile-back::after { content:""; position:absolute; inset:8%; border:1px solid #c5e3a333; border-radius:6%; }
-.sent-face,.arrival-face { background:linear-gradient(#fffdf0,#ece9da); }
+.tile-back::after { content:""; position:absolute; inset:8%; border:1px solid #e4efbe26; border-radius:6%; }
 .route-tile { left:0;top:0;animation:exchange-route var(--route) linear var(--delay) both; }
-.sent-face { transform-origin:50% 85%;animation:turn-away var(--route) ease-in-out var(--delay) both; }
-@keyframes turn-away {
-  0%,4% { transform:perspective(240px) rotateX(0);opacity:1; }
-  23%,100% { transform:perspective(240px) rotateX(91deg);opacity:0; }
+/* The same rack image stays mounted from the first visible turn through landing.
+   The hand's .ceramic-standing is 94% of its parent. */
+.motion-print { position:absolute; inset:0 auto 0 0; width:106.383%; }
+.motion-layer .sent-face,.motion-layer .arrival-face {
+  background:none; border:0; box-shadow:none; transform-origin:center;
+  --dora-size:calc(clamp(11px,3.25vh,19px) / var(--hand-scale,2.4));
 }
+.motion-layer .arrival-face .dora-badge,.motion-layer .sent-face .dora-badge { top:-.33em; left:5.32%; }
+.motion-layer .tile-back {
+  border:0; background:linear-gradient(155deg,#45913f,#337f3c 50%,#1e632e);
+  box-shadow:inset 0 1px 1px #bfdcad88,inset 0 -1px 1px #17582d,0 1px #ebe9d7,0 2px #245731,0 3px 3px #123a3160;
+}
+.motion-layer .sent-face,.outgoing .tile-back,.arrival-back,.arrival-face {
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+}
+.sent-face { animation:turn-away var(--route) ease-in-out var(--delay) both; }
+.outgoing .tile-back { animation:turn-back var(--route) ease-in-out var(--delay) both; }
+@keyframes turn-away {
+  0%,2% { transform:perspective(240px) rotateX(0); }
+  38%,100% { transform:perspective(240px) rotateX(180deg); }
+}
+@keyframes turn-back {
+  0%,2% { transform:perspective(240px) rotateX(-180deg); }
+  38%,100% { transform:perspective(240px) rotateX(0); }
+}
+.outgoing::after,.arrival-flip::after {
+  content:""; position:absolute; top:45%; left:0; width:100%; height:10%; border-radius:10%;
+  background:linear-gradient(#3d8142 35%,#e8e5d8 36%,#d7d0bd 86%,#929680);
+}
+.outgoing::after { animation:send-edge var(--route) linear var(--delay) both; }
+.arrival-flip::after { animation:receive-edge var(--flip) linear var(--delay) both; }
+@keyframes send-edge { 0%,17%,23%,100% { opacity:0; } 19%,21% { opacity:1; } }
+@keyframes receive-edge { 0%,42%,52%,100% { opacity:0; } 46%,48% { opacity:1; } }
+.sent-face::after,.arrival-land .arrival-face::after {
+  content:""; position:absolute; inset:0; border-radius:8% / 6%;
+  border:1px solid #92efd1; box-shadow:inset 0 0 0 .5px #266e5f;
+  animation:lift-ring var(--route) ease-out var(--delay) both;
+}
+.arrival-land .arrival-face::after {
+  border-color:#ffdf79; inset:2% 0 1% 1%;
+  box-shadow:0 0 4px 1px #ffce57,inset 0 0 2px #ffd56b;
+  animation:land-ring var(--settle) ease-out var(--delay) both;
+}
+@keyframes lift-ring { 0% { opacity:1; } 16%,100% { opacity:0; } }
+@keyframes land-ring { 0%,65% { opacity:0; } 100% { opacity:1; } }
+.arrival-caption { animation:caption-in 100ms ease-out var(--delay) both; }
+@keyframes caption-in { from { opacity:0; transform:translate(-50%,3px); } to { opacity:1; transform:translate(-50%,0); } }
+/* The flight layer takes packet visibility over from the standing backs. */
+.rack .back.exchange-ghost { visibility:visible; animation:rack-swap var(--route) linear var(--delay) both; }
+@keyframes rack-swap { 0%,100% { opacity:1; } 12%,88% { opacity:0; } }
+.route-tile:not(.outgoing) .tile-back { animation:travel-back var(--route) linear var(--delay) both; }
+.route-tile.coming .tile-back { animation-name:travel-here; }
+@keyframes travel-back { 0%,100% { opacity:0; } 12%,88% { opacity:1; } }
+@keyframes travel-here { 0% { opacity:0; } 12%,100% { opacity:1; } }
+.route-tile.outgoing { animation:exchange-route var(--route) linear var(--delay) both,transfer-away var(--route) linear var(--delay) both; }
+@keyframes transfer-away { 0%,88% { opacity:1; } 100% { opacity:0; } }
+.stone.keep-slide { animation:keep-order var(--flip) cubic-bezier(.32,0,.22,1) var(--delay) both; }
+@keyframes keep-order { from { transform:translateX(var(--keep)); } to { transform:translateX(0); } }
 @keyframes exchange-route {
   0% { transform:var(--f0); }
   6.25% { transform:var(--f1); }
@@ -1211,14 +1398,13 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
   93.75% { transform:var(--f15); }
   100% { transform:var(--f16); }
 }
-.arrival-tile { left:var(--cx);top:var(--cy);transform:translate(-50%,-50%) scale(2.15); }
+.arrival-tile { left:var(--cx);top:var(--cy);transform:translate3d(0,0,0) translate(-50%,-50%) scale(2.15); }
 .arrival-flip { animation:arrive-center var(--flip) cubic-bezier(.23,.61,.26,1) var(--delay) both; }
-.arrival-flip .arrival-face,.arrival-back { backface-visibility:hidden; }
 .arrival-flip .arrival-back { animation:receive-back var(--flip) ease-in-out var(--delay) both; }
 .arrival-flip .arrival-face { animation:receive-face var(--flip) ease-in-out var(--delay) both; }
 @keyframes arrive-center {
-  from { left:var(--ex);top:var(--ey);transform:translate(-50%,-50%) scale(1); }
-  to { left:var(--cx);top:var(--cy);transform:translate(-50%,-50%) scale(2.15); }
+  from { transform:translate3d(var(--into-x),var(--into-y),0) translate(-50%,-50%) scale(1); }
+  to { transform:translate3d(0,0,0) translate(-50%,-50%) scale(2.15); }
 }
 @keyframes receive-back {
   0%,8% { transform:perspective(160px) rotateX(0); }
@@ -1233,11 +1419,23 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
   background:#113d35e8; border-radius:12px; color:#ffe7ad; font-size:clamp(12px,3.3vh,18px);
 }
 .arrival-land { animation:settle-hand var(--settle) cubic-bezier(.38,.02,.23,1) var(--delay) both; }
-.landing-body { position:absolute;inset:0;animation:stand-up var(--settle) ease var(--delay) both; }
-@keyframes stand-up { 0%,35% { opacity:0; } 89%,100% { opacity:1; } }
 @keyframes settle-hand {
-  from { left:var(--cx);top:var(--cy);transform:translate(-50%,-50%) scale(2.15); }
-  to { left:var(--hx);top:var(--hy);transform:translate(-50%,-50%) scale(var(--hand-scale)); }
+  from { transform:translate3d(0,0,0) translate(-50%,-50%) scale(2.15); }
+  to { transform:translate3d(var(--land-x),var(--land-y),0) translate(-50%,-50%) scale(var(--hand-x,var(--hand-scale)),var(--hand-scale)); }
+}
+
+/* Keep the result frame of each die and the selected tiles at their source.
+   The clock still releases the rack and its gold outlines together. */
+@media (prefers-reduced-motion:reduce) {
+  .motion-layer .die-cast,.motion-layer .die-bounce,.motion-layer .die-contact,
+  .rack .back.exchange-ghost,.stone.keep-slide,.motion-layer .sent-face,
+  .motion-layer .sent-face::after,.motion-layer .arrival-tile,
+  .arrival-flip .arrival-face,.arrival-caption { animation:none; }
+  .motion-layer .die-strip { animation:none; transform:translateX(-96.77419355%); }
+  .motion-layer .route-tile,.motion-layer .tile-back,
+  .outgoing::after,.arrival-flip::after { display:none; }
+  .motion-layer .route-tile.outgoing { display:block; animation:none; transform:var(--f0); }
+  .arrival-land .arrival-face::after { animation:none; }
 }
 
 .auto-controls {
@@ -1246,6 +1444,33 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 }
 .felt .actions.tactical.with-claim { right:max(14vw,calc(var(--right-edge) + var(--avatar-size) + 30px)); }
 .actions.tactical.above-auto, .actions.tactical.with-claim { bottom:calc(var(--hand-zone) + 49px); }
+/* A discard can be claimed after its animation has ended. Use the source
+   seat, keeping the offer on the other side of the dial and off the hand. */
+.felt .actions.tactical.reply {
+  left:14vw; right:14vw; bottom:calc(var(--hand-zone) + 16px);
+  display:grid; grid-template-columns:max-content max-content;
+  justify-items:center; justify-content:end; gap:clamp(7px,1.3vw,14px);
+}
+.felt .actions.tactical.reply-1 { justify-content:start; }
+.felt .actions.tactical.reply.above-auto { bottom:calc(var(--hand-zone) + 52px); }
+.reply-pair .claim-source { grid-column:1 / 3; }
+/* Reserve the nameplate above the offer, even with the larger win seal. */
+.felt .actions.tactical.reply-win {
+  --move-size:clamp(44px,min(9.8vw,17.25vh,calc((100vh - var(--hand-zone) - 109px - 14vh - var(--badge-extra,0px)) / 2.28)),88px);
+  gap:clamp(6px,1vw,12px);
+}
+.reply.many-moves .claim-source {
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  gap:4px; padding:4px 6px;
+}
+@media (max-aspect-ratio:6/5) {
+  .felt .actions.tactical.reply {
+    display:flex; flex-wrap:nowrap; justify-content:center;
+    left:1vw; right:1vw; gap:1vw;
+  }
+  .felt .actions.tactical.reply.many-moves { --move-size:clamp(44px,11.5vw,90px); }
+  .reply.many-moves .claim-source { position:static; transform:none; }
+}
 .rack-feedback.above-controls { bottom:calc(var(--hand-zone) + 40px); right:max(7vw,env(safe-area-inset-right)); }
 .rack-feedback.honor-risk {
   z-index:8; right:max(7vw,env(safe-area-inset-right)); bottom:calc(var(--hand-zone) + 21px);
@@ -1404,7 +1629,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 }
 
 .win-lit .avatar { border-color:#ffe396; box-shadow:0 0 0 2px #e3ba68,0 0 14px #ffcc6a; }
-/* Keep the seal inside the tile face as it lifts, turns or shrinks. */
+/* Keep the treasure marker legible without covering the number. */
 .room .dora-badge {
   position: absolute; z-index: 2; top: 3%; left: 4%;
   width: 1.2em; height: 1.2em; margin: 0; padding: 0;
@@ -1413,8 +1638,17 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   font: bold var(--dora-size, clamp(7px, 1.8vh, 10px))/1 sans-serif;
   text-shadow: none; pointer-events: none;
 }
+/* A full character can be larger than a replay discard. Keep the character
+   on hands and in details. On the felt, reserve only the left corner. */
+.river .small .dora-badge {
+  top:0; left:0; z-index:3; width:16%; height:16%; border-radius:0;
+  font-size:0; overflow:hidden; background:#c01933;
+  clip-path:polygon(0 0,100% 0,0 100%);
+}
 .tile-body { --dora-size: clamp(11px, 3.25vh, 19px); }
-.tile-body .dora-badge { top: 5%; left: 6%; }
+.tile-body .dora-badge { top:-.33em; left:5%; }
+.replay-table .tile-body,.table-ended .tile-body { --dora-size:clamp(8px,2.35vh,14px); }
+.replay-table .tile-body .dora-badge,.table-ended .tile-body .dora-badge { top:-.57em; left:2%; }
 .exchange-face { --dora-size: clamp(12px, 3.4vh, 22px); }
 .table-piece, .record-meld, .rack-face { --dora-size: clamp(6px, 1.55vh, 9px); }
 .dora-inline-face { position: relative; display: inline-flex; flex: none; }
@@ -1426,16 +1660,28 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .ma-face { transform:rotateY(180deg); border:1px solid #c9b788; background:linear-gradient(145deg,#fffef3,#efdfc0); box-shadow:0 3px #bda578,0 4px 5px #09292688; }
 .next-wait { align-self: center; color: #eacd91; font-size: 13px; }
 
-.face,.table-piece:not(.covered),.arrival-face,.ma-face { background:linear-gradient(136deg,#fffef6 3%,#f7f3e5 55%,#e5e1ce 100%); }
+.face,.table-piece:not(.covered),.ma-face { background:linear-gradient(136deg,#fffef6 3%,#f7f3e5 55%,#e5e1ce 100%); }
 .face:not(.small),.table-piece:not(.covered) { border-radius:9% / 8%; box-shadow:inset 1px 1px 1px #fffefb,inset -1px -1px 1px #b1b7a3,0 1px #d6d6bf,0 2px #8c9c80,0 3px #295e49,0 4px 2px #12352d70; }
 /* On the felt the bevel belongs to the stationary tile, only its print turns. */
-.river .discard-art .standing-base,.river .discard-art .ceramic-standing,
 .revealed-rack .standing-base,.revealed-rack .ceramic-standing,
-.exchange-face .standing-base,.exchange-face .ceramic-standing,
-.arrival-face .standing-base,.arrival-face .ceramic-standing,
-.sent-face .standing-base,.sent-face .ceramic-standing { display:none; }
+.exchange-face .standing-base,.exchange-face .ceramic-standing { display:none; }
 .river .discard-art .standing-symbol,.revealed-rack .standing-symbol,
-.exchange-face .standing-symbol,.arrival-face .standing-symbol,.sent-face .standing-symbol { left:5%; top:6%; width:90%; height:88%; filter:none; }
+.exchange-face .standing-symbol { left:5%; top:6%; width:90%; height:88%; filter:none; }
+/* Optical margins of the existing 144 × 192 prints. Keep aspectFit for the bird and characters. */
+.river .discard-art .discard-1s .standing-symbol { left:3%; top:1%; width:94%; height:94%; }
+.river .discard-art .discard-2s .standing-symbol,.river .discard-art .discard-3s .standing-symbol,
+.river .discard-art .discard-4s .standing-symbol,.river .discard-art .discard-5s .standing-symbol { left:1%; top:3%; width:98%; height:92%; }
+.river .discard-art .discard-east .standing-symbol { left:-3%; top:-4%; width:100%; height:98%; }
+.river .discard-art .discard-south .standing-symbol { left:-5%; top:-3%; width:104%; height:100%; }
+.river .discard-art .discard-west .standing-symbol { left:-2%; top:-10%; width:101%; height:111%; }
+.river .discard-art .discard-north .standing-symbol { left:-2%; top:-10%; width:101%; height:108%; }
+.river .discard-art .discard-red .standing-symbol { left:0; top:-1%; width:100%; height:96%; }
+.river .discard-art .discard-green .standing-symbol { left:4%; top:-5%; width:92%; height:101%; }
+.river .discard-art .discard-6s .standing-symbol,.river .discard-art .discard-7s .standing-symbol,
+.river .discard-art .discard-8s .standing-symbol { left:1%; top:1%; width:98%; height:98%; }
+.river .discard-art .discard-4p .standing-symbol,.river .discard-art .discard-5p .standing-symbol,
+.river .discard-art .discard-6p .standing-symbol,.river .discard-art .discard-7p .standing-symbol,
+.river .discard-art .discard-8p .standing-symbol { left:0; top:1%; width:100%; height:98%; }
 .discard-art .standing-base,.discard-art .ceramic-standing { width:100%; }
 .record-row .small { background:transparent; box-shadow:none; }
 .wall-stack image,.rack .back image,.tile-back { filter:saturate(.87) brightness(1.07); }
@@ -1444,16 +1690,11 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   --standing-height:clamp(31px,12.5vh,68px);
   --far-hand-height: clamp(20px,7.8vh,45px);
   --end-wall-height: 3.2vh;
-  --far-wall-top: calc(.6vh + var(--far-hand-height) + 7px);
+  --far-wall-top: max(calc(.6vh + var(--far-hand-height) + 7px), var(--meld-wall-top,0px));
   --near-wall-bottom: calc(var(--hand-zone) + 7px);
   --field-top: calc(var(--far-wall-top) + var(--far-wall) * (var(--end-wall-height) + 5px));
   --field-bottom: calc(var(--near-wall-bottom) + var(--near-wall) * (var(--end-wall-height) + 5px));
-  --upper-depth: max(28, calc(16 + 6.4 * var(--far-rows)));
-  --lower-depth: max(23, calc(13 + 7.5 * var(--near-rows)));
-  --field-unit: min(1vh, .66vw, calc((100vh - var(--field-top) - var(--field-bottom)) / (var(--upper-depth) + var(--lower-depth))));
-  --dial-y: calc(var(--field-top) + var(--upper-depth) * var(--field-unit));
 }
-.table-ended .river, .table-ended .hub { font-size: var(--field-unit); }
 .table-ended .wall-row-0 { bottom: var(--near-wall-bottom); }
 .table-ended .wall-row-2 { top: var(--far-wall-top); }
 /* Keep the side walls inside the revealed racks and between the two end walls. */
@@ -1467,19 +1708,19 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 }
 .table-ended .wall-row-1 .wall-stack { width:clamp(2vw,calc(6.5vw - 6.5vh),3.55vw); }
 .table-ended .wall-row-3 { left:calc(var(--rack-left) + 6.5vh); }
-.table-ended .hand .stone { flex-basis:min(calc(var(--standing-height) * .65),calc((100% - 1vw) / 14)); }
-.table-ended .melds-0 { --meld-w:min(4.6vw,calc(var(--standing-height) * .53)); margin-bottom:2px; }
-.table-ended .tile-body { width: 100%; }
+.table-ended .hand .stone,.replay-table .hand .stone { flex-basis:min(calc(var(--standing-height) * .65),calc((100% - 1vw) / 14)); }
+.table-ended .melds-0,.replay-table .melds-0 { --meld-w:min(4.6vw,calc(var(--standing-height) * .53)); margin-bottom:2px; }
+.table-ended .tile-body,.replay-table .tile-body { width: 100%; }
 .table-ended .wall-row-1 .wall-stack, .table-ended .wall-row-3 .wall-stack {
   height: min(3.22vh, calc((100vh - var(--field-top) - var(--field-bottom) - 6px) / 18));
 }
-.table-ended .wall-row-0 .wall-stack, .table-ended .wall-row-2 .wall-stack { height: var(--end-wall-height); }
 .table-ended .rack-2 .rack-face { width:clamp(14px,2.75vw,33px);height:var(--far-hand-height); }
 .table-ended .seat-id { flex-wrap:wrap; max-width:14vw; gap:2px 5px; align-items:center; }
 .table-ended .seat-outcome { border-radius:3px; padding:1px 4px; font:bold clamp(11px,3.4vh,17px)/1.1 "Songti SC",serif; }
 .seat-hu { color:#fff1b0; background:#79431b; }.seat-payer { color:#fff3e9; background:#8d403d; }
 .seat-net { font:bold clamp(15px,4.8vh,26px)/1.1 -apple-system,sans-serif; font-variant-numeric:tabular-nums; }
 .river .small.losing-piece,.rack .winning-piece { outline:2px solid #ffd47a; z-index:5; box-shadow:0 0 9px 2px #ffc35e99; }
+.river .small.losing-piece { outline-color:#ca2e32; }
 .rack .draw-piece { outline:2px solid #a5f1ce; box-shadow:0 0 0 3px #123e37; z-index:4; }
 .rack-2 .draw-piece { margin-left:5px; }
 .rack-1 .draw-piece { margin-bottom:4px; }
@@ -1511,7 +1752,7 @@ button.next-round-button {
 }
 button.next-round-pressed { transform: translateY(1px); background: #f5bd58; }
 .stone.pending-stone .tile-body { transform:translateY(-16px); filter:drop-shadow(0 0 3px #ffcc72); }
-.river-landing { visibility:hidden; pointer-events:none; width:var(--tile-w); height:var(--tile-h); }
+.river-landing { position:relative; visibility:hidden; pointer-events:none; width:var(--tile-w); height:var(--tile-h); }
 /* The flying tile and its final cell share a clock. Never expose two full tiles. */
 .landing-wait .last-discard { animation:river-wait .14s step-end both; }
 @keyframes river-wait { from { opacity:0; } to { opacity:1; } }
@@ -1660,7 +1901,6 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 .table-ended .seat-2 .seat-net { font-size:min(4.2vh,2.6vw,20px); }
 .table-ended .seat-net.score-long { font-size:clamp(10px,3vh,15px); letter-spacing:-.2px; }
 .table-ended .seat-2 .seat-net.score-long { font-size:clamp(9px,1.28vw,14px); }
-.table-ended .wall-row-2 { left:46%; }
 .table-ended .rack-2.revealed-rack { left:48%; }
 /* Side melds and names stay in separate lanes, including on short landscape screens. */
 .rack-1.with-melds:not(.revealed-rack), .rack-3.with-melds:not(.revealed-rack) {
@@ -1723,10 +1963,12 @@ button.ma-done { flex:none; margin:0; padding:4px 10px; border:1px solid #c9b68a
 .win-receipt .receipt-pattern { font-size:clamp(11px,3vh,15px);font-weight:500;color:#e0eae2; }
 
 .score-seat.bill-selected { border-color:#a0e0ca; box-shadow:inset 0 -2px #a0e0ca; }
-.round-bill view .bill-switch { margin-left:7px; font-size:11px; color:#a4edda; font-weight:400; }
+.bill-line { display:flex; align-items:baseline; gap:2px 12px; flex-wrap:wrap; }
+.bill-amount,.bill-switch { white-space:nowrap; }
+.round-bill view .bill-switch { margin-left:auto; font-size:11px; color:#a4edda; font-weight:400; }
 .round-bill { flex:none; padding:3px 6px 5px; font-size:clamp(12px,3.4vh,15px); line-height:1.3; color:#f7edda; overflow-wrap:anywhere; }
 .round-bill view text { font-weight:700; }
-.bill-peers { display:block; color:#d2e0d5; font-size:clamp(11px,3.1vh,13px); }
+.bill-peers { display:inline-block; margin-right:12px; max-width:100%; color:#d2e0d5; font-size:clamp(11px,3.1vh,13px); }
 
 .watch-row button,.watch-share {margin:0}
 .watch-ribbon,.watch-prompt {position:absolute;z-index:5;padding:4px 10px;border:1px solid #b89a68;border-radius:16px;background:#153f38;color:#fff0d0;font-size:12px;line-height:1.45}
@@ -2304,10 +2546,23 @@ button.wall-audit-link { margin:0 8px 0 auto; padding:2px 8px; font:600 12px/1.6
 .pf-sheet .pf-purpose{padding:10px 20px;background:#e5eddf;color:#27523b;border-bottom:1px solid #cedbc7}
 
 button.coach-switch {
-  position:absolute;z-index:5;top:calc(var(--menu-top) + var(--menu-size) + 7vh);
-  left:var(--safe-left);margin:0;padding:0 8px;line-height:30px;border-radius:16px;
-  border:1px solid #b6caac;background:#103b37;color:#fff6dd;font-size:12px;
+  z-index:5; border:1px solid #b6caac; background:#103b37; color:#fff6dd;
 }
+button.coach-switch,button.bot-shortcut {
+  position:absolute; left:var(--safe-left); margin:0; border-radius:8px;
+  display:flex; flex-direction:column; align-items:center;
+  top:calc(var(--menu-top) + var(--menu-size) + max(7vh,26px));
+  white-space:nowrap; padding:1px 3px; font:600 clamp(11px,1.4vw,13px)/1.15 sans-serif;
+}
+/* Leave the dealer badge above the left seat visible on short screens. */
+@media (max-height:370px) {
+  .practice-round { line-height:1.1; }
+  button.coach-switch,button.bot-shortcut {
+    top:calc(var(--menu-top) + var(--menu-size) + 6.25vh);
+    padding:0 3px; font:600 clamp(10px,3.05vh,11px)/1 sans-serif;
+  }
+}
+button.bot-shortcut:not(.bot-off) text:last-child { color:#88f1df; }
 button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
 .coach-tip {
   position:absolute;z-index:5;top:9vh;left:50%;transform:translateX(-50%);
@@ -2419,7 +2674,6 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
    inside the walls and reserve space for the controls above the hand. */
 @media (max-aspect-ratio:6/5) {
   .felt:not(.table-ended) { --dial-y:49%; }
-  .wide-rivers:not(.table-ended) { --center-height:49vh; }
 }
 @media (max-aspect-ratio:3/2) {
   .turn-number { font-size:clamp(11px,3.3vw,36px); }
@@ -2430,23 +2684,15 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .melds-1,.melds-3 { --meld-w:3.5vw; --meld-h:2.25vw; }
   .rack-1.with-melds:not(.revealed-rack) { right:13.5%; }
   .rack-3.with-melds:not(.revealed-rack) { left:14.5%; }
-  .wall-row-0 .wall-stack,.wall-row-2 .wall-stack { height:3.7vw; }
+  .far-melds:not(.table-ended) { --wall-back-clearance:4.4vw; }
+  .wall-row-0,.wall-row-2 { --stack-height:3.7vw; }
   .wall-row-1 .wall-stack,.wall-row-3 .wall-stack { height:2.15vw; }
   .felt:not(.table-ended) .seat-2 { left:auto; right:4vw; }
   .felt { --avatar-size:min(9vw,62px); }
   .actions.tactical { --move-size:min(15vw,90px); }
   .actions.tactical.many-moves { --move-size:min(11.5vw,90px); }
 }
-/* Stack the near and far rivers above and below the side rivers on tall windows. */
 @media (max-aspect-ratio:9/10) {
-  .felt:not(.table-ended):not(.wide-rivers) .river-0,
-  .felt:not(.table-ended):not(.wide-rivers) .river-2 {
-    font-size:.96vw; left:50%; right:auto; transform:translateX(-50%);
-  }
-  .felt:not(.table-ended):not(.wide-rivers) .river-0 { top:calc(var(--dial-y) + 17vw); }
-  .felt:not(.table-ended):not(.wide-rivers) .river-2 { bottom:calc(100% - var(--dial-y) + 17vw); }
-  .felt:not(.table-ended):not(.wide-rivers) .river-1 { bottom:calc(100% - var(--dial-y) - 17.5em); }
-  .felt:not(.table-ended):not(.wide-rivers) .river-3 { top:calc(var(--dial-y) - 17.5em); }
   .felt:not(.table-ended) .seat-3 .seat-id { max-width:13vw; }
   .felt:not(.table-ended) .seat-1 .seat-id { max-width:13vw; }
 }
@@ -2480,8 +2726,7 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .felt:not(.table-ended) .next-to-kong.seat-2 { right:17vw; }
 }
 /* Keep profiles in place when switching perspectives and clear of all fourteen tiles. */
-.felt.replay-table:not(.table-ended) .seat-3 { top:31%; transform:translateY(-50%); }
-.felt.replay-table:not(.table-ended) .seat-0 { left:max(var(--side-edge),calc(env(safe-area-inset-left) - var(--side-inset-trim))); align-items:flex-start; }
+.felt.replay-table:not(.table-ended) .seat-3 { --avatar-size:clamp(27px,8.3vh,56px); top:29%; transform:translateY(-50%); }
 .replay-table:not(.table-ended) .seat-0 .seat-id { max-width:clamp(36px,calc(10vw - var(--side-edge)),80px); }
 /* The far profile stays in screen space. The right rack leans outward on
    the projected table, so reserve its full width plus clearance at the top. */
@@ -2501,7 +2746,6 @@ button.coach-on {color:#40260c;background:#ffdb8b;border-color:#ffe9a8}
   .clear-right-rack:not(.table-ended) .seat-2 .seat-id {
     max-width:100%; justify-content:center; padding:1px 3px; line-height:13px;
   }
-  .clear-right-rack .seat-2 .seat-identity { gap:2px; }
   .clear-right-rack .seat-2 .riichi-stick { width:12px; }
   .clear-right-rack .seat-2 .riichi-label { width:1em; word-break:break-all; text-align:center; font-size:12px; }
   .clear-right-rack .seat-2 .riichi-marker { padding:1px; gap:1px; }

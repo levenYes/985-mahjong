@@ -252,3 +252,25 @@ test('换选手牌不重发整桌，选中反馈与整桌渲染一致',async()=>
     }
   })
 })
+
+test('立直横牌之后的预量落点与真实弃牌用同一偏移，下一排恢复对齐',async()=>{
+  await deal((before,after)=>{
+    for(const seatView of [0,1,2,3])for(const count of [3,7,9,16,24]){
+      const {page,measure,advance}=tableHarness({callbackMs:35,geometry:true,premeasure:true})
+      const start=structuredClone(before[seatView]),next=structuredClone(after[seatView])
+      const seat=start.game.actor, marker=count===7 ? 1 : count-2
+      next.game.wallCount=start.game.wallCount
+      for(const [i,{game:g}] of [start,next].entries()){
+        Object.assign(g.players[seat],{river:Array(count+i).fill('west'),riichi:true,riichiRiverIndex:marker})
+        if(i)g.event.tile='west'
+      }
+      measure(()=>page.accept(start))
+      advance(35)
+      const slot=page.data.players[seat].landing
+      assert.equal(!!slot.afterDeclaration,count!==7)
+      measure(()=>page.accept(next))
+      const tile=page.data.players[seat].river.at(-1)
+      assert.deepEqual([slot.row,slot.column,!!slot.afterDeclaration],[tile.row,tile.column,tile.afterDeclaration])
+    }
+  })
+})

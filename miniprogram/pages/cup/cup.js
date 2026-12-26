@@ -29,9 +29,18 @@ Page({
     this.preferred=this.initial=Number(options.event)||0
     this.owner=viewer()
     this.visits=new Map()
+    if(this.owner!=null && this.initial && options.round){
+      const key=keyOf({event:this.initial,slot:Number(options.slot)||undefined})
+      this.visits.set(key,{lastRound:Number(options.round),scores:{}})
+    }
     this.setData({mode:this.mode})
   },
-  onShow(){this.opening=null;return this.load()},
+  onShow(){
+    // Restore the chosen band immediately while the list refreshes.
+    if(this.opening && this.owner===viewer())this.setData(this.selection(this.data.selected))
+    this.opening=null
+    return this.load()
+  },
   onHide(){this.request=null},
   onUnload(){this.onHide();this.opening=null;this.visits.clear()},
   syncOwner(){
@@ -66,7 +75,16 @@ Page({
       }))
       const event=this.data.selected?.event || this.preferred
       const selected=(event?items.find(x=>x.event===event):items[0])||null
-      this.setData({items,...this.selection(selected),busy:false})
+      const next=this.selection(selected)
+      // A tap or swipe may have changed the visible group during the request.
+      // Match the group by round range, since missing recordings shift indexes.
+      const current=this.data.selected
+      if(selected && current && keyOf(selected)===keyOf(current)){
+        const group=current.bands[this.data.bandIndex]?.group
+        const index=selected.bands.findIndex(b=>b.group===group)
+        if(index>=0)next.bandIndex=index
+      }
+      this.setData({items,...next,busy:false})
     }catch(e){
       if(request!==this.request)return
       this.syncOwner()
@@ -90,7 +108,7 @@ Page({
     this.syncOwner()
     const {selected,mode}=this.data
     const round=Number(e.currentTarget.dataset.round)
-    if(!selected?.rounds.includes(round))return
+    if(this.opening || !selected?.rounds.includes(round))return
     const params=mode==='king'?'king='+selected.event+'&slot='+selected.slot:'weekend='+selected.event
     const key=keyOf(selected),owner=this.owner
     const visit=this.opening={lastRound:round,scores:{...this.visits.get(key)?.scores}}

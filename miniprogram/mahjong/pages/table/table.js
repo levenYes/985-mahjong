@@ -6,11 +6,11 @@ const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const settlement=require('../settlement')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
-const {avatarList}=require('../../../profile-avatar')
+const {avatarList,avatarUrl}=require('../../../profile-avatar')
 const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
-const { roundBills, winPaymentLabel, fourthSetNotes } = require('./round-bills')
+const { roundBills, winPaymentLabel, winSourceAction, fourthSetNotes } = require('./round-bills')
 const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
 const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
@@ -101,6 +101,11 @@ function signedScore(value) {
   return value > 0 ? '+' + value : String(value)
 }
 const riverLineSize = 7
+function followsDeclaration(player, index) {
+  const marker = player.riichiRiverIndex
+  return Number.isInteger(marker) && index > marker &&
+    Math.floor(index / riverLineSize) === Math.floor(marker / riverLineSize)
+}
 function riverCell(seat, index, groups) {
   const group = Math.floor(index / riverLineSize)
   const slot = index % riverLineSize
@@ -113,6 +118,19 @@ function riverCell(seat, index, groups) {
 }
 function tiles(list) {
   return list.map((tile, i) => ({ tile, key: i, label: tileLabel(tile) }))
+}
+// A replay may also have later frames and revealed hands. Project only the
+// current screen's discards, in play order even for the three rotated rivers.
+function riverPreview({seat,name,wind,river}) {
+  if (!river.length) return null
+  // WXS may receive an undefined nested length on a second press. Send both
+  // layouts with the same public snapshot, including on a change of turn.
+  const grid = limit => {
+    const cols = Math.min(river.length,limit)
+    return '--peek-cols:'+cols+';--peek-rows:'+Math.ceil(river.length/cols)+';'
+  }
+  return {seat,name,wind,count:river.length,grid:grid(river.length > 21 ? 8 : 7),compact:grid(river.length > 20 ? 6 : 5),
+    river:river.map(({key,tile,declaration})=>({key,tile,declaration}))}
 }
 // Only reorder the flex items. Taps, wait hints and discards keep the engine's hand indices.
 function sevenPairsOrder(hand) {
@@ -143,17 +161,24 @@ function doraByTile(indicators) {
 const seatPositions = ['我','下家','对家','上家']
 
 const suitName={m:'万',p:'筒',s:'索'}
-function winSummary(g) {
+// A tournament replay still belongs to the entrant. The other shared
+// route plays someone else's seat, as does a spectator at a live table.
+function ownsView(page) {
+  return !page.watchMode && (!page.data.sharedReplay || !!page.data.cupReplay)
+}
+function resultPosition(g, seat, self) {
+  return self ? seatPositions[seat] : winds[(seat-g.dealer+4)%4]+'家'
+}
+function winSummary(g, self) {
   if (g.variant==='sichuan') return null
   const first = g.results[0]
   if (!first) return null
   const selfDraw = first.source === null
-  const robbed = !selfDraw && (g.event.fromDiscard === false ||
-    first.result.bonuses.some(b => b.code === 'robbing-kan'))
-  const sourceAction = selfDraw ? '' : robbed ? '被抢杠' : '点炮'
+  const sourceAction = winSourceAction(g,first)
+  const robbed = sourceAction === '被抢杠'
   const sourceName = selfDraw ? '' : g.names[first.source]
-  const sourcePosition = selfDraw ? '' : seatPositions[first.source]
-  const winners = g.results.map(r => seatPositions[r.seat]).join('、')
+  const sourcePosition = selfDraw ? '' : resultPosition(g,first.source,self)
+  const winners = g.results.map(r => resultPosition(g,r.seat,self)).join('、')
   const method = g.results.length > 1 ? (robbed ? '抢杠多响' : '一炮多响')
     : selfDraw ? '自摸' : robbed ? '抢杠胡' : '点炮胡'
   const headline = selfDraw ? winners+'自摸' : sourcePosition+sourceAction+' · '+winners+'胡'
@@ -181,10 +206,10 @@ function riichiIndicatorCards(g) {
   return cards
 }
 
-function wallSettlement(g) {
+function wallSettlement(g,names) {
   if (g.variant!=='sichuan' || g.event.drawReason!=='wall') return ''
   if (!g.adjustments.length) return '无额外收付'
-  const lines=g.adjustments.map(a=>a.label+'　'+g.names[a.payers[0]]+' 付给 '+g.names[a.to]+' '+a.amount+' 分')
+  const lines=g.adjustments.map(a=>a.label+'　'+names[a.payers[0]]+' 付给 '+names[a.to]+' '+a.amount+' 分')
   return ['查牌收付 · 共 '+lines.length+' 笔',...lines].join('\n')
 }
 
@@ -214,7 +239,7 @@ function ownDiscardCaption(g) {
   return '我 · '+label+' · '+tileLabel(tile)
 }
 
-function replayLandmarks(frames) {
+function replayLandmarks(frames,self) {
   const marks = []
   for (let i = 1; i < frames.length; i++) {
     const before = frames[i-1], after = frames[i]
@@ -223,7 +248,7 @@ function replayLandmarks(frames) {
     else if (before.phase==='dingque' && after.phase==='turn') label='定缺完成'
     else if (after.variant==='sichuan' && after.results.length>before.results.length)
       label=after.results.slice(before.results.length).map(w=>after.names[w.seat]+(w.source===null?'自摸':'胡牌')).join('、')
-    else if (before.phase !== 'ended' && after.phase === 'ended') label = after.variant==='sichuan'?'血战结算':winSummary(after)?.headline || drawLabel(after)
+    else if (before.phase !== 'ended' && after.phase === 'ended') label = after.variant==='sichuan'?'血战结算':winSummary(after,self)?.headline || drawLabel(after)
     else if (before.eventNumber !== after.eventNumber &&
       ['碰','明杠','加杠','暗杠','立直','明牌立直'].includes(after.event.text)) {
       label = after.names[after.event.seat] + after.event.text
@@ -366,10 +391,10 @@ Page({
   ...require('../../../hall/pages/choice/cards'),
   data: {
     minDealerMa:defaultMinDealerMa,
+    exchangeOrders:{下家:'下家→我→上家',对家:'我⇄对家',上家:'上家→我→下家'},
     exchangeTiming:'--roll:'+clock.diceEnd+'ms;--spin:'+(clock.diceEnd-120)+'ms;'+
       '--route:'+(clock.flightEnd-clock.diceEnd)+'ms;--flip:'+(clock.flipEnd-clock.flightEnd)+'ms;'+
       '--settle:'+(clock.landed-clock.revealEnd)+'ms;',
-    exchangeOrders:{下家:'下家→我→上家',对家:'我⇄对家',上家:'上家→我→下家'},
     round: 1,
     billSeat: 0,
     passWinDialog: null,
@@ -386,6 +411,7 @@ Page({
     foldDiscardOn: false,
     autoWinAvailable: false,
     autoWinOn: false,
+    riverPeek: null,
     players: [],
     hand: [],
     actions: [],
@@ -397,6 +423,7 @@ Page({
     riichiNotice: '',
     riichiThrows: {},
     meldNotice: null,
+    weatherDefaultPhoto:avatarUrl(),weatherFailedPhoto:'',
     weather:null,weatherMode:0,weatherModes:weather.modes,weatherPreview:null,weatherCount:weather.samples.length,
     emoteEffects: [],
     emoteReplies: [],
@@ -439,16 +466,26 @@ Page({
       path:'/mahjong/pages/watch/watch?id='+encodeURIComponent(this.id)+'&target='+encodeURIComponent(this.data.watchTarget)}
     return {title:'985麻将馆',path:'/hall/pages/lobby/lobby'}
   },
+  closeWatchView(watchMessage) {
+    this.leftRoom=true
+    this.stopReading()
+    clearTimeout(this.watchActionTimer)
+    clearTimeout(this.watchDrawTimer)
+    clearTimeout(this.maRevealTimer)
+    kokushiStage.stop(this)
+    this.cancelWinShow()
+    this.stopVoice()
+    this.clearExchangeFeedback()
+    this.g=null
+    this.setData({watchVisible:false,watchAction:'',watchDraw:false,sheet:'',hand:[],players:[],received:'',watchMessage})
+  },
   async readWatch() {
     const generation=this.watchGeneration
     const result=await api.call('mjwatchlive',{id:this.id,after:this.version || undefined})
     if (!this.active || this.leftRoom || generation!==this.watchGeneration) return
     if (result.status!=='active') {
-      this.leftRoom=true
-      this.g=null
-      this.setData({watchVisible:false,sheet:'',hand:[],players:[],watchMessage:
-        ({revoked:'牌友已收回观战授权',closed:'本场观战已结束',pending:'正在等待授权'})[result.status] || '观战已结束'})
-      if(result.outcome) this.setData({watchMessage:result.outcome+' · 本场已结束'})
+      this.closeWatchView(result.outcome ? result.outcome+' · 本场已结束' :
+        ({revoked:'牌友已收回观战授权',closed:'本场观战已结束',pending:'正在等待授权'})[result.status] || '观战已结束')
       if (result.status==='revoked') {
         wx.showToast({title:'牌友已收回观战授权',icon:'none'})
         this.returnToScore()
@@ -491,6 +528,7 @@ Page({
     this.completeExit()
   },
   stopReading() {
+    this.endRiverPeek()
     clearTimeout(this.timer)
     this.visibilityEpoch=(this.visibilityEpoch || 0)+1
     this.reading=false
@@ -504,11 +542,13 @@ Page({
   completeExit() {
     this.leftRoom=true
     this.stopReading()
+    if (this.motion || this.data.exchangeGlow) this.clearExchangeFeedback()
     if (this.active) this.returnToScore()
     else this.exitOnShow=true
   },
   returnToScore() {
     if (this.returning || this.exiting && !this.leftRoom) return
+    this.endRiverPeek()
     this.returning=true
     const fallback=()=>wx.reLaunch({url:'/hall/pages/lobby/lobby',fail:()=>{
       this.returning=false
@@ -577,18 +617,23 @@ Page({
     query.select('.hand').boundingClientRect()
     query.exec(([felt,hand])=>{
       if (!felt || !felt.width || !felt.height) return
-      this.tableSize={windowWidth:felt.width,windowHeight:felt.height}
-      if (hand && hand.width) this.tableSize.safeArea={left:hand.left-felt.left,right:hand.right-felt.left,bottom:hand.bottom-felt.top}
+      const safe=hand?.width ? {left:hand.left-felt.left,right:hand.right-felt.left,bottom:hand.bottom-felt.top} : null
+      const old=this.tableSize
+      if (old && old.windowWidth===felt.width && old.windowHeight===felt.height &&
+          (!safe || safe.left===old.safeArea?.left && safe.right===old.safeArea?.right && safe.bottom===old.safeArea?.bottom)) return
+      this.tableSize={windowWidth:felt.width,windowHeight:felt.height,...(safe?{safeArea:safe}:{})}
     })
   },
   onReady() { this.measureTable() },
   onResize() {
+    this.endRiverPeek()
     this.cancelSwipe()
     this.nextLanding=null
     this.tableSize=null
     this.measureTable()
   },
   onHide() {
+    this.endRiverPeek()
     clearTimeout(this.dissolveTimer)
     this.cancelFinalShare()
     this.nextLanding=null
@@ -639,8 +684,15 @@ Page({
     this.stopVoice()
     if (this.replayRound) return this.pauseReplay()
     clearTimeout(this.flashTimer)
+    const interrupted=this.motion && this.g
     this.clearExchangeFeedback()
     this.feedbackRound = null
+    // The route overlay is gone. Do not leave three empty slots on resume
+    // while waiting for the authoritative snapshot.
+    if (interrupted) {
+      this.setData({restoringExchange:true})
+      this.render()
+    }
     this.setData({flashTile:null,discardFlight:[]})
   },
   onUnload() {
@@ -660,16 +712,18 @@ Page({
     if (!this.reading && this.data.syncError) return this.resync()
   },
   async refresh(waitForChange=false) {
-    // Keep receiving later moves once a live update has advanced past our move.
-    // The action itself stays locked until its own reply arrives.
-    const advanced=waitForChange && this.moveVersion!=null && this.version>this.moveVersion
-    if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
+    // A later move keeps the subscription alive. Exchange is the only write
+    // also settled by a same-round snapshot confirming this seat's submission.
+    const canSubscribe=waitForChange && (this.confirmExchangeFromRead ||
+      this.moveVersion!=null && this.version>this.moveVersion)
+    if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !canSubscribe)) return
     this.reading = true
     const epoch=this.visibilityEpoch
     let delay=700, request
     try {
       if (this.watchMode) return await this.readWatch()
       const snapshot=this.needsSnapshot
+      const acknowledged=this.exchangeAck
       const version=snapshot ? 0 : this.version
       const sendCount=this.emoteSendCount
       const wait=waitForChange && !!version && !snapshot && !this.data.syncError
@@ -683,7 +737,18 @@ Page({
         this.paceCursor=result.cursor
         delay=0
       }
-      if (this.active && result.room) { this.needsSnapshot=false; this.accept(result.room) }
+      if (this.active && result.room) {
+        // A read started on return may have reached the server before our
+        // exchange. Stay locked and read again only if it predates the ack.
+        if (this.exchangeAck && result.room.version<this.exchangeAck && result.room.id===this.id) {
+          delay=acknowledged ? 700 : 0
+          return
+        }
+        this.exchangeAck=null
+        this.needsSnapshot=false
+        this.accept(result.room)
+        this.confirmExchangeFromRead?.(result.room)
+      }
       if (!waitForChange && (this.data.waiting || this.g?.phase==='ended')) delay=0
       if (this.active) {
         if (result.unchanged && this.version===version) {
@@ -717,6 +782,11 @@ Page({
         this.schedule(delay)
       }
     }
+  },
+  showSeatName(e) {
+    const player = this.data.players[e.currentTarget.dataset.seat]
+    const title = player?.botLabel || player?.name
+    if (title) wx.showToast({title,icon:'none'})
   },
   openEmotes(e) {
     if (this.data.winOffered || this.watchMode || this.replayRound || !this.data.emotesAvailable || this.data.sheet || this.g?.phase==='ended') return
@@ -955,8 +1025,9 @@ Page({
   problem(error) {
     if (!this.active || this.leftRoom || this.exiting || this.returning) return
     if (this.watchMode) {
-      if (roomGone(error)) this.leftRoom=true
-      this.setData({watchVisible:false,sheet:'',watchMessage:this.leftRoom?'本场观战已结束':error.message || '正在重新连接'})
+      if (roomGone(error)) return this.closeWatchView('本场观战已结束')
+      this.endRiverPeek()
+      this.setData({watchVisible:false,sheet:'',watchMessage:error.message || '正在重新连接'})
       return
     }
     if (roomGone(error)) {
@@ -1014,7 +1085,7 @@ Page({
     }
     this.sending=true
     if (exiting || ballot || ['mjready','mjstart','mjnext','mjrematch','mjexchange'].includes(action)) this.setData({roomAction:action})
-    const before=this.g
+    const before=this.g, epoch=this.visibilityEpoch
     if (action==='mjdingque') this.setData({pendingSuit:body.suit})
     const move=(action==='mjrespond' || action==='mjturn' && !Number.isInteger(body.index)) &&
       this.data.actions?.find(o=>o.kind===body.kind && (!body.tile || o.tile===body.tile))
@@ -1027,12 +1098,28 @@ Page({
       if (action==='mjturn' && ['discard','riichi','openRiichi'].includes(body.kind))
         preview=this.startPendingDiscard(body.index)
       if (playing) this.moveVersion=this.version
-      const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
+      const write=api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
+      // Whichever reply proves the exchange first owns cleanup. The slower
+      // write must never clear the sending lock of a subsequent discard.
+      const confirmed=action==='mjexchange' && new Promise(resolve=>{
+        this.confirmExchangeFromRead=room=>{
+          if (room.id===this.id && room.version>this.moveVersion && room.version===this.version &&
+              alreadyApplied(action,room,before,body)) resolve({})
+        }
+      })
+      const result=await (confirmed ? Promise.race([write,confirmed]) : write)
+      // Only the new snapshot knows how much time has passed off screen.
+      // An earlier POST can confirm a version, but must not restart the roll.
+      if (action==='mjexchange' && epoch!==this.visibilityEpoch) {
+        if (result.room?.id===this.id && result.room?.version>this.version) this.exchangeAck=result.room.version
+        return
+      }
       if (result.dissolved) return this.roomDissolved()
       if (exiting && result.room===null) return this.completeExit()
       if (this.active && !this.leftRoom && !this.returning && result.room) this.accept(result.room)
     } catch (error) {
       if (action==='mjnext') this.nextOffer=null
+      if (action==='mjexchange' && epoch!==this.visibilityEpoch) return
       if (this.leftRoom || this.returning || this.redirecting) return
       if (exiting) {
         const result=await resolveExit(api,this.id,error,!!this.data.rematch)
@@ -1077,6 +1164,7 @@ Page({
       if (exiting) this.needsSnapshot=true
       wx.showToast({title:error.message,icon:'none'})
     } finally {
+      if (action==='mjexchange') this.confirmExchangeFromRead=null
       if (pending) clearTimeout(pending)
       if (this.data.pendingMove) this.setData({pendingMove:''})
       if (this.data.pendingSuit) this.setData({pendingSuit:''})
@@ -1091,6 +1179,12 @@ Page({
         this.needsSnapshot=true
       }
       if (this.data.roomBusy) this.setData({roomBusy:false})
+      if (action==='mjexchange' && !rechecked && epoch!==this.visibilityEpoch &&
+          this.g?.round===before.round && this.g.phase==='exchange' && !this.g.submitted) {
+        if (this.reading && !this.needsSnapshot) this.stopReading()
+        this.resumePending=true
+        this.needsSnapshot=true
+      }
       // Either reply can advance the table first. A short read here would
       // leave a 700 ms gap after a pass, meld or exchange.
       if ((preview || advanced) && !this.needsSnapshot && !this.data.syncError) this.schedule(0)
@@ -1169,6 +1263,7 @@ Page({
     this.seatSpeakers=room.seats.map((s,i)=>tableSpeaker(s.speaker, i))
     updateStatus(this,{mySpeaker:this.seatSpeakers[self]})
     if (this.g && (room.game?.round!==this.g.round || (room.game.phase==='ended' && this.g.phase!=='ended'))) {
+      this.endRiverPeek()
       this.clearReplies()
       usage.flush()
       this.clearQuickPhrases()
@@ -1186,6 +1281,7 @@ Page({
     }
     const nextWait = room.selfNextReady && Array.isArray(room.nextReadySeats)
     if (!room.game || nextWait) {
+      this.endRiverPeek()
       this.clearAutoResponse()
       this.cancelAutoDiscard()
       this.setData({autoDiscardOn:false,autoDiscardAvailable:false,foldDiscardOn:false})
@@ -1239,7 +1335,7 @@ Page({
       this.shownTips=new Set()
       this.setData({sheet:'',winnerAnchor:'',billSeat:0,riichiNotice:'',riichiThrows:{}})
     }
-    if (g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
+    if (!this.watchMode && g.submitted && g.exchangeSelection) this.picks=g.exchangeSelection.indices.slice()
     if (this.data.tileHint && (g.round!==previous?.round || g.eventNumber!==previous.eventNumber ||
         g.phase!==previous.phase || g.actor!==previous.actor)) this.clearTileHint()
     if (previous && (previous.phase!==g.phase || previous.actor!==g.actor || previous.eventNumber!==g.eventNumber)) {
@@ -1308,20 +1404,36 @@ Page({
       }
     } else this.nextOffer=null
     this.roundReplayAvailable = !!room.replayAvailable
+    const age = Math.max(0,room.exchangeAge || 0)
+    // Observer frames contain no selected indices. Only show the hand and
+    // received marks authorized for that seat, never fabricate outgoing tiles.
+    const fresh = !this.watchMode && g.eventNumber===1 && ['turn','dingque'].includes(g.phase)
+    if (this.motion && (!fresh || age>=clock.landed || !g.received.length)) {
+      this.clearExchangeFeedback()
+      this.feedbackRound=null
+    }
     if (g.received.length && this.feedbackRound!==g.round) {
       this.feedbackRound=g.round
-      const age = Math.max(0,room.exchangeAge || 0)
-      const fresh = g.eventNumber===1 && ['turn','dingque'].includes(g.phase)
       if (fresh && age<clock.landed) {
         const old = previous && previous.round===g.round && previous.phase==='exchange' ? previous.players[0].hand : []
+        // Measurements taken at page entry can still include the old navigation
+        // bar. A new reading can arrive during the roll without delaying a move.
+        this.measureTable()
         let screen = this.tableSize
         if (!screen) {
           // The device safeArea is in screen coordinates. Only use in-table bounds after measurement.
           const {windowWidth,windowHeight} = typeof wx.getWindowInfo==='function' ? wx.getWindowInfo() : {windowWidth:844,windowHeight:390}
-          screen = {windowWidth,windowHeight}
+          // Match the minimum in .live-rack until the actual rack is measured.
+          const foot=windowWidth>=2*windowHeight ? Math.min(22,Math.max(14,.048*windowHeight)) : 0
+          screen = {windowWidth,windowHeight,safeArea:{left:0,right:windowWidth,bottom:windowHeight-foot}}
         }
         this.motion = buildMotion(g,old,this.picks,screen)
-        this.setData({flightTiles:this.motion.packets,arrivals:this.motion.arrivals})
+        // Only a visible panel can exit. A late join must never flash the
+        // choices again or make the already confirmed action interactive.
+        if (old.length && age<140 && (this.data.submitted || this.data.picked===3)) {
+          this.motion.panel={waiting:!!this.data.submitted,slots:this.data.exchangeSlots}
+        }
+        this.setData({flightTiles:this.motion.packets,arrivals:this.motion.arrivals,exchangeSlides:this.motion.slides})
       }
       this.exchangeFeedback(fresh ? age : Math.max(age,clock.landed))
     }
@@ -1434,6 +1546,7 @@ Page({
   },
   announceRiichi(previous, g, spokenRiichi) {
     if (!previous || previous.round !== g.round || g.phase === 'ended') return
+    const self = ownsView(this)
     const names = []
     const riichiThrows = {...this.data.riichiThrows}
     let lastSeat
@@ -1441,14 +1554,14 @@ Page({
       if (!player.riichi || previous.players[seat].riichi) return
       lastSeat = seat
       riichiThrows[seat] = true
-      names.push(g.names[seat])
+      names.push(self ? g.names[seat] : resultPosition(g,seat,false)+' · '+g.names[seat])
       if (this.data.sound && !spokenRiichi?.has(seat)) this.play(riichiVoice(g, seat), seat)
     })
     if (!names.length) return
     const callers = [this.data.riichiNotice, ...names].filter(Boolean)
     this.setData({riichiNotice:callers.join('、'), riichiSeat:lastSeat, riichiThrows,
       riichiPublic:!!g.players[lastSeat].openHand,
-      riichiPosition:callers.length === 1 ? seatPositions[lastSeat] : ''})
+      riichiPosition:self && callers.length === 1 ? seatPositions[lastSeat] : ''})
     clearTimeout(this.riichiTimer)
     this.riichiTimer = setTimeout(() => this.setData({riichiNotice:'',riichiThrows:{}}), 2400)
   },
@@ -1494,19 +1607,35 @@ Page({
       const index=boundaries.findIndex(end=>elapsed<end)
       const stage=['dice','flight','flip','hold','land'][index] || ''
       const prior=index>0 ? boundaries[index-1] : 0
-      this.setData({
+      const beat={
         motionStage:stage, motionDelay:stage ? Math.min(0,prior-elapsed) : 0,
         openingRoll:stage==='dice' ? this.g.dice.map((value,i)=>({value,color:i===0?'red':'white'})) : null,
         exchangeFaces:stage==='hold' ? tiles(this.g.received) : null,
         exchangeGlow:index===5,
-      })
+      }
+      // Reconnect snapshots can precede onReady. Correct the geometry at a
+      // stage boundary without restarting an in-flight transition.
+      if (stage && this.motion && this.tableSize?.safeArea && this.motion.screen!==this.tableSize) {
+        const next=buildMotion(this.g,this.motion.before,this.motion.indices,this.tableSize)
+        next.panel=this.motion.panel
+        this.motion=next
+        if (stage==='flight' || stage==='dice') beat.flightTiles=next.packets
+        beat.arrivals=next.arrivals
+        beat.exchangeSlides=next.slides
+      }
       if (stage==='dice' && this.active && this.data.sound) this.playDice(elapsed)
       else this.stopDice()
+      // The animation and its empty hand slots change in one view update.
+      // The hold and descent use the same slots as the preceding flip.
+      const inPlace=(stage==='hold' || stage==='land') &&
+        (this.data.motionStage==='flip' || this.data.motionStage==='hold')
+      const redraw=this.motion && !inPlace
       if (!stage) this.motion=null
-      if (renderBoard) {
-        this.render()
-        if (!stage) this.updateCoach()
-      }
+      if (redraw) {
+        this.exchangeFrame=beat
+        if (renderBoard) this.render()
+      } else this.setData(beat)
+      if (renderBoard && !stage) this.updateCoach()
       if (index>=0) this.exchangeTimer=setTimeout(show,Math.max(0,startedAt+boundaries[index]-Date.now()))
     }
     // accept renders the initial stage and updates tips after clearing picks.
@@ -1533,7 +1662,8 @@ Page({
     this.stopDice()
     clearTimeout(this.exchangeTimer)
     this.motion=null
-    this.setData({openingRoll:null,exchangeFaces:null,exchangeGlow:false,motionStage:'',flightTiles:[],arrivals:[]})
+    this.exchangeFrame=null
+    this.setData({openingRoll:null,exchangeFaces:null,exchangeGlow:false,motionStage:'',flightTiles:[],arrivals:[],...(this.data.exchangeSlides?.length?{exchangeSlides:[]}:{})})
   },
   cancelAutoDiscard() {
     clearTimeout(this.autoDiscardTimer)
@@ -1832,6 +1962,9 @@ Page({
     this.setData(this.selectionState(card.tile,card.risk,this.data.sevenPairsMode,true))
   },
   render(perspectiveOnly=false) {
+    const beat=this.exchangeFrame
+    const stage=beat ? beat.motionStage : this.data.motionStage
+    this.exchangeFrame=null
     const g = this.g,
       p = g.players[0],
       actor = g.actor,
@@ -1844,7 +1977,7 @@ Page({
       own = actor === 0
     const options = g.options
     const selectedIndex = own && phase === 'turn' ? this.highlight : this.inspectedIndex
-    const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !this.data.motionStage
+    const selectedRiverTile = (phase === 'turn' || awaitingResponse) && !this.replayRound && !stage
       ? p.hand[selectedIndex] || '' : ''
     const folding = this.isFolding()
     const choices = folding ? options.filter(o=>o.kind==='win' || o.kind==='pass') : options.filter(o=>o.kind!=='riichi').flatMap(o =>
@@ -1855,7 +1988,8 @@ Page({
     }
     const target=own && awaitingResponse ? g.pending?.tile : own && phase==='turn' && choices.some(o=>o.kind==='win') ? g.drawn : null
     const claim=target && !this.replayRound && !this.watchMode && choices.length
-      ? {tile:target,label:tileLabel(target),source:awaitingResponse?seatPositions[g.pending.source]+(phase==='rob'?'杠牌':'打出'):'自摸'}
+      ? {tile:target,label:tileLabel(target),seat:awaitingResponse?g.pending.source:0,
+        source:awaitingResponse?seatPositions[g.pending.source]+(phase==='rob'?'杠牌':'打出'):'自摸'}
       : null
     const wins = new Map(g.results.map((win) => [win.seat, win]))
     const publicDora = doraByTile(g.indicators)
@@ -1864,7 +1998,20 @@ Page({
       return extra?.length ? doraByTile(g.indicators.concat(extra)) : publicDora
     })
     const firstWin = g.results[0]
-    const summary = winSummary(g)
+    const billSelf = ownsView(this)
+    const position = seat => resultPosition(g,seat,billSelf)
+    const summary = winSummary(g,billSelf)
+    // Sichuan keeps the robbed tile in the river. One seat may pay for
+    // several different wins, even under different rules in the same round.
+    const bloodLosses = blood && g.players.map((_,seat) => {
+      const river = new Map(), roles = new Set()
+      for (const win of g.results) if (win.source === seat) {
+        const action = winSourceAction(g,win)
+        roles.add(action)
+        river.set(win.riverIndex,action)
+      }
+      return {river,role:[...roles].join('·')}
+    })
     const discarded = g.event.tile && g.event.voice === g.event.tile
     const discardSeat = discarded ? g.event.seat : -1
     const allHands=this.replayRound && !this.watchMode && this.data.godMode &&
@@ -1900,12 +2047,13 @@ Page({
       // Avoid adding a grid row or crossing the deep-river layout boundary.
       ...(phase==='turn' && actor===i && !this.replayRound && !this.watchMode &&
         player.river.length!==2*riverLineSize && player.river.length<riverGroups[i]*riverLineSize
-        ? {landing:riverCell(i,player.river.length,riverGroups[i])} : {}),
+        ? {landing:{...riverCell(i,player.river.length,riverGroups[i]),
+          ...(followsDeclaration(player,player.river.length) ? {afterDeclaration:true} : {})}} : {}),
       seat: i,
       progress: blood && phase!=='ended' && player.missing ? (player.won?'已胡':'缺'+suitName[player.missing]) :
         !this.replayRound && progressLabels[player.progress] || '',
       progressKind: player.won && phase!=='ended'?'won':player.missing && phase!=='ended'?'lack-'+player.missing:player.progress || '',
-      warning: blood?null:activeMeldWarning(g, i),
+      warning: blood?null:activeMeldWarning(g,i,billSelf ? '' : position(i)),
       honorPayer: assignedHonorPayer(g, i),
       fourthPayer: assignedFourthPayer(g, i),
       name: g.names[i], ...(player.botLabel ? {botLabel:player.botLabel} : {}),
@@ -1924,16 +2072,16 @@ Page({
       reveal: reveals[i],
       showReveal: reveals[i].length > 0,
       resultRole: wins.has(i) ? (wins.get(i).source === null ? '自摸' : '胡') :
-        blood ? (g.results.some(w=>w.source===i)?'点炮':'') : firstWin && firstWin.source === i ? summary.sourceAction : '',
+        blood ? bloodLosses[i].role : firstWin && firstWin.source === i ? summary.sourceAction : '',
       roundTone: scoreTone(scores[i] - g.openingScores[i]),
       backs: Array.from({ length: player.handCount }, (_, i) => i),
       river: tiles(player.river).map((card, index, river) => ({
         ...card,
         declaration: index === player.riichiRiverIndex,
-        afterDeclaration: Number.isInteger(player.riichiRiverIndex) &&
-          Math.floor(index / riverLineSize) === Math.floor(player.riichiRiverIndex / riverLineSize) && index > player.riichiRiverIndex,
+        afterDeclaration: followsDeclaration(player,index),
         ...riverCell(i, index, riverGroups[i]),
-        losing: blood ? g.results.some(w=>w.source===i && w.riverIndex===index) : !!firstWin && firstWin.source === i && g.event.fromDiscard === true &&
+        ...(blood && bloodLosses[i].river.get(index)==='被抢杠' ? {robbed:true} : {}),
+        losing: blood ? bloodLosses[i].river.has(index) : !!firstWin && firstWin.source === i && g.event.fromDiscard === true &&
           index === river.length - 1 && card.tile === firstWin.tile,
         latest: i === discardSeat && index === river.length - 1,
       })),
@@ -1953,6 +2101,7 @@ Page({
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
     if (phase === 'ended')
       hint = g.matchFinished ? '本场已结束' : g.results.length ? '本局已结算' : drawLabel(g)+(this.data.weekend || this.data.peak?'':'，庄家连庄')
+    else if (!billSelf) hint=position(0)+' '+g.names[0]+'的手牌'+(p.won?'，已胡牌':'')
     else if (p.won) hint='你已胡牌，等待其他牌友打完'
     else if (phase==='dingque') hint=p.missing?'已选缺'+suitName[p.missing]+'，等待其他牌友':'请选择定缺花色'
     else if (blood && own && phase==='turn' && p.hand.some(t=>t[1]===p.missing)) hint='请先打完'+suitName[p.missing]+'牌'
@@ -1967,11 +2116,15 @@ Page({
     else if (this.choosingRiichi==='open') hint = '选择要打出的牌，确认后公开手牌'
     else if (this.choosingRiichi) hint = '点选可立直的手牌，再次点击确认'
     else if (own && p.riichi) hint = choices.length ? '请选择操作，或打出新摸的牌' : '已立直，自动打出新摸的牌'
-    const stage = this.data.motionStage
+    const exitPanel = stage==='dice' && this.motion?.panel
     const oldHand = this.motion && (stage==='dice' || stage==='flight')
     const selectable = isExchange && !g.submitted && !this.replayRound && !this.watchMode ? exchangeChoices(p.hand,this.picks,rules) : null
     const shownHand = oldHand && this.motion.before.every(Boolean) ? this.motion.before : p.hand
     const received = g.received ? g.received.map(tileLabel).join('、') : ''
+    // Seat zero receives from offset and gives to the opposite offset.
+    // Both variants already provide seats relative to this camera.
+    const offset = g.dice.length ? Math.ceil(g.dice[0]/2) : 0
+    const direction = offset ? position(offset) : ''
     const showWaits = !this.watchMode && !this.replayRound && !stage
     if (showWaits && (this.waitBoard !== g || this.waitRiichi !== this.choosingRiichi)) {
       this.waitBoard = g
@@ -1983,7 +2136,9 @@ Page({
       ? honorDiscardRisks(g, players, seatPositions) : {}
     const waits = showWaits ? this.discardWaits : []
     const wallRows = visibleWall(g)
-    const bills = phase === 'ended' ? roundBills(g) : []
+    const billNames = phase === 'ended' ? players.map(({wind,seat,name}) =>
+      wind+'家'+(seat===0 && billSelf?'（我）':'')+' '+name) : g.names
+    const bills = phase === 'ended' ? roundBills(g,billNames) : []
     const maCount = g.dealerMa?.cards.length || 0
     // Up to eight tiles fit one row. Split medium hands evenly across two.
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
@@ -1993,11 +2148,14 @@ Page({
     const sevenPairsMode=noPon && this.data.sevenPairsMode
     const slots=sevenPairsMode ? sevenPairsOrder(p.hand) : null
     const output = {
+      ...beat,
+      ...(exitPanel || this.data.swapExit ? {swapExit:exitPanel || null} : {}),
+      ...(this.data.restoringExchange && !this.resumePending ? {restoringExchange:false} : {}),
       blood,cap:g.cap||0,
       ...(blood?{bloodVersion:g.bloodVersion||1,guide:rules.guideFor(g.bloodVersion),missing:suitName[p.missing]||'',
         suitChoices:phase==='dingque'?Object.keys(suitName).map(s=>({s,name:suitName[s],count:p.hand.filter(t=>t[1]===s).length})):[],
       }:{}),
-      wallSummary:wallSettlement(g),
+      wallSummary:wallSettlement(g,billNames),
       practice:!!this.practice,coachEnabled:!!this.practice && this.coachEnabled,
       hasMutedTips:!!this.mutedTips?.length,
       canToggleNoPon,
@@ -2005,7 +2163,7 @@ Page({
       sevenPairsMode,
       ...this.selectionState(selectedRiverTile,risks[selectedRiverTile],sevenPairsMode,showWaits),
       ...this.syncAutoDiscard(showWaits && this.defaultWait),
-      fourthNotes:fourthSetNotes(g,tileLabel), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
+      fourthNotes:fourthSetNotes(g,tileLabel,billNames), canReviewFourth:!this.watchMode && (!!this.replayRound || !!this.roundReplayAvailable),
       publicDora,
       handDora: seatDora[0],
       choosingRiichi:this.choosingRiichi || false,
@@ -2017,8 +2175,8 @@ Page({
       dealerMaCount: g.dealerMaCount || g.dealerMa?.cards.length || 0,
       hasKongs: !!(g.kongPayments && g.kongPayments.length),
       kongBills: (g.kongPayments || []).map(({kind,to,payers,amount},key) => ({
-        key, label: labels[kind], who: g.names[to],
-        paid: !payers.length ? '国士听牌免付，实收 0 分' : payers.map(seat => g.names[seat]).join('、') + (payers.length > 1 ? ' 各付 ' : ' 付 ') + amount + ' 分',
+        key, label: labels[kind], who: billNames[to],
+        paid: !payers.length ? '国士听牌免付，实收 0 分' : payers.map(seat => billNames[seat]).join('、') + (payers.length > 1 ? ' 各付 ' : ' 付 ') + amount + ' 分',
       })),
       dealerMa: phase === 'ended' && g.dealerMa ? {
         fresh: g.dealerMa.fresh,
@@ -2050,6 +2208,7 @@ Page({
       own,
       submitted:g.submitted,
       players,
+      ...(this.data.riverPeek ? {riverPeek:riverPreview(players[this.data.riverPeek.seat])} : {}),
       activeSeat: publicSeat === null ? -1 : publicSeat,
       discardSeat,
       riverLineSize,
@@ -2102,17 +2261,16 @@ Page({
       })),
       extraIndicators: riichiIndicatorCards(g),
       awaitingIndicator: g.indicators.length === 0,
-      bills,
+      bills, ...(phase === 'ended' ? {billSelf} : {}),
       drawReasonLabel: phase === 'ended' && !wins.size ? drawLabel(g) : '',
       drawnRound: phase === 'ended' && wins.size === 0,
       indicators: tiles(g.indicators).map((t) =>
         Object.assign(t, { dora: tileLabel(nextDora(t.tile)) }),
       ),
       dice: g.dice.join(' · '),
-      received,
-      direction: g.dice.length
-        ? ['', '下家', '对家', '上家'][Math.ceil(g.dice[0] / 2)]
-        : '',
+      received, direction,
+      ...(!billSelf ? {viewOrder:!offset ? '' : offset===2 ? position(0)+'⇄'+direction :
+        direction+'→'+position(0)+'→'+position(4-offset)} : {}),
       burst: ['碰', '明杠', '加杠', '暗杠'].includes(
         g.event.text,
       )
@@ -2125,10 +2283,10 @@ Page({
         seat: r.seat,
         dora: seatDora[r.seat],
         name: g.names[r.seat],
-        position: seatPositions[r.seat],
+        position: position(r.seat),
         pattern: r.result.qualifications.map(q=>q.label).join(' · '),
         bonusText: r.result.bonuses.map(b=>b.label).join(' · '),
-        title: g.names[r.seat] + (r.source === null ? '自摸' : '胡牌'),
+        title: billNames[r.seat] + (r.source === null ? '自摸' : '胡牌'),
         tile: r.tile,
         fan: r.result.totalFan,
         cappedFrom: blood && r.result.rawFan>r.result.totalFan ? r.result.rawFan : 0,
@@ -2137,10 +2295,9 @@ Page({
           '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
         delta: r.result.totalIncome,
         incomeTone: scoreTone(r.result.totalIncome),
-        paymentLabel: winPaymentLabel(r,g.names,blood),
+        paymentLabel: winPaymentLabel(r,billNames,blood),
         tileName: tileLabel(r.tile),
-        sourceLabel:
-          r.source === null ? '自己摸入' : blood ? seatPositions[r.source]+' '+g.names[r.source]+(r.result.bonuses.some(b=>b.code==='robbing-kan')?'被抢杠':'点炮') : summary.sourcePosition + ' ' + summary.sourceName + summary.sourceAction,
+        sourceLabel: r.source === null ? '自己摸入' : billNames[r.source] + winSourceAction(g,r),
         groups: phase!=='ended'?[]:winningGroups(r).map((group, key) => ({ ...group, key })),
         qualifications: r.result.qualifications,
         bonuses: r.result.bonuses,
@@ -2476,14 +2633,48 @@ Page({
     this.setData({passWinDialog:{id, tile:tile || '', title:selfDraw ? '放弃这次自摸？' : '放弃这次胡牌？',
       context:tile ? source + ' · ' + tileLabel(tile) : '', confirmText}})
   },
+  canPeekRiver(seat) {
+    const d=this.data
+    return this.active && this.g && !this.leftRoom && !this.exiting && !this.returning && !this.redirecting &&
+      (!this.watchMode || d.watchVisible && !this.watchExiting) && (!d.replayMode || d.replayReady) &&
+      !d.waiting && !d.nextSeatWait && !d.sheet && !d.drawConsent?.proposal && !d.dissolveConsent?.proposal &&
+      !d.passWinDialog && !d.proofOpen && !d.replayChoices &&
+      d.players[seat]?.seat===seat && d.players[seat].river.length>0
+  },
+  startRiverPeek(e) {
+    this.endRiverPeek()
+    const touch=e.touches?.[0], seat=Number(e.currentTarget.dataset.seat)
+    if (e.touches?.length!==1 || !this.canPeekRiver(seat)) return
+    const hold=this.riverHold={finger:touch.identifier,x:touch.clientX,y:touch.clientY}
+    hold.timer=setTimeout(()=>{
+      if (this.riverHold!==hold) return
+      if (!this.canPeekRiver(seat)) return this.endRiverPeek()
+      this.setData({riverPeek:riverPreview(this.data.players[seat])})
+    },320)
+  },
+  moveRiverPeek(e) {
+    const hold=this.riverHold, touch=e.touches?.[0]
+    if (!hold) return
+    if (e.touches?.length!==1 || touch.identifier!==hold.finger ||
+        Math.hypot(touch.clientX-hold.x,touch.clientY-hold.y)>12) this.endRiverPeek()
+  },
+  endRiverPeek() {
+    if (!this.riverHold) return
+    clearTimeout(this.riverHold.timer)
+    this.riverHold=null
+    if (this.data.riverPeek) this.setData({riverPeek:null})
+  },
   clearSwipe() {
     this.handSwipe=null
     if (this.data.swipeArmed) this.setData({swipeArmed:false,swipeWait:null,botArrow:this.botArrowIndex()})
   },
   startSwipe(e) {
+    this.endRiverPeek()
     if (e.touches?.length!==1) return this.cancelSwipe()
     this.clearSwipe()
     this.swipeTap=null
+    this.resumeTouch=!!this.resumePending
+    if (this.resumeTouch) return
     this.offTurnTouch=this.g?.phase!=='turn' || this.g.actor!==0
     const g=this.g, index=Number(e.currentTarget.dataset.index), touch=e.touches?.[0]
     if (touch && this.active && !this.sending && g?.phase==='exchange' && !g.submitted &&
@@ -2527,6 +2718,7 @@ Page({
   endSwipe(e) {
     const s=this.handSwipe, touch=e.changedTouches?.[0]
     if (!s) return
+    if (this.resumePending) return this.cancelSwipe()
     if (!touch || touch.identifier!==s.finger || e.touches?.length) return this.cancelSwipe()
     const armed=this.swipePosition(s,touch)
     this.clearSwipe()
@@ -2580,7 +2772,8 @@ Page({
     try { wx.setStorageSync('mahjong-show-unseen-copies',showUnseenCopies) } catch (_) {}
   },
   pick(e,swiped=false) {
-    if (this.data.medal) return
+    if (this.resumeTouch) { this.resumeTouch=false; return }
+    if (this.resumePending || !this.g || this.data.medal) return
     if (!swiped && this.swipeTap?.index===Number(e.currentTarget.dataset.index) && Date.now()<this.swipeTap.until) return
     const i = Number(e.currentTarget.dataset.index),
       g = this.g,
@@ -2627,7 +2820,8 @@ Page({
   },
   showBloodWin(g,wins) {
     clearTimeout(this.bloodTimer)
-    this.setData({bloodWin:wins.map(w=>seatPositions[w.seat]+(w.source===null?'自摸':'胡')+' · +'+w.result.totalIncome).join('　')})
+    const self=ownsView(this)
+    this.setData({bloodWin:wins.map(w=>resultPosition(g,w.seat,self)+(w.source===null?'自摸':'胡')+' · +'+w.result.totalIncome).join('　')})
     this.bloodTimer=setTimeout(()=>this.setData({bloodWin:''}),1600)
   },
   removeExchangeTile(e) {
@@ -2643,9 +2837,11 @@ Page({
     const choice=e?.currentTarget?.dataset?.choice
     if (choice!=null && choice!==this.g.round+'/'+this.picks.join('/')) return
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
+    this.measureTable()
     return this.send('mjexchange',{indices:this.picks.slice(),quickExchange:true,quickBotTurns:true})
   },
   actionStart(e) {
+    this.endRiverPeek()
     this.pressedMove=e.currentTarget.dataset.command
   },
   cancelAction() { this.pressedMove=null },
@@ -2732,7 +2928,7 @@ Page({
       this.viewerBots=!this.replayCode && frames[0].phase==='exchange'
         ? frames[0].players.map(p=>p.progress==='auto') : null
       this.replayHands = null
-      this.landmarks = replayLandmarks(frames)
+      this.landmarks = replayLandmarks(frames,ownsView(this))
       this.setData({replayReady:true, replayNumber:this.replayRound, godMode:false, replayLast:frames.length-1})
       const frame=Number.isInteger(this.reviewSeat) ? this.fourthFrame(this.reviewSeat) : 0
       this.showReplayFrame(Math.max(0,frame))
@@ -2751,8 +2947,23 @@ Page({
       if (this.active) this.setData({syncError:error.message,replayExpired:expired})
     } finally { this.reading=false }
   },
+  pickCupRound() {
+    if (!this.cupReplay || !this.data.replayReady || this.returning) return
+    this.pauseReplay()
+    this.returning=true
+    const fail=()=>{
+      this.returning=false
+      if (this.active) wx.showToast({title:'未能打开选局列表，请重试',icon:'none'})
+    }
+    // Keep the opener's event, last round and scores. A restored table may have no opener.
+    const pages=getCurrentPages(), previous=pages[pages.length-2]
+    if (previous?.route==='pages/cup/cup') return wx.navigateBack({fail})
+    const {event,slot,round}=this.cupReplay
+    const mode=this.cupAction==='mjkingreplay'?'king':'weekend'
+    wx.redirectTo({url:'/pages/cup/cup?mode='+mode+'&event='+event+'&round='+round+(slot?'&slot='+slot:''),fail})
+  },
   async pickReplayRound() {
-    if (!this.replayRound || this.replayCode || this.reading) return
+    if (!this.replayRound || this.replayCode || this.cupReplay || this.reading) return
     this.pauseReplay()
     if (this.data.replayChoices) return this.closeReplayPicker()
     this.reading=true
@@ -2766,7 +2977,7 @@ Page({
   closeReplayPicker() {this.setData({replayChoices:null})},
   changeReplayRound(e) {
     const n=Number(e.currentTarget.dataset.round)
-    if (this.replayCode || !this.data.replayChoices?.includes(n)) return
+    if (this.replayCode || this.cupReplay || !this.data.replayChoices?.includes(n)) return
     this.closeReplayPicker()
     if (n!==this.replayRound) wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(this.id)+'&replay='+n})
   },
@@ -2785,11 +2996,13 @@ Page({
       }
     }
     if(!this.data.godMode)usage.feature('overview')
+    this.endRiverPeek()
     this.setData({godMode:!this.data.godMode})
     // Keep the current step, timers and sound untouched when changing views.
     this.render(true)
   },
   showReplayFrame(index, upcoming) {
+    this.endRiverPeek()
     clearTimeout(this.maRevealTimer)
     const i = Math.max(0,Math.min(this.frames.length-1,index))
     const g = this.frames[i], previous = this.frames[i-1], e = g.event
@@ -2801,12 +3014,12 @@ Page({
     if (g.phase==='exchange') caption = g.submitted ? '已确认换牌' : '开局换三张'
     else if (g.phase==='dingque' && !exchanged) caption=g.players[0].missing?'定缺 · 缺'+suitName[g.players[0].missing]:'等待定缺'
     else if (exchanged) caption = '换入 ' + g.received.map(tileLabel).join('、')
-    else if (g.phase==='ended') caption = g.variant==='sichuan'?'血战结算':winSummary(g)?.headline || drawLabel(g)
+    else if (g.phase==='ended') caption = g.variant==='sichuan'?'血战结算':winSummary(g,ownsView(this))?.headline || drawLabel(g)
     else if (previous && previous.wallCount>g.wallCount && previous.eventNumber===g.eventNumber) caption = g.names[g.turn]+'摸牌'
     else if (previous && previous.eventNumber===g.eventNumber && (g.phase==='response' || g.phase==='rob')) caption = '等待响应'
     else if (e.tile && e.voice===e.tile) caption = g.names[e.seat]+(declaration?e.text+'，':'')+'打出'+tileLabel(e.tile)
     // The last discard can share a frame with an exhausted wall.
-    const own=g.ownDiscard && ownDiscardCaption(g)
+    const own=g.ownDiscard && ownsView(this) && ownDiscardCaption(g)
     if (own) caption=own+(g.phase==='ended' ? ' · '+caption : '')
     const marks = this.landmarks || []
     this.g = g
@@ -2828,6 +3041,7 @@ Page({
     this.scheduleMaReveal()
   },
   pauseReplay() {
+    this.endRiverPeek()
     clearTimeout(this.playbackTimer)
     if (this.data.playing) this.setData({ playing: false })
     if (this.kokushiIntro) kokushiStage.stopSound(this)
@@ -2852,6 +3066,7 @@ Page({
   },
   togglePlayback() {
     if (this.data.playing) return this.pauseReplay()
+    this.endRiverPeek()
     if (this.data.replayIndex === this.data.replayLast) this.showReplayFrame(0)
     this.setData({ playing: true })
     const advance = () => {
@@ -2870,6 +3085,7 @@ Page({
   },
   toggleMenu() {
     if (this.data.sheet) return this.closeSheet()
+    this.endRiverPeek()
     if (this.replayRound) this.pauseReplay()
     usage.feature('menu')
     this.setData({sheet:'menu'})
@@ -2880,7 +3096,10 @@ Page({
   },
   tryWeather() {
     const weatherCount=weather.scenes(this.data.weatherMode).length
-    this.setData({weatherCount,weatherPreview:this.data.weatherPreview ? null : weather.samples[0]})
+    this.setData({weatherCount,weatherFailedPhoto:'',weatherPreview:this.data.weatherPreview ? null : weather.samples[0]})
+  },
+  weatherPhotoError(e) {
+    this.setData({weatherFailedPhoto:e.currentTarget.dataset.photo})
   },
   stepWeather(e) {
     const scenes=weather.scenes(this.data.weatherMode), current=this.data.weatherPreview
@@ -2922,6 +3141,7 @@ Page({
     this.inspectWinner(e)
   },
   showSheet(e) {
+    this.endRiverPeek()
     this.cancelWinShow()
     if (this.replayRound) this.pauseReplay()
     this.setData({ sheet: e.currentTarget.dataset.sheet },()=>rankCeremony.present(this))

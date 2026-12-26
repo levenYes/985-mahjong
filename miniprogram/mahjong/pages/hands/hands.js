@@ -14,7 +14,7 @@ function example(item) {
 function demo(index) {
   const item=compare[index]
   const {groups,verdict}=evaluate(item)
-  return {index,groups,verdict,label:verdicts[verdict],rule:item.rule}
+  return {index,groups,verdict,label:verdicts[verdict],rule:item.rule,target:item.win,prompt:item.prompt}
 }
 function question(i) {
   const item=drills[i]

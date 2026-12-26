@@ -144,3 +144,125 @@ test('大厅只放九宫格，空房不可选，满员和开局只观战，房�
   assert.equal(l.page.data.number,'')
   assert.ok(button('join').attr.disabled)
 })
+
+test('大厅按能做的事标房号，结束房不能选，空场引导组桌，自己的房间可重连',{skip},async t=>{
+  const urls=[],calls=[]
+  let prepared=0
+  const l=mounted('lobby',{prepare:()=>prepared++,call:async action=>calls.push(action)},
+    {navigateTo:o=>{urls.push(o.url);o.complete?.()}})
+  const {page,draw,find,use}=l
+  t.after(()=>page.onHide())
+  const text=node=>typeof node==='string'?node:(node.children||[]).map(text).join('')
+  const button=(name,number)=>find(draw(),'bindtap',name,number?{'data-number':number}:{})
+  const pick=number=>use('selectRoom',{match:{'data-number':number}})
+  const ended={key:'c',state:'ended'}
+  for (const tables of [{},{3:ended}]) {
+    page.updateTables(tables)
+    assert.match(text(draw()),/暂无可进房间，可和朋友组桌/)
+    assert.doesNotMatch(text(draw()),/选择房间号/)
+    assert.ok(!button('create').attr.disabled)
+    assert.ok(button('join').attr.disabled && button('watch').attr.disabled)
+  }
+  page.setData({error:'无法打开开房设置'})
+  assert.doesNotMatch(text(draw()),/暂时无法读取房间/)
+  assert.match(text(draw()),/无法打开开房设置/)
+  await use('create')
+  assert.deepEqual(urls,['/mahjong/pages/setup/setup'])
+  const tables={1:{key:'a',state:'open'},2:{key:'b',state:'full'},3:ended,4:{key:'d',state:'playing'}}
+  page.updateTables(tables)
+  assert.match(text(draw()),/选择房间号/)
+  for (const [number,label,kind,disabled] of [
+    ['1','可加入','occupied',false],['2','可观战','watch-only',false],
+    ['3','已结束','ended',true],['4','可观战','watch-only',false],['5','空房','empty',true]
+  ]) {
+    const control=button('selectRoom',number)
+    assert.ok(text(control).includes(label))
+    assert.ok(control.attr.class.split(' ').includes(kind))
+    assert.equal(!!control.attr.disabled,disabled)
+  }
+  await pick('1')
+  await pick('3')
+  await pick('5')
+  assert.equal(page.data.number,'1')
+  assert.equal(prepared,1)
+  for (const number of ['2','4']) {
+    await pick(number)
+    assert.ok(button('join').attr.disabled && !button('watch').attr.disabled)
+    await use('watch')
+    assert.equal(urls.at(-1),'/mahjong/pages/watch/watch?number='+number+'&tableKey='+tables[number].key)
+  }
+  page.updateTables({...tables,4:{key:'d',state:'ended'}})
+  assert.equal(page.data.number,'')
+  assert.ok(button('join').attr.disabled && button('watch').attr.disabled)
+  page.setData({number:'4'})
+  await use('join')
+  await use('watch')
+  assert.equal(urls.length,3)
+  assert.deepEqual(calls,[])
+  page.setData({room:{id:'mine',number:'1',started:true}})
+  assert.match(text(draw()),/可重连/)
+  assert.ok(!button('selectRoom','1'))
+  await use('enter')
+  assert.equal(urls.at(-1),'/mahjong/pages/table/table?id=mine')
+  page.setData({room:{id:'mine',number:'1',game:{matchFinished:true}}})
+  assert.doesNotMatch(text(draw()),/可重连/)
+  assert.equal(text(button('enter')),'查看本场成绩')
+})
+
+test('大厅房间列表读取失败不报空场，重试后按新列表指引组桌',{skip},async t=>{
+  let failed=true
+  const l=mounted('lobby',{call:async()=>{
+    if (failed) throw Error('请求失败')
+    return {room:null,tables:{}}
+  }},{})
+  const {page,draw}=l
+  t.after(()=>page.onHide())
+  page.active=true
+  await page.refresh()
+  assert.match(JSON.stringify(draw()),/暂时无法读取房间/)
+  assert.doesNotMatch(JSON.stringify(draw()),/暂无可进房间/)
+  failed=false
+  await page.refresh()
+  assert.match(JSON.stringify(draw()),/暂无可进房间/)
+})
+
+test('大厅断网后房号均显示未知且不可操作，组桌入口保留，刷新从最新房号恢复',{skip},async t=>{
+  const urls=[]
+  let failed=false
+  const l=mounted('lobby',{call:async action=>{
+    assert.equal(action,'mjcurrent')
+    if(failed)throw Object.assign(Error('连接失败'),{connection:'offline'})
+    return {room:null,tables:{2:{key:'fresh',state:'open'}}}
+  }},{navigateTo:o=>{urls.push(o.url);o.complete?.()}})
+  const {page,draw,find,use}=l
+  const room=n=>find(draw(),'bindtap','selectRoom',{'data-number':n})
+  const pick=n=>use('selectRoom',{match:{'data-number':n}})
+  t.after(()=>page.onHide())
+  page.active=true
+  await page.refresh()
+  await pick('2')
+  assert.equal(page.data.number,'2')
+  failed=true
+  await page.refresh()
+  assert.equal(page.data.number,'')
+  for(const n of '123456789'){
+    assert.equal(room(n).attr.disabled,true)
+    assert.match(room(n).attr.ariaLabel,/未知/)
+    assert.equal(find(room(n),'class','room-state').children.join(''),'未知')
+    assert.doesNotMatch(JSON.stringify(room(n)),/空房|可加入|可观战/)
+  }
+  await pick('2')
+  await use('join')
+  await use('watch')
+  assert.deepEqual(urls,[])
+  assert.ok(!find(draw(),'bindtap','create').attr.disabled)
+  await use('create')
+  assert.deepEqual(urls,['/mahjong/pages/setup/setup'])
+  failed=false
+  await page.refresh()
+  assert.match(room('1').attr.ariaLabel,/空房/)
+  assert.match(room('2').attr.ariaLabel,/可加入/)
+  await pick('2')
+  assert.ok(!find(draw(),'bindtap','join').attr.disabled)
+  assert.equal(page.data.number,'2')
+})

@@ -1,3 +1,5 @@
+const {labels}=require('./expenses')
+
 function editTime(stamp) {
   if(stamp==null)return ''
   const t=new Date(stamp)
@@ -92,7 +94,8 @@ const actions={
     if(!h || (id && !entry))return
     const menu={hand,number:h.number,extraTea:h.extraTea,label:'第 '+h.number+' 把'}
     if(!entry)return this.setData({sheet:'correction',error:'',correction:menu})
-    const name=id=>id==='tea'?'茶水':raw.seats.find(s=>s.id===id).name
+    const names=labels(raw.seats)
+    const name=id=>id==='tea'?'茶水':names.get(id)
     this.setData({sheet:'correction',error:'',correction:{...menu,
       label:menu.label+' · '+name(entry.sender)+' → '+name(entry.recipient)+' '+entry.value/100+' 分'}})
   }

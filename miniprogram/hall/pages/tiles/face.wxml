@@ -14,3 +14,11 @@
 <template name="tile-face">
   <view class="tile-art" aria-label="{{label}}"><template is="standing-face" data="{{tile:tile}}"/></view>
 </template>
+<template name="river-face">
+  <view class="discard-art">
+    <view class="discard-ink discard-{{tile}}{{handArt.painted(tile)?' discard-painted':''}}">
+      <image wx:if="{{handArt.painted(tile)}}" class="discard-print" src="{{tile === '9m' ? '/assets/hand/9m.png' : '/mahjong/assets/hand/' + tile + '.png'}}" mode="scaleToFill"/>
+      <image wx:else class="standing-symbol" src="{{tile==='5p'||tile==='8s'?'/assets/tiles/':'/mahjong/assets/tiles/'}}{{tile}}.png" mode="aspectFit"/>
+    </view>
+  </view>
+</template>

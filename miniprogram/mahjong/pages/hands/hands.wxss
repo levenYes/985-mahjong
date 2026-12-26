@@ -22,6 +22,8 @@ button::after {border:0}
 .wide .card {width:min(4.35vw,12vh);height:min(6.2vw,17vh)}
 .key-set {filter:drop-shadow(0 0 4px #f0cb6399);transform:translateY(-.8vh)}
 .key-set::after {content:'';position:absolute;bottom:-1vh;left:0;right:0;height:2px;background:#ffdb82}
+.swap-target {position:relative;z-index:1;transform:translateY(-1.3vh)}
+.swap-target::after {content:'';position:absolute;inset:0;border:clamp(2px,.8vh,4px) solid #73ffda;border-radius:12% / 9%;box-shadow:0 0 0 1px #103d34,0 2px 0 #184a3f;pointer-events:none}
 .buttons {gap:1.8vw;min-height:11vh}
 .pick,.judge,.next,.entry {padding:2vh 2.2vw;border:1px solid #c1d4bb70}
 .judge,.next {min-width:18vw}

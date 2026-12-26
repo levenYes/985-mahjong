@@ -133,7 +133,8 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
     assert.equal(table.page.data.sheet,'')
   }
   await table.page.showSheet({currentTarget:{dataset:{sheet:'result'}}})
-  const seat=table.find(table.draw(),'ariaLabel','查看'+room.game.names[2]+'的本局账单')
+  const wind=['东','南','西','北'][(2-room.game.dealer+4)%4]
+  const seat=table.find(table.draw(),'ariaLabel','查看'+wind+'家 '+room.game.names[2]+'的本局账单')
   assert.equal(seat.attr.bindtap,'inspectWinner')
   await table.page.inspectWinner({currentTarget:{dataset:{seat:seat.attr['data-seat']}}})
   assert.equal(table.page.data.billSeat,2)
@@ -1285,7 +1286,7 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   assert.equal(b.page.data.emoteEffects.at(-1).style,'left:clamp(34px,233px,calc(100vw - 34px));top:34px')
 })
 
-test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指示牌使用相同的牌身和牌字', {skip:!existsSync(compiler)}, ()=>{
+test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河单独显示手牌实际可见的同张牌面，宝牌保留整张手牌', {skip:!existsSync(compiler)}, ()=>{
   const ui=mounted('table',{},{}), codes=['m','p','s'].flatMap(s=>Array.from({length:9},(_,i)=>(i+1)+s))
   codes.push('east','south','west','north','white','green','red')
   for(const phase of ['exchange','turn']){
@@ -1301,24 +1302,39 @@ test('换牌和出牌时的34种手牌都有本地PNG牌身，牌河和宝牌指
       const river=ui.find(board,'class','river river-0')
       const face=ui.find(river,'class','discard-art')
       assert.ok(face,tile)
-      for(const surface of [face,ui.find(board,'class','tiny')]){
-        assert.equal(ui.find(surface,'class','ceramic-standing')?.attr.src,body.attr.src,tile)
-        assert.ok(ui.find(surface,'src',symbolPath(tile)),tile)
-      }
+      const indicator=ui.find(board,'class','tiny')
+      assert.equal(ui.find(indicator,'class','ceramic-standing')?.attr.src,body.attr.src,tile)
+      assert.ok(ui.find(indicator,'src',symbolPath(tile)),tile)
+      const images=node=>node.tag==='wx-image'?[node]:(node.children||[]).flatMap(images)
+      const painted=body.attr.src!=='/assets/hand/blank.png'
+      const visibleSrc=painted?body.attr.src:symbolPath(tile)
+      assert.deepEqual(Array.from(images(face),img=>img.attr.src),[visibleSrc],tile)
+      const print=ui.find(face,'src',visibleSrc)
+      assert.equal(print.attr.mode,painted?'scaleToFill':'aspectFit',tile)
+      assert.equal(print.attr.class,painted?'discard-print':'standing-symbol',tile)
+      assert.ok(ui.find(face,'class','discard-ink discard-'+tile+(painted?' discard-painted':'')),tile)
     }
   }
 })
 
-test('大厅展示、换牌、听牌和结算中的明牌使用手牌的牌身与牌字', {skip:!existsSync(compiler)}, ()=>{
-  const ui=mounted('table',{},{}), lobby=mounted('lobby',{},{}), tile='9s'
+test('大厅 985 依次在空白牌身上等比显示九万、八索、五筒', {skip:!existsSync(compiler)}, ()=>{
+  const lobby=mounted('lobby',{},{}), hero=lobby.find(lobby.draw(),'class','tile-still')
+  for(const [seat,code] of [['nine','9m'],['eight','8s'],['five','5p']]){
+    const tile=lobby.find(hero,'class','display-tile tile-'+seat)
+    const art=lobby.find(tile,'class','tile-art')
+    const layers=Array.from(art.children.filter(node=>node.tag==='wx-image'),node=>[node.attr.src,node.attr.mode])
+    assert.deepEqual(layers,[['/assets/hand/blank.png','scaleToFill'],[symbolPath(code),'aspectFit']],code)
+  }
+})
+
+test('换牌、听牌和结算中的明牌使用手牌的牌身与牌字', {skip:!existsSync(compiler)}, ()=>{
+  const ui=mounted('table',{},{}), tile='9s'
   const card={tile,label:'九索',key:0}
   const face=(node,code=tile)=>{
     assert.ok(node)
     assert.ok(ui.find(node,'src',symbolPath(code)))
     assert.ok(ui.find(node,'src',ceramicPath(code)))
   }
-  for(const [seat,code] of [['nine','9m'],['eight','8s'],['five','5p']])
-    face(lobby.find(lobby.draw(),'class','display-tile tile-'+seat),code)
   ui.page.setData({phase:'exchange',exchangeSlots:[card],hand:[card],motionStage:'flight',flightTiles:[{face:tile}]})
   const verify=cls=>face(ui.find(ui.draw(),'class',cls))
   verify('swap-tile')

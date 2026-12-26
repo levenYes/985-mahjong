@@ -119,3 +119,33 @@ test('骰子音效跟随实际动画进度，静音和错过摇骰阶段时跳�
   page.clearExchangeFeedback()
   assert.equal(contexts[1].destroyed,true)
 })
+
+test('无序点选和重牌按落点排开，旧手牌平移接续，翻到正面不换位置',()=>{
+  const {buildMotion}=require('../miniprogram/mahjong/pages/table/exchange-motion')
+  const before='1m 2m 3m 4m 5m 6m 7m 8m 9m 2p 2p 3p 4p'.split(' ')
+  const hand='4m 5m 6m 7m 8m 9m 2p 2p 2p 2p 3p 3p 4p'.split(' ')
+  const indices=[2,0,1], exchangeSelection={indices,tiles:indices.map(i=>before[i])}
+  const screen={windowWidth:844,windowHeight:390,safeArea:{left:50.64,right:793.36,bottom:369}}
+  const number=(style,k)=>Number(style.split('--'+k+':')[1].match(/^-?[\d.]+/)[0])
+  const almost=(a,b)=>assert.ok(Math.abs(a-b)<.06,a+' vs '+b)
+  for(let red=1;red<=6;red++){
+    const g={players:[{hand}],dice:[red,4],received:['2p','3p','2p'],marks:[11,9,8],exchangeSelection}
+    const {slides,packets,arrivals}=buildMotion(g,before,[],screen)
+    // Four of characters occupied slot 3. Start its transition exactly there
+    // even though the three exchanged tiles were selected in a different order.
+    almost(parseFloat(slides[0]),3*844*.0585)
+    for(const i of g.marks)assert.equal(slides[i],'')
+    const incoming=packets.filter(p=>p.to===0)
+    const sortedBy=k=>arrivals.map(a=>[a.key,number(a.style,k)]).sort((a,b)=>a[1]-b[1]).map(a=>a[0])
+    for(const k of ['ex','cx','hx'])assert.deepEqual(sortedBy(k),[0,2,1])
+    for(const [i,a] of arrivals.entries()){
+      const [x,y]=incoming[i].style.match(/--f16:translate3d\(([\d.]+)px,([\d.]+)px/).slice(1).map(Number)
+      const cx=number(a.style,'cx')*8.44,cy=number(a.style,'cy')*3.9
+      almost(x,cx+number(a.style,'into-x'))
+      almost(y,cy+number(a.style,'into-y'))
+      almost(cx+number(a.style,'land-x'),number(a.style,'hx')*8.44)
+      almost(cy+number(a.style,'land-y'),number(a.style,'hy')*3.9)
+      assert.ok(y<cy && cy<number(a.style,'hy')*3.9)
+    }
+  }
+})

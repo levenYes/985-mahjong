@@ -1,5 +1,5 @@
 const {usage}=require('../../usage')
-const {billSeats}=require('./expenses')
+const {billSeats,labels:seatLabels}=require('./expenses')
 const {settlementScores}=require('./settlement')
 const colors=['#2062c7','#d35425','#00826b','#8c47b8','#b72e64','#926419','#347886','#63752e','#5643bc','#a34238']
 const score=n=>(n>0?'+':'')+String(n/100)
@@ -44,12 +44,11 @@ function estimateDiscarder(losses,dealer) {
 }
 
 function playerLabels(players,myId) {
-  const names=new Map()
-  for(const p of players)names.set(p.name,(names.get(p.name)||0)+1)
-  return players.map((p,i)=>{
+  const names=seatLabels(players,['我'])
+  return players.map(p=>{
     if(p.ids?.length===2 && p.ids.includes(myId))return '我家'
     if(p.id===myId)return '我'
-    return names.get(p.name)>1 || p.name==='我' ? (i+1)+'·'+p.name : p.name
+    return names.get(p.id)
   })
 }
 

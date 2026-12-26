@@ -1,5 +1,6 @@
 const {usage}=require('../../usage')
 const {local}=require('../../account')
+const {avatarUrl}=require('../../profile-avatar')
 const expenses=require('./expenses')
 const edits=require('./corrections')
 const chart=require('./score-trend')
@@ -106,7 +107,7 @@ Page({
   ...edits.actions,
   onResize(){if(this.data.sheet==='trend') chart.mount(this)},
   data: {
-    screen:'home',name:'牌友',initial:'友',room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
+    screen:'home',name:'牌友',avatarUrl:avatarUrl(),room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
     categories:expenses.categories,amount:'',busy:false,error:'',pending:false,syncError:'',codeInput:'',
     selected:'',abnormalTeaOnly:false
@@ -140,8 +141,8 @@ Page({
     if (!profile) return
     this.profile=profile
     if (this.data.name!==profile.name) this.showName(profile.name)
-    const avatarUrl=profile.avatar ? require('../../profile-avatar').avatarUrl(profile.avatar) : ''
-    if (this.data.avatarUrl!==avatarUrl) this.setData({avatarUrl})
+    const photo=avatarUrl(profile.avatar)
+    if (this.data.avatarUrl!==photo) this.setData({avatarUrl:photo})
   },
   async call(action,body) {
     const result=await getApp().account.call(action,body)
@@ -211,10 +212,10 @@ Page({
     this.deferredRoomNumber=''
     return true
   },
-  showName(name) {this.setData({name,initial:Array.from(name)[0]})},
+  showName(name) {this.setData({name})},
   showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly) {
     const members = raw.seats.map(seat => ({
-       ...seat, photo:seat.avatar ? require('../../profile-avatar').avatarUrl(seat.avatar) : '', initial: Array.from(seat.name)[0],
+      ...seat, photo:avatarUrl(seat.avatar),
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       uncapWin: 0
     }))

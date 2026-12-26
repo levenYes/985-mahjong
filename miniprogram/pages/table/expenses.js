@@ -84,7 +84,7 @@ function summary(raw,members,self,timestamp) {
   const owner=family?'我家':'我'
   const prefix=raw.closed?owner:family?'我家预计':'预计'
   const direction=personal ? prefix+(personal>0?'应收':'应付') : (family?'我家':'')+'无需收付'
-  const faces=new Map(members.map(({id,initial,photo})=>[id,{id,initial,photo}]))
+  const faces=new Map(members.map(({id,photo})=>[id,{id,photo}]))
   const used=Math.min(raw.tea,total)
   // Compare three stages: game only, using the available tea, then sharing
   // the uncovered expense. Only the server's final amount is payable.

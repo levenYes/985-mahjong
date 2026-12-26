@@ -2,7 +2,7 @@ const {usage}=require('../../../usage')
 const api = require('../../room')
 const {showInLobby}=require('../../../weekend-notice')
 const {roomGone,resolveExit}=require('../../../room-state')
-const {portrait}=require('../../../profile-avatar')
+const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
 const transient=new Set(['timeout','dns','proxy','reset','refused','unknown'])
 Page({
@@ -33,8 +33,7 @@ Page({
   },
   showProfile() {
     const profile=getApp().account.profile
-    const {photo,initial}=portrait(profile?.avatar,profile?.name)
-    this.setData({profileName:profile?.name || '',profilePhoto:photo,profileInitial:initial})
+    this.setData({profileName:profile?.name || '',profilePhoto:profile ? avatarUrl(profile.avatar) : ''})
   },
   onHide() {
     this.active=false

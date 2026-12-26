@@ -12,8 +12,8 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
   // Each join includes a single-digit room number. Each board includes a landing coordinate.
   const landingBytes=Buffer.byteLength(',"landing":{"row":2,"column":6}')
   // A scalar changes the raised tile without retransmitting the whole hand.
-  // Four unconfigured human seats now send one Chinese initial instead of a portrait path.
-  const portraitDelta=Buffer.byteLength('{"photo":"","initial":"东"}')-Buffer.byteLength('{"photo":"/assets/portraits/0.jpg"}')
+  // All four human seats in this fixture use the bundled sparrow instead of a seat number.
+  const portraitDelta=Buffer.byteLength('sparrow.jpg')-Buffer.byteLength('0.jpg')
   const boardBytes=12883+landingBytes+Buffer.byteLength(',"discardIndex":-1')+4*portraitDelta
   // One revision per friend table instead of the old host-only switch.
   const joinBytes=869-Buffer.byteLength(',"canDissolve":false')+Buffer.byteLength('{"dissolveConsent":{"revision":0}}')

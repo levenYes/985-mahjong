@@ -3,7 +3,6 @@
     <view class="photo">
       <text class="label">头像</text>
       <image wx:if="{{preview}}" class="portrait" src="{{preview}}" mode="aspectFill"/>
-      <view wx:else class="portrait initial">{{initial}}</view>
       <view class="sources">
         <button open-type="chooseAvatar" bindchooseavatar="useWechat" disabled="{{busy}}">微信头像</button>
         <button bindtap="album" disabled="{{busy}}">从相册选</button>

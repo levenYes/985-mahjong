@@ -13,10 +13,16 @@ test('连胡反应与大牌桌景独立预览',()=>{
   assert.ok(fx.samples.some(v=>v.face==='shades'))
   assert.ok(fx.samples.every(v=>!v.face || !v.sky && !v.cue))
 })
-test('无预设的同名玩家换座后保持头像，已选头像及机器人保留原样',()=>{
-  assert.deepEqual(avatars.portrait('','小林'),{initial:'小',photo:''})
-  assert.equal(avatars.portrait('p2','小林').photo,avatars.avatarUrl('p2'))
-  assert.notEqual(avatars.portrait('','机器人',0).photo,avatars.portrait('','机器人',1).photo)
+test('未选头像的牌友使用本地麻雀头像，预设、自选及机器人头像保留原样',()=>{
+  const bird='/assets/portraits/sparrow.jpg'
+  for (const key of ['',undefined,null,'invalid']) assert.equal(avatars.avatarUrl(key),bird)
+  assert.ok(existsSync(new URL('../miniprogram'+bird,import.meta.url)))
+  for(let i=0;i<4;i++){
+    const preset='/assets/portraits/'+i+'.jpg'
+    assert.equal(avatars.avatarUrl('',i),preset)
+    assert.equal(avatars.avatarUrl('p'+i,3-i),preset)
+  }
+  assert.ok(avatars.avatarUrl('a'.repeat(64)).endsWith('/avatar/'+'a'.repeat(64)))
 })
 test('巅峰动画和结算说明实际涨跌而不改整数总分',()=>{
   for(const d of [.15,-.15,0,1]){

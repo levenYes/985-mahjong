@@ -40,8 +40,7 @@
         <view class="round-col"><text>全场</text><text class="sub">{{items.length}} 局</text></view>
         <view class="four">
           <view wx:for="{{columns}}" wx:key="key" class="person">
-            <image wx:if="{{item.photo}}" class="headshot" mode="aspectFill" src="{{item.photo}}"/>
-            <view wx:else class="headshot initial">{{item.initial}}</view>
+            <image class="headshot" mode="aspectFill" src="{{item.photo}}"/>
             <text class="result-name">{{item.name}}</text>
             <text wx:if="{{item.mine}}" class="mine">我</text>
             <text class="board-total score-{{item.tone}}">{{item.amount}}</text>

@@ -6,7 +6,6 @@ function view(board){
   const seats=Array.from({length:capacity},(_,i)=>rows.find(r=>r.slot===i+1)||{slot:i+1,empty:true})
   for(const r of rows){
     r.photo=avatarUrl(r.avatar)
-    r.initial=Array.from(r.name)[0]||'友'
   }
   const minutes=Math.max(0,Math.ceil((endsAt-now)/60000))
   const left=Math.floor(minutes/60)+' 小时 '+minutes%60+' 分'

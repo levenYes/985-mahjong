@@ -58,8 +58,8 @@
           <view class="heading"><text>参赛名单　{{board.rows.length}} / 8</text><text class="pg-note">还差 {{8-board.rows.length}} 人</text></view>
           <view class="roster">
             <view wx:for="{{seats}}" wx:key="slot" class="seat {{item.empty?'empty':''}} {{item.mine?'mine':''}}">
-              <image wx:if="{{item.photo}}" class="face" src="{{item.photo}}" mode="aspectFill"/>
-              <view wx:else class="face">{{item.empty?'+':item.initial}}</view>
+              <image wx:if="{{!item.empty}}" class="face" src="{{item.photo}}" mode="aspectFill"/>
+              <view wx:else class="face">+</view>
               <text>{{item.empty?'待报名':item.name}}</text>
             </view>
           </view>

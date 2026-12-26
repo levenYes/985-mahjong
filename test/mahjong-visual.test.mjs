@@ -7,6 +7,8 @@ import peak from '../miniprogram/mahjong/peak-display.js'
 import avatars from '../miniprogram/profile-avatar.js'
 
 test('连胡反应与大牌桌景独立预览',()=>{
+  assert.ok(fx.scenes(1).length>0)
+  assert.ok(fx.scenes(1).every(v=>v.sky && !v.face))
   assert.ok(fx.samples.some(v=>v.sky==='fire'))
   assert.ok(fx.samples.some(v=>v.face==='shades'))
   assert.ok(fx.samples.every(v=>!v.face || !v.sky && !v.cue))

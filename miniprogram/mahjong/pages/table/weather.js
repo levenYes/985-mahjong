@@ -23,6 +23,9 @@ const samples = [
   ['四连胡 · 星光','','','halo'],
 ].map(([title,sky,cue,face],id)=>({id,title,sky,cue,face}))
 
+const tableScenes=samples.filter(s=>!s.face).map((s,id)=>({...s,id}))
+function scenes(mode){return mode===1 ? tableScenes : samples}
+
 function eligible(room,page){
   return !!room.game && !page.watchMode && !page.replayRound && !room.practice &&
     !room.weekend && !room.peak && room.variant!=='sichuan' && room.game.variant!=='sichuan'
@@ -131,4 +134,4 @@ function interact(page,effects){
     }
   }
 }
-module.exports={advance,eligible,gift,sync,display,interact,modes,setting,samples}
+module.exports={advance,eligible,gift,sync,display,interact,modes,setting,samples,scenes}

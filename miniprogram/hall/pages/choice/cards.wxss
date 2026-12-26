@@ -25,7 +25,7 @@
 .choice-backdrop { position:absolute; inset:0; }
 .choice-options { display:flex; gap:10px; margin-top:16px; }
 .choice-card button.choice-option { display:flex; justify-content:space-between; align-items:center; flex:1; margin:0; padding:0 12px; line-height:44px; border:1px solid #738775; border-radius:7px; color:#eee8d3; background:#203f36; font-size:16px; }
-.choice-card button.choice-selected { color:#ffe0a1; border-color:#cbac70; }
+.choice-card button.choice-selected { color:#a4edda; border-color:#a4edda; }
 .choice-card button.choice-danger { background:#823f32; border:1px solid #cc9375; color:#fff0db; }
 .choice-mark { font-weight:700; }
 .choice-card button[disabled] { opacity:.52; }
@@ -34,5 +34,5 @@
 .choice-tick { display:flex; align-items:center; justify-content:center; height:36px; color:#ffedc9; font-size:18px; font-variant-numeric:tabular-nums; }
 .bot-levels { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:13px; }
 .choice-card .bot-level { display:flex; align-items:center; justify-content:space-between; margin:0; padding:0 12px; line-height:41px; color:#f0e9d7; background:#17392f; border:1px solid #668474; border-radius:7px; font-size:16px; }
-.choice-card .bot-level.active { border-color:#efcd80; color:#ffe09a; background:#385641; font-weight:600; }
+.choice-card .bot-level.active { border-color:#a4edda; color:#a4edda; background:#22594b; font-weight:600; }
 .bot-level::after { border:0; }

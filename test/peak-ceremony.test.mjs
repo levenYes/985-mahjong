@@ -257,7 +257,11 @@ test('结算动画只显示整数，星级门槛前不提前亮星',async()=>{
     drawFrame(ctx,1280,600,{kind:rating>previous?'gain':'loss',before:1,level:1,previous,rating,delta:rating-previous},images,2.4)
     assert.ok(labels.includes(String(Math.round(rating))),labels.join(' '))
     const shown=Math.round(rating)-Math.round(previous)
-    assert.ok(labels.includes((shown>0?'+':'')+shown))
+    if (shown) assert.ok(labels.includes((shown>0?'+':'')+shown))
+    else {
+      assert.ok(labels.includes(rating>previous?'涨幅不足 1 分':'降幅不足 1 分'))
+      assert.ok(!labels.includes('0'))
+    }
     assert.doesNotMatch(labels.join(' '),/\d\.\d/)
     assert.equal(stars.length,rating<1024?3:4)
   }

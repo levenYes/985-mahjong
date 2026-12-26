@@ -2812,11 +2812,11 @@ Page({
     this.setData({sheet:'settings',musicAnchor:'',musicPanel:'',weatherPreview:null})
   },
   tryWeather() {
-    const weatherCount=this.data.weatherMode===1 ? weather.samples.filter(s=>!s.face).length : weather.samples.length
+    const weatherCount=weather.scenes(this.data.weatherMode).length
     this.setData({weatherCount,weatherPreview:this.data.weatherPreview ? null : weather.samples[0]})
   },
   stepWeather(e) {
-    const scenes=weather.samples.slice(0,this.data.weatherCount), current=this.data.weatherPreview
+    const scenes=weather.scenes(this.data.weatherMode), current=this.data.weatherPreview
     if(!current)return
     this.setData({weatherPreview:scenes[(current.id+Number(e.currentTarget.dataset.step)+scenes.length)%scenes.length]})
   },

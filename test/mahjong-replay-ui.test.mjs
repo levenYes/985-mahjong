@@ -646,7 +646,9 @@ test('牌桌显示当前快照的余牌，耗尽时仍显示零张', {skip:!exis
   for(const wallCount of [room.game.wallCount,3,1,0]){
     page.accept({...room,game:{...room.game,wallCount}})
     assert.equal(counter(),String(wallCount))
-    assert.ok(table.find(table.draw(),'ariaLabel','牌墙剩余 '+wallCount+' 张'))
+    const record=table.find(table.draw(),'ariaLabel','牌墙剩余 '+wallCount+' 张，查看桌面记录')
+    assert.equal(record.attr.bindtap,'showSheet')
+    assert.equal(record.attr['data-sheet'],'record')
   }
 })
 
@@ -1173,7 +1175,8 @@ test('点头像发表情或发互动，微信模板按两位牌手的视角播�
   await a.page.refresh()
   const effect=a.page.data.emoteEffects.find(e=>e.kind==='flower')
   assert.equal(effect.travel,true)
-  assert.match(effect.style,/left:30px;top:220px;--emote-dx:440px;--emote-dy:-100px/)
+  // 54px gift stops at the right edge of the 10–50px portrait, same origin.
+  assert.match(effect.style,/left:77px;top:220px;--emote-dx:393px;--emote-dy:-100px/)
   assert.ok(a.find(a.draw(),'class','emote-glyph glyph-flower'))
   await advanceCooldown()
   await b.use('openEmotes',{match:{'data-seat':3}})

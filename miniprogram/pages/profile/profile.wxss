@@ -39,7 +39,11 @@ page{background:#112f29;color:#f7edda;font-family:-apple-system,"PingFang SC",sa
   .photo,.details{padding:20px;gap:12px}
   .photo{width:100%}
   .portrait{width:84px;height:84px}
+  .presets,.bird-grid{min-height:106px}
   .presets image,.bird-grid image{width:44px;height:44px}
+}
+@media (orientation:portrait) and (max-height:570px){
+  .photo,.details{padding:10px 12px;gap:6px}
 }
 .usage-choice{max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:clamp(8px,2.5vh,12px) auto;color:#f7edda;font-size:14px;line-height:1.4}
 .usage-choice text{display:block}

@@ -774,20 +774,20 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 }
 .tactical.many-moves { --move-size: min(clamp(64px,20.8vh,96px),11.5vw); gap:clamp(5px,1.2vw,10px); }
 button.move {
-  --rim: #ffd481; --mid: #b57120; --deep: #754119; --glow: #ffc25c;
+  --rim:#edc681; --mid:#a86f2f; --deep:#683b1c; --glow:#e2ac5d;
   position: relative;
   display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center;
   box-sizing: border-box; width: var(--move-size); height: var(--move-size);
   min-width: 0; margin: 0; padding: 0; overflow: visible;
   border-radius: 50%; border: 2px solid var(--rim);
-  background: radial-gradient(ellipse at 43% 16%,var(--mid),var(--deep) 78%);
-  box-shadow: inset 0 0 0 2px var(--deep), inset 0 0 0 3px var(--mid), inset 0 6px 9px #ffffff3b, 0 3px 0 var(--deep), 0 5px 7px #062e2ea8;
+  background: radial-gradient(ellipse at 44% 12%,var(--mid),var(--deep) 94%);
+  box-shadow: inset 0 0 0 2px var(--deep), inset 0 0 0 3px #ffe7ab70,inset 0 7px 9px #ffffff21,0 3px var(--deep),0 6px 8px #061e1abb;
   color: #fff6d7; pointer-events: auto;
   font: bold calc(var(--move-size) * .43)/1 "Kaiti SC","STKaiti","Songti SC",serif;
   text-shadow: 0 2px 2px var(--deep);
 }
 button.move::after { border: 0; }
-button.move-pass { --rim: #a2cecb; --mid: #448185; --deep: #234b54; --glow: #a1d4cf; }
+button.move-pass { --rim:#a6cdbd; --mid:#397168; --deep:#153f3a; --glow:#97c9b6; }
 button.move-riichi { --rim: #f2d8a4; --mid: #ac4f40; --deep: #672723; --glow: #efae84; }
 button.move-openRiichi { --rim:#ffeda8; --mid:#b77723; --deep:#743713; --glow:#ffda70; }
 .move-openRiichi .move-label,.move-cancel-riichi .move-label { width:2em; white-space:normal; font-size:calc(var(--move-size) * .30); line-height:1.08; }
@@ -823,15 +823,15 @@ button.move-win {
 }
 .move-aura {
   border: 1px solid var(--rim);
-  box-shadow: 0 0 8px 3px var(--glow), inset 0 0 7px 2px var(--glow);
-  opacity: .45; animation: move-breathe 1.65s ease-in-out infinite;
+  box-shadow: 0 0 5px 1px var(--glow),inset 0 0 4px var(--glow);
+  opacity:.32; animation: move-breathe 1.9s ease-in-out infinite;
 }
 .move-wave {
-  border: 2px solid var(--rim); box-shadow: 0 0 4px var(--glow);
-  opacity: 0; animation: move-ripple 1.65s ease-out infinite;
+  border:1px solid var(--rim);
+  opacity: 0; animation: move-ripple 1.9s ease-out infinite;
 }
 .move-pass .move-aura { animation-name: move-breathe-soft; }
-.move-pass .move-wave { border-width: 1px; }
+.move-pass .move-wave { display:none; }
 .move-label, .move-tile { position: relative; pointer-events: none; }
 .move-tile { margin-top: 2px; font: 600 clamp(12px,3.6vh,17px)/1.05 sans-serif; }
 button.move-pressed { transform: translateY(2px) scale(.96); }
@@ -868,17 +868,17 @@ button.move-waiting { opacity:.62; }
 }
 
 @keyframes move-breathe {
-  0%,100% { opacity: .28; transform: scale(.98); }
-  40% { opacity: 1; transform: scale(1.045); }
+  0%,100% { opacity:.14; transform:scale(.99); }
+  40% { opacity:.62; transform:scale(1.025); }
 }
 @keyframes move-breathe-soft {
-  0%,100% { opacity: .22; transform: scale(.98); }
-  40% { opacity: .8; transform: scale(1.035); }
+  0%,100% { opacity:.1; transform:scale(.99); }
+  40% { opacity:.38; transform:scale(1.015); }
 }
 @keyframes move-ripple {
   0% { opacity: 0; transform: scale(.99); }
-  17% { opacity: .95; }
-  74%,100% { opacity: 0; transform: scale(1.27); }
+  17% { opacity:.58; }
+  74%,100% { opacity: 0; transform:scale(1.14); }
 }
 @media (prefers-reduced-motion: reduce) {
   .move-aura, .move-wave, .move-win .move-wave { animation: none; }
@@ -1480,6 +1480,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .seat-hu { color:#fff1b0; background:#79431b; }.seat-payer { color:#fff3e9; background:#8d403d; }
 .seat-net { font:bold clamp(15px,4.8vh,26px)/1.1 -apple-system,sans-serif; font-variant-numeric:tabular-nums; }
 .river .small.losing-piece,.rack .winning-piece { outline:2px solid #ffd47a; z-index:5; box-shadow:0 0 9px 2px #ffc35e99; }
+.rack .draw-piece { outline:2px solid #a5f1ce; box-shadow:0 0 0 3px #123e37; z-index:4; }
 .rack-2 .draw-piece { margin-left:5px; }
 .rack-1 .draw-piece { margin-bottom:4px; }
 .rack-3 .draw-piece { margin-top:4px; }

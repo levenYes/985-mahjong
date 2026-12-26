@@ -78,15 +78,19 @@ function tablePhotos(page,g) {
   const isBot=(p,i)=>!!(p.botLabel || bots?.[i])
   // A tile selection, clock tick or replay step usually keeps the very same roster.
   const cache=page.portraitCache
-  if (cache && cache.view===view && cache.rows.every((row,i)=>
-    row.name===g.names[i] && row.avatar===g.players[i].avatar &&
+  const same=cache && cache.view===view && cache.id===page.id && cache.round===g.round
+  // Final snapshots retain the name but lose the avatar of a player who left.
+  const key=(p,i)=>same && page.vacated?.[i] && !p.avatar && cache.rows[i].botSeat==null &&
+    cache.rows[i].name===g.names[i] ? cache.rows[i].avatar : p.avatar
+  if (same && cache.rows.every((row,i)=>
+    row.name===g.names[i] && row.avatar===key(g.players[i],i) &&
     (row.botSeat!=null)===isBot(g.players[i],i))) return cache.photos
   const rows=g.players.map((p,i)=>{
     const tie=(view+i)%4
-    return {name:g.names[i],avatar:p.avatar,tie,botSeat:isBot(p,i)?tie:null}
+    return {name:g.names[i],avatar:key(p,i),tie,botSeat:isBot(p,i)?tie:null}
   })
   const photos=avatarList(rows)
-  page.portraitCache={view,rows,photos}
+  page.portraitCache={view,id:page.id,round:g.round,rows,photos}
   return photos
 }
 function tableSpeaker(speaker, seat) {
@@ -1141,6 +1145,8 @@ Page({
       }
     }
     this.viewSeat=self
+    this.vacated=room.game?.matchFinished && room.game.phase==='ended' && !this.watchMode && !this.replayRound
+      ? room.seats.map((_,i)=>!room.seats[(self+i)%4]?.name) : null
     this.socialSeats=room.seats.map((_,i)=>room.seats[(self+i)%4]?.playerId || '')
     // Final seats can be vacated. Capture roles only while the original
     // roster is intact (rematch disappears as soon as a player leaves).

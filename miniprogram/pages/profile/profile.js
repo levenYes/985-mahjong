@@ -74,7 +74,7 @@ Page({
     if (this.data.busy) return
     const key=e.currentTarget.dataset.key
     this.photo=null
-    this.setData({avatar:key,automatic:!key,preview:avatarUrl(key,null,this.data.name.trim()),error:''})
+    this.setData({avatar:key,automatic:!key,people:!!key,preview:avatarUrl(key,null,this.data.name.trim()),error:''})
   },
   useWechat(e) {if(e.detail.avatarUrl) return this.usePhoto(e.detail.avatarUrl)},
   album() {

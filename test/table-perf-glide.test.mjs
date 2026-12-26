@@ -28,6 +28,8 @@ test('四个视角提前定位，确认与起飞在同一次提交，重复快�
       if(!seat) page.startPendingDiscard(13)
       advance(125)
       const flight=accept(after[i])
+      assert.equal(flight.unchangedCalls,0,'四席均不应在落牌前重复提交未变化的牌桌信息')
+      assert.equal(flight.calls,1,'普通弃牌、下家摸牌和飞行动画一起提交')
       assert.equal(flight.animations,1)
       const last=page.data.players[seat].river.at(-1)
       assert.deepEqual([cell.row,cell.column],[last.row,last.column])
@@ -46,6 +48,56 @@ test('四个视角提前定位，确认与起飞在同一次提交，重复快�
       assert.equal(page.data.pendingDiscard,null)
       assert.equal(page.data.discardFlight.length,0)
     }
+  })
+})
+
+test('同版本的观战申请、本人设置、重连状态仍会更新，空闲订阅不反复刷新界面',async()=>{
+  await deal(async (before,after)=>{
+    const seat=1,room=structuredClone(after[seat])
+    const info=room.watchInfo
+    const reply={liveWait:true,unchanged:true,watchInfo:info,emotes:[],emoteCooldownMs:0}
+    const {page,measure}=tableHarness({api:{call:async()=>structuredClone(reply)}})
+    measure(()=>page.accept(before[seat]))
+    measure(()=>page.accept(room))
+    async function refresh(){
+      let done
+      const stats=measure(()=>{done=page.refresh(true)})
+      await done
+      return stats
+    }
+    await refresh()
+    assert.equal((await refresh()).calls,0)
+    info.pending=[{request:'first',name:'牌友'}]
+    info.counts[3]=1
+    page.data.syncError='稍后重试'
+    reply.emoteCooldownMs=2500
+    await refresh()
+    assert.equal(page.data.syncError,'')
+    assert.equal(page.data.emoteCooldownSeconds,3)
+    assert.equal(page.data.watchPending[0].request,'first')
+    assert.equal(page.data.watchCounts[2],1)
+    info.pending[0].request='second'
+    await refresh()
+    assert.equal(page.data.watchPending[0].request,'second')
+    assert.equal((await refresh()).calls,0)
+
+    const changed=structuredClone(room)
+    changed.watchInfo.pending=[]
+    changed.seats[seat].speaker='serena'
+    changed.seats[seat].name='新昵称'
+    changed.drawConsent.privateDraw={enabled:true,revision:1}
+    changed.dissolveConsent={revision:1}
+    page.data.wallStatus='未完成验证'
+    page.data.syncError='稍后重试'
+    const update=measure(()=>page.accept(changed))
+    assert.equal(update.animations,0)
+    assert.equal(page.data.syncError,'')
+    assert.equal(page.data.watchPending.length,0)
+    assert.equal(page.data.watchOwner,'新昵称')
+    assert.equal(page.data.mySpeaker,'serena')
+    assert.ok(page.data.drawConsent.privateDraw.enabled)
+    assert.equal(page.data.dissolveConsent.revision,1)
+    assert.notEqual(page.data.wallStatus,'未完成验证')
   })
 })
 

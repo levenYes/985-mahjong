@@ -327,6 +327,19 @@ function readSetting(key, fallback) {
   }
 }
 
+function alreadyShown(data, patch) {
+  return Object.keys(patch).every(key=>{
+    const value=patch[key], shown=data[key]
+    return value===shown || (value && typeof value==='object' && JSON.stringify(value)===JSON.stringify(shown))
+  })
+}
+
+// Skip unchanged, callback-free status updates before drawing the next tile.
+// Votes, viewers and connection state can change without a new game version.
+function updateStatus(page, patch) {
+  if (!alreadyShown(page.data, patch)) page.setData(patch)
+}
+
 Page({
   ...require('../../../hall/pages/choice/cards'),
   data: {
@@ -371,7 +384,7 @@ Page({
   },
   updateWatchInfo(info) {
     if (!info) return
-    this.setData({watchTarget:info.target,watchPending:info.pending,watchViewers:info.viewers,
+    updateStatus(this,{watchTarget:info.target,watchPending:info.pending,watchViewers:info.viewers,
       watchCounts:this.relativeCounts(info.counts)})
   },
   relativeCounts(counts) {
@@ -657,7 +670,7 @@ Page({
         }
         this.updateWatchInfo(result.watchInfo)
         const cooling=this.data.emoteCooldownSeconds
-        this.setData({syncError:'', emotesAvailable:Array.isArray(result.emotes),
+        updateStatus(this,{syncError:'', emotesAvailable:Array.isArray(result.emotes),
           ...(sendCount===this.emoteSendCount && Number.isFinite(result.emoteCooldownMs)
             ? {emoteCooldownSeconds:Math.ceil(result.emoteCooldownMs/1000)} : {})})
         if (cooling && !this.data.emoteCooldownSeconds && this.data.sheet==='emotes') this.observeEmotes()
@@ -1071,7 +1084,7 @@ Page({
     this.version=room.version
     this.quickBotTurns=room.quickBotTurns===true
     if (this.winPrompt && !this.sameWinOffer(room.game)) this.closePassWin()
-    this.setData({blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:peakSettlement(room.peak) || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
+    updateStatus(this,{blood:room.variant==='sichuan',cap:room.cap||0,weekend:room.weekend || null,peak:peakSettlement(room.peak) || null,practiceRoom:!!room.practice,rematch:room.rematch || null})
     if (this.data.choiceCard?.rematch && (!room.rematch || room.rematch.mine)) {
       this.closeChoice()
       if (!room.rematch) wx.showToast({title:staleAction.mjrematch,icon:'none'})
@@ -1083,7 +1096,7 @@ Page({
       try {
         this.wallReceipt=receipts.observe(room)
         const result=proofDetail(this.wallReceipt,{number:room.number,round:room.game.round})
-        this.setData({wallStatus:result.title,...(this.data.proofOpen?{proofItem:result}:{})})
+        updateStatus(this,{wallStatus:result.title,...(this.data.proofOpen?{proofItem:result}:{})})
       } catch (_) {
         this.wallReceipt=room.game.wallProof ? {conflict:true,status:'incomplete',message:'本机凭证无法读取或保存'} : null
         this.setData({wallStatus:'未完成验证',...(this.data.proofOpen?{proofItem:proofDetail(this.wallReceipt)}:{})})
@@ -1104,10 +1117,10 @@ Page({
       this.mutedPlayers=new Set(Array.isArray(stored) ? stored : [])
     }
     weather.sync(this,room)
-    this.setData({watchOwner:room.seats[self]?.name || ''})
+    updateStatus(this,{watchOwner:room.seats[self]?.name || ''})
     this.updateWatchInfo(room.watchInfo)
     this.seatSpeakers=room.seats.map((s,i)=>tableSpeaker(s.speaker, i))
-    this.setData({mySpeaker:this.seatSpeakers[self]})
+    updateStatus(this,{mySpeaker:this.seatSpeakers[self]})
     if (this.g && (room.game?.round!==this.g.round || (room.game.phase==='ended' && this.g.phase!=='ended'))) {
       this.clearReplies()
       usage.flush()
@@ -1232,7 +1245,7 @@ Page({
       this.showBloodWin(g,wins)
     }
     this.needRiichiBaseline = false
-    this.setData({waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
+    updateStatus(this,{waiting:false,nextSeatWait:false,number:room.number,host:room.host,selfNextReady:!!room.selfNextReady,
       nextReadyLabel,canReplayRound:g.matchFinished && !!room.replayAvailable,syncError:''})
     if (!room.weekend && !room.peak && this.active && !this.watchMode && !this.replayRound && g.phase==='ended' && !g.matchFinished && !room.selfNextReady) {
       if (!this.nextOffer || this.nextOffer.id!==this.id || this.nextOffer.round!==g.round) {
@@ -2129,13 +2142,8 @@ Page({
     if (perform) output.winStage='claim'
     // The discard reply and the live wait can confirm the same tile. Keep
     // the first layout callback and any changed fields, even at one version.
-    if (!newEvent && phase!=='ended' && pending?.confirmed && discardSeat===0) {
-      const unchanged=Object.keys(output).every(key=>{
-        const value=output[key], shown=this.data[key]
-        return value===shown || (value && typeof value==='object' && JSON.stringify(value)===JSON.stringify(shown))
-      })
-      if (unchanged) return
-    }
+    if (!newEvent && phase!=='ended' && pending?.confirmed && discardSeat===0 &&
+        alreadyShown(this.data,output)) return
     if(output.sheet!==undefined && this.data.musicPanel)this.backMusic()
     this.setData(output, () => {
       if (this.g===g && (g.kokushiRoll || this.kokushiRun)) kokushiStage.sync(this)

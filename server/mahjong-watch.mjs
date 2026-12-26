@@ -119,5 +119,10 @@ export function mahjongWatch({db,one,all,run,fail,board,matchFinished,publicSpea
     run("UPDATE mahjong_watch SET status='closed' WHERE room=? AND target=?",id,person)
     run('DELETE FROM mahjong_watch_frames WHERE room=? AND target=?',id,person)
   }
-  return {handle,info,record,joining,leaving}
+  function clearForRematch(id) {
+    // The room id changes in place. Even closed requests still reference the old id.
+    run('DELETE FROM mahjong_watch_frames WHERE room=?',id)
+    run('DELETE FROM mahjong_watch WHERE room=?',id)
+  }
+  return {handle,info,record,joining,leaving,clearForRematch}
 }

@@ -394,7 +394,7 @@ Page({
     exchangeOrders:{下家:'下家→我→上家',对家:'我⇄对家',上家:'上家→我→下家'},
     exchangeTiming:'--roll:'+clock.diceEnd+'ms;--spin:'+(clock.diceEnd-120)+'ms;'+
       '--route:'+(clock.flightEnd-clock.diceEnd)+'ms;--flip:'+(clock.flipEnd-clock.flightEnd)+'ms;'+
-      '--settle:'+(clock.landed-clock.revealEnd)+'ms;',
+      '--hold:'+(clock.revealEnd-clock.flipEnd)+'ms;--settle:'+(clock.landed-clock.revealEnd)+'ms;',
     round: 1,
     billSeat: 0,
     passWinDialog: null,

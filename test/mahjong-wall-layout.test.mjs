@@ -119,6 +119,16 @@ for (const name of ['chromium','webkit']) {
               })
             }))
         })
+        if(width===844){
+          // Leave room for a fourth row without shrinking the first two to
+          // the size of a late discard on an otherwise empty practice table.
+          const [[regular],[kong],[replay]]=samples
+          const large=(box,w,h)=>assert.ok(box[2]>=w && box[3]>=h,'early river '+box)
+          large(regular[0],28,24)
+          large(regular[2],25,20)
+          large(kong[2],23,18)
+          large(replay[0],24,20)
+        }
         for (const [baseline,...later] of samples)for(const frame of later){
           for(const [seat,rect] of frame.entries()){
             assert.ok(rect.every((n,i)=>Math.abs(n-baseline[seat][i])<.1),width+' seat '+seat+' drift')

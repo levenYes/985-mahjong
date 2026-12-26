@@ -149,3 +149,44 @@ test('无序点选和重牌按落点排开，旧手牌平移接续，翻到正�
     }
   }
 })
+
+test('换牌时骰子和来源提示在各自阶段内淡出，恢复进度时不重播',async t=>{
+  let chromium
+  try { ({chromium}=require('playwright-core')) } catch(error){
+    if(error.code==='MODULE_NOT_FOUND')return t.skip('no browser driver')
+    throw error
+  }
+  let browser
+  try {browser=await chromium.launch({headless:true})} catch(error){
+    if(error.message.includes("Executable doesn't exist"))return t.skip('browser missing')
+    throw error
+  }
+  t.after(()=>browser.close())
+  const {readFileSync}=await import('node:fs')
+  const css=readFileSync(new URL('../miniprogram/mahjong/pages/table/table.wxss',import.meta.url),'utf8')
+    .replace(/^@import .*$/gm,'')
+  const page=await browser.newPage({offline:true,reducedMotion:'no-preference'})
+  await page.setContent('<style>'+css+'</style><div class="motion-layer" style="'+definition.data.exchangeTiming+'--delay:0ms"></div>')
+  const clock=require('../miniprogram/mahjong/exchange-clock')
+  for(const [name,duration] of [['dice-court',clock.diceEnd],['arrival-caption',clock.revealEnd-clock.flipEnd]]){
+    const sample=()=>page.evaluate(({name,duration})=>{
+      const parent=document.querySelector('.motion-layer')
+      function at(elapsed){
+        const item=document.createElement('div')
+        item.className=name
+        item.style.setProperty('--delay',-elapsed+'ms')
+        item.style.animationPlayState='paused'
+        parent.replaceChildren(item)
+        return Number(getComputedStyle(item).opacity)
+      }
+      return [at(duration/2),at(duration-32),at(duration)]
+    },{name,duration})
+    const [visible,fading,done]=await sample()
+    assert.equal(visible,1,name)
+    assert.ok(fading>0 && fading<1,name+' 应渐隐')
+    assert.equal(done,0,name)
+    await page.emulateMedia({reducedMotion:'reduce'})
+    assert.deepEqual(await sample(),[1,1,1])
+    await page.emulateMedia({reducedMotion:'no-preference'})
+  }
+})

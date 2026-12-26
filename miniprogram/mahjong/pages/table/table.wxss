@@ -526,16 +526,25 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   --lower-edge:calc(100vh - var(--hand-zone) - 5px);
   --side-clearance:max(23vh,calc(14vh + 46px));
 }
-.live-rack { --side-bound:calc(100vh - var(--hand-zone) - 5.6vh - 1px); }
+.live-rack {
+  --side-bound:calc(100vh - var(--hand-zone) - 5.6vh - 1px);
+  /* The projected near wall recedes from a taller hand. Keep it clear of a raised tile. */
+  --wall-shift:clamp(-1px,calc((var(--hand-zone) - 21vh) * .3),3.5px);
+  --thin-wall-offset:min(1.65vh,6px);
+}
+.live-rack .river-0 {
+  --lower-edge:calc(100vh - var(--hand-zone) + var(--wall-shift) -
+    max(5px,calc(2.05vh - var(--thin-wall-offset) + 3px)));
+}
 /* Reserve a compact wall above row four, even while only one row is visible. */
 .felt:not(.table-ended) .river-2 {
-  --upper-edge:calc(var(--meld-wall-top,8.2vh) + 2.05vh + 4px);
+  --upper-edge:calc(var(--meld-wall-top,8.2vh) + 2.05vh + 2.75px);
 }
 .far-full:not(.table-ended) .wall-row-2 { --stack-scale:calc(2.05 / 5.6); }
-.live-rack .wall-row-0 { bottom:calc(var(--hand-zone) - min(1vh,4px)); }
+.live-rack .wall-row-0 { bottom:calc(var(--hand-zone) - min(1vh,4px) - var(--wall-shift)); }
 .live-rack.near-full .wall-row-0 {
   --stack-scale:calc(2.05 / 5.6);
-  bottom:calc(var(--hand-zone) - min(1.65vh,6px));
+  bottom:calc(var(--hand-zone) - var(--thin-wall-offset) - var(--wall-shift));
 }
 .far-melds:not(.table-ended) {
   --upper-edge:calc(var(--meld-wall-top) + var(--far-wall) * var(--meld-wall-height) + 4px);
@@ -572,7 +581,10 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   --tile-h:min(8.3em,calc((var(--depth) + .17em) / var(--lanes) - .17em));
   --half-width:calc(3.5 * var(--tile-w) + .42em);
 }
-.replay-table .river-0 {
+.replay-table:not(.table-ended) .river-0 {
+  --lower-edge:calc(100vh - var(--near-wall-bottom) - 2.05vh - 2.8px);
+}
+.replay-table.table-ended .river-0 {
   --lower-edge:calc(100vh - var(--near-wall-bottom) - var(--near-wall) * 2.05vh - 4px);
 }
 .replay-table.near-full .wall-row-0 { --stack-scale:calc(2.05 / 5.6); }
@@ -587,6 +599,30 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   --depth:calc(var(--start) - var(--upper-edge));
   right:calc(50% - var(--half-width)); bottom:calc(100% - var(--start));
   transform-origin:bottom right;
+}
+/* Keep the first two rows large and reserve a full sideways declaration for
+   row four. Row three uses 90% of the pitch. Reserve the wall even when its
+   final stack disappears on the same discard that starts a new row. */
+.felt:not(.table-ended) .river-0,.felt:not(.table-ended) .river-2 {
+  --row-space:calc(var(--depth) - (var(--lanes) - 1) * .17em);
+  --tile-h:min(8.3em,calc(var(--row-space) / (2.9 + (var(--lanes) - 3) * var(--tail-ratio))));
+  --tile-w:min(var(--pitch),calc(var(--tile-h) * 1.04));
+  --third:calc(.9 * var(--tile-h));
+  --tail-h:min(var(--tile-h),calc((var(--row-space) - 2.9 * var(--tile-h)) / (var(--lanes) - 3)));
+}
+.felt:not(.table-ended) .river-0 {
+  --tail-ratio:.72;
+  --start:calc(var(--dial-y) + var(--pole) - .25em);
+  grid-template-rows:repeat(2,var(--tile-h)) var(--third);
+  grid-auto-rows:var(--tail-h);
+}
+.felt:not(.table-ended) .river-2 {
+  --tail-ratio:.8;
+  --start:calc(var(--dial-y) - var(--pole) + .25em);
+  grid-template-rows:var(--third) repeat(2,var(--tile-h));
+}
+.far-full:not(.table-ended) .river-2 {
+  grid-template-rows:repeat(calc(var(--river-groups) - 3),var(--tail-h)) var(--third) repeat(2,var(--tile-h));
 }
 .river-2 .discard-art { transform:rotate(180deg); }
 .river-1,.river-3 {
@@ -641,6 +677,7 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 .river-1 .discard-art { transform:rotate(-90deg); }
 .river-3 .discard-art { transform:rotate(90deg); }
 /* The horizontal declaration changes its footprint and the orientation of its ink. */
+.river-0 .small,.river-2 .small,.river-0 .river-landing,.river-2 .river-landing { height:100%; }
 .river-0 .small.declaration,.river-2 .small.declaration {
   width:calc(var(--tile-w) * 1.28); height:calc(var(--tile-h) * .72); align-self:center;
 }
@@ -1149,8 +1186,9 @@ button.swap-pressed:not([disabled]) { transform:translateY(1px); filter:brightne
 .dice-court {
   --edge:clamp(25px,7.8vh,50px); position:absolute; left:50%;top:41%; display:flex;gap:3.5vh;
   transform:translate(-50%,-50%); perspective:500px; pointer-events:none;
-
+  animation:dice-exit var(--roll) ease-in-out var(--delay) both;
 }
+@keyframes dice-exit { 0%,86% { opacity:1; } 100% { opacity:0; } }
 .die-cast { position:relative;width:var(--edge);height:var(--edge); --dx:-17vh;--dy:-11vh; }
 .die-white { --dx:13vh;--dy:-15vh; }
 
@@ -1366,8 +1404,12 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 }
 @keyframes lift-ring { 0% { opacity:1; } 16%,100% { opacity:0; } }
 @keyframes land-ring { 0%,65% { opacity:0; } 100% { opacity:1; } }
-.arrival-caption { animation:caption-in 100ms ease-out var(--delay) both; }
-@keyframes caption-in { from { opacity:0; transform:translate(-50%,3px); } to { opacity:1; transform:translate(-50%,0); } }
+.arrival-caption { animation:caption-show var(--hold) ease-out var(--delay) both; }
+@keyframes caption-show {
+  0% { opacity:0; transform:translate(-50%,3px); }
+  19%,85% { opacity:1; transform:translate(-50%,0); }
+  100% { opacity:0; transform:translate(-50%,0); }
+}
 /* The flight layer takes packet visibility over from the standing backs. */
 .rack .back.exchange-ghost { visibility:visible; animation:rack-swap var(--route) linear var(--delay) both; }
 @keyframes rack-swap { 0%,100% { opacity:1; } 12%,88% { opacity:0; } }
@@ -1427,7 +1469,7 @@ button.wait-cta[disabled] { background:#325750; color:#c8d4c3; border-color:#718
 /* Keep the result frame of each die and the selected tiles at their source.
    The clock still releases the rack and its gold outlines together. */
 @media (prefers-reduced-motion:reduce) {
-  .motion-layer .die-cast,.motion-layer .die-bounce,.motion-layer .die-contact,
+  .motion-layer .dice-court,.motion-layer .die-cast,.motion-layer .die-bounce,.motion-layer .die-contact,
   .rack .back.exchange-ghost,.stone.keep-slide,.motion-layer .sent-face,
   .motion-layer .sent-face::after,.motion-layer .arrival-tile,
   .arrival-flip .arrival-face,.arrival-caption { animation:none; }

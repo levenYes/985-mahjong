@@ -2754,7 +2754,7 @@ var require_peak_rank = __commonJS({
 // miniprogram/history-window.js
 var require_history_window = __commonJS({
   "miniprogram/history-window.js"(exports, module) {
-    var historyDays = 15;
+    var historyDays = 30;
     var dayMs2 = 864e5;
     var beijingOffset = 8 * 36e5;
     function dayStart(timestamp) {

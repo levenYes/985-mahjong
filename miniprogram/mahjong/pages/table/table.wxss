@@ -182,7 +182,7 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
 /* A selected tile rises 8px. Keep the local score off its second-tap area. */
 .live-rack:not(.has-wait-markers) .seat-0 { bottom:calc(var(--hand-zone) + 12px); }
 .seat-2 { top: 2vh; left: 74%; }
-.seat-1, .seat-3 { top:calc(38vh - var(--avatar-size) / 2); }
+.seat-1, .seat-3 { top:calc(36vh - var(--avatar-size) / 2); }
 .seat-1 .dealer-tag,.seat-3 .dealer-tag {
   position:absolute; bottom:calc(100% + 3px); padding:1px 4px; border-radius:3px; color:#ffe6a8; background:#382b1eeb; white-space:nowrap;
 }
@@ -192,7 +192,8 @@ button.display-setting > view { min-width:0; white-space:normal; overflow-wrap:a
   background: #253e38; border-radius: 4px;
   border: 1px solid #af9561; box-shadow: 0 2px 5px #072b2c;
 }
-.avatar image { width: 100%; height: 100%; border-radius: 3px; }
+.initial { display:flex; align-items:center; justify-content:center; background:#456d55; color:white; font:600 clamp(13px,4.2vh,24px)/1 sans-serif; }
+.wait-portrait .initial,.avatar .initial,.avatar image { width: 100%; height: 100%; border-radius: 3px; }
 .active .avatar { border-color: #ffd96c; box-shadow: 0 0 0 1px #cc8b38,0 0 8px #efb749; }
 .seat-id { display: flex; gap: 4px; align-items: baseline; margin-top: 3px; padding: 1px 5px 2px; border-radius: 3px; color: #f9e7b1; background: #092f2ed9; font-size: 10px; }
 .points { font-family: Georgia,serif; font-weight: bold; font-size: 12px; }
@@ -1025,7 +1026,7 @@ button.swap-reset::after { border:0; }
 .result-bar view { color: #ebdbb8; padding: 6px 9px; font: 12px sans-serif; }
 .scoreboard { flex: none; display: flex; gap: 5px; margin-bottom: 6px; }
 .score-seat { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-content: center; align-items: center; gap: 1px 4px; padding: 4px 7px; border-radius: 5px; border: 1px solid #657779; background: linear-gradient(145deg,#243e46,#152934); }
-.score-seat image { grid-row: 1 / 3; width: 7.5vh; height: 7.5vh; border-radius: 3px; }
+.score-seat image,.score-seat .initial { grid-row: 1 / 3; width: 7.5vh; height: 7.5vh; border-radius: 3px; }
 .score-identity { min-width: 0; color: #f1e8cf; font-size: 11px; white-space: nowrap; display: flex; align-items: baseline; gap: 2px; }
 .score-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .score-wind { flex: none; }
@@ -1052,7 +1053,7 @@ button.swap-reset::after { border:0; }
 .result-footer { display: flex; justify-content: flex-end; padding: 4px 0; flex: none; }
 .result-footer .next { padding: 3px 28px; margin: 0; line-height: 1.5; font: bold 16px "Songti SC",serif; }
 @media (max-height: 350px) {
-  .score-seat image { width: 24px; height: 24px; }
+  .score-seat image,.score-seat .initial { width: 24px; height: 24px; }
   .winner { padding: 6px 10px; }
   .hand-groups { margin: 5px 0; }
 }
@@ -1268,8 +1269,8 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   --avatar-size:var(--bot-avatar);
 }
 .bot-lane:not(.has-wait-markers) .seat-0 { bottom:calc(var(--hand-zone) + 4px); }
-.bot-lane.has-wait-markers .seat-0:not(.next-to-kong) { flex-direction:row; align-items:flex-end; gap:3px; }
-.bot-lane.has-wait-markers .seat-0:not(.next-to-kong) .seat-id { max-width:16vw; flex-wrap:nowrap; }
+.bot-lane .seat-0:not(.next-to-kong) { flex-direction:row; align-items:flex-end; gap:3px; }
+.bot-lane .seat-0:not(.next-to-kong) .seat-id { max-width:16vw; flex-wrap:nowrap; }
 .bot-lane.has-wait-markers .wait-toggle { left:calc(var(--safe-left) + var(--bot-avatar) + 16vw); }
 .bot-arrow {
   position:absolute; z-index:5; bottom:calc(100% + 8px); left:50%; pointer-events:none;
@@ -1280,6 +1281,7 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
   width:clamp(18px,5.3vh,30px); height:var(--bot-height);
   background:linear-gradient(#e6fffa,#68ffdf 40%,#0de2c6);
 }
+.bot-note { position:absolute; top:0; left:50%; transform:translate(-50%,-100%); color:#c8fff0; white-space:nowrap; font:600 10px/15px sans-serif; }
 .stone.picked .bot-arrow { transform:translate(-50%,-8px); }
 .stone.swipe-ready .bot-arrow { transform:translate(-50%,-16px); }
 .bot-arrow + .discard-wait {

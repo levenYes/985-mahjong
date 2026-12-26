@@ -50,7 +50,8 @@
 .lobby .pg-bar { gap:clamp(9px,2vw,24px); border-bottom:1px solid #d5d6b52c; padding-bottom:4px; }
 .lobby .pg-bar .pg-link { margin:0; min-height:36px; flex:none; }
 .lobby .pg-bar .profile-link { margin-right:auto; min-width:0; flex:0 1 auto; }
-.profile-link image { width:24px; height:24px; border-radius:50%; flex:none; }
+.profile-link .initial { background:#456d55; color:white; text-align:center; line-height:24px; }
+.profile-link image,.profile-link .initial { width:24px; height:24px; border-radius:50%; flex:none; }
 .profile-link text { max-width:20vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lobby .score-tool { color:#dfd4b6; gap:7px; padding-left:clamp(10px,2vw,20px); position:relative; }
 .score-tool::before { content:""; position:absolute; left:0; height:14px; width:1px; background:#d5d6b55c; }

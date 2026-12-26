@@ -4,7 +4,7 @@
   <image class="pg-texture" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
     <view class="pg-bar">
-      <navigator class="pg-link profile-link" aria-label="个人信息" url="/pages/profile/profile"><image wx:if="{{profilePhoto}}" src="{{profilePhoto}}" mode="aspectFill"/><text>{{profileName || '个人信息'}}</text></navigator>
+      <navigator class="pg-link profile-link" aria-label="个人信息" url="/pages/profile/profile"><image wx:if="{{profilePhoto}}" src="{{profilePhoto}}" mode="aspectFill"/><view wx:elif="{{profileName}}" class="initial">{{profileInitial}}</view><text>{{profileName || '个人信息'}}</text></navigator>
       <button class="pg-link" bindtap="history">战绩与回放</button>
       <button class="pg-link" bindtap="recentProofs">验牌记录</button>
       <navigator class="pg-link promise-link" url="/mahjong/pages/promise/promise" aria-label="公平承诺，给牌友的一封信"><view class="letter-icon" aria-hidden="true"></view>公平承诺</navigator>

@@ -6,7 +6,7 @@ const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const settlement=require('../settlement')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
-const {avatarUrl}=require('../../../profile-avatar')
+const {portrait}=require('../../../profile-avatar')
 const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
@@ -1145,7 +1145,7 @@ Page({
       const waitSeats=room.seats.map((_,position)=>{
         const seat=(self+position)%4
         const person=room.seats[seat]
-        return {...person, photo:avatarUrl(person.avatar,position,person.name), position, seatLabel:['一席','二席','三席','四席'][seat],
+        return {...person, ...portrait(person.avatar,person.name,person.name?null:position), position, seatLabel:['一席','二席','三席','四席'][seat],
           name:nextWait ? person.name || room.game.players[position]?.botLabel || '机器人'+(seat+1) : person.name,
           ready:nextWait ? room.nextReadySeats[seat] : person.ready}
       })
@@ -1839,7 +1839,7 @@ Page({
     // Older frames carried provisional kong points before settlement.
     const scores = !blood && phase!=='ended' ? g.openingScores : g.players.map(p=>p.score)
     const players = g.players.map((player, i) => ({
-      photo:avatarUrl(player.avatar,i,player.botLabel ? null : g.names[i]),
+      ...portrait(player.avatar,g.names[i],player.botLabel || this.scoreBots?.[i] ? i : null),
       stars:player.stars || 0,
       riverGroups: riverGroups[i],
       // Avoid adding a grid row or crossing the deep-river layout boundary.

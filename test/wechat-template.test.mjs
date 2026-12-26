@@ -465,6 +465,8 @@ test('结算页突出个人实际收付，保留头像、逐人展开和转账�
   assert.equal(nodes('involved').length,1)
   assert.ok(ui.all().findIndex(n=>n.attr?.class==='planRow involved') < ui.all().findIndex(n=>n.attr?.class==='billOverview'))
   assert.equal(check(c).nodes('involved').length,0)
+  assert.equal(check(c).nodes('planArrow').length,1)
+  assert.equal(check(d).nodes('planArrow').length,1)
   assert.equal(nodes('planArrow').length,1)
   assert.ok(!ui.all().some(n=>n.children?.includes('点开可看计算过程') || n.children?.includes('正数收 · 负数付')))
   await ui.use('bindtap','toggleBillRow',{'data-id':b.page.profile.id})

@@ -21,3 +21,4 @@ button.proceed[disabled] { background:#e8ddbb44; color:#fff5daac; }
 }
 .settle-match { flex:none; color:#193e33; background:#ffdc93; font:650 14px/34px sans-serif; border-radius:17px; padding:0 14px; }
 @media (max-width:760px) { .finished { display:none; } .settle-match { font-size:13px; padding:0 10px; } }
+.headshot.initial { display:flex; justify-content:center; align-items:center; background:#456d55; color:white; }

@@ -14,11 +14,9 @@ test('连胡反应与大牌桌景独立预览',()=>{
   assert.ok(fx.samples.every(v=>!v.face || !v.sky && !v.cue))
 })
 test('无预设的同名玩家换座后保持头像，已选头像及机器人保留原样',()=>{
-  const photo=i=>avatars.avatarUrl('',i,'小林')
-  assert.ok(photo(0))
-  assert.equal(photo(0),photo(3))
-  assert.equal(avatars.avatarUrl('p2',0,'小林'),avatars.avatarUrl('p2'))
-  assert.notEqual(avatars.avatarUrl('',0),avatars.avatarUrl('',1))
+  assert.deepEqual(avatars.portrait('','小林'),{initial:'小',photo:''})
+  assert.equal(avatars.portrait('p2','小林').photo,avatars.avatarUrl('p2'))
+  assert.notEqual(avatars.portrait('','机器人',0).photo,avatars.portrait('','机器人',1).photo)
 })
 test('巅峰动画和结算说明实际涨跌而不改整数总分',()=>{
   for(const d of [.15,-.15,0,1]){

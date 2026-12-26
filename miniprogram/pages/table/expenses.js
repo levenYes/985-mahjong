@@ -118,12 +118,13 @@ function summary(raw,members,self,timestamp) {
       teaEffect:signed(teaEffect),share:signed(share),paid:signed(paid),details,changes,
       final:signed(final),tone:final>0?'scorePositive':final<0?'scoreNegative':'scoreZero'})
   })
+  const transfers=raw.closed?transferPlan(units,unitNames,mine?.id):[]
   return {entries,canUndo:entries.some(e=>e.canCancel),total:amount(total),used:amount(used),balance:amount(Math.abs(balance)),short:balance<0,rows,
     compact:rows.length<=2 && !entries.length && !raw.groups,
     hasExpense:total>0,amount:amount(Math.abs(personal)),
     direction,
     myResult:mine?owner+payment(personal):'',
-    transfers:raw.closed?transferPlan(units,unitNames,mine?.id):[],
+    transfers,hasOtherTransfers:transfers.some(t=>!t.mine),
     payers:members.filter(s=>!s.spectator).map(s=>({id:s.id,name:names.get(s.id)})),
     rule:balance>0?'':balance===0?(total?'茶水刚好抵完报销':'本场没有茶水和报销'):
       units.some(s=>s.points<=-92000)?'已有封顶，赢家按赢分比例承担缺口':

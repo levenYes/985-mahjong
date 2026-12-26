@@ -350,7 +350,7 @@
               </view>
             </view>
           </view>
-          <template wx:if="{{room.closed && room.bill.transfers.length && !room.bill.transfers[room.bill.transfers.length-1].mine}}" is="transferRows" data="{{rows:room.bill.transfers,mine:false}}"/>
+          <template wx:if="{{room.closed && room.bill.hasOtherTransfers}}" is="transferRows" data="{{rows:room.bill.transfers,mine:false}}"/>
           <view class="billPaper" wx:if="{{room.bill.entries.length}}">
             <view class="billSection">报销记录</view>
             <template is="expenseRows" data="{{entries:room.bill.entries,selecting:false}}"/>

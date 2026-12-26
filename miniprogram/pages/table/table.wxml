@@ -1,3 +1,14 @@
+<template name="transferRows">
+  <view class="billPaper">
+    <view class="billSection">{{mine?'我的建议转账':rows[0].mine?'其他牌友建议转账':'建议转账'}}</view>
+    <view wx:for="{{rows}}" wx:key="index" wx:if="{{item.mine===mine}}" class="planRow {{mine?'involved':''}}">
+      <view class="planRoute">
+        <text>{{item.from}}</text><view class="planArrow" aria-label="转给"></view><text>{{item.to}}</text>
+      </view>
+      <view class="planAmount">{{item.amount}}<text> 分</text></view>
+    </view>
+  </view>
+</template>
 <template name="expenseRows">
   <block wx:for="{{entries}}" wx:key="id">
     <view wx:if="{{!selecting || item.canCancel}}" class="billEntry {{item.cancelled?'voided':''}}">
@@ -297,15 +308,7 @@
       </view>
       <scroll-view class="billScroll {{room.bill.compact?'billCompact':''}} {{room.spectator?'billObserver':room.closed?'':'billActive'}}" scroll-y enhanced bounces="{{false}}">
         <view class="billPad">
-          <view class="billPaper" wx:if="{{room.closed && room.bill.transfers[0].mine}}">
-            <view class="billSection">与我有关的转账</view>
-            <view wx:if="{{item.mine}}" class="planRow involved" wx:for="{{room.bill.transfers}}" wx:key="index">
-              <view class="planRoute">
-                <text>{{item.from}}</text><view class="planArrow" aria-label="转给"></view><text>{{item.to}}</text>
-              </view>
-              <view class="planAmount">{{item.amount}}<text> 分</text></view>
-            </view>
-          </view>
+          <template wx:if="{{room.closed && room.bill.transfers[0].mine}}" is="transferRows" data="{{rows:room.bill.transfers,mine:true}}"/>
           <view class="billOverview">
             <view class="billFigures {{room.bill.hasExpense?'':'noExpense'}}">
               <view><text>茶水总额</text><text>{{room.teaScore}}</text></view>
@@ -347,15 +350,7 @@
               </view>
             </view>
           </view>
-          <view class="billPaper" wx:if="{{room.closed && room.bill.transfers.length}}">
-            <view class="billSection">全桌建议转账</view>
-            <view class="planRow {{item.mine?'involved':''}}" wx:for="{{room.bill.transfers}}" wx:key="index">
-              <view class="planRoute">
-                <text>{{item.from}}</text><view class="planArrow" aria-label="转给"></view><text>{{item.to}}</text>
-              </view>
-              <view class="planAmount">{{item.amount}}<text> 分</text></view>
-            </view>
-          </view>
+          <template wx:if="{{room.closed && room.bill.transfers.length && !room.bill.transfers[room.bill.transfers.length-1].mine}}" is="transferRows" data="{{rows:room.bill.transfers,mine:false}}"/>
           <view class="billPaper" wx:if="{{room.bill.entries.length}}">
             <view class="billSection">报销记录</view>
             <template is="expenseRows" data="{{entries:room.bill.entries,selecting:false}}"/>

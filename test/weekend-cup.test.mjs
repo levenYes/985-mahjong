@@ -26,10 +26,12 @@ async function contest(t,patch,wx={}) {
   return {...ui,calls,board,all:cls=>findAll(ui.draw(),cls)}
 }
 
-test('实时榜显示前三名、本人进度和有符号的技术分，暂列第一不颁冠军星',async t=>{
+test('实时榜用暂列数字显示名次、本人进度和有符号的技术分，暂列第一不颁冠军星',async t=>{
   const rows=[1,2,3,4].map((rank,i)=>({position:i,rank,name:'牌友'+rank,mine:i===0,played:16,technical:-3,score:222-i*100}))
   const ui=await contest(t,{rows,total:64,played:16,timed:true,preselected:true})
-  assert.deepEqual(ui.all('medal').map(n=>n.attr.src.split('/').pop()),['medal-1.svg','medal-2.svg','medal-3.svg'])
+  assert.equal(ui.all('medal').length,0)
+  assert.deepEqual(ui.all('rank').map(label),['1','2','3','4'])
+  assert.match(label(ui.draw()),/暂列/)
   assert.equal(ui.all('champion').length,0)
   assert.match(label(ui.all('mine')[0]),/牌友1.*16\/64.*-3.*\+222/)
   assert.match(label(ui.all('personal')[0]),/第\s*1\s*名/)
@@ -39,7 +41,7 @@ test('实时榜显示前三名、本人进度和有符号的技术分，暂列�
   const rules=label(ui.draw())
   for (const phrase of ['64 副预选牌','10 秒','20、16、12','同分先完赛者胜','冠军星']) assert.ok(rules.includes(phrase),phrase)
   await ui.use('toggleRules')
-  assert.equal(ui.all('medal').length,3)
+  assert.equal(ui.all('medal').length,0)
   await ui.use('enter',{match:{'data-size':16}})
   assert.equal(ui.calls[0][1].roundLimit,16)
 })

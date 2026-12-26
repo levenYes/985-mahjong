@@ -4,6 +4,7 @@ const {avatarUrl}=require('../../profile-avatar')
 const expenses=require('./expenses')
 const edits=require('./corrections')
 const chart=require('./score-trend')
+const historyView=require('./history')
 const points = value => (value > 0 ? '+' : '') + String(value / 100)
 function scoreTone(value) {
   if (value > 0) return 'scorePositive'
@@ -102,7 +103,7 @@ function buildHands(entries, accounts, expandedSources, myId, teaDue) {
 }
 Page({
   ...chart.actions,
-  ...require('./history').actions,
+  ...historyView.actions,
   ...expenses.actions,
   ...edits.actions,
   onResize(){if(this.data.sheet==='trend') chart.mount(this)},

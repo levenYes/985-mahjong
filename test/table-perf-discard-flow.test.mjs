@@ -154,3 +154,69 @@ test('飞牌在下一次常规机器人动作前落地，中段没有定格关�
   assert.match(template,/wx:if="{{pendingDiscard && pendingDiscard.target}}"/)
   assert.match(styles,/\.stone\.pending-stone \.tile-body/)
 })
+
+test('点过后下一家出牌立即可收，操作回包慢时继续看牌但不能再次提交',async()=>{
+  await localRun(async env=>{
+    const f=await fixture(env,'pon')
+    const before=(await f.state(f.seat,0)).data.room
+    const after=(await f.respond('pass')).data.room
+    const other=(f.seat+after.game.actor)%4
+    await f.request(other,'mjturn',{id:f.id,version:after.version,round:after.game.round,kind:'discard',index:13})
+    const next=(await f.state(f.seat,0)).data.room
+    for(const order of ['noWait','waitFirst','replyFirst','hide']) {
+      const calls=[]
+      const api={call(action,body){
+        const task=Promise.withResolvers()
+        calls.push({action,body,...task})
+        return task.promise
+      }}
+      const {page,measure,advance}=tableHarness({api,geometry:true})
+      measure(()=>page.accept(structuredClone(before)))
+      if(order!=='noWait')page.refresh(true)
+      const sent=page.send('mjrespond',{kind:'pass'})
+      const write=calls.find(c=>c.action==='mjrespond')
+      const reads=()=>calls.filter(c=>c.action==='mjstate')
+      const poll=reads()[0]
+      const reply={room:after}
+      if(order==='hide')page.onHide()
+      if(order!=='waitFirst'){
+        write.resolve(reply)
+        await sent
+        advance(0)
+        if(poll)assert.equal(reads().length,1)
+      }
+      if(poll){
+        poll.resolve({...reply,liveWait:true})
+        await setImmediate()
+        advance(0)
+      }
+      if(order==='hide'){
+        assert.equal(reads().length,1)
+        continue
+      }
+      assert.equal(reads().length,poll?2:1,order)
+      const following=reads().at(-1)
+      assert.equal(following.body.wait,true,order)
+      assert.equal(following.body.version,after.version)
+      advance(320)
+      following.resolve({room:next,liveWait:true})
+      await setImmediate()
+      advance(320)
+      assert.equal(page.data.players[after.game.actor].river.at(-1).tile,next.game.event.tile)
+      if(order==='waitFirst'){
+        assert.ok(page.sending)
+        await page.send('mjrespond',{kind:'pass'})
+        assert.equal(calls.filter(c=>c.action==='mjrespond').length,1)
+        write.resolve(reply)
+        await sent
+      }
+      advance(1100)
+      assert.equal(page.version,next.version)
+      assert.equal(reads().length,poll?3:2)
+      assert.equal(reads().at(-1).body.version,next.version)
+      page.onHide()
+      reads().at(-1).resolve({unchanged:true,liveWait:true})
+      await setImmediate()
+    }
+  })
+})

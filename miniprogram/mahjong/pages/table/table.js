@@ -622,9 +622,9 @@ Page({
     if (!this.reading && this.data.syncError) return this.resync()
   },
   async refresh(waitForChange=false) {
-    // Keep receiving later moves once a live update has advanced past our discard.
+    // Keep receiving later moves once a live update has advanced past our move.
     // The action itself stays locked until its own reply arrives.
-    const advanced=waitForChange && this.discardVersion!=null && this.version>this.discardVersion
+    const advanced=waitForChange && this.moveVersion!=null && this.version>this.moveVersion
     if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !advanced)) return
     this.reading = true
     const epoch=this.visibilityEpoch
@@ -941,7 +941,8 @@ Page({
     this.send('mjdrawvote',{proposal,agree:decision==='agree'})
   },
   async send(action, body) {
-    if (['mjexchange','mjdingque','mjturn','mjrespond','mjkokushiroll'].includes(action)) {
+    const playing=['mjexchange','mjdingque','mjturn','mjrespond','mjkokushiroll'].includes(action)
+    if (playing) {
       if (this.wallReceipt?.conflict) return wx.showToast({title:'验牌异常，已停止本机出牌',icon:'none'})
       if (this.data.syncError || this.resumePending) return this.retryTable()
     }
@@ -967,7 +968,7 @@ Page({
     try {
       if (action==='mjturn' && ['discard','riichi','openRiichi'].includes(body.kind))
         preview=this.startPendingDiscard(body.index)
-      if (preview) this.discardVersion=this.version
+      if (playing) this.moveVersion=this.version
       const result=await api.call(action,{...this.voiceCursor(),...body,id:this.id,version:this.version,round:this.g && this.g.round},(this.data.weekend || this.data.peak) ? {contest:true} : this.nextOffer)
       if (result.dissolved) return this.roomDissolved()
       if (exiting && result.room===null) return this.completeExit()
@@ -1024,16 +1025,17 @@ Page({
       this.sending=false
       this.exiting=false
       if (this.data.roomAction && !this.returning) this.setData({roomAction:''})
-      this.discardVersion=null
+      const advanced=playing && this.version>this.moveVersion
+      this.moveVersion=null
       this.confirmedDiscard=null
       if (preview && this.data.pendingDiscard?.key===preview && !this.data.pendingDiscard.confirmed) {
         this.clearPendingDiscard()
         this.needsSnapshot=true
       }
       if (this.data.roomBusy) this.setData({roomBusy:false})
-      // The wait may have delivered our discard before the action reply.
-      // Resume it directly instead of polling once and falling back to 700 ms.
-      if (preview && !this.needsSnapshot && !this.data.syncError) this.schedule(0)
+      // Either reply can advance the table first. A short read here would
+      // leave a 700 ms gap after a pass, meld or exchange.
+      if ((preview || advanced) && !this.needsSnapshot && !this.data.syncError) this.schedule(0)
       else if (!rechecked) this.refresh()
     }
   },

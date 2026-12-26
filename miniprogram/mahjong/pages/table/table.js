@@ -331,6 +331,9 @@ Page({
   ...require('../../../hall/pages/choice/cards'),
   data: {
     minDealerMa:defaultMinDealerMa,
+    exchangeTiming:'--roll:'+clock.diceEnd+'ms;--spin:'+(clock.diceEnd-120)+'ms;'+
+      '--route:'+(clock.flightEnd-clock.diceEnd)+'ms;--flip:'+(clock.flipEnd-clock.flightEnd)+'ms;'+
+      '--settle:'+(clock.landed-clock.revealEnd)+'ms;',
     exchangeOrders:{下家:'下家→我→上家',对家:'我⇄对家',上家:'上家→我→下家'},
     round: 1,
     billSeat: 0,
@@ -2568,7 +2571,7 @@ Page({
     const choice=e?.currentTarget?.dataset?.choice
     if (choice!=null && choice!==this.g.round+'/'+this.picks.join('/')) return
     if (this.sending || !this.data.canExchange || this.g.submitted || this.g.phase !== 'exchange') return
-    return this.send('mjexchange',{indices:this.picks.slice()})
+    return this.send('mjexchange',{indices:this.picks.slice(),quickExchange:true})
   },
   actionStart(e) {
     this.pressedMove=e.currentTarget.dataset.command

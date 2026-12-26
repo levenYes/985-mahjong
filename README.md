@@ -148,6 +148,10 @@
 
 ## 线上版本记录
 
+版本 `2026.12.26.1037` 把换三张动画从 4.9 秒缩到 2 秒，从四家都选好开始计算。三张新牌落手后仍高亮 3 秒，高亮不挡操作。新版同桌时，庄家首打保留完整的 10 秒，机器人庄家也在第 2 秒开始行动。有旧版参与换牌或更新前已开局时，服务端保留原先 4.9 秒的等待。
+
+本次服务端只替换[麻将引擎](deployed/mahjong.mjs)。用 esbuild 0.25.12 运行 `node tools/bundle-mahjong.mjs`，SHA-256 为 `ae30b789a3ecb2fcd8e774736f13d62e7e04686adb86a582f2f80bb3b16c1375`。
+
 版本 `2026.12.25.0237` 修复 985 麻将摸牌后牌山剩 4 张时无法立直的问题。普通立直和明牌立直均以摸牌后的余量为准，至少剩 4 张。碰仍需至少 5 张，杠仍需至少 2 张。
 
 本次服务端只更新 [麻将引擎](deployed/mahjong.mjs)。使用 esbuild 0.25.12 执行 `node tools/bundle-mahjong.mjs`，SHA-256 为 `1fa479db6c5d8a652534dbe8ab197bdac0c91b5a63f9747828e2b46efc5bd0fd`。执行 `node --test test/mahjong-wall-limits.test.mjs` 可复核上家打牌后摸四筒、打四筒听七万的两种立直及牌山尾段的碰杠限制。

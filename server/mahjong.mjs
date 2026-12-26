@@ -104,7 +104,8 @@ function finishExchange(room, now) {
   })
   room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]))
   room.exchangedAt = now
-  room.due = now + exchangeClock.landed
+  // Older tables and clients need the original animation before the first turn.
+  room.due = now + (room.quickExchange ? exchangeClock.landed : 4900)
   room.eventNumber++
 }
 function matchFinished(room) {
@@ -424,6 +425,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
     room.recordReplay = !room.weekend && !room.peak
     room.pickIndices = seats.map(()=>null)
     room.picks = seats.map(()=>null)
+    room.quickExchange = true
     room.marks = seats.map(()=>[])
     room.voiceEvents = []
     room.eventNumber = 0
@@ -1024,6 +1026,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!r.picks[self]) {
         if (!r.pickIndices) r.pickIndices = seats.map(()=>null)
         r.pickIndices[self] = indices.slice()
+        if (body.quickExchange!==true) r.quickExchange=false
         r.picks[self] = indices.map(i=>hand[i])
         finishExchange(r,now)
         changed = true

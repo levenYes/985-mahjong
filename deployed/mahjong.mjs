@@ -2821,11 +2821,11 @@ var require_emotes = __commonJS({
 var require_exchange_clock = __commonJS({
   "miniprogram/mahjong/exchange-clock.js"(exports, module) {
     // Milliseconds since all four selections were accepted.
-    const diceEnd = 1400
-    const flightEnd = diceEnd + 1400
-    const flipEnd = flightEnd + 480
-    const revealEnd = flipEnd + 1000
-    const landed = revealEnd + 620
+    const diceEnd = 500
+    const flightEnd = diceEnd + 480
+    const flipEnd = flightEnd + 230
+    const revealEnd = flipEnd + 530
+    const landed = revealEnd + 260
     module.exports = {diceEnd, flightEnd, flipEnd, revealEnd, landed, glowEnd:landed + 3000}
   }
 });
@@ -5858,7 +5858,7 @@ function finishExchange(room, now) {
   });
   room.marks = g.players.map((p, i) => receivedIndices(p.hand, g.receivedBySeat[i]));
   room.exchangedAt = now;
-  room.due = now + import_exchange_clock.default.landed;
+  room.due = now + (room.quickExchange ? import_exchange_clock.default.landed : 4900);
   room.eventNumber++;
 }
 function matchFinished(room) {
@@ -6187,6 +6187,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
     room.recordReplay = !room.weekend && !room.peak;
     room.pickIndices = seats.map(() => null);
     room.picks = seats.map(() => null);
+    room.quickExchange = true;
     room.marks = seats.map(() => []);
     room.voiceEvents = [];
     room.eventNumber = 0;
@@ -6835,6 +6836,7 @@ function mahjongRooms({ db, one, all, run, fail, availableNumber, replay }) {
       if (!r.picks[self]) {
         if (!r.pickIndices) r.pickIndices = seats.map(() => null);
         r.pickIndices[self] = indices2.slice();
+        if (body.quickExchange !== true) r.quickExchange = false;
         r.picks[self] = indices2.map((i) => hand[i]);
         finishExchange(r, now);
         changed = true;

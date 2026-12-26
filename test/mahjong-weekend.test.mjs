@@ -98,12 +98,12 @@ test('周末赛通过真实行牌结算，下一局固定庄码，退桌和重�
   assert.equal((await call('mjweekend')).rows[0].played,1)
 })
 
-async function exchange(call,room) {
+async function exchange(call,room,quickExchange) {
   const {id}=room, hand=room.game.players[0].hand
   const indices=[]
   for(const tile of game.suggestExchange(hand))
     indices.push(hand.findIndex((v,i)=>v===tile && !indices.includes(i)))
-  return (await call('mjexchange',{id,round:room.game.round,indices})).room
+  return (await call('mjexchange',{id,round:room.game.round,indices,quickExchange})).room
 }
 
 async function play(h,call,room) {
@@ -168,9 +168,9 @@ for (const day of [11,18]) {
     let {room}=await start()
     const {id}=room
     h.advance(30000)
-    room=await exchange(call,room)
+    room=await exchange(call,room,timed)
     assert.equal(room.game.actor,0)
-    assert.ok(room.turnRemainingMs>10000)
+    assert.equal(room.turnRemainingMs,timed?12000:14900)
     const lateBy=[0,1,1,30000,1,1,1,1]
     const penalties=[0,0,0,1,3,7,13,19]
     let turns=0

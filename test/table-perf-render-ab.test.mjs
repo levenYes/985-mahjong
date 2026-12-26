@@ -33,7 +33,7 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
   assert.deepEqual(live.stages,['dice','flight','flip','hold','land','glow','done'])
   assert.deepEqual(live.pickedA,[3,0])
   assert.deepEqual(live.pickedB,[0])
-  assert.equal(live.coachAt,4900)
+  assert.equal(live.coachAt,2000)
   assert.equal(report.exchange.length,15)
   assert.ok(report.exchange.some(row=>row.stages[0]==='hold'))
   assert.ok(report.exchange.some(row=>row.stages[0]==='done'))

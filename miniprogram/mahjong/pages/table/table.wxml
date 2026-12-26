@@ -517,7 +517,7 @@
           <button wx:if="{{!submitted}}" class="primary swap-confirm" disabled="{{!canExchange || !!roomAction}}" data-choice="{{round+'/'+exchangeKey}}" bindtap="confirmExchange">{{roomAction==='mjexchange'?'换牌中…':'确认换牌'}}</button>
         </view>
       </view>
-      <view wx:if="{{motionStage && !replayMode}}" class="exchange-layer motion-layer" style="--delay:{{motionDelay}}ms" catchtap="noop">
+      <view wx:if="{{motionStage && !replayMode}}" class="exchange-layer motion-layer" style="{{exchangeTiming}}--delay:{{motionDelay}}ms" catchtap="noop">
         <view wx:if="{{openingRoll}}" class="dice-court">
           <view wx:for="{{openingRoll}}" wx:for-item="die" wx:key="color" class="die-cast die-{{die.color}}" aria-label="{{die.value}}点">
             <view class="die-contact"></view>

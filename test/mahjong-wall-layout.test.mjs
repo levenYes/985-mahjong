@@ -93,7 +93,7 @@ for (const name of ['chromium','webkit']) {
       await page.setContent(html)
       for(const [width,height] of [[568,320],[844,390],[1024,768]]){
         await page.setViewportSize({width,height})
-        const samples=await page.evaluate(()=>{
+        const {samples,nearReveal}=await page.evaluate(()=>{
           const felt=document.querySelector('.felt'), plane=document.querySelector('.table-plane')
           plane.replaceChildren()
           const first=[0,1,2,3].map(seat=>{
@@ -104,21 +104,30 @@ for (const name of ['chromium','webkit']) {
             plane.appendChild(river)
             return tile
           })
-          return ['live-rack','live-rack far-melds far-kong','replay-table'].map(mode=>
-            [14,15,21,22].map(count=>{
-              const groups=Math.max(3,Math.ceil(count/7))
-              felt.className='felt '+mode+(groups===4?' near-full far-full':'')
-              felt.style.setProperty('--river-groups',groups)
-              felt.style.setProperty('--near-rows',Math.min(3,Math.ceil(count/7)))
-              felt.style.setProperty('--far-rows',Math.min(3,Math.ceil(count/7)))
-              return first.map((el,i)=>{
-                el.style.gridRow=[1,7,groups,1][i]
-                el.style.gridColumn=[1,1,7,groups][i]
-                const {x,y,width,height}=el.getBoundingClientRect()
-                return [x,y,width,height]
-              })
-            }))
+          const measure=(mode,nearWall=1)=>[14,15,21,22].map(count=>{
+            felt.style.setProperty('--near-wall',nearWall)
+            const groups=Math.max(3,Math.ceil(count/7))
+            felt.className='felt '+mode+(groups===4?' near-full far-full':'')
+            felt.style.setProperty('--river-groups',groups)
+            felt.style.setProperty('--near-rows',Math.min(3,Math.ceil(count/7)))
+            felt.style.setProperty('--far-rows',Math.min(3,Math.ceil(count/7)))
+            return first.map((el,i)=>{
+              el.style.gridRow=[1,7,groups,1][i]
+              el.style.gridColumn=[1,1,7,groups][i]
+              const {x,y,width,height}=el.getBoundingClientRect()
+              return [x,y,width,height]
+            })
+          })
+          return {
+            samples:[measure('live-rack'),measure('live-rack far-melds far-kong'),measure('replay-table')],
+            nearReveal:[0,1].map(wall=>measure('replay-table table-ended',wall).map(frame=>frame[0]))
+          }
         })
+        // Revealing the other hands in a replay must not move the near river.
+        const playing=samples[2]
+        for (const ended of nearReveal)for (const [i,frame] of playing.entries()) {
+          assert.ok(frame[0].every((value,k)=>Math.abs(value-ended[i][k])<.1),width+' replay reveal drift')
+        }
         if(width===844){
           // Leave room for a fourth row without shrinking the first two to
           // the size of a late discard on an otherwise empty practice table.

@@ -33,7 +33,7 @@ Page({
   },
   showProfile() {
     const profile=getApp().account.profile
-    this.setData({profileName:profile?.name || '',profilePhoto:profile ? avatarUrl(profile.avatar) : ''})
+    this.setData({profileName:profile?.name || '',profilePhoto:profile ? avatarUrl(profile.avatar,null,profile.name) : ''})
   },
   onHide() {
     this.active=false

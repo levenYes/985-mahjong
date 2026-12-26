@@ -1,6 +1,6 @@
 <import src="../hall/pages/tiles/face.wxml"/>
 <view wx:if="{{visible}}" class="updates-shade" catchtap="dismiss" catchtouchmove="noop">
-  <view class="updates-card" catchtap="noop" aria-role="dialog" aria-label="最近更新">
+  <view class="updates-card updates-count-{{news.items.length}}" catchtap="noop" aria-role="dialog" aria-label="最近更新">
     <view class="updates-header">
       <text>最近更新</text><text class="updates-date">{{news.date}}</text>
     </view>

@@ -3,7 +3,7 @@ const {dayMs, dayStart, historyStart, beijingMinute} = require('../../history-wi
 const {scoreTone} = require('../../score-tone')
 const api = require('../../room')
 
-const {avatarUrl}=require('../../../profile-avatar')
+const {avatarList}=require('../../../profile-avatar')
 const settlement=require('../settlement')
 const {eligible,combine}=require('../combine')
 const favoriteKey='985-history-favorites-v1'
@@ -17,7 +17,12 @@ function favorites() {
 
 function matrix(card,items,avatars,cached) {
   if (!card) return []
-  const columns=card.seats.map((p,i)=>({...p,photo:avatarUrl(avatars?.[i],p.key?.startsWith('bot:')?i:null)}))
+  const photos=avatarList(card.seats.map(({name,key},i)=>{
+    // Columns start with the viewer, but the bot number is its physical seat.
+    const bot=/^bot:机器人([1-4])$/.exec(key)
+    return {name,avatar:avatars?.[i],botSeat:bot ? Number(bot[1])-1 : null,tie:key}
+  }))
+  const columns=card.seats.map((p,i)=>({...p,photo:photos[i]}))
   const rounds=new Map((cached||[]).filter(r=>r.id===card.id).map(r=>[r.round,r]))
   const amounts=items.map(row=>{
     const source=rounds.get(row.round)

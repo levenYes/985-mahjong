@@ -20,14 +20,14 @@
           <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
         <view class="contest-links">
-        <navigator class="peak-link" url="/mahjong/pages/peak/peak"><text>巅峰单排</text><text>每日同牌 ›</text></navigator>
-        <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
-          <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}} ›</text>
-        </navigator>
-        <navigator class="king-link" url="/pages/king/king"><text>王者锦标赛</text><text>满 8 人开赛 ›</text></navigator>
+          <navigator class="peak-link" url="/mahjong/pages/peak/peak"><text>巅峰单排</text><text>每日同牌 ›</text></navigator>
+          <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
+            <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}} ›</text>
+          </navigator>
+          <navigator class="king-link" url="/pages/king/king"><text>王者锦标赛</text><text>满 8 人开赛 ›</text></navigator>
         </view>
       </view>
-      <view class="pg-surface pg-card">
+      <view class="pg-surface pg-card{{hasFailure?' with-diagnostic':''}}">
         <navigator wx:if="{{hasFailure}}" class="network-link" url="/mahjong/pages/network/network">
           <text>{{error || '查看最近的连接异常'}}</text>
           <text>网络诊断 ›</text>
@@ -64,12 +64,14 @@
               </view>
             </view>
           </view>
-          <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">教学与练习<text aria-hidden="true"> ›</text></button>
+          <view class="practice-row">
+            <button class="practice-entry" bindtap="openPractice" disabled="{{busy}}">教学与练习<text aria-hidden="true"> ›</text></button>
+            <text wx:if="{{busy && !room && loaded}}" class="pg-label" aria-live="polite">正在准备牌桌…</text>
+          </view>
         </block>
         <view wx:else class="lobby-loading" aria-live="polite">
           <text>正在读取房间…</text><view class="lobby-track" aria-hidden="true"><view></view></view>
         </view>
-        <text wx:if="{{busy && !room && loaded}}" class="pg-label">正在准备牌桌…</text>
         <text wx:if="{{error && !hasFailure}}" class="pg-error">{{error}}</text>
       </view>
     </view>

@@ -1,22 +1,31 @@
 <view class="page">
   <view wx:if="{{loaded}}" class="paper">
     <view class="photo">
-      <text class="label">头像</text>
-      <image wx:if="{{preview}}" class="portrait" src="{{preview}}" mode="aspectFill"/>
-      <view class="sources">
-        <button open-type="chooseAvatar" bindchooseavatar="useWechat" disabled="{{busy}}">微信头像</button>
-        <button bindtap="album" disabled="{{busy}}">从相册选</button>
+      <view class="portrait-tabs">
+        <button class="bird-tab {{people?'':'active'}}" bindtap="switchPortraits" data-kind="birds" aria-selected="{{!people}}">小麻雀</button>
+        <button class="people-tab {{people?'active':''}}" bindtap="switchPortraits" data-kind="people" aria-selected="{{people}}">人物</button>
+        <button class="automatic {{automatic?'auto-on':''}}" disabled="{{busy}}" bindtap="preset" data-key="" aria-label="自动匹配头像{{automatic?'，已选':''}}">{{automatic?'✓ 自动匹配':'自动匹配'}}</button>
       </view>
-      <view class="presets"><button wx:for="{{presets}}" wx:key="key" bindtap="preset" data-key="{{item.key}}" class="{{avatar===item.key?'selected':''}}" aria-label="预设头像{{index+1}}{{avatar===item.key?'，已选':''}}"><image src="{{item.url}}" mode="aspectFill"/></button></view>
+      <view class="picker">
+        <image wx:if="{{preview}}" class="portrait" src="{{preview}}" mode="aspectFill"/>
+        <view class="sources">
+          <button open-type="chooseAvatar" bindchooseavatar="useWechat" disabled="{{busy}}">微信头像</button>
+          <button bindtap="album" disabled="{{busy}}">从相册选</button>
+        </view>
+      </view>
+      <view wx:if="{{!people}}" class="bird-grid">
+        <button wx:for="{{sparrows}}" wx:key="key" bindtap="pickBird" disabled="{{busy}}" data-index="{{index}}" class="bird {{avatar===item.key?'selected':''}}" aria-label="{{item.label}}小麻雀{{avatar===item.key?'，已选':''}}"><image src="{{item.url}}" mode="aspectFill"/></button>
+      </view>
+      <view wx:else class="presets"><button disabled="{{busy}}" wx:for="{{presets}}" wx:key="key" bindtap="preset" data-key="{{item.key}}" class="{{avatar===item.key?'selected':''}}" aria-label="预设头像{{index+1}}{{avatar===item.key?'，已选':''}}"><image src="{{item.url}}" mode="aspectFill"/></button></view>
     </view>
     <view class="details">
       <view class="name-label">
         <label for="profile-name" class="label">名字</label>
         <text class="name-hint {{nameTooLong?'error':''}}">{{nameHint}}</text>
       </view>
-      <input id="profile-name" type="nickname" maxlength="-1" value="{{name}}" bindinput="nameInput" placeholder="输入你的名字"/>
+      <input disabled="{{busy}}" id="profile-name" class="{{nameTooLong?'invalid':''}}" type="nickname" maxlength="-1" value="{{name}}" bindinput="nameInput" placeholder="输入你的名字"/>
       <text class="label">性别</text>
-      <view class="genders"><button wx:for="{{genders}}" wx:key="id" data-id="{{item.id}}" bindtap="selectGender" class="{{gender===item.id?'current':''}}" aria-label="{{item.name}}{{gender===item.id?'，已选':''}}">{{item.name}}</button></view>
+      <view class="genders"><button disabled="{{busy}}" wx:for="{{genders}}" wx:key="id" data-id="{{item.id}}" bindtap="selectGender" class="{{gender===item.id?'current':''}}" aria-label="{{item.name}}{{gender===item.id?'，已选':''}}">{{item.name}}</button></view>
       <text wx:if="{{error}}" class="error">{{error}}</text>
       <button class="save" bindtap="save" disabled="{{busy || nameTooLong}}">保存</button>
     </view>

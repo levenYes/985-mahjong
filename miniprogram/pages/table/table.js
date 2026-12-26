@@ -1,6 +1,6 @@
 const {usage}=require('../../usage')
 const {local}=require('../../account')
-const {avatarUrl}=require('../../profile-avatar')
+const {avatarUrl,avatarList}=require('../../profile-avatar')
 const expenses=require('./expenses')
 const edits=require('./corrections')
 const chart=require('./score-trend')
@@ -141,9 +141,8 @@ Page({
     const profile=getApp().account.profile
     if (!profile) return
     this.profile=profile
-    if (this.data.name!==profile.name) this.showName(profile.name)
-    const photo=avatarUrl(profile.avatar)
-    if (this.data.avatarUrl!==photo) this.setData({avatarUrl:photo})
+    const photo=avatarUrl(profile.avatar,null,profile.name)
+    if (this.data.name!==profile.name || this.data.avatarUrl!==photo) this.setData({name:profile.name,avatarUrl:photo})
   },
   async call(action,body) {
     const result=await getApp().account.call(action,body)
@@ -213,10 +212,11 @@ Page({
     this.deferredRoomNumber=''
     return true
   },
-  showName(name) {this.setData({name})},
   showRoom(raw, abnormalTeaOnly = this.data.abnormalTeaOnly) {
-    const members = raw.seats.map(seat => ({
-      ...seat, photo:avatarUrl(seat.avatar),
+    // 先按全桌成员分配头像，合并家庭、筛选观战和生成账单时都沿用本人那一张。
+    const photos=avatarList(raw.seats.map(({id,name,avatar})=>({name,avatar,tie:id})))
+    const members = raw.seats.map((seat,i) => ({
+      ...seat, photo:photos[i],
       isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
       uncapWin: 0
     }))

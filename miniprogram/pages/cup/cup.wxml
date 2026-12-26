@@ -19,18 +19,28 @@
       <view class="pg-surface library">
         <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="pg-primary" bindtap="load">重试</button></view>
         <block wx:elif="{{selected}}">
-          <view class="title"><text>{{selected.label}}</text><text class="result">净分 {{selected.score>0?'+':''}}{{selected.score}}</text></view>
-          <view class="pg-note">选择要回看的局数</view>
-          <scroll-view scroll-y class="games">
-            <block wx:for="{{selected.bands}}" wx:key="first" wx:for-item="band">
-              <view class="round-band">第 {{band.first}}{{band.first===band.last?'':' – '+band.last}} 局</view>
-              <view class="rounds"><button class="round" wx:for="{{band.rounds}}" wx:key="*this" data-round="{{item}}" bindtap="play" aria-label="回放第 {{item}} 局">{{item}}</button></view>
-            </block>
-          </scroll-view>
+          <view class="title"><text>{{selected.label}}</text><text class="result {{selected.score>0?'gain':''}}">整期净分 {{selected.score>0?'+':''}}{{selected.score}}</text></view>
+          <view class="ranges" wx:if="{{selected.bands.length>1}}">
+            <button wx:for="{{selected.bands}}" wx:key="first" class="range {{index===bandIndex?'active':''}}" bindtap="jump" data-index="{{index}}" aria-label="定位第 {{item.first}}{{item.first===item.last?'':' 至 '+item.last}} 局" aria-selected="{{index===bandIndex}}">{{item.first}}{{item.first===item.last?'':'–'+item.last}}</button>
+          </view>
+          <swiper class="games" current="{{bandIndex}}" bindchange="swipe" duration="180">
+            <swiper-item wx:for="{{selected.bands}}" wx:key="first" wx:for-item="band">
+              <view class="round-band">
+                <view class="rounds {{band.rounds.length<=8?'short':''}}">
+                  <button class="round {{item===lastRound?'recent':''}}" wx:for="{{band.rounds}}" wx:key="*this" data-round="{{item}}" bindtap="play" aria-label="回放第 {{item}} 局{{scores[item]?'，对局分 '+scores[item]:''}}{{item===lastRound?'，上次选择':''}}">
+                    <text>{{item}}</text>
+                    <text wx:if="{{scores[item]}}" class="delta {{scores[item]>0?'gain':''}} {{scores[item].length>4?'wide':''}}">{{scores[item]}}</text>
+                  </button>
+                </view>
+              </view>
+            </swiper-item>
+          </swiper>
+          <view class="legend"><text>{{lastRound?'上次选择 · 第 '+lastRound+' 局':'点局号回看'}}</text><text>{{hasScores?'局号下方为对局分':selected.bands.length>1?'左右滑动切换分组':''}}</text></view>
         </block>
         <view wx:else class="empty">
-          <text class="headline">{{busy?'正在读取…':'暂无可看的录像'}}</text>
+          <text class="headline">{{busy?'正在读取…':missing+'暂无可看的录像'}}</text>
           <text wx:if="{{!busy}}" class="pg-note">{{mode==='king'?'全员完赛或 48 小时截止后开放。':'本期挑战赛截止后开放。'}}提前打完也要等到揭榜。</text>
+          <text wx:if="{{!busy && items.length}}" class="pg-note">可从列表选择其他期次。</text>
           <text wx:if="{{!busy && mode==='weekend'}}" class="pg-note">从 2026 年 12 月 18 日这期起保留录像。</text>
         </view>
       </view>

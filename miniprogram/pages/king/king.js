@@ -1,12 +1,11 @@
 const request=(action,data)=>getApp().account.call(action,{...data,deferKongs:true})
-const {avatarUrl}=require('../../profile-avatar')
+const {avatarList}=require('../../profile-avatar')
 
 function view(board){
   const {rows,capacity,endsAt,now,mine,stats}=board
   const seats=Array.from({length:capacity},(_,i)=>rows.find(r=>r.slot===i+1)||{slot:i+1,empty:true})
-  for(const r of rows){
-    r.photo=avatarUrl(r.avatar)
-  }
+  const photos=avatarList(rows.map(({slot,name,avatar})=>({name,avatar,tie:slot})))
+  rows.forEach((r,i)=>{r.photo=photos[i]})
   const minutes=Math.max(0,Math.ceil((endsAt-now)/60000))
   const left=Math.floor(minutes/60)+' 小时 '+minutes%60+' 分'
   const canPlay=board.state==='playing' && mine && mine.played<board.total

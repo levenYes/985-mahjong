@@ -10,18 +10,25 @@
   box-shadow:inset 0 0 0 4px #17372f,inset 0 0 0 5px #a08c585c,0 14px 36px #031612aa;
   text-align:left; color:#fff4d9; font-family:-apple-system,"PingFang SC",sans-serif;
 }
+.updates-count-1 { max-height:clamp(204px,56vh,258px); }
+.updates-count-2 { max-height:clamp(252px,74vh,358px); }
 .updates-header {
   flex:none; display:flex; align-items:center; justify-content:space-between;
   border-bottom:1px solid #e2c68955; padding-bottom:clamp(6px,2vh,12px);
   font:700 clamp(22px,6.5vh,27px)/1.2 "Songti SC","STSong",serif; letter-spacing:2px;
 }
 .updates-date { font:500 13px/1.4 sans-serif; color:#e6ca91; letter-spacing:0; }
-.updates-body { height:0; flex:1; overflow:hidden; }
-.updates-row { display:flex; align-items:center; gap:14px; padding:clamp(6px,2.25vh,14px) 0; }
+.updates-body { height:0; min-height:0; flex:1; overflow:hidden; }
+.updates-row { display:flex; align-items:center; gap:14px; padding:clamp(4px,1.5vh,6px) 8px; padding-left:0; }
 .updates-row + .updates-row { border-top:1px solid #d5ccaa29; }
 .updates-tile { width:27px; height:37px; flex:none; }
-.updates-copy { min-width:0; color:#d2e0d6; font-size:clamp(13px,3.55vh,14px); line-height:1.45; }
-.updates-title { display:block; color:#fff4d9; font-size:clamp(15px,4.4vh,17px); font-weight:650; margin-bottom:2px; }
+.updates-copy { min-width:0; overflow-wrap:anywhere; color:#d2e0d6; font-size:clamp(13px,3.55vh,14px); line-height:1.45; }
+.updates-title { display:block; color:#fff4d9; font-size:clamp(15px,4.4vh,17px); font-weight:650; line-height:1.22; margin-bottom:2px; }
+@media (max-height:345px) {
+  .updates-row { padding-block:3px; }
+  .updates-copy { line-height:1.34; }
+  .updates-title { margin-bottom:1px; }
+}
 button.updates-close {
   flex:none; margin:clamp(5px,1.7vh,12px) auto 0; padding:0; width:48%; min-width:144px;
   background:linear-gradient(#f8dfab,#ddba79); border-radius:9px; color:#392b12;

@@ -6,7 +6,7 @@ const {detail:proofDetail,copyReceipt}=require('../proofs/detail')
 const settlement=require('../settlement')
 const receipts=require('../../fair/receipts')
 const {scoreTone} = require('../../score-tone')
-const {avatarUrl}=require('../../../profile-avatar')
+const {avatarList}=require('../../../profile-avatar')
 const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
@@ -70,6 +70,24 @@ function openKanSource(g, seat, index) {
   // Seats are already relative to the viewer, independent of the dealer.
   return {source:from,sourceDirection:['down','right','up','left'][from],
     label:'明杠 · '+g.names[from]+'（'+wind+'）放杠'}
+}
+function tablePhotos(page,g) {
+  // Names and players are viewer-relative. Resolve ties and bot art by physical seat.
+  const view=g.viewSeat ?? page.viewSeat ?? 0
+  const bots=page.watchMode || page.replayRound ? page.viewerBots : page.scoreBots
+  const isBot=(p,i)=>!!(p.botLabel || bots?.[i])
+  // A tile selection, clock tick or replay step usually keeps the very same roster.
+  const cache=page.portraitCache
+  if (cache && cache.view===view && cache.rows.every((row,i)=>
+    row.name===g.names[i] && row.avatar===g.players[i].avatar &&
+    (row.botSeat!=null)===isBot(g.players[i],i))) return cache.photos
+  const rows=g.players.map((p,i)=>{
+    const tie=(view+i)%4
+    return {name:g.names[i],avatar:p.avatar,tie,botSeat:isBot(p,i)?tie:null}
+  })
+  const photos=avatarList(rows)
+  page.portraitCache={view,rows,photos}
+  return photos
 }
 function tableSpeaker(speaker, seat) {
   if (speaker === 'ye') return 'dylan'
@@ -795,25 +813,49 @@ Page({
     clearTimeout(this.emoteTimer)
     this.setData({emoteReplies:[],emoteEffects:[]})
   },
-  noteGifts(effects,now){
+  noteGifts(effects,now,received){
     const alive=r=>r.expires>now && r.round===this.g.round
     const recent=(this.recentGifts||[]).filter(alive)
-    let replies=this.data.emoteReplies.filter(alive)
     for(const e of effects){
       if(!e.travel)continue
       const {from,target,kind,id,round,sender}=e
-      const expires=now+8000
+      const expires=received+8000
       e.paired=recent.some(r=>r.from===target && r.target===from && r.kind===kind && r.id<id)
-      recent.push({from,target,kind,expires,round,id})
-      if(target!==0 || !sender || this.socialSeats?.[from]!==sender)continue
-      usage.count(tableGroup(this.socialSeats,0),'received',kind)
-      const old=replies.find(r=>r.seat===from)
-      if(old && old.id>=id)continue
-      replies=replies.filter(r=>r.seat!==from)
-      replies.push({id,seat:from,sender,kind,round,expires,label:e.reply})
+      recent.push({from,target,kind,expires,round,id,showUntil:received+4000,pending:e,recipient:this.socialSeats?.[target]})
+      if(target===0 && sender && this.socialSeats?.[from]===sender)
+        usage.count(tableGroup(this.socialSeats,0),'received',kind)
     }
     this.recentGifts=recent
-    return replies
+  },
+  presentEmotes(effects=[],now=Date.now()){
+    const g=this.g
+    if(!this.active || this.leftRoom || !g || g.phase==='ended' || this.data.nextSeatWait)return
+    // Use the existing eight-second pairing window. A decision never restarts a reply deadline.
+    const deciding=g.actor===0 && g.options?.some(o=>['pon','openKan','addedKan','concealedKan','win'].includes(o.kind))
+    let replies=this.data.emoteReplies
+    if(!deciding) for(const gift of this.recentGifts || []){
+      const {pending:e,expires,round,from,target,id,kind,recipient}=gift
+      if(!e)continue
+      delete gift.pending
+      if(expires<=now || round!==g.round || this.isMuted(e.sender) ||
+         this.socialSeats?.[from]!==e.sender || this.socialSeats?.[target]!==recipient)continue
+      // Keep late replies available without replaying a stale four-second social event.
+      if(gift.showUntil>now){
+        e.expires=now+(kind==='bomb'?emoteMotion.bombDuration:emoteMotion.duration)
+        effects.push(e)
+      }
+      if(target!==0 || !e.sender || replies.some(r=>r.seat===from && r.id>=id))continue
+      replies=replies.filter(r=>r.seat!==from && r.expires>now && r.round===round)
+      replies.push({id,seat:from,sender:e.sender,kind,round,expires,label:e.reply})
+    }
+    if(!effects.length && replies===this.data.emoteReplies)return
+    effects.sort((a,b)=>a.id-b.id)
+    const epoch=this.visibilityEpoch
+    this.setData({emoteReplies:replies,emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
+      if(this.visibilityEpoch!==epoch || this.g?.round!==g.round || this.g.phase==='ended')return
+      for(const e of effects)this.playSocialAudio('/effects/emotes/'+e.kind+'.mp3',e.sender)
+    })
+    this.scheduleEmoteCleanup()
   },
   showEmoteEffects(events) {
     const fresh = events.filter(e=>e.id>this.emoteAfter && e.round===this.g?.round)
@@ -831,7 +873,7 @@ Page({
     }
     if (this.phraseQueue?.length && !this.phraseTimer) this.nextQuickPhrase()
     if (!animated.length) return
-    const epoch=this.visibilityEpoch
+    const epoch=this.visibilityEpoch, received=Date.now()
     const query=wx.createSelectorQuery().in(this)
     query.selectAll('.avatar').boundingClientRect()
     if (animated.some(e=>e.to===2)) query.select('.seat-2').boundingClientRect()
@@ -850,12 +892,8 @@ Page({
       }
       if (!effects.length) return
       weather.interact(this,effects)
-      const emoteReplies=this.noteGifts(effects,now)
-      this.setData({emoteReplies,emoteEffects:[...this.data.emoteEffects.filter(e=>e.expires>now),...effects]},()=>{
-        if (this.g?.round!==animated[0].round || this.g.phase==='ended') return
-        for (const effect of effects) this.playSocialAudio('/effects/emotes/'+effect.kind+'.mp3',effect.sender)
-      })
-      this.scheduleEmoteCleanup()
+      this.noteGifts(effects,now,received)
+      this.presentEmotes(effects.filter(e=>!e.travel),now)
     })
   },
   scheduleEmoteCleanup() {
@@ -1110,6 +1148,9 @@ Page({
         (!room.game.matchFinished || room.rematch || room.peak || room.weekend || room.practice)) {
       this.scoreBots=this.socialSeats.map((id,i)=>!id && !room.seats[(self+i)%4].name)
     }
+    if (room.game && this.watchMode) {
+      this.viewerBots=room.game.players.map((_,i)=>!room.seats[(self+i)%4].name)
+    }
     const owner=this.socialSeats[0]
     if (owner && this.muteStorageKey!=='mahjong-muted-'+owner) {
       this.muteStorageKey='mahjong-muted-'+owner
@@ -1145,10 +1186,16 @@ Page({
       const waitSeats=room.seats.map((_,position)=>{
         const seat=(self+position)%4
         const person=room.seats[seat]
-        return {...person, photo:avatarUrl(person.avatar,person.name?null:position), position, seatLabel:['一席','二席','三席','四席'][seat],
+        return {...person, photo:'', position, seatLabel:['一席','二席','三席','四席'][seat],
           name:nextWait ? person.name || room.game.players[position]?.botLabel || '机器人'+(seat+1) : person.name,
           ready:nextWait ? room.nextReadySeats[seat] : person.ready}
       })
+      const occupied=waitSeats.filter(p=>p.name)
+      const photos=avatarList(occupied.map(({name,avatar,position})=>{
+        const tie=(self+position)%4
+        return {name,avatar,tie,botSeat:room.seats[tie].name?null:tie}
+      }))
+      occupied.forEach((p,i)=>{p.photo=photos[i]})
       if (nextWait) {
         if (!this.data.nextSeatWait) {
           this.cancelWinShow()
@@ -1277,6 +1324,7 @@ Page({
     this.render()
     this.updateCoach()
     this.scheduleAutoResponse()
+    if (this.recentGifts?.some(r=>r.pending)) this.presentEmotes()
     if (g.phase==='exchange' && (!previous || previous.phase!=='exchange' || !this.tableSize?.safeArea)) this.measureTable()
   },
   syncTurnClock(remaining) {
@@ -1838,8 +1886,9 @@ Page({
     const wideRivers=riverGroups.some(groups=>groups>3)
     // Older frames carried provisional kong points before settlement.
     const scores = !blood && phase!=='ended' ? g.openingScores : g.players.map(p=>p.score)
+    const photos=tablePhotos(this,g)
     const players = g.players.map((player, i) => ({
-      photo:avatarUrl(player.avatar,player.botLabel || this.scoreBots?.[i] ? i : null),
+      photo:photos[i],
       stars:player.stars || 0,
       riverGroups: riverGroups[i],
       // Avoid adding a grid row or crossing the deep-river layout boundary.
@@ -2673,11 +2722,23 @@ Page({
       const {frames} = this.cupReplay ? await api.call(this.cupAction,this.cupReplay) : await api.call('mjreplay',this.replayCode ? {code:this.replayCode} : {id:this.id,round:this.replayRound})
       this.replayRound=this.cupReplay?.round || frames[0].round
       this.frames = frames
+      // Only vacant seats auto-exchange. A nickname alone cannot identify a bot.
+      this.viewerBots=!this.replayCode && frames[0].phase==='exchange'
+        ? frames[0].players.map(p=>p.progress==='auto') : null
       this.replayHands = null
       this.landmarks = replayLandmarks(frames)
       this.setData({replayReady:true, replayNumber:this.replayRound, godMode:false, replayLast:frames.length-1})
       const frame=Number.isInteger(this.reviewSeat) ? this.fourthFrame(this.reviewSeat) : 0
       this.showReplayFrame(Math.max(0,frame))
+      if (this.cupReplay && this.active) {
+        // The private cup replay is viewed from the entrant's seat. Only report a finished hand.
+        const last=frames[frames.length-1]
+        const score=last?.players?.[0]?.score, start=last?.openingScores?.[0]
+        if (last?.phase==='ended' && Number.isFinite(score) && Number.isFinite(start)) {
+          try { this.getOpenerEventChannel?.()?.emit?.('cupRoundScore',{delta:score-start}) }
+          catch { /* A closed list must not interrupt playback. */ }
+        }
+      }
       if (frame<0) wx.showToast({title:'这份牌谱缺少成副画面',icon:'none'})
     } catch (error) {
       const expired=error.status===404 && /回放码无效或已过期|回放不存在/.test(error.message)
@@ -2850,7 +2911,9 @@ Page({
     if (player) wx.showToast({title:player.name+'（'+player.wind+'）放杠',icon:'none'})
   },
   showRevealedHand(e) {
-    if (this.g?.phase==='ended') this.showSheet(e)
+    if (this.g?.phase!=='ended' || !this.data.players[e.currentTarget.dataset.seat]?.showReveal) return
+    this.showSheet(e)
+    this.inspectWinner(e)
   },
   showSheet(e) {
     this.cancelWinShow()
@@ -2898,10 +2961,8 @@ Page({
   inspectWinner(e) {
     const seat = Number(e.currentTarget.dataset.seat)
     if (!this.data.bills?.[seat]) return
-    this.setData({billSeat:seat})
-    if ((this.data.multiWin || this.data.blood) && this.data.players[seat].winner) {
-      this.setData({ winnerAnchor: 'winner-' + seat })
-    }
+    const player=this.data.players[seat]
+    this.setData({billSeat:seat,winnerAnchor:player.winner?'winner-'+seat:seat && player.showReveal?'hand-'+seat:''})
   },
   cancelFinalShare() {
     if (!this.finalShare) return

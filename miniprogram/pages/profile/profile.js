@@ -1,6 +1,6 @@
 const {usage}=require('../../usage')
 const {nameLimit}=require('../../account')
-const {avatarUrl}=require('../../profile-avatar')
+const {avatarUrl,sparrows}=require('../../profile-avatar')
 const genders=[{id:'private',name:'不公开'},{id:'female',name:'女'},{id:'male',name:'男'}]
 function thumbnail(page,path) {
   return new Promise((resolve,reject)=>{
@@ -25,7 +25,7 @@ function thumbnail(page,path) {
   })
 }
 Page({
-  data:{name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
+  data:{sparrows,people:false,automatic:false,name:'',gender:'private',avatar:'',preview:'',genders,presets:[0,1,2,3].map(i=>({key:'p'+i,url:avatarUrl('p'+i)})),loaded:false,busy:false,error:''},
   async onLoad() {
     usage.feature('profile')
     this.setData({statsOn:usage.enabled()})
@@ -38,7 +38,7 @@ Page({
       const {name,gender,avatar,king}=await this.account.call('myprofile')
       if(king?.games)this.setData({king,kingRate:Math.round(100*(king.crowns+king.silver+king.bronze)/king.games)})
       this.originalName=name
-      this.setData({name,gender,avatar,preview:avatarUrl(avatar),loaded:true,...nameLimit(name,name)})
+      this.setData({name,gender,avatar,people:/^p[0-3]$/.test(avatar),automatic:!avatar,preview:avatarUrl(avatar,null,name),loaded:true,...nameLimit(name,name)})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}
   },
   toggleUsage(e) {
@@ -47,15 +47,34 @@ Page({
     if(statsOn!==value)wx.showToast({title:'设置未保存',icon:'none'})
   },
   nameInput(e) {
+    if (this.data.busy) return
     const name=e.detail.value
-    this.setData({name,error:'',...nameLimit(name,this.originalName)})
+    const patch={name,error:'',...nameLimit(name,this.originalName)}
+    if (!this.data.avatar && !this.photo) patch.preview=avatarUrl('',null,name.trim())
+    this.setData(patch)
   },
-  selectGender(e) {this.setData({gender:e.currentTarget.dataset.id})},
+  selectGender(e) {if (!this.data.busy) this.setData({gender:e.currentTarget.dataset.id})},
+  switchPortraits(e) {
+    if (!this.data.busy) this.setData({people:e.currentTarget.dataset.kind==='people'})
+  },
+  async pickBird(e) {
+    const item=sparrows[e.currentTarget.dataset.index]
+    if (this.data.busy || !item || item.key===this.data.avatar) return
+    this.setData({busy:true,error:''})
+    try {
+      const {data}=await new Promise((resolve,reject)=>wx.getFileSystemManager().readFile({
+        filePath:item.url.slice(1),encoding:'base64',success:resolve,fail:reject
+      }))
+      this.photo=data
+      this.setData({avatar:item.key,preview:item.url,automatic:false})
+    } catch {this.setData({error:'未能读取头像，请重新选择'})}
+    finally {this.setData({busy:false})}
+  },
   preset(e) {
     if (this.data.busy) return
     const key=e.currentTarget.dataset.key
     this.photo=null
-    this.setData({avatar:key,preview:avatarUrl(key),error:''})
+    this.setData({avatar:key,automatic:!key,preview:avatarUrl(key,null,this.data.name.trim()),error:''})
   },
   useWechat(e) {if(e.detail.avatarUrl) return this.usePhoto(e.detail.avatarUrl)},
   album() {
@@ -68,7 +87,7 @@ Page({
     try {
       const photo=await thumbnail(this,path)
       this.photo=photo.data
-      this.setData({avatar:'',preview:photo.url})
+      this.setData({avatar:'',automatic:false,preview:photo.url})
     } catch(e) {this.setData({error:'无法处理这张图片，请重新选择'})}
     finally {this.setData({busy:false})}
   },

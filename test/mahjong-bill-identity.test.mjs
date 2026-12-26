@@ -218,3 +218,51 @@ for(const [title,hand,tile,shape,hits,melds=[]] of [
   })
   assert.deepEqual(marked,hits)
 })
+
+test('结算传入模板前七对已无重复组名，普通顺子、刻子和将牌仍显示',{skip:!existsSync(compiler)},()=>{
+  const {page,draw,find}=mounted('table',{},{}),room=fixture()
+  page.onLoad({id:room.id})
+  page.accept(room)
+  page.setData({sheet:'result'})
+  const labels=()=>Array.from(page.data.results[0].groups,g=>g.label)
+  assert.deepEqual(labels(),Array(7).fill(''))
+  assert.doesNotMatch(text(find(draw(),'class','hand-groups')),/对子/)
+  for(const [hand,tile,label] of [['12334567878999m','2m','顺子'],['11133355588899m','8m','刻子']]){
+    const concealed=parseCompactTiles(hand)
+    const result=scoreWinningHand({concealedTiles:concealed,winTile:tile})
+    Object.assign(room.game.results[0],{concealed,tile,result})
+    room.game.players[1].river=[tile]
+    room.game.players[1].score=-result.totalIncome
+    room.game.players[3].score=result.totalIncome
+    room.version++
+    page.accept({...room})
+    assert.deepEqual(labels(),[label,label,label,label,'将牌'])
+    assert.equal(text(find(draw(),'class','hand-groups')),label.repeat(4)+'将牌')
+  }
+})
+
+test('结算传入模板前资格与加番各自从空分隔符开始，保持原始计分',{skip:!existsSync(compiler)},()=>{
+  const {page,draw,find}=mounted('table',{},{}),room=fixture(),g=room.game,w=g.results[0]
+  w.result=scoreWinningHand({concealedTiles:w.concealed,winTile:w.tile,context:{winMethod:'ron',riichi:true,firstRon:true}})
+  g.players[1].score=-w.result.totalIncome
+  g.players[3].score=w.result.totalIncome
+  const original=structuredClone(w.result)
+  page.onLoad({id:room.id})
+  page.accept(room)
+  page.setData({sheet:'result'})
+  const win=page.data.results[0]
+  for(const field of ['qualifications','bonuses']){
+    assert.deepEqual(Array.from(win[field],entry=>entry.prefix),['','＋ '])
+    assert.deepEqual(Array.from(win[field],({prefix,...entry})=>entry),original[field])
+  }
+  assert.deepEqual(w.result,original)
+  const row=cls=>text(find(draw(),'class','fan-line '+cls)).replace(/\s/g,'')
+  assert.equal(row('win-fan'),'胡牌资格七对5番＋清一色6番')
+  assert.equal(row('win-add'),'加番立直2番＋初炮2番')
+  // A changed prefix also has to reach the rendered control, independent of loop indexes.
+  const names=['qualifications','bonuses']
+  const patch=Object.fromEntries(names.map(k=>[k,[win[k][0],{...win[k][1],prefix:'·'}]]))
+  page.setData({results:[{...win,...patch}]})
+  assert.equal(row('win-fan'),'胡牌资格七对5番·清一色6番')
+  assert.equal(row('win-add'),'加番立直2番·初炮2番')
+})

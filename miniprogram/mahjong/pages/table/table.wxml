@@ -1034,14 +1034,14 @@
           <text class="win-title">{{win.title}}</text>
           <view class="face win-face"><template is="tile-face" data="{{tile:win.tile,label:win.tileName}}"/><text wx:if="{{win.dora[win.tile]}}" class="dora-badge">宝</text></view>
           <view class="win-math">
-            <view class="fan-line win-fan"><text wx:if="{{win.hasBonuses}}">胡牌资格</text><text wx:for="{{win.qualifications}}" wx:key="code">{{index?'＋ ':''}}{{item.label}} {{item.fan}} 番</text></view>
-            <view class="fan-line win-add" wx:if="{{win.hasBonuses}}"><text>加番</text><text wx:for="{{win.bonuses}}" wx:key="code">{{index?'＋ ':''}}{{item.label}} {{item.fan}} 番</text></view>
+            <view class="fan-line win-fan"><text wx:if="{{win.hasBonuses}}">胡牌资格</text><text wx:for="{{win.qualifications}}" wx:key="code">{{item.prefix}}{{item.label}} {{item.fan}} 番</text></view>
+            <view class="fan-line win-add" wx:if="{{win.hasBonuses}}"><text>加番</text><text wx:for="{{win.bonuses}}" wx:key="code">{{item.prefix}}{{item.label}} {{item.fan}} 番</text></view>
           </view>
           <view class="win-totals"><text>{{win.cappedFrom?'封顶 ':''}}{{win.fan}} 番</text><text class="score-{{win.incomeTone}}">胡牌 +{{win.delta}} 分</text></view>
         </view>
         <view class="hand-groups">
           <view class="tile-group" wx:for="{{win.groups}}" wx:for-item="group" wx:key="key">
-            <view class="group-cards"><view class="face result-face{{item.winning?' win-hit':''}}" wx:for="{{group.cards}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile, label:item.label}}"/><text wx:if="{{win.dora[item.tile]}}" class="dora-badge">宝</text></view></view><text wx:if="{{win.groups.length!==7 || group.label!=='对子'}}">{{group.label}}</text>
+            <view class="group-cards"><view class="face result-face{{item.winning?' win-hit':''}}" wx:for="{{group.cards}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile, label:item.label}}"/><text wx:if="{{win.dora[item.tile]}}" class="dora-badge">宝</text></view></view><text wx:if="{{group.label}}">{{group.label}}</text>
           </view>
         </view>
         <view class="fan-line" wx:if="{{win.kokushiDetail}}"><text>国士摇骰</text><view>{{win.kokushiDetail}}</view></view>

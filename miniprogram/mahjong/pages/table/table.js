@@ -284,6 +284,9 @@ function kokushiRollView(g) {
   }
 }
 
+function fanParts(list) {
+  return list.map((entry,i) => ({...entry, prefix:i ? '＋ ' : ''}))
+}
 function winningGroups(win) {
   const groups = handGroups(win)
   let hit
@@ -304,7 +307,7 @@ function handGroups(win) {
   if (win.result.shape === 'seven-pairs') {
     return win.concealed
       .filter((_, i) => i % 2 === 0)
-      .map((t) => group('对子', [t, t]))
+      .map((t) => group('', [t, t]))
   }
   const { melds, pair } = win.result.decomposition
   const groups = melds.map((m) => {
@@ -2339,8 +2342,8 @@ Page({
         tileName: tileLabel(r.tile),
         sourceLabel: r.source === null ? '自己摸入' : billNames[r.source] + winSourceAction(g,r),
         groups: phase!=='ended'?[]:winningGroups(r).map((group, key) => ({ ...group, key })),
-        qualifications: r.result.qualifications,
-        bonuses: r.result.bonuses,
+        qualifications: fanParts(r.result.qualifications),
+        bonuses: fanParts(r.result.bonuses),
         hasBonuses: r.result.bonuses.length > 0,
         indicatorText: g.indicators
           .map((t) => tileLabel(t) + '→' + tileLabel(nextDora(t)))

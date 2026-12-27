@@ -403,6 +403,8 @@ test('摊牌多响、抢杠包付、自摸立直差额、免付和庄码按结�
       g.players.forEach((p,i)=>p.score=scores[i])
     })
     assert.deepEqual(seats.map(transfer),expected)
+    assert.doesNotMatch(text(announcement()),/无人付胡分|付款方待核对/)
+    assert.ok(find(announcement(),'class','win-call-pattern'))
     if (extra.ma) assert.match(text(find(announcement(),'class','win-net')),/东.*-22.*南.*\+44/)
   }
 })
@@ -585,4 +587,22 @@ test('单项账单直接标记原因，不在原生列表内重复计算金额�
   const multi=roundBills(game([-7,7,0,0],[win(1,0,4)],{kongPayments}))
   assert.deepEqual(multi[0].amounts.map(a=>a.amount),['-4','-3','-7 分'])
   assert.ok(multi.every(bill=>bill.amounts.every(a=>!a.reasonOnly)))
+})
+
+test('摊牌只有付款侧确实无人时才显示空态，记录不全另行提示',{skip:!existsSync(compiler)},()=>{
+  for (const known of [true,false]) {
+    const {announcement,find,page}=revealRoom((g,w)=>{
+      w.source=null
+      w.payers=[]
+      w.result.totalIncome=0
+      g.players.forEach(p=>p.score=0)
+      if (!known) delete g.openingScores
+    })
+    assert.equal(page.data.winReveal.exact,known)
+    const panel=announcement()
+    const message=known?'无人付胡分':'付款方待核对'
+    assert.equal(text(find(panel,'class','win-bill-side win-side-0')),message)
+    assert.doesNotMatch(text(find(panel,'class','win-bill-side win-side-1')),/无人付胡分|付款方待核对/)
+    assert.equal(text(panel).split(message).length,2)
+  }
 })

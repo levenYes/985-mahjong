@@ -191,7 +191,12 @@ function comparison(ui) {
   if (!panel) return null
   const values=(row,key)=>nodes(row,key).map(card=>card.attr['data-tile'])
   assert.match(text(panel),/仅供参考/)
-  return nodes(panel,'bc-row').map(row=>[row.attr['data-discard'],values(row,'bc-card'),values(row,'bc-diff')])
+  return nodes(panel,'bc-row').map((row,i)=>{
+    const cards=values(row,'bc-card')
+    assert.equal(ui.page.data.botCompare.rows[i].empty,cards.length===0)
+    assert.equal(text(row).includes('本门无余牌'),cards.length===0)
+    return [row.attr['data-discard'],cards,values(row,'bc-diff')]
+  })
 }
 
 test('练习对照仅展开两种出法涉及的花色，改选同牌时合并，撤销或切换模式时收起',async t=>{

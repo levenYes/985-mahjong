@@ -48,6 +48,19 @@
     </view>
   </scroll-view>
 </template>
+<template name="win-bill-column">
+  <view class="win-bill-side win-side-{{column}}">
+    <text wx:if="{{column===0 && !cards[0] && !winReveal.conflict}}">{{winReveal.exact?'无人付胡分':'付款方待核对'}}</text>
+    <view wx:for="{{cards}}" wx:for-item="party" wx:key="seat" class="win-bill-seat" data-seat="{{party.seat}}" data-sheet="result"
+      catchtap="{{watchMode || replayMode || sharedReplay?'noop':'openWinBill'}}" hover-class="seat-pressed"
+      aria-role="{{watchMode || replayMode || sharedReplay?'text':'button'}}"
+      aria-label="{{bills[party.seat].owner}} {{party.role}} {{party.amount}}{{watchMode || replayMode || sharedReplay?'':'，查看本局账单'}}">
+      <image src="{{players[party.seat].photo}}"/>
+      <view><text>{{bills[party.seat].owner}}</text><text class="win-transfer">{{party.role}}{{party.amount?' '+party.amount:''}}</text></view>
+    </view>
+    <template wx:if="{{winReveal.many && cards[0] && !cards[1]}}" is="win-bill-fans" data="{{results,players,multiWin}}"/>
+  </view>
+</template>
 <template name="peak-distance">
   <text class="peak-distance" wx:if="{{peak.result.nextTier && peak.result.remaining===0}}">已达{{peak.result.nextTier}}晋升线，场末判定</text>
   <text class="peak-distance" wx:elif="{{peak.result.pending}}">低于保段线，场末判定</text>
@@ -539,7 +552,7 @@
               <view wx:for="{{row.cards}}" wx:key="key" data-tile="{{item.tile}}" class="bc-card {{row.diff===item.key?'bc-diff':''}}">
                 <template is="tile-face" data="{{tile:item.tile,label:row.diff===item.key?item.label+'，比另一种出法多留一张':item.label}}"/>
               </view>
-              <text wx:if="{{!row.cards.length}}">本门无余牌</text>
+              <text wx:if="{{row.empty}}">本门无余牌</text>
             </view>
           </view>
         </view>
@@ -809,17 +822,8 @@
           <text wx:if="{{!watchMode && !replayMode && !sharedReplay}}" class="win-bill-hint">点头像看账单 ›</text>
         </view>
         <view class="win-trade {{winReveal.many?'win-many':''}}">
-          <view class="win-bill-side win-side-{{index}}" wx:for="{{winReveal.sides}}" wx:key="index" wx:for-item="side">
-            <text wx:if="{{!side.length && !winReveal.conflict}}">{{winReveal.exact?'无人付胡分':'付款方待核对'}}</text>
-            <view wx:for="{{side}}" wx:key="seat" class="win-bill-seat" data-seat="{{item.seat}}" data-sheet="result"
-              catchtap="{{watchMode || replayMode || sharedReplay?'noop':'openWinBill'}}" hover-class="seat-pressed"
-              aria-role="{{watchMode || replayMode || sharedReplay?'text':'button'}}"
-              aria-label="{{bills[item.seat].owner}} {{item.role}} {{item.amount}}{{watchMode || replayMode || sharedReplay?'':'，查看本局账单'}}">
-              <image src="{{players[item.seat].photo}}"/>
-              <view><text>{{players[item.seat].wind}}家 {{players[item.seat].name}}</text><text class="win-transfer">{{item.role}}{{item.amount?' '+item.amount:''}}</text></view>
-            </view>
-            <template wx:if="{{winReveal.many && side.length===1}}" is="win-bill-fans" data="{{results,players,multiWin}}"/>
-          </view>
+          <template is="win-bill-column" data="{{column:0,cards:winReveal.sides[0],winReveal,results,players,bills,multiWin,watchMode,replayMode,sharedReplay}}"/>
+          <template is="win-bill-column" data="{{column:1,cards:winReveal.sides[1],winReveal,results,players,bills,multiWin,watchMode,replayMode,sharedReplay}}"/>
           <view wx:if="{{!winReveal.conflict}}" class="win-bill-tile">
             <view class="face win-call-tile"><template is="tile-face" data="{{tile:winReveal.tile}}"/><text wx:if="{{winReveal.isDora}}" class="dora-badge">宝</text></view>
             <text wx:if="{{winReveal.sides[0].length}}">→</text>

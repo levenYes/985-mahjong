@@ -1877,7 +1877,7 @@ Page({
     const row=(i,other,who)=>{
       // Drop one physical tile. One copy of the opposite discard is the entire difference.
       const kept=hand.filter((t,k)=>k!==i && suits.includes(suit(t))).sort((a,b)=>tileIndex(a)-tileIndex(b))
-      return {tile:hand[i],label:who+tileLabel(hand[i]),cards:tiles(kept),diff:same?-1:kept.lastIndexOf(hand[other])}
+      return {tile:hand[i],label:who+tileLabel(hand[i]),cards:tiles(kept),empty:!kept.length,diff:same?-1:kept.lastIndexOf(hand[other])}
     }
     const rows=[row(selected,botArrow,same?'你和机器人都打':'你打')]
     if (!same) rows.push(row(botArrow,selected,'机器人打'))

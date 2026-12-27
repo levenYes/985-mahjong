@@ -3035,6 +3035,18 @@ button.hud-press,.hud-press .counter-total,.round-label.hud-press {
   .actions.tactical { --move-size:min(15vw,90px); }
   .actions.tactical.many-moves { --move-size:min(11.5vw,90px); }
 }
+/* Reserve the right nameplate before the perspective rack flares out.
+   Keep space for the rack's width and a gap before the wall, even with a notch. */
+@media (min-aspect-ratio:3/2) {
+  .live-rack:not(.clear-right-rack) .seat-1 {
+    right:max(min(var(--side-edge),clamp(12px,calc(10vw - 50px),38px)),calc(env(safe-area-inset-right) - var(--side-inset-trim)));
+  }
+  /* Leave the far player's declaration visible beside the top of the rack. */
+  .live-rack:not(.clear-right-rack) .seat-2 { left:min(70.3vw,calc(80vw - 51px)); }
+  .live-rack:not(.clear-right-rack) { --side-hand-edge:max(70px,14vw,calc(env(safe-area-inset-right) + 65px)); }
+  .live-rack:not(.clear-right-rack) .rack-1:not(.revealed-rack) { right:var(--side-hand-edge); }
+  .live-rack:not(.clear-right-rack) .wall-row-1 { right:max(19vw,calc(var(--side-hand-edge) + 5.5vh + 1vw)); }
+}
 @media (orientation:portrait) {
   .seat-2 { left:auto; right:4vw; }
 }

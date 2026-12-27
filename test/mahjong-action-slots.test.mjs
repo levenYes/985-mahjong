@@ -41,7 +41,7 @@ function frame(source,n,kinds,phase='response') {
   return g
 }
 
-test('整行操作等大且落点固定，换人、杠牌、过胡、提交中或自摸都不重排，空位不接手其他动作',
+test('放大操作和牌字，右手侧固定整组右缘，过、胡、碰、杠及自摸按可选项紧排且不误触',
   {skip:!chromium||!existsSync(compiler)},async t=>{
   let browser
   try { browser=await chromium.launch({headless:true,args:['--mute-audio']}) }
@@ -56,15 +56,15 @@ test('整行操作等大且落点固定，换人、杠牌、过胡、提交中�
   measure(()=>p.onLoad({id:'slots'}))
   p.setData({sound:false,vibration:false})
   const all=['win','pon','openKan','pass']
-  for(const [width,height,edge,bottom,minimum] of [[568,320,0,0,44],[640,300,0,0,40],[667,375,0,0,44],[844,390,47,21,44],[932,430,59,21,44]]){
+  for(const [width,height,edge,bottom,minimum] of [[844,390,47,21,64],[568,320,0,0,50],[640,300,0,0,48],[667,375,0,0,56],[932,430,59,21,68],[1024,768,0,20,76]]){
     await tab.setViewportSize({width,height})
     const safe={left:edge,right:edge,bottom,top:0}
     await tab.setContent('<style>body{margin:0}view,page{display:block}'+
       css.replace(/env\(safe-area-inset-(\w+)(?:,[^)]+)?\)/g,(_,key)=>safe[key]+'px')+'</style>')
-    let anchors,riichi
+    let edgeBox,spacing
     for(const [g,state] of [
       [frame(1,2,all)],[frame(1,1,all)],[frame(1,15,['pon','pass']),'sending'],[frame(2,22,['pon','openKan','pass'])],
-      [frame(3,7,all)],[frame(3,0,['win','pass'],'rob')],[frame(0,0,['win'],'turn')],
+      [frame(3,7,all)],[frame(1,15,['win','pass'])],[frame(1,8,['win','pon','pass'])],[frame(3,0,['win','pass'],'rob')],[frame(0,0,['win'],'turn')],
       [frame(0,0,['win','1m','2p','3s','riichi'],'turn')],
       [frame(0,0,['win','1m','2p','3s','riichi'],'turn'),'three'],
       [frame(0,0,['riichi'],'turn')],
@@ -80,7 +80,10 @@ test('整行操作等大且落点固定，换人、杠牌、过胡、提交中�
         for(const el of document.querySelectorAll('button.move')){
           const {x,y,width:w,height:h}=el.getBoundingClientRect()
           const hit=document.elementFromPoint(x+w/2,y+h/2)?.closest('button')
-          rects.push({i:+el.dataset.index,x,y,w,h,hit:el===hit})
+          const label=el.querySelector('.move-label')
+          const font=parseFloat(getComputedStyle(label).fontSize)
+          const gap=rects.length && document.elementFromPoint((rects.at(-1).x+w+x)/2,y+h/2)?.closest('button')
+          rects.push({i:+el.dataset.index,x,y,w,h,hit:el===hit,font,gapHit:!!gap})
         }
         return rects
       },markup(ui.draw()))
@@ -102,27 +105,27 @@ test('整行操作等大且落点固定，换人、杠牌、过胡、提交中�
         }
         p.toggleNoPon()
       }
-      if(!anchors){
-        anchors=buttons
+      // Keep the edge nearest the right thumb, not an empty slot for each possible move.
+      if(!edgeBox){
         assert.equal(buttons.length,4)
-        for(const [i,b] of buttons.entries()){
-          assert.ok(b.w>=minimum&&b.w===b.h&&b.w===anchors[0].w&&b.y===anchors[0].y,'等大且同一行 '+JSON.stringify(anchors))
-          if(i)assert.ok(b.x>=buttons[i-1].x+b.w+2)
-        }
+        edgeBox=buttons.at(-1)
+        spacing=edgeBox.x-buttons.at(-2).x-edgeBox.w
       }
+      const last=buttons.at(-1),context=JSON.stringify({width,buttons})
+      assert.ok(last.w>=minimum && last.w===last.h,'操作直径过小 '+context)
+      assert.ok(last.x+last.w>=width*.84 && last.x+last.w<=width-edge+.5,'整排靠右且留出安全区 '+context)
+      assert.ok(last.y+last.h/2>height*.5 && last.y+last.h<height,'手牌上方 '+context)
+      assert.deepEqual([last.x,last.y],[edgeBox.x,edgeBox.y])
+      assert.ok((buttons[0].x+last.x+last.w)/2>width/2 && buttons[0].x>=edge-.5,context)
+      if(g.phase!=='turn')assert.equal(p.data.actions[last.i].kind,'pass')
       for(const [i,b] of buttons.entries()){
-        assert.ok(b.hit && i===b.i && b.w===anchors[0].w && b.h===b.w,JSON.stringify(b))
-        const a=p.data.actions[i],slot=all.indexOf(a.kind)
-        if(a.kind==='riichi'){
-          riichi??=[b.x,b.y]
-          assert.deepEqual([b.x,b.y],riichi)
+        assert.ok(b.hit && i===b.i && !b.gapHit && b.w===edgeBox.w && b.h===b.w && b.y===last.y,context)
+        if(i){
+          const gap=b.x-buttons[i-1].x-b.w
+          assert.ok(gap>=3 && gap<=b.w*.28 && Math.abs(gap-spacing)<.1,'连续紧排 '+context)
         }
-        if(a.kind==='concealedKan'&&a.tile==='1m')assert.deepEqual([b.x,b.y],[anchors[2].x,anchors[2].y])
-        if(slot>=0)assert.deepEqual([b.x,b.y],[anchors[slot].x,anchors[slot].y])
-      }
-      if(g.phase!=='turn')for(const [i,b] of anchors.entries()){
-        if(p.data.actions.some(a=>a.kind===all[i]))continue
-        assert.equal(await tab.evaluate(({x,y,w,h})=>!!document.elementFromPoint(x+w/2,y+h/2)?.closest('button'),b),false)
+        const {kind}=p.data.actions[i]
+        if(all.includes(kind))assert.ok(b.font>=minimum*(kind==='openKan' ? .36 : .47),'操作字过小 '+context)
       }
       if(g.phase==='response'){
         const latest=await tab.locator('.river .last-discard').boundingBox()

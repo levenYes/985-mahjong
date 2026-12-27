@@ -14,7 +14,10 @@ test('当前页面与旧换牌方法对照，首次只渲染一次，快慢回�
   // A scalar changes the raised tile without retransmitting the whole hand.
   // All four human seats in this fixture use the bundled sparrow instead of a seat number.
   const portraitDelta=Buffer.byteLength('sparrow.jpg')-Buffer.byteLength('0.jpg')
-  const boardBytes=12883+landingBytes+Buffer.byteLength(',"discardIndex":-1')+4*portraitDelta
+  // The retired whole-table lookup was the only reader of this formatted pair.
+  // The animated openingRoll still carries both dice during the roll.
+  const lookupDiceBytes=Buffer.byteLength(',"dice":"1 · 6"')
+  const boardBytes=12883+landingBytes+Buffer.byteLength(',"discardIndex":-1')+4*portraitDelta-lookupDiceBytes
   // One revision per friend table instead of the old host-only switch.
   const joinBytes=869-Buffer.byteLength(',"canDissolve":false')+Buffer.byteLength('{"dissolveConsent":{"revision":0}}')
   assert.deepEqual([report.original.a.bytes,report.original.b.bytes],[joinBytes+2*boardBytes,joinBytes+boardBytes])

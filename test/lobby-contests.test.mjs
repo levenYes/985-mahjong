@@ -12,7 +12,7 @@ function lobby(t) {
   const api={call:async action=>{calls.push(action);return {tables:{3:{key:'a',state:'open'}}}}}
   let page,now=board.startsAt+3600000
   vm.runInNewContext(readFileSync(file,'utf8'),{
-    Page:p=>{page=p},getApp:()=>({account}),Date:{now:()=>now},
+    Page:p=>{page=p},getApp:()=>({account}),Date:{now:()=>now,parse:Date.parse},
     require:path=>path==='../../room'?api:createRequire(file)(path),
     wx:{request:o=>requests.push(o)},
     setTimeout(fn,delay){timers.set(fn,now+delay);return fn},clearTimeout:fn=>timers.delete(fn)
@@ -81,6 +81,22 @@ test('周末续局不跨页面、账号或截止时间，不用空值、过期�
   await show()
   assert.equal(page.data.announceWeekend,true)
   assert.ok(!page.data.weekendLeft)
+})
+
+test('手机时钟偏慢时按回包中的服务器时间提早收起已过期的续局提示',async t=>{
+  const {page,requests,show,advance}=lobby(t)
+  advance(board.endsAt-11000)
+  await show()
+  advance(board.endsAt-9000)
+  requests.at(-1).success({statusCode:200,data:board,header:{Date:new Date(board.endsAt-1000).toUTCString()}})
+  assert.equal(page.data.weekendLeft,0)
+  page.onHide()
+  advance(board.endsAt-8000)
+  await show()
+  requests.at(-1).success({statusCode:200,data:board,header:{date:new Date(board.endsAt-3000).toUTCString()}})
+  assert.equal(page.data.weekendLeft,8)
+  advance(board.endsAt-5000)
+  assert.equal(page.data.weekendLeft,0)
 })
 
 test('大厅赛事仍先到详情，预告、续局和未确认时文案分开',{skip:!existsSync(compiler)},()=>{

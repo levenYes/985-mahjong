@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import {runInNewContext} from 'node:vm'
 import {compiler,mounted} from './wechat-page.mjs'
-import {roundBills} from '../miniprogram/mahjong/pages/table/round-bills.js'
+import {roundBills,winPaymentLabel} from '../miniprogram/mahjong/pages/table/round-bills.js'
 import {parseCompactTiles,tileLabel} from '../miniprogram/mahjong/engine/tiles.js'
 import {scoreWinningHand} from '../miniprogram/mahjong/engine/scoring.js'
 
@@ -57,6 +59,78 @@ function fixture() {
       players:seats.map(i=>({score:[0,-22,0,22][i],melds:[],river:i===1?['7m']:[],handCount:13,
         ...(i===0?{hand}:{}),revealedHand:hand}))}}
 }
+
+// Exercise the real settlement projection even on machines without the WXML compiler.
+function settlementPage(change) {
+  const file=new URL('../miniprogram/mahjong/pages/table/table.js',import.meta.url)
+  const load=createRequire(file),room=fixture()
+  let page
+  runInNewContext(readFileSync(file,'utf8'),{
+    wx:{},getApp:()=>({account:{profile:null}}),getCurrentPages:()=>[{},page],
+    Page:p=>{page=p},require:p=>p==='../../room'?{}:load(p),clearTimeout,setTimeout
+  })
+  page.setData=(patch,done)=>{Object.assign(page.data,patch);done?.()}
+  change(room.game,room.game.results[0])
+  const before=structuredClone(room.game)
+  page.onLoad({id:room.id})
+  page.accept(room)
+  assert.deepEqual(room.game,before)
+  return page
+}
+
+test('期初或期末缺分时，只保留有依据的分差和座位，不用零补账',()=>{
+  for(const change of [
+    g=>{delete g.openingScores}, g=>{g.openingScores=[0]},
+    g=>{g.openingScores[1]=null}, g=>{g.openingScores[1]='0'}, g=>{delete g.players[1].score}
+  ]) {
+    const page=settlementPage(change),d=page.data
+    assert.equal(d.players[1].roundChange,'—')
+    assert.equal(d.bills[1].owner,'北家 小满')
+    assert.equal(d.bills[1].summary,'合计 待核实')
+    assert.equal(d.winReveal.exact,false)
+    assert.ok(d.bills.every(b=>b.winDelta===null && !b.peers))
+    assert.ok(d.winReveal.sides.flat().every(c=>!c.amount))
+    assert.doesNotMatch(JSON.stringify([d.bills,d.players,d.results]),/NaN|undefined/)
+    page.openWinBill({currentTarget:{dataset:{seat:1,sheet:'result'}}})
+    assert.equal(d.sheet,'result')
+    assert.equal(d.billSeat,1)
+  }
+  const known=settlementPage(g=>{g.openingScores[1]=null}).data
+  assert.equal(known.players[3].roundChange,'+22')
+  assert.equal(known.bills[3].summary,'合计 +22 分')
+  const draw=settlementPage(g=>{g.results=[];delete g.openingScores}).data
+  assert.equal(draw.drawScoresUnknown,true)
+  assert.ok(draw.players.every(p=>p.roundChange==='—'))
+})
+
+test('缺失胡牌结果或包牌原因时保留已记总分，不推断番数、包付或免付',()=>{
+  for(const change of [
+    (g,w)=>{delete w.result;g.dealerMa={cards:[{seat:1,tile:'north'}],delta:[0,0,-22,22]}},
+    (g,w)=>{revealLiability(g,w,'fourthSet');w.result=null},
+    (g,w)=>{revealLiability(g,w,'fourthSet');delete w.liability.reason},
+    (g,w)=>{revealLiability(g,w,'fourthSet');w.liability.reason='unknown'}
+  ]) {
+    const page=settlementPage(change),d=page.data,w=page.g.results[0]
+    assert.equal(d.winReveal.exact,false)
+    assert.equal(d.bills[3].summary,'合计 +'+page.g.players[3].score+' 分')
+    assert.ok(d.bills.every(b=>!b.peers))
+    assert.match(winPaymentLabel(w,page.g.names),/记录不全/)
+    if(d.dealerMa) assert.equal(d.dealerMa.cards[0].scoreLabel,'待核实')
+    assert.doesNotMatch(JSON.stringify([d.results,d.fourthNotes,d.winReveal,d.bills]),/undefined|NaN|包付三份|免付/)
+    if(!w.result) {
+      assert.equal(d.players[3].fourthPayer,null)
+      assert.equal(d.players[3].honorPayer,null)
+      assert.equal(d.results[0].fan,'—')
+      assert.equal(d.results[0].groups.length,0)
+      page.playWin(d.winReveal)
+      assert.ok(!d.winStage)
+    }
+  }
+  const normal=settlementPage(()=>{}).data
+  assert.equal(normal.winReveal.exact,true)
+  assert.equal(normal.bills[1].summary,'点炮 -22　合计 -22 分')
+  assert.equal(normal.bills[1].peers,'向南家 小满净付 22 分')
+})
 
 test('四家同名时顶栏、点侧牌、切换赢家、重连与旁观视角使用一致身份',{skip:!existsSync(compiler)},async()=>{
   const {page,find,draw,use}=mounted('table',{},{}),room=fixture()
@@ -131,6 +205,18 @@ test('本人赛事回放保留我，观战和持码回放不把胡家标作我',
       assert.doesNotMatch(page.data.winReveal.headline,/我/)
     }
   }
+})
+
+test('流局缺期初分时不声称全桌零分或已有变动',{skip:!existsSync(compiler)},()=>{
+  const {page,draw,find}=mounted('table',{},{}),room=fixture()
+  room.game.results=[]
+  delete room.game.openingScores
+  page.onLoad({id:room.id})
+  page.accept(room)
+  page.setData({sheet:'result'})
+  const message=text(find(draw(),'class','draw-result'))
+  assert.match(message,/本局净分待核实/)
+  assert.doesNotMatch(message,/均为 0 分|分数有变动/)
 })
 
 test('流局说明核对四席本局分差，查看零分席也不误报全桌零分',{skip:!existsSync(compiler)},()=>{

@@ -186,3 +186,95 @@ test('跨北京时间午夜后的逐局点击先刷新，在过期场次上不�
   assert.deepEqual(h.calls,[['mjmatches',true],['mjmatches',true]])
   assert.equal(h.page.data.items.length,0)
 })
+
+test('列表或局记录明确未加载完整时只保留明细，下一局进行中不影响已结算局',options,async()=>{
+  for(const flag of [{hasMore:true},{complete:false}]){
+    for(const global of [true,false]){
+      const h=await list([hand('a',1,global?{}:flag),hand('b',1)],global?flag:{})
+      assert.ok(!h.seen('quickReplay','a'))
+      assert.ok(!h.seen('startCombine'))
+      h.page.quickReplay({currentTarget:{dataset:{id:'a'}}})
+      await h.use('selectRange',{match:{'data-range':'today'}})
+      await h.act('selectMatch','a')
+      assert.deepEqual(h.routes,['/mahjong/pages/history/history?id=a'])
+      if(!global) assert.ok(h.seen('quickReplay','b'))
+    }
+  }
+  const h=await list([hand('a',1,{matchFinished:false,roundLimit:8})])
+  await h.act('quickReplay','a')
+  assert.deepEqual(h.routes,['/mahjong/pages/table/table?id=a&replay=1'])
+})
+
+const tap=round=>({currentTarget:{dataset:{id:'a',round}}})
+async function detail(items,flags={}){
+  const routes=[],codes=[]
+  const api={call:async(action,args)=>{
+    if(action==='mjmatches') return {items:[]}
+    if(action==='mjreplaycode'){
+      codes.push({...args})
+      return {code:'1234567890ABCDEF',expires:historyNow+60000}
+    }
+    return {historyNow,items,...flags}
+  }}
+  const ui=mounted('history',api,{navigateTo:o=>{routes.push(o.url);o.complete?.()}})
+  await ui.page.onLoad({id:'a'})
+  const seen=(handler,round)=>ui.find(ui.draw(),'bindtap',handler,{'data-round':round})
+  return {...ui,api,routes,codes,seen}
+}
+
+test('明细按整场及逐局标记保留战绩，拒绝回放、分享及迟到的生成回放码操作',options,async()=>{
+  const first={...hand('a',1),delta:10}
+  for(const flag of [{replayAvailable:false},{canReplay:false},{replayable:false},{partial:true},{hasMore:true},{complete:false}]){
+    for(const global of [true,false]){
+      const h=await detail([global?first:{...first,...flag}],global?flag:{})
+      assert.equal(h.page.data.error,'')
+      assert.equal(h.page.data.items[0].amount,'+10 分')
+      assert.ok(!h.seen('replay',1) && !h.seen('shareRound',1))
+      const row=JSON.stringify(h.find(h.draw(),'class','entry hand-entry'))
+      assert.match(row,/自摸.*\+10 分.*暂无回放/)
+      h.page.replay(tap(1))
+      h.page.shareRound(tap(1))
+      assert.equal(h.page.data.codeDialog,'')
+      await h.page.createCode()
+      assert.deepEqual(h.routes,[])
+      assert.deepEqual(h.codes,[])
+    }
+  }
+})
+
+test('个别局拒绝时其他已结算局仍可回放和分享，刷新后失效的分享不得生成回放码',options,async()=>{
+  const rows=[{...hand('a',1),delta:10,canReplay:false},{...hand('a',2),delta:10,total:20}]
+  const h=await detail(rows)
+  assert.ok(!h.seen('replay',1) && !h.seen('shareRound',1))
+  await h.use('replay',{match:{'data-round':2}})
+  assert.deepEqual(h.routes,['/mahjong/pages/table/table?id=a&replay=2'])
+  await h.use('shareRound',{match:{'data-round':2}})
+  h.page.shareRound(tap(1))
+  assert.equal(h.page.data.shareRoundNo,2)
+  assert.deepEqual(h.codes,[])
+  await h.use('createCode')
+  assert.deepEqual(h.codes,[{id:'a',round:2,revoke:false}])
+  await h.use('closeCode')
+  await h.use('shareRound',{match:{'data-round':2}})
+  rows[1].replayAvailable=false
+  const pending=h.page.load()
+  await h.page.createCode()
+  await pending
+  assert.equal(h.page.data.codeDialog,'')
+  await h.page.createCode()
+  assert.equal(h.codes.length,1)
+})
+
+test('分享按原场次和日期复核，跨日生成前先重读，过期局不发码',options,async()=>{
+  const day=86400000
+  const h=await detail([{...hand('a',1),finished:historyNow-29*day,delta:10}])
+  h.page.shareRound({currentTarget:{dataset:{id:'other',round:1}}})
+  h.page.shareRound(tap(2))
+  assert.equal(h.page.data.codeDialog,'')
+  await h.use('shareRound')
+  h.page.now=()=>historyNow+day
+  await h.use('createCode')
+  assert.equal(h.page.data.items.length,0)
+  assert.equal(h.page.data.codeDialog,'')
+  assert.deepEqual(h.codes,[])
+})

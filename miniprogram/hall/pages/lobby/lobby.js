@@ -92,9 +92,9 @@ Page({
       return this.refresh()
     },delay)
   },
-  showWeekend(board) {
+  showWeekend(board,serverTime=0) {
     clearTimeout(this.contestTimer)
-    const {open,startsAt,endsAt,total,played,target}=board || {}, now=Date.now()
+    const {open,startsAt,endsAt,total,played,target}=board || {}, now=Math.max(Date.now(),serverTime)
     const current=open===true && [startsAt,endsAt,total,played,target].every(Number.isSafeInteger) &&
       startsAt<=now && now<endsAt && endsAt-startsAt<=604800000 &&
       played>=0 && played<target && target<=total && target%8===0 && target-played<=16
@@ -109,17 +109,20 @@ Page({
     if (last.id===id && now<last.until) return
     if (last.id!==id) this.showWeekend(null)
     const read=this.contestRead={id,until:now+50000}
-    const finish=board=>{
+    const finish=(board,date)=>{
+      // A slow phone clock must not carry a countdown past the server deadline.
+      const stamp=date && Date.parse(date)
       const current=getApp().account.profile
       if (read!==this.contestRead || read.done) return
       read.done=true
-      this.showWeekend(current?.token===token && current.id===id && Date.now()<read.until && board)
+      this.showWeekend(current?.token===token && current.id===id && Date.now()<read.until && board,
+        stamp ? stamp+Math.max(0,Date.now()-now) : 0)
     }
     // Optional standings must never download the table package or prompt for login on 401.
     try {
       wx.request({url:require('../../../config').api+'mjweekend',method:'POST',data:{},timeout:4000,
         header:{'Content-Type':'application/json','X-Demo-Session':token},
-        success:res=>finish(res.statusCode===200 && res.data),fail:()=>finish(null)})
+        success:res=>finish(res.statusCode===200 && res.data,res.header?.Date || res.header?.date),fail:()=>finish(null)})
     } catch { finish(null) }
   },
   async refresh() {

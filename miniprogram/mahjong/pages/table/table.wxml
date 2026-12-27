@@ -1104,7 +1104,7 @@
       <view wx:if="{{blood && event.drawReason==='wall'}}" class="sc-wall-end"><text>牌墙摸完</text><text>{{wallSummary}}</text></view>
       <view wx:if="{{drawnRound && !blood}}" class="draw-result">
         <text>{{drawReasonLabel}}</text>
-        <text>{{hasKongs?'本局按旧规则结算。':
+        <text>{{drawScoresUnknown?'分数记录不全，本局净分待核实。':hasKongs?'本局按旧规则结算。':
           players[0].roundTone==='even' && players[1].roundTone==='even' && players[2].roundTone==='even' && players[3].roundTone==='even'
             ?'流局不收杠分，四家本局均为 0 分。':'本局分数有变动，点上方玩家查看账单。'}}{{matchFinished || cupReplay || weekend || peak?'':'原庄连庄。'}}</text>
       </view>
@@ -1116,7 +1116,7 @@
             <view class="fan-line win-fan"><text wx:if="{{win.hasBonuses}}">胡牌资格</text><text wx:for="{{win.qualifications}}" wx:key="code">{{item.prefix}}{{item.label}} {{item.fan}} 番</text></view>
             <view class="fan-line win-add" wx:if="{{win.hasBonuses}}"><text>加番</text><text wx:for="{{win.bonuses}}" wx:key="code">{{item.prefix}}{{item.label}} {{item.fan}} 番</text></view>
           </view>
-          <view class="win-totals"><text>{{win.cappedFrom?'封顶 ':''}}{{win.fan}} 番</text><text wx:if="{{winReveal && !winReveal.exact}}">胡分未核实</text><text wx:else class="score-{{win.incomeTone}}">胡牌 +{{win.delta}} 分</text></view>
+          <view class="win-totals"><text>{{win.cappedFrom?'封顶 ':''}}{{win.fan}} 番</text><text wx:if="{{win.delta==null || (winReveal && !winReveal.exact)}}">胡分未核实</text><text wx:else class="score-{{win.incomeTone}}">胡牌 +{{win.delta}} 分</text></view>
         </view>
         <view class="hand-groups">
           <view class="tile-group" wx:for="{{win.groups}}" wx:for-item="group" wx:key="key">
@@ -1181,28 +1181,28 @@
         <view class="rule"><text>结算</text>每番 2 分。自摸三家各付，已立直的付款者自己多付2番，庄码也跟该家实际付款计算。放铳者独付，允许一炮多响。暗杠三家各付2分，公杠（碰后加杠）三家各付1分，明杠由点杠一家付3分。成杠只记账，胡牌时统一结算，流局不收杠分。明杠旁的箭头指向放杠人，点箭头可看昵称和座风。杠后补牌，紧接着打出的第一张被胡，算杠炮，每位胡家加 2 番。连续杠按最后一次补牌算一次。立直放炮另加 2 番，两项可叠加，买码按加番后的胡分收付。胡家或放炮者已立直，各多翻一张指示牌。四家都立直时，自摸额外翻两张。不预留牌，结算时从牌山尾部依次翻，剩几张就翻几张。</view>
       </block>
       <block wx:elif="{{sheet==='record'}}">
-        <view class="rule record-seat{{item.seat===0 && !watchMode && !replayMode?' record-self':''}}" wx:for="{{players}}" wx:key="seat">
+        <view class="rule record-seat{{recordSeat.seat===0 && !watchMode && !replayMode?' record-self':''}}" wx:for="{{players}}" wx:for-item="recordSeat" wx:key="seat">
           <view class="record-player score-light">
-            <text class="record-wind">{{item.wind}}</text>
-            <text class="record-name">{{item.name}}</text>
-            <text class="score-{{item.scoreTone}}">{{item.score}} 分</text>
+            <text class="record-wind">{{recordSeat.wind}}</text>
+            <text class="record-name">{{recordSeat.name}}</text>
+            <text class="score-{{recordSeat.scoreTone}}">{{recordSeat.score}} 分</text>
           </view>
           <view class="record-cards">
             <view class="record-row">
-              <text wx:if="{{!item.river[0]}}" class="record-empty">牌河暂无牌</text>
-              <view class="face small record-discard {{card.declaration?'declaration':''}} {{recordLookup.tile===card.tile?'river-match':''}}" wx:for="{{item.river}}" wx:for-item="card" wx:key="key"
-                data-tile="{{card.tile}}" data-seat="{{item.seat}}" data-key="{{card.key}}" catchtap="lookupRecordTile" aria-role="button"
+              <text wx:if="{{!recordSeat.river[0]}}" class="record-empty">牌河暂无牌</text>
+              <view class="face small record-discard {{card.declaration?'declaration':''}} {{recordLookup.tile===card.tile?'river-match':''}}" wx:for="{{recordSeat.river}}" wx:for-item="card" wx:key="key"
+                data-tile="{{card.tile}}" data-seat="{{recordSeat.seat}}" data-key="{{card.key}}" catchtap="lookupRecordTile" aria-role="button"
                 aria-pressed="{{recordLookup.tile===card.tile}}" aria-label="{{card.label}}{{card.declaration?'，立直':''}}{{publicDora[card.tile]?'，宝牌':''}}">
                 <template is="discard-face" data="{{tile:card.tile}}"/>
                 <text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text>
               </view>
             </view>
-            <view wx:if="{{item.melds.length}}" class="record-melds">
-              <view wx:for="{{item.melds}}" wx:key="key" class="record-meld">
-                <text>{{item.label}}</text>
-                <view class="dora-inline-face" wx:if="{{item.tile}}">
-                  <template is="tile-face" data="{{tile:item.tile}}"/>
-                  <text wx:if="{{publicDora[item.tile]}}" class="dora-badge">宝</text>
+            <view wx:if="{{recordSeat.melds[0]}}" class="record-melds">
+              <view wx:for="{{recordSeat.melds}}" wx:for-item="meld" wx:key="key" class="record-meld">
+                <text>{{meld.label}}</text>
+                <view class="dora-inline-face" wx:if="{{meld.tile}}">
+                  <template is="tile-face" data="{{tile:meld.tile}}"/>
+                  <text wx:if="{{publicDora[meld.tile]}}" class="dora-badge">宝</text>
                 </view>
               </view>
             </view>

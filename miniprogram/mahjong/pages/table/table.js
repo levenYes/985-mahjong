@@ -10,7 +10,7 @@ const {avatarList,avatarUrl}=require('../../../profile-avatar')
 const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
-const { roundBills, winPaymentLabel, winSourceAction, fourthSetNotes } = require('./round-bills')
+const { roundBills, roundDelta, validLiability, winPaymentLabel, winSourceAction, fourthSetNotes } = require('./round-bills')
 const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
 const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
@@ -222,7 +222,7 @@ function winBillSides(g,bills,conflict) {
     return {exact:false,conflict:true,sides:[roles.slice(0,mid),roles.slice(mid)],headline:'胡牌记录不一致',tileName:'查看账单',method:'待核实'}
   }
   const first=g.results[0], self=first.source===null
-  const exact=bills.length===4 && bills.every(b=>b.winDelta!==null) && g.results.every(w=>w.result.totalIncome===bills[w.seat].winDelta)
+  const exact=bills.length===4 && bills.every(b=>b.winDelta!==null) && g.results.every(w=>w.result?.totalIncome===bills[w.seat].winDelta)
   const card=(seat,role,pays)=>({seat,role,amount:!exact?'':pays && !bills[seat].winDelta
     ? '免付' : signedScore(bills[seat].winDelta)})
   const listed=first.payers || (exact?bills.map((_,i)=>i):[])
@@ -349,13 +349,15 @@ function winningGroups(win) {
 }
 function handGroups(win) {
   const group = (label, cards) => ({ label, cards: tiles(cards) })
+  if (!win.result) return []
   if (win.result.shape === 'kokushi') return [group('国士无双', win.concealed)]
   if (win.result.shape === 'seven-pairs') {
     return win.concealed
       .filter((_, i) => i % 2 === 0)
       .map((t) => group('', [t, t]))
   }
-  const { melds, pair } = win.result.decomposition
+  const { melds, pair } = win.result.decomposition || {}
+  if (!Array.isArray(melds) || !Number.isInteger(pair)) return []
   const groups = melds.map((m) => {
     if (m.type === 'sequence') {
       return group(
@@ -602,7 +604,7 @@ Page({
       }
       return
     }
-    this.watchRequest=result.request
+    if (!this.watchRequest || result.request!==this.watchRequest) return this.closeWatchView('观战申请已变更，请重新确认')
     const frame=result.room || result.frames?.[0]
     if (frame) {
       const before=this.g, game=frame.game
@@ -624,15 +626,26 @@ Page({
   },
   async exitWatch() {
     if (this.watchExiting || this.returning) return
+    const id=this.id,request=this.watchRequest
+    if (this.leftRoom || !request) return this.completeExit()
     this.watchExiting=true
+    this.watchExitPending=true
     this.stopReading()
+    this.setData({watchVisible:false,sheet:'',watchMessage:'正在退出观战…'})
     try {
-      if (!this.leftRoom) await api.call('mjwatchstop',{id:this.id,request:this.watchRequest})
+      await api.call('mjwatchstop',{id,request})
     } catch(e) {
       if (!roomGone(e)) {
-        if (this.active) wx.showToast({title:e.message,icon:'none'})
-        this.schedule(0)
-        return
+        // Live reads can lock a seat. Check only the original request, without resubscribing.
+        const r=await api.call('mjwatchfind',{id}).catch(err=>roomGone(err)?{status:'closed'}:null)
+        if (r?.status!=='closed') {
+          if (r?.id===id && r.request && r.request!==request)
+            return this.closeWatchView('观战申请已变更，请重新确认')
+          if (r?.id!==id || r?.request!==request)
+            return this.setData({watchMessage:'退出结果未确认，请再点「退出观战」'})
+          if (!['left','denied','revoked'].includes(r.status))
+            return this.setData({watchMessage:'尚未退出，请再点「退出观战」'})
+        }
       }
     } finally { this.watchExiting=false }
     this.completeExit()
@@ -673,6 +686,13 @@ Page({
     this.emoteSendCount = 0
     this.id = query.id
     this.watchMode=query.watch==='1'
+    this.watchRequest=null
+    if (this.watchMode && typeof query.request==='string') {
+      try {
+        const request=decodeURIComponent(query.request)
+        if (request.trim()) this.watchRequest=request
+      } catch (_) {}
+    }
     this.watchGeneration=0
     this.setData({watchMode:this.watchMode,watchVisible:false,watchCounts:[],watchPending:[],watchViewers:[]})
     this.cupReplay=(query.king||query.weekend) && query.replay ? {event:Number(query.king||query.weekend),slot:Number(query.slot)||undefined,round:Number(query.replay)} : null
@@ -813,7 +833,7 @@ Page({
     this.setData({flashTile:null,discardFlight:[]})
   },
   onUnload() {
-    if (this.watchMode && !this.watchExiting && !this.leftRoom && this.watchRequest) api.call('mjwatchstop',{id:this.id,request:this.watchRequest}).catch(()=>{})
+    if (this.watchMode && !this.watchExitPending && !this.leftRoom && this.watchRequest) api.call('mjwatchstop',{id:this.id,request:this.watchRequest}).catch(()=>{})
     this.onHide()
   },
   schedule(delay=700) {
@@ -833,7 +853,8 @@ Page({
     // also settled by a same-round snapshot confirming this seat's submission.
     const canSubscribe=waitForChange && (this.confirmExchangeFromRead ||
       this.moveVersion!=null && this.version>this.moveVersion)
-    if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExiting || this.reading || (this.sending && !this.needsSnapshot && !canSubscribe)) return
+    if (!this.active || this.leftRoom || this.exiting || this.returning || this.redirecting || this.data.openingPeak || this.watchExitPending || this.reading || (this.sending && !this.needsSnapshot && !canSubscribe)) return
+    if (this.watchMode && !this.watchRequest) return this.closeWatchView('观战申请已失效，请重新确认')
     this.reading = true
     const epoch=this.visibilityEpoch
     let delay=700, request
@@ -1894,7 +1915,8 @@ Page({
   updateCoach() {
     if (!this.practice || !this.coachEnabled || !this.active || this.data.motionStage) return
     const exclude=[...this.mutedTips,...this.shownTips].filter(id=>id!==this.data.coachTip?.id)
-    const tip=teaching.advice(this.g,this.data.players,this.data.readyHint,exclude)
+    const tip=this.g.phase==='ended' && (this.data.winReveal?.exact===false || this.g.results.some(w=>!w.result)) ? null :
+      teaching.advice(this.g,this.data.players,this.data.readyHint,exclude)
     if (this.data.coachTip?.id===tip?.id && this.data.coachTip?.text===tip?.text) return
     this.dismissTip()
     if (!tip) return
@@ -2182,8 +2204,8 @@ Page({
     const summary = winSummary(g,false)
     const conflict = summary && (wins.size!==g.results.length || g.results.some(w=>
       !Number.isInteger(w.seat) || !g.players[w.seat] || w.seat===w.source ||
-      w.source!==firstWin.source || w.tile!==firstWin.tile || (w.source===null?wins.size>1:!g.players[w.source]) ||
-      w.liability && (w.liability.reason==='rob')!==(w.source!==null)))
+      w.source!==firstWin.source || w.tile!==firstWin.tile || (w.source===null?wins.size>1:!Number.isInteger(w.source) || !g.players[w.source]) ||
+      !validLiability(w)))
     // Sichuan keeps the robbed tile in the river. One seat may pay for
     // several different wins, even under different rules in the same round.
     const bloodLosses = blood && g.players.map((_,seat) => {
@@ -2224,6 +2246,7 @@ Page({
     const wideRivers=riverGroups.some(groups=>groups>3)
     // Older frames carried provisional kong points before settlement.
     const scores = !blood && phase!=='ended' ? g.openingScores : g.players.map(p=>p.score)
+    const deltas = g.players.map((_,i)=>roundDelta(scores?.[i],g.openingScores?.[i]))
     const photos=tablePhotos(this,g)
     const players = g.players.map((player, i) => ({
       photo:photos[i],
@@ -2239,14 +2262,14 @@ Page({
         !this.replayRound && progressLabels[player.progress] || '',
       progressKind: player.won && phase!=='ended'?'won':player.missing && phase!=='ended'?'lack-'+player.missing:player.progress || '',
       warning: blood?null:activeMeldWarning(g,i,billSelf ? '' : position(i)),
-      honorPayer: conflict?null:assignedHonorPayer(g, i),
-      fourthPayer: conflict?null:assignedFourthPayer(g, i),
+      honorPayer: conflict || wins.has(i) && !wins.get(i).result ? null : assignedHonorPayer(g, i),
+      fourthPayer: conflict || wins.has(i) && !wins.get(i).result ? null : assignedFourthPayer(g, i),
       name: g.names[i], ...(player.botLabel ? {botLabel:player.botLabel} : {}),
       wind: winds[(i - g.dealer + 4) % 4],
       dealer: i === g.dealer,
-      score: signedScore(scores[i]),
-      scoreTone: scoreTone(scores[i]),
-      roundChange: signedScore(scores[i] - g.openingScores[i]),
+      score: Number.isSafeInteger(scores?.[i]) ? signedScore(scores[i]) : '—',
+      scoreTone: scoreTone(scores?.[i]),
+      roundChange: deltas[i]===null ? '—' : signedScore(deltas[i]),
       active: publicSeat === i,
       riichi: player.riichi,
       ...(player.openHand ? {openRiichi:true} : {}),
@@ -2259,7 +2282,7 @@ Page({
       ...(i && phase!=='ended' && allHands?.[i]?.length ? {canZoomReplay:true} : {}),
       resultRole: conflict ? '' : wins.has(i) ? (wins.get(i).source === null ? '自摸' : '胡') :
         blood ? bloodLosses[i].role : firstWin && firstWin.source === i ? summary.sourceAction : '',
-      roundTone: scoreTone(scores[i] - g.openingScores[i]),
+      roundTone: scoreTone(deltas[i]),
       backs: Array.from({ length: player.handCount }, (_, i) => i),
       river: tiles(player.river).map((card, index, river) => ({
         ...card,
@@ -2385,7 +2408,7 @@ Page({
           const value = bills[seat].dealerNetPerMa
           const outcome = value > 0 ? '赢' : value < 0 ? '输' : '平'
           return {key,tile,label:tileLabel(tile),wind:winds[(seat-g.dealer+4)%4],
-            scoreLabel:outcome+' '+signedScore(value), tone:scoreTone(value)}
+            scoreLabel:value===null?'待核实':outcome+' '+signedScore(value), tone:scoreTone(value)}
         }),
         groups: winds.map((wind, offset) => {
           const seat = (g.dealer + offset) % 4
@@ -2463,6 +2486,7 @@ Page({
       bills, ...(phase === 'ended' ? {billSelf} : {}),
       drawReasonLabel: phase === 'ended' && !wins.size ? drawLabel(g) : '',
       drawnRound: phase === 'ended' && wins.size === 0,
+      drawScoresUnknown: phase === 'ended' && !wins.size && deltas.includes(null),
       indicators: tiles(g.indicators).map((t) =>
         Object.assign(t, { dora: tileLabel(nextDora(t.tile)) }),
       ),
@@ -2478,36 +2502,41 @@ Page({
       hint,
       multiWin: !blood && wins.size > 1,
       winReveal: summary && {...summary, ...shares, isDora: !conflict && !!(wins.size===1 ? seatDora[firstWin.seat] : publicDora)[firstWin.tile]},
-      results: g.results.filter(r=>players[r.seat]).map((r) => ({
-        seat: r.seat,
-        dora: seatDora[r.seat],
-        name: g.names[r.seat],
-        position: position(r.seat),
-        pattern: r.result.qualifications.map(q=>q.label).join(' · '),
-        bonusText: r.result.bonuses.map(b=>b.label).join(' · '),
-        title: billNames[r.seat] + (r.source === null ? ' · 自摸' : ' · 胡牌'),
-        tile: r.tile,
-        fan: r.result.totalFan,
-        cappedFrom: blood && r.result.rawFan>r.result.totalFan ? r.result.rawFan : 0,
-        kokushiDetail:r.kokushiDice ? '红骰 ' + r.kokushiDice[0] + ' 点、白骰 ' + r.kokushiDice[1] +
-          ' 点，' + (r.kokushiDice[0]===r.kokushiDice[1] ? '同点取一次' : '取较大值') +
-          '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
-        delta: r.result.totalIncome,
-        incomeTone: scoreTone(r.result.totalIncome),
-        paymentLabel: shares?.exact===false?'请核对本局账单':winPaymentLabel(r,billNames,blood),
-        tileName: tileLabel(r.tile),
-        sourceLabel: conflict?'来源未核实':r.source === null ? '自己摸入' : billNames[r.source] + winSourceAction(g,r),
-        groups: phase!=='ended'?[]:winningGroups(r).map((group, key) => ({ ...group, key })),
-        qualifications: fanParts(r.result.qualifications),
-        bonuses: fanParts(r.result.bonuses),
-        hasBonuses: r.result.bonuses.length > 0,
-        indicatorText: g.indicators
-          .map((t) => tileLabel(t) + '→' + tileLabel(nextDora(t)))
-          .join('、'),
-        extra: r.extra
-          .map((t) => tileLabel(t) + '→' + tileLabel(nextDora(t)))
-          .join('、'),
-      })),
+      results: g.results.filter(r=>players[r.seat]).map((r) => {
+        const {totalFan,rawFan,totalIncome}=r.result || {}
+        const qualifications=Array.isArray(r.result?.qualifications) ? r.result.qualifications : []
+        const bonuses=Array.isArray(r.result?.bonuses) ? r.result.bonuses : []
+        return {
+          seat: r.seat,
+          dora: seatDora[r.seat],
+          name: g.names[r.seat],
+          position: position(r.seat),
+          pattern: qualifications.map(q=>q.label).join(' · ') || '牌型未记录',
+          bonusText: bonuses.map(b=>b.label).join(' · '),
+          title: billNames[r.seat] + (r.source === null ? ' · 自摸' : ' · 胡牌'),
+          tile: r.tile,
+          fan: Number.isSafeInteger(totalFan) ? totalFan : '—',
+          cappedFrom: blood && rawFan>totalFan ? rawFan : 0,
+          kokushiDetail:r.kokushiDice ? '红骰 ' + r.kokushiDice[0] + ' 点、白骰 ' + r.kokushiDice[1] +
+            ' 点，' + (r.kokushiDice[0]===r.kokushiDice[1] ? '同点取一次' : '取较大值') +
+            '。13 + ' + Math.max(...r.kokushiDice) + ' = ' + (13 + Math.max(...r.kokushiDice)) + ' 番' : '',
+          delta: Number.isSafeInteger(totalIncome) ? totalIncome : null,
+          incomeTone: scoreTone(totalIncome),
+          paymentLabel: shares?.exact===false?'请核对本局账单':winPaymentLabel(r,billNames,blood),
+          tileName: tileLabel(r.tile),
+          sourceLabel: conflict?'来源未核实':r.source === null ? '自己摸入' : billNames[r.source] + winSourceAction(g,r),
+          groups: phase!=='ended'?[]:winningGroups(r).map((group, key) => ({ ...group, key })),
+          qualifications: fanParts(qualifications),
+          bonuses: fanParts(bonuses),
+          hasBonuses: bonuses.length > 0,
+          indicatorText: g.indicators
+            .map((t) => tileLabel(t) + '→' + tileLabel(nextDora(t)))
+            .join('、'),
+          extra: r.extra
+            .map((t) => tileLabel(t) + '→' + tileLabel(nextDora(t)))
+            .join('、'),
+        }
+      }),
     }
     if (this.replayRound) {
       const previous = this.frames?.[replayIndex - 1]
@@ -2673,6 +2702,10 @@ Page({
     return tableSpeaker(speakers?.[roomSeat], roomSeat)
   },
   playWin(summary) {
+    if (this.g.results.some(w=>!Array.isArray(w.result?.qualifications))) {
+      this.cancelWinShow()
+      return this.scheduleMaReveal()
+    }
     this.winShow?.stop()
     this.stopVoice()
     this.clearQuickPhrases()
@@ -3023,7 +3056,8 @@ Page({
   showBloodWin(g,wins) {
     clearTimeout(this.bloodTimer)
     const self=ownsView(this)
-    this.setData({bloodWin:wins.map(w=>resultPosition(g,w.seat,self)+(w.source===null?'自摸':'胡')+' · +'+w.result.totalIncome).join('　')})
+    this.setData({bloodWin:wins.map(w=>resultPosition(g,w.seat,self)+(w.source===null?'自摸':'胡')+
+      (Number.isSafeInteger(w.result?.totalIncome)?' · +'+w.result.totalIncome:' · 胡分未核实')).join('　')})
     this.bloodTimer=setTimeout(()=>this.setData({bloodWin:''}),1600)
   },
   removeExchangeTile(e) {

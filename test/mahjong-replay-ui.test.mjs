@@ -1015,9 +1015,9 @@ test('横屏观战申请、本人同意、观看、收回和邀请卡使用真�
   assert.ok(allow)
   await player.page.decideWatch({currentTarget:{dataset:{request:allow.attr['data-request'],decision:'allow'}}})
   await application.page.refresh()
-  assert.equal(route,'/mahjong/pages/table/table?id='+room.id+'&watch=1')
+  assert.equal(route,'/mahjong/pages/table/table?id='+room.id+'&watch=1&request='+encodeURIComponent(allow.attr['data-request']))
   const audience=mounted('table',watchApi,wx)
-  audience.page.onLoad({id:room.id,watch:'1'});audience.page.active=true
+  audience.page.onLoad(Object.fromEntries(new URLSearchParams(route.split('?')[1])));audience.page.active=true
   t.after(()=>audience.page.onHide())
   await audience.page.refresh()
   assert.deepEqual(Array.from(audience.page.data.hand,c=>c.tile),Array.from(player.page.data.hand,c=>c.tile))

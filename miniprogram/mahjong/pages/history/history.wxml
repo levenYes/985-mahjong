@@ -1,4 +1,13 @@
 <import src="../../../hall/pages/choice/cards.wxml"/>
+<template name="hand-score">
+  <view class="round-col"><text>{{item.round}}局 </text><text class="sub">{{item.clock}}</text><text wx:if="{{item.cells}}" class="sub outcome">{{item.outcome}}</text></view>
+  <view wx:if="{{item.cells}}" class="four">
+    <text wx:for="{{item.cells}}" wx:for-item="cell" wx:key="index" class="delta score-{{cell.tone}}">{{cell.amount}}</text>
+  </view>
+  <block wx:else>
+    <text class="identity main-line">{{item.outcome}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text>
+  </block>
+</template>
 <view class="archive">
   <image class="cloth" src="/assets/mahjong-felt.jpg" mode="aspectFill" aria-hidden="true"/>
   <view class="mast">
@@ -48,7 +57,7 @@
         </view>
         <text class="round-actions">逐局复盘</text>
       </view>
-      <view wx:elif="{{matchId}}" class="ledger-head">逐局回放<text wx:if="{{total}}">我的净分 {{total}}</text></view>
+      <view wx:elif="{{matchId}}" class="ledger-head">逐局战绩<text wx:if="{{total}}">我的净分 {{total}}</text></view>
       <view wx:elif="{{picking}}" class="filters tools pick-tools">
         <button class="pick-all" bindtap="selectAllMatches" disabled="{{checking || !available}}">{{pickCount && pickCount===available?'清空选择':'全选当前'}}</button>
         <text>{{available<2?'完整战绩不足两场':pickCount<2?'请勾选至少两场':'按整场原分合计'}}</text>
@@ -107,17 +116,17 @@
         <block wx:for="{{showStandings?[]:items}}" wx:key="entryKey">
           <view wx:if="{{matchId && multiDay && item.dayHeading}}" class="day">{{item.dayHeading}}</view>
           <view wx:if="{{matchId}}" class="hand-row">
-            <button class="entry hand-entry" hover-class="pressed" bindtap="replay" data-id="{{matchId}}" data-round="{{item.round}}" aria-label="回放第{{item.round}}局，{{item.outcome}}，我的本局盈亏 {{item.amount}}">
-              <view class="round-col"><text>{{item.round}}局 </text><text class="sub">{{item.clock}}</text><text wx:if="{{item.cells}}" class="sub outcome">{{item.outcome}}</text></view>
-              <view wx:if="{{item.cells}}" class="four">
-                <text wx:for="{{item.cells}}" wx:for-item="cell" wx:key="index" class="delta score-{{cell.tone}}">{{cell.amount}}</text>
-              </view>
-              <block wx:else>
-                <text class="identity main-line">{{item.outcome}}</text><text class="amount score-{{item.tone}}">{{item.amount}}</text>
-              </block>
-              <view class="play-action"><view class="play-icon"></view>回放</view>
-            </button>
-            <button class="share-hand" bindtap="shareRound" data-round="{{item.round}}" aria-label="分享第{{item.round}}局回放码">分享</button>
+            <view wx:if="{{item.blocked}}" class="entry hand-entry">
+              <template is="hand-score" data="{{item}}"/>
+              <text class="round-actions">暂无回放</text>
+            </view>
+            <block wx:else>
+              <button class="entry hand-entry" hover-class="pressed" bindtap="replay" data-id="{{matchId}}" data-round="{{item.round}}" aria-label="回放第{{item.round}}局，{{item.outcome}}，我的本局盈亏 {{item.amount}}">
+                <template is="hand-score" data="{{item}}"/>
+                <view class="play-action"><view class="play-icon"></view>回放</view>
+              </button>
+              <button class="share-hand" bindtap="shareRound" data-id="{{matchId}}" data-round="{{item.round}}" aria-label="分享第{{item.round}}局回放码">分享</button>
+            </block>
           </view>
           <view wx:elif="{{item.scores}}" class="match-entry replay-row {{item.tone}}-row {{item.scoreClass}}" id="match-{{index}}">
             <button class="entry match-card {{picking?'choosing':''}} {{picking && picked[index]?'checked':''}}" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" disabled="{{picking && !item.selectable}}" aria-label="{{item.time}} {{picking?(picked[index]?'已勾选':'未勾选'):'明细'}}">

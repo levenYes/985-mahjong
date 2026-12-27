@@ -140,3 +140,21 @@ test('轮到本人时查牌只读，旧位置的点按不能覆盖新结果，�
   assert.equal(p.data.sheet,'')
   assert.equal(p.data.recordLookup,null)
 })
+
+test('记录里碰红中和弃红中同时可见，查同牌只描出牌河里那一张',{skip:!existsSync(compiler)},async()=>{
+  const game=frame()
+  game.players[1].river[1]='red'
+  game.players[2].melds=[{kind:'pon',tile:'red'}]
+  const {page,draw,find,use}=mounted('table',{},{getStorageSync:()=>false})
+  page.setData(table(game).p.data)
+  await use('showSheet',{match:{'data-sheet':'record'}})
+  const sheet=()=>find(draw(),'class','sheet record-sheet')
+  const pon=()=>find(sheet(),'class','record-meld')
+  const attrs=node=>[node.attr,...(node.children||[]).flatMap(attrs)].filter(Boolean)
+  assert.ok(find(pon(),'class','dora-inline-face'))
+  await use('lookupRecordTile',{event:'catchtap',match:{'data-tile':'red','data-seat':1}})
+  assert.equal(page.data.recordLookup.label,'红中 · 牌河 1 张 · 西家')
+  assert.equal(attrs(sheet()).filter(attr=>attr.class?.split(' ').includes('river-match')).length,1)
+  assert.ok(find(pon(),'class','dora-inline-face'))
+  assert.ok(!attrs(pon()).some(attr=>attr.catchtap==='lookupRecordTile'))
+})

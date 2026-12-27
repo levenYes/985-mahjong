@@ -142,7 +142,7 @@ test('丢包后仅从同桌同对象的明确授权进入，回包身份不符�
     await choose('a')
     await use('request')
     page.onUnload()
-    assert.deepEqual(routes,Object.keys(patch).length?[]:['/mahjong/pages/table/table?id=desk&watch=1'])
+    assert.deepEqual(routes,Object.keys(patch).length?[]:['/mahjong/pages/table/table?id=desk&watch=1&request=ticket'])
     assert.deepEqual(calls.map(([a])=>a),['mjwatchfind','mjwatchask','mjwatchfind'])
   }
 })
@@ -192,4 +192,117 @@ test('申请写回包跨越前后台后先查现状，已退出时仅清理确�
     assert.deepEqual(calls.slice(2),leaving?[['mjwatchstop',{id:'desk',request:'ticket'}]]:[['mjwatchfind',{id:'desk'}]])
     if(!leaving)assert.equal(page.data.status,'revoked')
   }
+})
+
+for (const phase of ['before','after']) test('牌友同意时撤回'+(phase==='before'?'未送达，手动再撤回后能入座':'已送达但丢包，确认已撤回')+'，不进入观战',{skip},async t=>{
+  const h=await localTable(t),host=h.device(),viewer=h.device()
+  await Promise.all([host.boot(),viewer.boot()])
+  const {room:{id,number}}=await host.page.call('mjcreate',{})
+  const {page,choose,use,button,calls,routes}=watch(t,(a,b)=>viewer.page.call(a,b))
+  page.onLoad({id})
+  await page.refresh()
+  const target=page.data.targets[0].id
+  await choose(target)
+  await use('request')
+  const request=page.pendingRequest
+  await host.page.call('mjwatchdecide',{id,request,decision:'allow'})
+  viewer.fail('mjwatchstop',phase)
+  await use('back')
+  assert.deepEqual(calls.slice(2),[['mjwatchstop',{id,request}],['mjwatchfind',{id}]])
+  assert.deepEqual(routes,[])
+  assert.ok(!button('request'))
+  await page.request()
+  if(phase==='before'){
+    assert.match(page.data.message,/已同意/)
+    assert.match(page.data.message,/撤回/)
+    assert.match(button('back').children.join(''),/再次撤回/)
+    assert.equal((await host.page.call('mjwatchlist',{id})).viewers[0].request,request)
+    await use('back')
+  }else{
+    assert.match(page.data.message,/已撤回/)
+    assert.match(button('back').children.join(''),/返回大厅/)
+    await use('back')
+  }
+  page.onUnload()
+  assert.deepEqual(routes,['back'])
+  assert.deepEqual(calls.slice(4),phase==='before'?[['mjwatchstop',{id,request}]]:[])
+  assert.equal((await host.page.call('mjwatchlist',{id})).viewers.length,0)
+  assert.equal((await viewer.page.call('mjjoin',{number})).room.id,id)
+})
+
+test('撤回跨前后台，旧轮询迟到、再次查询和卸载都不会自动进入或重发',{skip},async t=>{
+  const stop=Promise.withResolvers(),old=Promise.withResolvers()
+  const ticket={...initial,...pending,target:'a'}
+  const reads=[ticket,old.promise,ticket,{...ticket,status:'active'}]
+  const {page,use,calls,routes,button}=watch(t,a=>a==='mjwatchfind'?reads.shift():stop.promise)
+  await page.refresh()
+  const stale=page.refresh()
+  const leaving=use('back')
+  await page.back()
+  page.onHide()
+  stop.reject(timeout())
+  await leaving
+  assert.equal(calls.length,3)
+  page.onShow()
+  await tick()
+  assert.match(page.data.message,/撤回/)
+  assert.ok(!button('request'))
+  old.resolve({...ticket,status:'active'})
+  await stale
+  assert.deepEqual(routes,[])
+  page.onHide();page.onShow()
+  await tick()
+  assert.match(page.data.message,/已同意/)
+  assert.ok(!button('request'))
+  page.onUnload()
+  assert.deepEqual(routes,[])
+  assert.deepEqual(calls.map(([a])=>a),['mjwatchfind','mjwatchfind','mjwatchstop','mjwatchfind','mjwatchfind'])
+})
+
+test('撤回结果未知时只查原桌，另一桌、另一牌友、另一编号或缺编号都不能进入、撤回或报成功',{skip},async t=>{
+  for(const patch of [{id:'next'},{number:'4'},{target:'b'},{request:'next'},{request:undefined},{status:'left',request:'next'}]){
+    const ticket={...initial,...pending,target:'a'}
+    let reads=0
+    const {page,use,calls,routes,button}=watch(t,async a=>{
+      if(a==='mjwatchstop'||++reads===2)throw timeout()
+      return reads===1?ticket:{...ticket,status:'active',...patch}
+    })
+    await page.refresh()
+    await use('back')
+    assert.ok(button('refresh')&&!button('request'))
+    assert.match(page.data.message,/撤回/)
+    await use('refresh')
+    assert.ok(button('refresh')&&!button('request'))
+    assert.doesNotMatch(page.data.message,/已撤回|已退出/)
+    await page.request()
+    page.onUnload()
+    assert.deepEqual(routes,[])
+    assert.deepEqual(calls.slice(1),[['mjwatchstop',{id:'desk',request:'ticket'}],['mjwatchfind',{id:'desk'}],['mjwatchfind',{id:'desk'}]])
+  }
+})
+
+test('主动观战立即获准时把原申请编号带入牌桌',{skip},async t=>{
+  const {page,choose,use,routes}=watch(t,async a=>a==='mjwatchfind'?initial:{status:'active',request:'a/b&c'})
+  await page.refresh()
+  await choose('a')
+  await use('request')
+  assert.deepEqual(routes,['/mahjong/pages/table/table?id=desk&watch=1&request=a%2Fb%26c'])
+})
+
+test('获准回包跨前后台时，同桌同人另一张申请不能代替原申请进桌',{skip},async t=>{
+  const reply=Promise.withResolvers()
+  let reads=0
+  const {page,choose,use,calls,routes}=watch(t,async a=>{
+    if(a==='mjwatchask')return reply.promise
+    return ++reads===1?initial:{...initial,target:'a',status:'active',request:'other'}
+  })
+  await page.refresh()
+  await choose('a')
+  const asking=use('request')
+  page.onHide();page.onShow()
+  reply.resolve({status:'active',request:'ticket'})
+  await asking
+  page.onUnload()
+  assert.deepEqual(routes,[])
+  assert.deepEqual(calls.map(([a])=>a),['mjwatchfind','mjwatchask','mjwatchfind'])
 })

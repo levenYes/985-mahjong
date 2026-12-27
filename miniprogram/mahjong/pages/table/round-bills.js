@@ -127,6 +127,8 @@ function roundBills(game, names=game.names, conflict=false) {
     const amounts = (incomplete ? [] : parts.filter(([,n]) => n)).concat([['合计',total]]).map(([label,value]) => ({
       label, amount:value===null?'待核实':signed(value) + (label === '合计' ? ' 分' : ''), tone:scoreTone(value)
     }))
+    // 原生列表内的动态下标和 length 组合在切换账单时可能失效。保留完整数值供明细使用。
+    if (amounts.length === 2) amounts[0].reasonOnly = true
     const winDelta = settled ? bill.win + Object.values(bill.paid).reduce((a,b)=>a+b,0) : null
     return {owner:names[seat], dealerNetPerMa:incomplete?null:bill.dealerNetPerMa, amounts, winDelta,
       summary:amounts.map(part => part.label+' '+part.amount).join('　'), peerLines:peers, peers:peers.join(' · ')}

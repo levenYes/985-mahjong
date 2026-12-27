@@ -568,3 +568,21 @@ test('摊牌收起后仍按同一对座风查账，包牌原因与来源冲突�
   assert.doesNotMatch(text(mixed.announcement()),/被抢杠|点炮|包付|66/)
   assert.doesNotMatch(mixed.page.data.fourthNotes[0].text,/未触发|付三份/)
 })
+
+test('单项账单直接标记原因，不在原生列表内重复计算金额是否隐藏',()=>{
+  const kongPayments=[{to:1,payers:[0],amount:3,kind:'openKan'}]
+  const entries=roundBills(game([-3,3,0,0],[],{kongPayments}))
+  for (const [seat,signed] of [[0,'-3'],[1,'+3']]) {
+    const amounts=entries[seat].amounts
+    assert.equal(amounts.length,2)
+    assert.equal(amounts[0].reasonOnly,true)
+    assert.equal(amounts[0].label,'杠分')
+    assert.equal(amounts[0].amount,signed)
+    assert.ok(!amounts[1].reasonOnly)
+    assert.equal(amounts[1].amount,signed+' 分')
+  }
+  assert.ok(!entries[2].amounts[0].reasonOnly)
+  const multi=roundBills(game([-7,7,0,0],[win(1,0,4)],{kongPayments}))
+  assert.deepEqual(multi[0].amounts.map(a=>a.amount),['-4','-3','-7 分'])
+  assert.ok(multi.every(bill=>bill.amounts.every(a=>!a.reasonOnly)))
+})

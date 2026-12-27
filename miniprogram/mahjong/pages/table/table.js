@@ -2486,7 +2486,9 @@ Page({
       bills, ...(phase === 'ended' ? {billSelf} : {}),
       drawReasonLabel: phase === 'ended' && !wins.size ? drawLabel(g) : '',
       drawnRound: phase === 'ended' && wins.size === 0,
-      drawScoresUnknown: phase === 'ended' && !wins.size && deltas.includes(null),
+      // Only a draw needs a missing-score notice. Clear it once when leaving that result.
+      ...(phase==='ended' && !wins.size || this.data.drawScoresUnknown ?
+        {drawScoresUnknown:phase==='ended' && !wins.size && deltas.includes(null)} : {}),
       indicators: tiles(g.indicators).map((t) =>
         Object.assign(t, { dora: tileLabel(nextDora(t.tile)) }),
       ),

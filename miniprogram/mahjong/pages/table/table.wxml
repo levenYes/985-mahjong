@@ -1078,7 +1078,7 @@
       <view class="bill-line">
         <text class="bill-owner">{{bills[billSeat].owner}} · 本局账单</text>
         <block wx:for="{{bills[billSeat].amounts}}" wx:key="label">
-          <text wx:if="{{bills[billSeat].amounts.length===2 && index===0}}" class="bill-reason">{{item.label}}</text>
+          <text wx:if="{{item.reasonOnly}}" class="bill-reason">{{item.label}}</text>
           <text wx:else class="bill-amount {{item.label==='合计'?'bill-total':''}}">{{item.label}} <text class="score-{{item.tone}}">{{item.amount}}</text></text>
         </block>
         <text class="bill-switch">点上方玩家切换</text>

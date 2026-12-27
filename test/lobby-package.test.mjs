@@ -105,3 +105,12 @@ test('牌桌特效与巅峰徽章由各自分包的组件加载，组件、占�
     assert.ok(read(name+'.wxml').includes('<'+tag+' '))
   }
 })
+
+test('国士背景由已预载的特效分包显示，未就绪时牌桌保留摇骰与点数',()=>{
+  const path='mahjong/pages/table/table'
+  assert.ok(files.includes('effects/kokushi-dragon.jpg'))
+  assert.ok(!files.includes('mahjong/assets/table/kokushi-dragon.jpg'))
+  assert.match(read(path+'.wxml'),/<effect-image[^>]+class="kokushi-dragon"[^>]+src="\/effects\/kokushi-dragon\.jpg"[^>]*\/>/)
+  assert.match(read(path+'.js'),/require\.async\('\.\.\/\.\.\/\.\.\/effects\/ready\.js'\)/)
+  assert.ok(files.includes('effects/ready.js'))
+})

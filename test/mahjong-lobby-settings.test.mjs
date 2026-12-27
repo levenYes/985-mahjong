@@ -145,7 +145,7 @@ test('大厅只放九宫格，空房不可选，满员和开局只观战，房�
   assert.ok(!button('join') && !button('watch') && !button('selectRoom'))
 })
 
-test('大厅按能做的事标房号，结束房不能选，空场引导组桌，自己的房间可重连',{skip},async t=>{
+test('大厅按状态标房号，结束房不能选，空场引导组桌，自己的房间可重连',{skip},async t=>{
   const urls=[],calls=[]
   let prepared=0
   const l=mounted('lobby',{prepare:()=>prepared++,call:async action=>calls.push(action)},
@@ -173,8 +173,8 @@ test('大厅按能做的事标房号，结束房不能选，空场引导组桌�
   page.updateTables(tables)
   assert.match(text(draw()),/选择房间号/)
   for (const [number,label,kind,disabled] of [
-    ['1','可加入','occupied',false],['2','可观战','watch-only',false],
-    ['3','已结束','ended',true],['4','可观战','watch-only',false],['5','空房','empty',true]
+    ['1','可加入','occupied',false],['2','满员','watch-only',false],
+    ['3','已结束','ended',true],['4','局中','watch-only',false],['5','空房','empty',true]
   ]) {
     const control=button('selectRoom',number)
     assert.ok(text(control).includes(label))
@@ -250,7 +250,7 @@ test('大厅断网后房号均显示未知且不可操作，组桌入口保留�
     assert.equal(room(n).attr.disabled,true)
     assert.match(room(n).attr.ariaLabel,/未知/)
     assert.equal(find(room(n),'class','room-state').children.join(''),'未知')
-    assert.doesNotMatch(JSON.stringify(room(n)),/空房|可加入|可观战/)
+    assert.doesNotMatch(JSON.stringify(room(n)),/空房|可加入|可观战|满员|局中/)
   }
   await pick('2')
   await use('join')

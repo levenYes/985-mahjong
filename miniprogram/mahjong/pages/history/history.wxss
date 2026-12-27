@@ -21,3 +21,24 @@ button.proceed[disabled] { background:#e8ddbb44; color:#fff5daac; }
 }
 .settle-match { flex:none; color:#193e33; background:#ffdc93; font:650 14px/34px sans-serif; border-radius:17px; padding:0 14px; }
 @media (max-width:760px) { .finished { display:none; } .settle-match { font-size:13px; padding:0 10px; } }
+.enter-code,.replay-row .round-link { line-height:36px; }
+.replay-row { display:flex; align-items:center; padding-right:1.2vw; border-bottom:1px solid #ded8c8; }
+.replay-row .match-card { min-width:0; flex:1; padding-right:8px; border:0; }
+.replay-row .star,.replay-row .copy-match { position:static; transform:none; flex:none; }
+.quick-replay { flex:none; border-radius:7px; padding:0 12px; font:650 14px/38px sans-serif; white-space:nowrap; color:#fff9e6; background:#215e46; }
+@media (max-width:790px) {
+  .quick-replay { font-size:13px; padding:0 8px; }
+  .replay-row .match-card { padding-right:5px; }
+}
+@media (max-width:665px) {
+  .quick-replay { font-size:12px; padding:0 6px; }
+  .replay-row .round-link { padding:0 3px; }
+}
+@media (max-width:839px) {
+  .record { display:none; }
+  .breakdown .short-record { display:block; }
+}
+@media (min-width:840px) and (max-width:920px) { .mast { gap:1.8vw; } }
+.mast .tab,.mast .back,.player-filter + .summary { flex:none; }
+.wide-points .match-points { font-size:clamp(14px,2.2vw,24px); }
+.long-points .match-points { font-size:clamp(12px,1.85vw,20px); }

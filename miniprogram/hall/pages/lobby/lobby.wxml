@@ -32,7 +32,7 @@
           </navigator>
           <navigator class="weekend-link" url="/mahjong/pages/weekend/weekend">
             <image class="contest-emblem" src="/hall/pages/lobby/icons/cup.svg" mode="aspectFit" aria-hidden="true"/>
-            <text>周末挑战赛</text><text>{{announceWeekend?'周五 18:00':'排行榜'}}</text>
+            <text>周末挑战赛</text><text class="{{weekendLeft?'contest-live':''}}">{{announceWeekend?'周五 18:00':weekendLeft?'继续 · 还剩 '+weekendLeft+' 局':'赛程与排行'}}</text>
           </navigator>
           <navigator class="king-link" url="/pages/king/king">
             <image class="contest-emblem" src="/hall/pages/lobby/icons/crown.svg" mode="aspectFit" aria-hidden="true"/>
@@ -72,10 +72,11 @@
             </view>
             <view wx:if="{{!vacant}}" class="room-controls">
               <view class="room-picker">
-                <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{roomStates[tables[item].state].kind || 'empty'}} {{item===number?'selected':''}}"
+                <button wx:for="{{numbers}}" wx:key="*this" class="room-key {{roomStates[tables[item].state].kind || 'empty'}} room-{{tables[item].state || 'vacant'}} {{item===number?'selected':''}}"
                   data-number="{{item}}" bindtap="selectRoom" disabled="{{busy || !roomStates[tables[item].state].selectable}}" hover-class="room-pressed"
                   aria-label="{{item}} 号房，{{tablesUnavailable?'状态未知':roomStates[tables[item].state].detail || '空房'}}{{item===number?'，已选中':''}}">
                   <text class="room-digit">{{item}}</text><text class="room-state">{{tablesUnavailable?'未知':roomStates[tables[item].state].label || '空房'}}</text>
+                  <view wx:if="{{roomStates[tables[item].state].selectable}}" class="room-mark" aria-hidden="true"></view>
                 </button>
               </view>
               <view class="join-buttons">

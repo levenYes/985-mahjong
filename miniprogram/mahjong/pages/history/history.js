@@ -93,12 +93,33 @@ function playerStandings(rows) {
   }).sort((a,b) => b.net - a.net)
 }
 
+// Keep a damaged hand with its match so a remaining hand never looks like a complete match.
+function historyRows(items) {
+  return items.filter(r=>typeof r?.id==='string' && r.id.trim()).map(row=>{
+    const timed=Number.isSafeInteger(row.finished) && Number.isFinite(new Date(row.finished+8*3600000).getTime())
+    const seats=Array.isArray(row.participants) && row.participants.every(p=>Number.isFinite(p?.score))
+    if (timed && seats) return row
+    return {...row,...(!timed && {finished:null,partial:true}),...(!seats && {participants:undefined})}
+  })
+}
+
 // Assign the time before applying any player or table filter. A filter must
 // never move a match into a different day. Keep finished for individual replays.
 function matchRounds(items) {
   const latest = new Map()
-  for (const row of items) latest.set(row.id,Math.max(latest.get(row.id) ?? row.finished,row.finished))
+  for (const {id,finished} of items) {
+    const prior=latest.get(id)
+    latest.set(id,prior===null || finished===null ? null : Math.max(prior ?? finished,finished))
+  }
   return items.map(row=>({...row,matchFinished:latest.get(row.id),tableType:roundTableType(row)}))
+}
+
+function incomplete(record) {
+  return record.partial || record.hasMore===true || record.complete===false
+}
+
+function replayUnavailable(record) {
+  return incomplete(record) || record.replayAvailable===false || record.canReplay===false || record.replayable===false
 }
 
 function groupRounds(rows) {
@@ -112,7 +133,7 @@ function groupRounds(rows) {
     }
     if (match.tableType!==row.tableType) match.tableType=''
     match.lastRound=Math.max(match.lastRound || 0,row.round)
-    if (match.seen.has(row.round) || row.round<1 || !Number.isInteger(row.round) ||
+    if (incomplete(row) || match.seen.has(row.round) || row.round<1 || !Number.isInteger(row.round) ||
         row.participants?.some(p=>!Number.isFinite(p.score))) match.missingScores=true
     match.seen.add(row.round)
     if (row.participants?.length!==4 || new Set(row.participants.map(p=>p.key)).size!==4 ||
@@ -135,8 +156,8 @@ function groupRounds(rows) {
 // viewer. Identity keys keep namesakes apart, even across a name change.
 function scorecard(match) {
   const people=match?.participants
-  if (people?.length!==4 || match.missingScores || (match.lastRound && match.lastRound!==match.round) ||
-      people.some(p=>!Number.isFinite(p.score) || (p.rounds!=null && p.rounds!==match.round))) return
+  if (people?.length!==4 || incomplete(match) || match.missingScores || (match.lastRound && match.lastRound!==match.round) ||
+      people.some(p=>!Number.isFinite(p?.score) || (p.rounds!=null && p.rounds!==match.round))) return
   // The viewer stays in the first column even when the winner changes.
   const seats=people.map(({name,score,key},seat)=>({key,name,mine:seat===0,
     amount:(score>0?'+':'')+score,tone:scoreTone(score)}))
@@ -150,16 +171,16 @@ function entries(items, rounds, cards, now) {
   const today=cards && dateKey(now), yesterday=cards && dateKey(now-dayMs)
   let previousDay
   return items.map(({participants,...row})=>{
-    const time=timeLabel(row.finished), [day,clock]=time.split(' ')
+    const time=row.finished==null?'时间不详':timeLabel(row.finished), [day,clock='']=time.split(' ')
     const score=rounds ? row.delta : row.total
     const card=cards?.get(row.id)
     const dayHeading=day===previousDay ? '' : day
     previousDay=day
     return {...row, entryKey:rounds ? row.round : row.id, time, clock, dayHeading,
       tableLabel:tableTypes.find(type=>type.key===row.tableType)?.label || '',
-      ...(!rounds && {dayLabel:dateKey(row.finished)===today ? '今天' :
+      ...(!rounds && {dayLabel:row.finished==null ? day : dateKey(row.finished)===today ? '今天' :
         dateKey(row.finished)===yesterday ? '昨天' : day.slice(5)}),
-      ...(card ? {scores:card.seats,fullRounds:card.round,selectable:eligible(card)} : {others:rounds ? '' : row.names.slice(1).join('、')}),
+      ...(card ? {scores:card.seats,fullRounds:card.round,selectable:eligible(card)} : {others:rounds ? '' : (Array.isArray(row.names) && row.names.slice(1).join('、')) || '未知'}),
       amount:scoreLabel(score),
       tone:scoreTone(score)}
   })
@@ -189,6 +210,7 @@ Page({
   async load() {
     if (this.data.picking) this.cancelCombine()
     const id = this.data.matchId
+    if (this.data.codeDialog==='share') this.closeCode()
     if (this.data.rangeWheel) this.cancelRangeWheel()
     this.setData({loading:true,error:''})
     try {
@@ -217,17 +239,22 @@ Page({
           }
         }
         const display=entries(items,true)
+        for (const row of display) row.blocked=replayUnavailable(response) || replayUnavailable(row) ||
+          !Number.isSafeInteger(row.round) || row.round<1
         const stack=getCurrentPages()
         const columns=matrix(this.card,display,response.avatars,stack[stack.length-2]?.matches)
         this.setData({items:display,columns,canSettle:eligible(this.card) && columns.length===4,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
           total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
-        const {byRound,items} = response
+        const {byRound}=response,items=historyRows(response.items)
         this.setData({byRound:byRound===true,tableType:byRound===true ? savedTableType() : 'all'})
+        // Only byRound identifies the viewer's settled frames. A summary's round is a count.
+        this.replayDenied=byRound===true && !replayUnavailable(response) &&
+          new Set(items.filter(replayUnavailable).map(r=>r.id))
         this.matches = byRound ? matchRounds(items) : items
         this.sessions=byRound ? groupRounds(this.matches) : items
-        this.cards=new Map(this.sessions.map(match=>[match.id,scorecard(match)]))
+        this.cards=incomplete(response) ? new Map() : new Map(this.sessions.map(match=>[match.id,scorecard(match)]))
         this.applyRange(this.data.range)
       }
     } catch (error) { this.setData({error:error.message || '读取回放失败'}) }
@@ -256,7 +283,9 @@ Page({
       if (this.data.favoritesOnly && !this.saved.has(row.id)) return false
       if (this.data.variant && (row.variant || '985')!==this.data.variant) return false
       if (this.data.tableType!=='all' && row.tableType!==this.data.tableType) return false
-      const minute = beijingMinute(row.matchFinished ?? row.finished)
+      const stamp=this.data.byRound ? row.matchFinished : row.finished
+      if (stamp===null) return range==='month'
+      const minute = beijingMinute(stamp)
       return minute >= first && minute <= last
     })
     const allMatches = !this.data.byRound ? filtered :
@@ -277,8 +306,14 @@ Page({
     const {variant,tableType}=this.data
     const filterLabel=[variant==='sichuan'?'血战':variant,tableType!=='all' && tableTypes.find(t=>t.key===tableType)?.label]
       .filter(Boolean).join(' · ')
-    this.setData({range, start, end, startTime, endTime, today, filterLabel, items:entries(matches,false,this.cards,now)
-        .map(item=>({...item,saved:this.saved.has(item.id)})),
+    const items=entries(matches,false,this.cards,now).map(item=>{
+      const ready=item.id && item.selectable && this.replayDenied && !this.replayDenied.has(item.id)
+      const width=item.scores ? Math.max(...item.scores.map(p=>p.amount.length)) : 0
+      return {...item,saved:this.saved.has(item.id),scoreClass:width>5?'long-points':width>4?'wide-points':'',
+        quick:ready ? (item.fullRounds===1?'回放本局':'选局回放') : ''}
+    })
+    this.setData({range, start, end, startTime, endTime, today, filterLabel, items,
+      available:items.filter(row=>row.selectable).length, allReplays:false,
       standings, scrollTarget:'', expandedId:'', expandedRounds:[],
       standingsIncomplete:filtered.some(row=>!Array.isArray(row.participants)),
       net:scoreLabel(gained + lost), netTone:scoreTone(gained + lost),
@@ -311,16 +346,22 @@ Page({
     wx.navigateTo({url:'/mahjong/pages/table/table?code='+code})
   },
   shareRound(e) {
+    const {id,round}=e.currentTarget.dataset
+    if (!this.data.matchId || !this.playable(id,round)) return
+    if (this.loadedDay!==dateKey(this.now())) return this.load()
     usage.feature('share')
-    this.setData({codeDialog:'share',shareRoundNo:Number(e.currentTarget.dataset.round),code:'',codeError:''})
+    this.setData({codeDialog:'share',shareRoundNo:round,code:'',codeError:''})
   },
   createCode() {return this.manageCode(false)},
   revokeCode() {return this.manageCode(true)},
   async manageCode(revoke) {
-    if (this.data.codeBusy || !this.data.matchId) return
+    const {codeBusy,codeDialog,matchId,shareRoundNo}=this.data
+    if (codeBusy || !matchId || codeDialog!==(revoke?'ready':'share') ||
+        (!revoke && !this.playable(matchId,shareRoundNo))) return
+    if (!revoke && this.loadedDay!==dateKey(this.now())) return this.load()
     this.setData({codeBusy:true,codeError:''})
     try {
-      const {code,expires}=await api.call('mjreplaycode',{id:this.data.matchId,round:this.data.shareRoundNo,revoke})
+      const {code,expires}=await api.call('mjreplaycode',{id:matchId,round:shareRoundNo,revoke})
       if (revoke) {
         this.setData({codeDialog:'',code:''})
         wx.showToast?.({title:'回放码已撤销',icon:'none'})
@@ -429,9 +470,8 @@ Page({
     this.applyRange('custom',range)
   },
   startCombine() {
-    if (this.data.loading || this.data.error || this.data.matchId || this.data.showStandings) return
-    this.setData({picking:true,filtersOpen:false,showTotals:false,expandedId:'',expandedRounds:[],
-      available:this.data.items.filter(row=>row.selectable).length})
+    if (this.data.loading || this.data.error || this.data.matchId || this.data.showStandings || this.data.available<2) return
+    this.setData({picking:true,filtersOpen:false,showTotals:false,expandedId:'',expandedRounds:[]})
     this.updatePicked([])
   },
   cancelCombine() {
@@ -460,8 +500,9 @@ Page({
       // A match may have acquired another settled hand since the list opened.
       const response=await api.call('mjmatches',{byRound:true})
       if (this.checking!==request) return
-      const fresh=response.byRound ? groupRounds(matchRounds(response.items)) : response.items
-      const cards=new Map(fresh.map(m=>[m.id,scorecard(m)]))
+      const rows=historyRows(response.items)
+      const fresh=response.byRound ? groupRounds(matchRounds(rows)) : rows
+      const cards=incomplete(response) ? new Map() : new Map(fresh.map(m=>[m.id,scorecard(m)]))
       if (selected.some(c=>{
         const latest=cards.get(c?.id)
         return !eligible(latest) || latest.round!==c.round || latest.finished!==c.finished ||
@@ -494,6 +535,7 @@ Page({
   },
   selectMatch(e) {
     const id=e.currentTarget.dataset.id
+    if (!id || !this.data.items.some(row=>row.id===id)) return
     if (this.data.picking) {
       if (this.checking) return
       const index=this.data.items.findIndex(row=>row.id===id)
@@ -502,23 +544,49 @@ Page({
       flags[index]=!flags[index]
       return this.updatePicked(flags)
     }
-    const {byRound,playerKey,range,tableType,expandedId}=this.data
-    if (byRound && (playerKey || range!=='month' || tableType!=='all')) {
-      const rounds=[]
-      if (id!==expandedId) {
-        for (const row of this.filteredRounds) {
-          if (row.id!==id) continue
-          const delta=playerKey ? row.participants?.find(p=>p.key===playerKey)?.score : row.total
-          if (delta!=null) rounds.push({round:row.round,finished:row.finished,outcome:row.outcome,delta})
-        }
-      }
-      const index=this.data.items.findIndex(item=>item.id===id)
-      this.setData({scrollTarget:id===expandedId?'':'match-'+index,expandedId:id===expandedId?'':id,expandedRounds:entries(rounds,true)})
-      return
-    }
+    const {playerKey,range,tableType}=this.data
+    if (this.replayDenied && !this.replayDenied.has(id) && (playerKey || range!=='month' || tableType!=='all'))
+      return this.expandMatch(id,false)
     this.fullMatch(e)
   },
+  quickReplay(e) {
+    const id=e.currentTarget.dataset.id
+    const {items,picking,loading,error,showStandings}=this.data
+    if (picking || loading || error || showStandings || this.visible===false || !items.some(row=>row.id===id && row.quick)) return
+    if (this.loadedDay!==dateKey(this.now())) return this.load()
+    const rounds=this.matches.filter(row=>row.id===id)
+    if (rounds.length===1) return this.openReplay(id,rounds[0].round)
+    this.expandMatch(id,true,rounds)
+  },
+  expandMatch(id,allReplays,source=this.filteredRounds) {
+    const {expandedId,playerKey}=this.data
+    const close=id===expandedId && this.data.allReplays===allReplays
+    const rounds=[]
+    if (!close) {
+      for (const row of source) {
+        if (row.id!==id) continue
+        const delta=playerKey ? row.participants?.find(p=>p.key===playerKey)?.score : row.total
+        if (delta!=null) rounds.push({round:row.round,finished:row.finished,outcome:row.outcome,delta})
+      }
+    }
+    const index=this.data.items.findIndex(item=>item.id===id)
+    this.setData({scrollTarget:close?'':'match-'+index,expandedId:close?'':id,allReplays,expandedRounds:entries(rounds,true)})
+  },
+  playable(id,round) {
+    const {matchId,expandedId,items,expandedRounds,loading,error,picking,showStandings}=this.data
+    return !loading && !error && !picking && !showStandings && this.visible!==false && id && id===(matchId || expandedId) &&
+      (matchId ? items : expandedRounds).some(row=>row.round===round && !row.blocked)
+  },
   replay(e) {
-    wx.navigateTo({url:'/mahjong/pages/table/table?id='+(this.data.matchId || this.data.expandedId)+'&replay='+e.currentTarget.dataset.round})
+    const {id,round}=e.currentTarget.dataset
+    if (!this.playable(id,round)) return
+    if (this.loadedDay!==dateKey(this.now())) return this.load()
+    this.openReplay(id,round)
+  },
+  openReplay(id,round) {
+    if (this.openingReplay || !id || !Number.isSafeInteger(round) || round<1) return
+    this.openingReplay=true
+    wx.navigateTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(id)+'&replay='+round,
+      fail:()=>wx.showToast({title:'未能打开回放，请重试',icon:'none'}),complete:()=>{this.openingReplay=false}})
   }
 })

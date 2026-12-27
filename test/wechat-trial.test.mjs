@@ -158,3 +158,23 @@ test('开发工具即使退出码为零也须有本次包大小和预览二维�
   writeFileSync(qr,'preview error')
   assert.throws(()=>readReceipt(info,qr),/缺少预览二维码/)
 })
+
+test('重开大厅前等旧登录完成，首次导航就用无会话凭据的隔离账号',async()=>{
+  const {run,m,app}=simulator()
+  const account=app.account, original={id:'saved'}
+  Object.defineProperty(account,'signingIn',{configurable:true,get(){
+    return Promise.resolve().then(()=>{account.profile=original;delete account.signingIn})
+  }})
+  const navigation=m.reLaunch
+  const seen=[]
+  m.reLaunch=async path=>{
+    const f=app.trialFixture
+    seen.push(!!f?.pending && !account.signingIn && account.profile?.name==='测试牌友' &&
+      !account.profile?.token && account.call!==f.call)
+    return navigation(path)
+  }
+  await assert.rejects(run,/模拟练习入口失败/)
+  assert.deepEqual(seen,[true,true])
+  assert.equal(account.profile,original)
+  assert.equal(app.trialFixture,undefined)
+})

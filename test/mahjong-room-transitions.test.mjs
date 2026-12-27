@@ -178,6 +178,72 @@ test('退出观战与撤回申请遇到房间已关闭，直接返回且不会�
   assert.deepEqual(actions,['back'])
 })
 
+test('首个直播回包前退出只撤原编号，旧入口缺编号时不发无条件撤回',async t=>{
+  for(const request of ['ticket',undefined,' ']){
+    const live=Promise.withResolvers(),stops=[]
+    const {p,nav}=table(t,async (action,body)=>{
+      if(action==='mjwatchlive')return live.promise
+      stops.push([action,{...body}])
+      return {status:'left'}
+    })
+    p.onLoad({id:'old',watch:'1',request})
+    const poll=p.refresh()
+    await p.exitWatch()
+    live.resolve({status:'active',request:'other',counts:[]})
+    await poll
+    p.onUnload()
+    assert.deepEqual(nav,['back'])
+    assert.deepEqual(stops,request==='ticket'?[['mjwatchstop',{id:'old',request}]]:[])
+    assert.equal(p.data.watchVisible,false)
+  }
+})
+
+test('直播换了申请或缺少编号时，不显示新视角、也不替换退出对象',async t=>{
+  for(const request of ['other',undefined]){
+    const calls=[]
+    const {p}=table(t,async (action,body)=>{
+      calls.push([action,{...body}])
+      return {status:'active',request,counts:[0,0,0,0]}
+    })
+    p.onLoad({id:'old',watch:'1',request:'ticket'})
+    await p.refresh()
+    assert.equal(p.data.watchVisible,false)
+    assert.match(p.data.watchMessage,/变更|失效/)
+    await p.exitWatch()
+    p.onUnload()
+    assert.deepEqual(calls.map(([a])=>a),['mjwatchlive'])
+  }
+})
+
+test('退出观战超时只读原桌，确认退出才返回，未退出不再拉直播或自动重发',async t=>{
+  for (const status of ['active','left','unknown']){
+    const calls=[]
+    const {p,nav}=table(t,async (action,body)=>{
+      calls.push([action,{...body}])
+      if(action==='mjwatchfind' && status!=='unknown')return {id:'old',status,request:'a/b&c'}
+      if(calls.length===3 && action==='mjwatchstop')return {status:'left'}
+      throw error(408,'超时')
+    })
+    p.onLoad({id:'old',watch:'1',request:'a%2Fb%26c'})
+    await p.exitWatch()
+    assert.deepEqual(calls,[['mjwatchstop',{id:'old',request:'a/b&c'}],['mjwatchfind',{id:'old'}]])
+    if(status==='left')assert.deepEqual(nav,['back'])
+    else {
+      assert.deepEqual(nav,[])
+      assert.match(p.data.watchMessage,/退出观战/)
+      p.onHide();p.onShow()
+      await p.refresh()
+      assert.equal(calls.length,2)
+      if(status==='active'){
+        await p.exitWatch()
+        assert.deepEqual(nav,['back'])
+      }
+    }
+    p.onUnload()
+    assert.deepEqual(calls.slice(2),status==='active'?[['mjwatchstop',{id:'old',request:'a/b&c'}]]:[])
+  }
+})
+
 test('等待桌与局间的旧操作只补读一次，已准备、已开局或已进入下一局时不弹错',async t=>{
   for(const [action,room] of [['mjready',{selfReady:true}],['mjstart',{game:{round:1}}],['mjnext',{game:{round:9}}],['mjrematch',{rematch:{mine:true}}],['mjexchange',{game:{round:8,submitted:true}}]]){
     const calls=[]

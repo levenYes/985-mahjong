@@ -1015,9 +1015,9 @@ test('横屏观战申请、本人同意、观看、收回和邀请卡使用真�
   assert.ok(allow)
   await player.page.decideWatch({currentTarget:{dataset:{request:allow.attr['data-request'],decision:'allow'}}})
   await application.page.refresh()
-  assert.equal(route,'/mahjong/pages/table/table?id='+room.id+'&watch=1')
+  assert.equal(route,'/mahjong/pages/table/table?id='+room.id+'&watch=1&request='+encodeURIComponent(allow.attr['data-request']))
   const audience=mounted('table',watchApi,wx)
-  audience.page.onLoad({id:room.id,watch:'1'});audience.page.active=true
+  audience.page.onLoad(Object.fromEntries(new URLSearchParams(route.split('?')[1])));audience.page.active=true
   t.after(()=>audience.page.onHide())
   await audience.page.refresh()
   assert.deepEqual(Array.from(audience.page.data.hand,c=>c.tile),Array.from(player.page.data.hand,c=>c.tile))
@@ -1850,7 +1850,7 @@ test('国士出场展示十三种幺九字牌，只有胡家可摇，掷出后�
   assert.ok(find('class','kokushi-calligraphy'))
   assert.ok(find('src','/mahjong/assets/table/kokushi-gold.png'))
   assert.ok(find('id','kokushi-light'))
-  assert.ok(find('src','/mahjong/assets/table/kokushi-dragon.jpg'))
+  assert.ok(find('src','/effects/kokushi-dragon.jpg'))
   assert.ok(!find('class','kokushi-film'))
   assert.ok(find('bindtap','rollKokushi'))
   p.accept({...room,game:{...g,actor:1,kokushiRoll:{seat:1,dice:null}}})
@@ -1861,7 +1861,7 @@ test('国士出场展示十三种幺九字牌，只有胡家可摇，掷出后�
   assert.ok(find('class','kokushi-equation'))
   assert.equal(p.data.kokushiRoll.fan,19)
   assert.ok(find('class','kokushi-award'))
-  assert.ok(find('src','/mahjong/assets/table/kokushi-dragon.jpg'))
+  assert.ok(find('src','/effects/kokushi-dragon.jpg'))
   for(const [dice,choice,fan] of [[[6,1],'取红骰',19],[[1,1],'同点，取一次',14],[[2,4],'取白骰',17]]) {
     p.accept({...room,game:{...g,actor:null,kokushiRoll:{seat:0,dice}}})
     assert.equal(p.data.kokushiRoll.choice,choice)

@@ -7,24 +7,28 @@ const {bloodCaps,practiceRoundLimits}=require('../../match')
 const transient=new Set(['timeout','dns','proxy','reset','refused','unknown'])
 const roomStates={
   open:{kind:'occupied',label:'可加入',detail:'可加入，可申请观战',selectable:true},
-  full:{kind:'watch-only',label:'可观战',detail:'满员，可申请观战',selectable:true},
-  playing:{kind:'watch-only',label:'可观战',detail:'局中，可申请观战',selectable:true},
+  full:{kind:'watch-only',label:'满员',detail:'满员，可申请观战',selectable:true},
+  playing:{kind:'watch-only',label:'局中',detail:'局中，可申请观战',selectable:true},
   ended:{kind:'ended',label:'已结束',detail:'已结束',selectable:false},
+  unknown:{kind:'empty',label:'未知',detail:'状态未知',selectable:false},
 }
-const selectable=table=>!!roomStates[table?.state]?.selectable
+const selectable=table=>typeof table?.state==='string' && !!roomStates[table.state]?.selectable &&
+  typeof table.key==='string' && !!table.key.trim()
 Page({
   ...require('../choice/cards'),
-  data:{room:null, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, vacant:false, loaded:false, busy:false, error:''},
+  data:{room:null, weekendLeft:0, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, vacant:false, loaded:false, busy:false, error:''},
   onShow() {
     usage.feature('lobby')
     this.showProfile()
     this.showDiagnostic()
     this.active=true
+    this.contestRead={}
+    this.showWeekend(null)
     // The table can end, be dissolved or move to a rematch while we are away.
     if (this.verifyOnShow) {
       this.verifyOnShow=false
       this.resetRoom()
-    }
+    } else if (this.data.numbers.some(n=>selectable(this.data.tables[n]))) this.setData({loaded:false})
     if (!this.networkListener && wx.onNetworkStatusChange && wx.offNetworkStatusChange) {
       this.networkListener=({isConnected})=>{
         if (!isConnected || !this.awaitingNetwork || !this.active || this.reading || this.data.busy) return
@@ -44,6 +48,8 @@ Page({
   },
   onHide() {
     this.active=false
+    this.contestRead=null
+    this.showWeekend(null)
     this.verifyOnShow=!!this.data.room || this.data.busy
     this.reading=null
     this.sendGeneration=(this.sendGeneration || 0)+1
@@ -56,7 +62,7 @@ Page({
   onUnload() { this.onHide() },
   selectRoom(e) {
     const number=String(e.currentTarget.dataset.number)
-    if (!this.data.busy && !this.data.room && this.data.numbers.includes(number) && selectable(this.data.tables[number])) {
+    if (this.data.loaded && !this.data.busy && !this.data.room && this.data.numbers.includes(number) && selectable(this.data.tables[number])) {
       this.setData({number,error:''})
       api.prepare?.()
     }
@@ -68,10 +74,14 @@ Page({
   updateTables(tables) {
     const {numbers,number,tables:previous}=this.data
     const tablesUnavailable=!tables || typeof tables!=='object' || Array.isArray(tables)
-    if (tablesUnavailable) tables={}
+    tables=tablesUnavailable ? {} : {...tables}
+    for (const n of numbers) {
+      if (n in tables && tables[n]?.state!=='ended' && !selectable(tables[n])) tables[n]={state:'unknown'}
+    }
     const vacant=!tablesUnavailable && !Object.keys(tables).length
     const roomHint=tablesUnavailable ? '暂时无法读取房间' : vacant ? '暂时没有可加入的房间' :
-      numbers.some(n=>selectable(tables[n])) ? '选择房间号' : '暂无可进房间，可和朋友组桌'
+      numbers.some(n=>selectable(tables[n])) ? '选择房间号' :
+      numbers.some(n=>tables[n]?.state==='unknown') ? '暂时无法读取房间' : '暂无可进房间，可和朋友组桌'
     const keep=number && selectable(tables[number]) && tables[number].key===previous[number]?.key
     this.setData({tables,tablesUnavailable,vacant,roomHint,number:keep ? number : '',loaded:true,room:null,error:''})
   },
@@ -81,6 +91,39 @@ Page({
       this.timer=null
       return this.refresh()
     },delay)
+  },
+  showWeekend(board,serverTime=0) {
+    clearTimeout(this.contestTimer)
+    const {open,startsAt,endsAt,total,played,target}=board || {}, now=Math.max(Date.now(),serverTime)
+    const current=open===true && [startsAt,endsAt,total,played,target].every(Number.isSafeInteger) &&
+      startsAt<=now && now<endsAt && endsAt-startsAt<=604800000 &&
+      played>=0 && played<target && target<=total && target%8===0 && target-played<=16
+    const weekendLeft=current ? target-played : 0
+    if (weekendLeft!==this.data.weekendLeft) this.setData({weekendLeft})
+    if (current) this.contestTimer=setTimeout(()=>this.showWeekend(null),Math.min(endsAt-now,60000))
+  },
+  readWeekend() {
+    const {id,token}=getApp().account.profile || {}, last=this.contestRead, now=Date.now()
+    if (!last) return
+    if (!token || this.data.announceWeekend) return this.showWeekend(null)
+    if (last.id===id && now<last.until) return
+    if (last.id!==id) this.showWeekend(null)
+    const read=this.contestRead={id,until:now+50000}
+    const finish=(board,date)=>{
+      // A slow phone clock must not carry a countdown past the server deadline.
+      const stamp=date && Date.parse(date)
+      const current=getApp().account.profile
+      if (read!==this.contestRead || read.done) return
+      read.done=true
+      this.showWeekend(current?.token===token && current.id===id && Date.now()<read.until && board,
+        stamp ? stamp+Math.max(0,Date.now()-now) : 0)
+    }
+    // Optional standings must never download the table package or prompt for login on 401.
+    try {
+      wx.request({url:require('../../../config').api+'mjweekend',method:'POST',data:{},timeout:4000,
+        header:{'Content-Type':'application/json','X-Demo-Session':token},
+        success:res=>finish(res.statusCode===200 && res.data,res.header?.Date || res.header?.date),fail:()=>finish(null)})
+    } catch { finish(null) }
   },
   async refresh() {
     if (!this.active || this.reading || this.data.busy) return
@@ -104,9 +147,11 @@ Page({
       } else if (!previous && !result.room) this.updateTables(result.tables)
       else this.setData({loaded:true,error:'',...(result.unchanged ? {} : {room:result.room})})
       this.showProfile()
+      this.readWeekend()
     } catch (e) {
       if (this.active && !this.data.busy && generation===this.sendGeneration && previous===this.data.room) {
         this.showDiagnostic()
+        if (this.contestRead?.id!==getApp().account.profile?.id) this.showWeekend(null)
         // Only accelerate this existing lobby poll. Never replay send() or reuse a login code.
         const temporary=transient.has(e.connection)
         this.awaitingNetwork=temporary || e.connection==='offline'
@@ -199,15 +244,15 @@ Page({
     })
   },
   watch() {
-    const {number,tables,busy,room}=this.data
+    const {number,tables,busy,room,loaded}=this.data
     const table=tables[number]
-    if (selectable(table) && !room && !busy)
-      wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+number+'&tableKey='+table.key})
+    if (loaded && selectable(table) && !room && !busy)
+      wx.navigateTo({url:'/mahjong/pages/watch/watch?number='+number+'&tableKey='+encodeURIComponent(table.key)})
   },
   join() {
-    const {number,tables,busy,room}=this.data
+    const {number,tables,busy,room,loaded}=this.data
     const table=tables[number]
-    if (table?.state==='open' && !room && !busy) {
+    if (loaded && table?.state==='open' && selectable(table) && !room && !busy) {
       usage.feature('join')
       return this.send('mjjoin',{number,tableKey:table.key})
     }

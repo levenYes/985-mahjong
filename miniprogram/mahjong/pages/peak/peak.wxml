@@ -1,12 +1,24 @@
 <import src="./stars.wxml"/>
-<view class="pg peak {{board.day?'daily':''}}">
+<template name="challenge-log">
+  <view wx:for="{{rows}}" wx:key="index" class="v3-record">
+    <view class="v3-line"><text>{{item.title}}</text><text class="v3-gold">{{item.result}} · {{item.delta}} 分</text></view>
+    <view class="v3-muted">{{item.detail}}</view>
+  </view>
+</template>
+<view class="pg peak {{board.day?'daily':''}} {{board.v3?'v3':''}}">
   <rank-badge class="peak-scene" src="/assets/peak/summit.svg" mode="scaleToFill" aria-hidden="true"/>
   <view class="pg-inner">
-    <view class="pg-bar"><navigator class="pg-back" open-type="navigateBack">返回大厅</navigator><text class="pg-bar-title">{{period || '本赛季'}}</text><button class="pg-link" bindtap="toggleRules">{{rules?'查看排行':'赛季规则'}}</button></view>
+    <view class="pg-bar">
+      <navigator class="pg-back" open-type="navigateBack">返回大厅</navigator>
+      <text class="pg-bar-title">{{period || '本赛季'}}</text>
+      <button wx:if="{{board.v3}}" class="challenge-link {{arena.pending||arena.canPlay||form.formal?'urgent':''}}" bindtap="toggleChallenge">{{challenge&&!rules?'查看排行':arena.link}}</button>
+      <button class="pg-link" bindtap="toggleRules">{{rules?challenge?'返回挑战':'查看排行':'赛季规则'}}</button>
+    </view>
     <view class="pg-grid">
       <view class="pg-hero">
-        <text class="pg-title">巅峰单排</text>
-        <text wx:if="{{board.day}}" class="peak-prize">赛季奖金 {{board.prize}} 元<text wx:if="{{board.mine.prizeEligible}}"> · 已获争奖资格</text><text wx:elif="{{board.prizeMinimum && board.mine.rank}}"> · 再打 {{board.prizeMinimum-board.mine.played}} 局可争奖</text><text wx:elif="{{board.prizeMinimum}}"> · 满 {{board.prizeMinimum}} 局可争奖</text></text>
+        <text class="pg-title">{{board.v3?'巅峰挑战赛':'巅峰单排'}}</text>
+        <text wx:if="{{board.v3}}" class="peak-prize">第 {{board.v3.dayNumber}} 天 · {{board.v3.completed>=5?'已完赛 '+board.v3.completed+' 场，可争冠':'还差 '+(5-board.v3.completed)+' 场可争冠'}}</text>
+        <text wx:elif="{{board.day}}" class="peak-prize">赛季奖金 {{board.prize}} 元<text wx:if="{{board.mine.prizeEligible}}"> · 已获争奖资格</text><text wx:elif="{{board.prizeMinimum && board.mine.rank}}"> · 再打 {{board.prizeMinimum-board.mine.played}} 局可争奖</text><text wx:elif="{{board.prizeMinimum}}"> · 满 {{board.prizeMinimum}} 局可争奖</text></text>
         <block wx:if="{{board}}">
           <view class="peak-emblem {{board.mine.level===6?'supreme':''}}" aria-hidden="true">
             <view class="peak-orbit"/><view class="peak-spark"/>
@@ -15,22 +27,48 @@
           </view>
           <view class="peak-rating"><text>{{board.mine.rating}}</text> 巅峰分</view>
           <view class="peak-tier"><text>{{board.mine.tier}}</text><template wx:if="{{board.mine.nextTier}}" is="rank-stars" data="{{count:board.mine.stars}}"/><text wx:if="{{board.mine.nextTier && board.mine.stars>0}}">段内 {{board.mine.stars}} 星</text><text wx:if="{{board.mine.protected}}">保段线 {{board.mine.demotion}} 分</text></view>
-          <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} 局定段</view>
+          <view class="peak-goal" wx:if="{{board.mine.played<board.qualify}}">再打 {{board.qualify-board.mine.played}} {{board.v3?'把':'局'}}定段</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier && board.mine.remaining===0}}">已达{{board.mine.nextTier}}晋升线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.pending}}">低于保段线，场末判定</view>
           <view class="peak-goal" wx:elif="{{board.mine.nextTier}}">距{{board.mine.nextTier}}还差 <text>{{board.mine.remaining}}</text> 分</view>
-          <text class="pg-lead">赛季最高 {{board.mine.best}} · {{board.mine.played}} 局</text>
-          <view wx:if="{{board.official}}" class="peak-personal">
-            <text>{{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</text>
-            <text>{{board.mine.recorded===board.mine.played?'赛季净胜':'已记'+board.mine.recorded+'局净胜'}} {{board.mine.net==null?'—':(board.mine.net>0?'+':'')+board.mine.net}}</text>
-          </view>
-          <view wx:if="{{board.day}}" class="daily-count">今日 {{board.today}} / {{board.limit}} 局 · {{board.opponent || "零点换牌"}}<text wx:if="{{board.weightPercent}}"> · 计分 {{board.weightPercent}}%</text></view>
-          <button class="pg-primary peak-enter" disabled="{{busy || (board.day && board.today>=board.limit)}}" bindtap="enter">{{board.day && board.today>=board.limit?'今日已打满，明天再来':busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
+          <block wx:if="{{board.v3}}">
+            <button wx:if="{{!checking}}" class="v3-king" data-panel="history" bindtap="showPanel">今日牌王 · {{arena.king}}</button>
+            <text class="daily-count">今日常规 {{board.today}} / 16 把<text wx:if="{{board.opponent}}"> · {{board.opponent}}</text></text>
+            <text class="v3-hint" wx:if="{{board.today<4}}">首场完赛加 6 分，保底 0 分</text>
+            <text class="v3-hint" wx:elif="{{board.today<16}}">开场后零点未完扣 12 分</text>
+            <button class="pg-primary peak-enter" disabled="{{busy || checking || !!confirm || board.today>=16}}" bindtap="enter">{{board.today>=16?'今日常规已打满':busy?'处理中…':board.active?'继续常规赛':'开始常规 · 4 把'}}</button>
+            <button class="v3-recheck" wx:if="{{checking}}" bindtap="refresh">结果未确认 · 重新核对</button>
+            <text wx:elif="{{notice}}" class="v3-hint">{{notice}}</text>
+          </block>
+          <block wx:else>
+            <text class="pg-lead">赛季最高 {{board.mine.best}} · {{board.mine.played}} 局</text>
+            <view wx:if="{{board.official}}" class="peak-personal">
+              <text>{{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</text>
+              <text>{{board.mine.recorded===board.mine.played?'赛季净胜':'已记'+board.mine.recorded+'局净胜'}} {{board.mine.net==null?'—':(board.mine.net>0?'+':'')+board.mine.net}}</text>
+            </view>
+            <view wx:if="{{board.day}}" class="daily-count">今日 {{board.today}} / {{board.limit}} 局 · {{board.opponent || "零点换牌"}}<text wx:if="{{board.weightPercent}}"> · 计分 {{board.weightPercent}}%</text></view>
+            <button class="pg-primary peak-enter" disabled="{{busy || (board.day && board.today>=board.limit)}}" bindtap="enter">{{board.day && board.today>=board.limit?'今日已打满，明天再来':busy?'正在进桌…':board.active?'继续未完牌局':'开始单排 · 4局'}}</button>
+          </block>
         </block>
         <text wx:elif="{{!error}}" class="pg-lead">正在读取赛季…</text>
-        <text wx:if="{{error}}" class="peak-error">{{error}}</text>
+        <text wx:if="{{error&&!checking}}" class="peak-error">{{error}}</text>
       </view>
-      <view class="pg-surface pg-card" wx:if="{{rules}}">
+      <view class="pg-surface pg-card v3-rules" wx:if="{{rules && board.v3}}">
+        <text class="pg-list-title">赛季规则</text>
+        <scroll-view scroll-y class="peak-rules">
+          <view>14 天一季，从 1000 分开始。常规赛满 4 把上榜，10 把定段，完整打完 5 场可挑战、争冠。积分最高者夺冠，同分并列。</view>
+          <view>每场 4 把，约 5 分钟。每天最多 4 场（16 把，约 20 分钟），可休息，不打不扣，不累积。首场保底 0 分，之后开场未完扣 12 分。</view>
+          <view>首周只打常规。第 8 至 13 天 23:45 正式报名，24:00 发战书，次日 24:00 结算。第 14 天结束后封榜。时间均为北京时间。</view>
+          <block wx:for="{{topics}}" wx:key="key">
+            <button class="v3-expand" data-topic="{{item.key}}" bindtap="expand">{{item.title}}<text>{{topic===item.key?'收起':'展开'}}</text></button>
+            <block wx:if="{{topic===item.key}}">
+              <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="*this">{{line}}</view>
+              <view wx:if="{{item.key==='rank'}}">每 16 分一星，晋升线下 {{board.protection}} 分内保段。晋升门槛为<text wx:for="{{board.thresholds}}" wx:key="tier">{{item.tier}} {{item.rating}} 分{{index===board.thresholds.length-1?'。':'、'}}</text></view>
+            </block>
+          </block>
+        </scroll-view>
+      </view>
+      <view class="pg-surface pg-card" wx:elif="{{rules}}">
         <text class="pg-list-title">赛季规则</text>
         <scroll-view scroll-y class="peak-rules">
           <view>14 天一季，从 1000 分开始。赛季累计满 {{board.official}} 局上榜，满 {{board.qualify}} 局定段，满 {{board.prizeMinimum}} 局才有资格争夺 {{board.prize}} 元奖金。赛季结束按巅峰分排名，符合资格的并列第一平分奖金，线下发奖。</view>
@@ -44,6 +82,88 @@
           <view>每 16 分一星，四局结束判定升降，晋升线下 {{board.protection}} 分内保段。晋升门槛为<text wx:for="{{board.thresholds}}" wx:key="tier">{{item.tier}} {{item.rating}} 分{{index===board.thresholds.length-1?'。':'、'}}</text></view>
         </scroll-view>
       </view>
+      <view wx:elif="{{challenge && board.v3}}" class="pg-card peak-board v3-challenge">
+        <view class="v3-tabs">
+          <button class="v3-register-tab {{panel==='register'?'on':''}}" bindtap="showPanel" data-panel="register">{{form.formal?'正式报名':'报名'}}</button>
+          <button class="v3-duel-tab {{panel==='duel'?'on':''}}" bindtap="showPanel" data-panel="duel">战书{{arena.pending?' · 待回应':arena.canPlay?' · 待完赛':''}}</button>
+          <button class="v3-history-tab {{panel==='history'?'on':''}}" bindtap="showPanel" data-panel="history">结算</button>
+        </view>
+        <block wx:if="{{confirm}}">
+          <scroll-view scroll-y class="v3-body v3-confirmation">
+            <view class="v3-title">{{confirm.title}}</view>
+            <view>{{confirm.detail}}</view>
+          </scroll-view>
+          <view class="v3-actions">
+            <button class="v3-cancel" bindtap="cancel">取消</button>
+            <button class="v3-confirm v3-submit-action" bindtap="approve">{{confirm.label}}</button>
+          </view>
+        </block>
+        <block wx:elif="{{panel==='register'}}">
+          <scroll-view scroll-y class="v3-body">
+            <block wx:if="{{!form}}">
+              <view class="v3-title">{{board.v3.dayNumber===14?'今天封榜，不再报名':'第 8 天起，23:45 正式报名'}}</view>
+              <view>{{board.v3.dayNumber===14?'24:00 先结常规，再结最后一轮战书。请在截止前打完。':'首周只打常规。打完 5 场后，可向比自己分高的牌友发起挑战。每场另外打 4 把，不占常规额度。'}}</view>
+            </block>
+            <block wx:else>
+              <view class="v3-title">{{form.status}}</view>
+              <view wx:if="{{form.formal}}">23:45 – 24:00 · 最多选 2 人，不分先后。先处理分低的收信人，零点结清上轮后再配对。</view>
+              <view wx:else>{{board.v3.registration.phase==='waiting'?'常规已开场，意向已锁定。':'开常规前可选 1 人登记意向。'}}23:45 请回来终选，意向不自动报名。</view>
+              <view wx:if="{{form.formal && form.intent}}" class="v3-muted">先前意向 · {{form.intent}}</view>
+              <view wx:if="{{board.v3.protected}}" class="v3-gold">本轮免收新战书，仍可主动发起挑战。</view>
+              <view wx:if="{{arena.reserved}}" class="v3-muted">第 13 天开放守擂 · {{arena.reserved}}</view>
+              <view wx:if="{{board.v3.completed<5}}" class="v3-gold">还差 {{5-board.v3.completed}} 场常规才有资格挑战。</view>
+              <view wx:elif="{{board.v3.sent>=3}}">本季已发出 3 封战书，主动挑战次数已用完。</view>
+              <view wx:elif="{{!form.choices.length && board.v3.registration.phase!=='waiting'}}">目前没有可挑战的高分牌友。</view>
+              <block wx:if="{{board.v3.registration.phase!=='waiting'}}">
+                <button wx:for="{{form.choices}}" wx:key="key" class="v3-candidate {{item.selected?'selected':''}}" data-key="{{item.key}}" bindtap="choose" disabled="{{checking || busy || (!item.selected && form.formal && form.keys.length>=2)}}">
+                  <text class="name">{{item.selected?'✓ ':''}}{{item.name}}</text>
+                  <text wx:if="{{item.missing}}" class="v3-missing">暂不可选，点此移除</text>
+                  <block wx:else><text>{{item.rating}}</text><text>意向 {{item.intents}}</text><text class="v3-gold">约 {{item.stake}} 分</text></block>
+                </button>
+              </block>
+              <view class="v3-muted">只公开意向人数。战书分值以配对时的分差为准。</view>
+            </block>
+            <view class="v3-muted">本季发起 {{board.v3.sent}} / 3 次 · 守擂 {{board.v3.received}} / 2 次</view>
+          </scroll-view>
+          <view wx:if="{{form && (form.choices.length || form.dirty) && board.v3.registration.phase!=='waiting'}}" class="v3-actions">
+            <text class="name">{{form.dirty?'未提交 · '+(form.names||'撤回'):form.keys.length?'点已选牌友可取消':'共 '+form.choices.length+' 人，点选牌友'}}</text>
+            <button class="v3-submit v3-submit-action" data-action="submit" bindtap="ask" disabled="{{!form.canSubmit || checking || busy}}">{{busy?'提交中…':form.label}}</button>
+          </view>
+        </block>
+        <block wx:elif="{{panel==='duel'}}">
+          <scroll-view scroll-y class="v3-body">
+            <block wx:if="{{board.v3.duel}}">
+              <view class="v3-title">{{arena.attack?'我挑战':'守擂对阵'}}{{board.v3.duel.opponent}} · {{board.v3.duel.stake}} 分</view>
+              <view>{{arena.deadline}} 截止 · 已打 {{board.v3.duel.played}} / 4 把</view>
+              <view wx:if="{{board.v3.duel.played===4}}" class="v3-gold">我的净分 {{board.v3.duel.net>0?'+':''}}{{board.v3.duel.net}} · 等待零点结算</view>
+              <view wx:elif="{{arena.attack}}">可直接打，不必等回应。即便对方拒绝，你未完赛仍扣 {{board.v3.duel.stake}} 分。</view>
+              <view wx:elif="{{arena.pending}}">可以稍后决定。对方完赛后，拒绝或未答扣 {{arena.cost}} 分，接战未完或落败扣 {{board.v3.duel.stake}} 分。守擂成功不加分。</view>
+              <view wx:elif="{{board.v3.duel.reply==='accept'}}">已接受，可稍后打，截止时间不延长。对方完赛后，你未完赛或落败扣 {{board.v3.duel.stake}} 分。</view>
+              <view wx:else>已拒绝，等待零点结算。若对方完赛扣 {{arena.cost}} 分，否则不扣。</view>
+              <view class="v3-muted">挑战另打 4 把同牌，不占常规额度。双方无需同时在线，结果在「结算」查看。</view>
+            </block>
+            <block wx:else>
+              <view class="v3-title">目前没有待处理的战书</view>
+              <view>第 8 至 13 天 24:00 配对发信。双方各打 4 把，发信后 24 小时内完成。</view>
+            </block>
+          </scroll-view>
+          <view wx:if="{{arena.pending}}" class="v3-actions">
+            <button class="v3-refuse" disabled="{{checking || busy}}" bindtap="ask" data-action="refuse">拒绝战书</button>
+            <button class="v3-accept v3-submit-action" disabled="{{checking || busy}}" bindtap="ask" data-action="accept">接受战书</button>
+          </view>
+          <view wx:elif="{{arena.canPlay}}" class="v3-actions">
+            <button class="v3-play v3-submit-action" disabled="{{checking || busy}}" bindtap="play">{{board.v3.duel.active || board.v3.duel.played?'继续挑战':'开始挑战 · 4 把'}}</button>
+          </view>
+        </block>
+        <scroll-view wx:else scroll-y class="v3-body">
+          <view class="v3-title">今日牌王 · {{arena.king}}</view>
+          <view class="v3-muted">首场净分最高者，不额外加分。挑战在截止后结算。</view>
+          <view>我的常规 · 完成 {{board.v3.completed}} 场，累计 {{board.mine.played}} 把</view>
+          <view class="v3-muted">赛季最高 {{board.mine.best}} 分 · 牌桌净分 {{board.mine.net==null?'—':board.mine.net}} · {{board.mine.partialHistory?'可查最高':'历史最高'}} {{board.mine.highestTier || '未定段'}}</view>
+          <template is="challenge-log" data="{{rows:arena.records}}"/>
+          <view wx:if="{{!arena.records.length}}">暂无挑战结算或未完常规记录。</view>
+        </scroll-view>
+      </view>
       <view wx:else class="pg-card peak-board">
         <view class="peak-heading"><button wx:if="{{board.day}}" class="stats-toggle previous-toggle" bindtap="togglePrevious">{{previous?'本赛季':'上赛季'}}</button>
           <text>{{previous?'上季排名':stats?'赛季战绩':'巅峰榜'}}</text>
@@ -51,19 +171,23 @@
         </view>
         <block wx:if="{{board}}">
           <scroll-view wx:if="{{previous}}" scroll-y class="peak-list">
-            <view class="stats-note">{{!board.previous.length?'上季暂无上榜牌友':board.previousPrize?'上季奖金 '+board.prize+' 元，满 '+board.prizeMinimum+' 局具备争奖资格，线下发奖':'旧赛季已留档，奖金从本赛季开始'}}</view>
+            <view class="stats-note" wx:if="{{board.previousV3}}">{{pastResult}}<text wx:if="{{previousRecords.length}}"> · 我的结算在榜单下方</text></view>
+            <view class="stats-note" wx:else>{{!board.previous.length?'上季暂无上榜牌友':board.previousPrize?'上季奖金 '+(board.v3?288:board.prize)+' 元，满 '+(board.v3?20:board.prizeMinimum)+' 局具备争奖资格，线下发奖':'旧赛季已留档，奖金从本赛季开始'}}</view>
             <view wx:for="{{board.previous}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
-              <text class="position">{{item.rank}}</text><text class="name">{{item.name}}</text><view class="tier">{{item.played}} 局<text wx:if="{{item.prizeEligible}}" class="eligible">达标</text></view><text class="score">{{item.rating}}</text>
+              <text class="position">{{item.rank}}</text><text class="name">{{item.name}}</text><view class="tier">{{board.previousV3?item.completed+' 场':item.played+' 局'}}<text wx:if="{{board.previousV3&&item.champion}}" class="v3-gold"> 冠军</text><text wx:elif="{{item.prizeEligible}}" class="eligible">达标</text></view><text class="score">{{item.rating}}</text>
             </view>
+            <template wx:if="{{board.previousV3}}" is="challenge-log" data="{{rows:previousRecords}}"/>
           </scroll-view>
           <scroll-view wx:elif="{{stats}}" scroll-y class="peak-list">
-            <view class="stats-row stats-header"><text>牌友</text><text>历史最高</text><text>赛季净胜分</text><text>已记 / 总局</text></view>
+            <view class="stats-row stats-header"><text>牌友</text><text>历史最高</text><text>赛季净胜分</text><text>{{board.v3?'完整常规':'已记 / 总局'}}</text></view>
             <view class="stats-row {{item.mine?'is-me':''}}" wx:for="{{board.rows}}" wx:key="index">
               <view class="player"><text class="name">{{item.name}}</text><text wx:if="{{item.prizeEligible}}" class="eligible">达标</text></view><text>{{item.highestTier || '—'}}{{item.partialHistory?'*':''}}</text>
               <text>{{item.net==null?'—':(item.net>0?'+':'')+item.net}}{{item.recorded!==item.played?'*':''}}</text>
-              <text>{{item.recorded}} / {{item.played}}</text>
+              <text wx:if="{{board.v3}}">{{item.completed}} 场</text>
+              <text wx:else>{{item.recorded}} / {{item.played}}</text>
             </view>
-            <view class="stats-note">{{board.rows.length?'* 达标表示已满 '+board.prizeMinimum+' 局，可争夺奖金。净胜分含庄码和杠分，仅统计可查记录。':'暂无满 '+board.official+' 局的牌友'}}</view>
+            <view class="stats-note" wx:if="{{board.v3}}">{{board.rows.length?'达标表示完整常规满 5 场，可争冠。净胜分仅统计可查常规记录。':'暂无满 4 把上榜的牌友'}}</view>
+            <view class="stats-note" wx:else>{{board.rows.length?'* 达标表示已满 '+board.prizeMinimum+' 局，可争夺奖金。净胜分含庄码和杠分，仅统计可查记录。':'暂无满 '+board.official+' 局的牌友'}}</view>
           </scroll-view>
           <scroll-view wx:else scroll-y class="peak-list">
             <view class="podium {{board.rows.length<=3?'compact':''}}">
@@ -73,19 +197,22 @@
                   <view class="player"><text class="name">{{item.vacant?'虚位以待':item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text></view>
                   <view class="result" wx:if="{{!item.vacant}}"><text>{{item.tier}}</text><text class="score">{{item.rating}}</text></view>
                   <template wx:if="{{item.nextTier}}" is="rank-stars" data="{{count:item.stars}}"/>
+                  <view wx:if="{{form&&!item.vacant}}" class="v3-intents">意向 {{item.intents || 0}}</view>
                 </view>
               </view>
             </view>
             <view wx:for="{{board.rows}}" wx:if="{{index>=3}}" wx:key="index" class="peak-row {{item.mine?'mine':''}}">
               <image wx:if="{{item.rank<=3}}" class="medal" mode="aspectFit" src="./medal-{{item.rank}}.svg" aria-label="第{{item.rank}}名"/>
               <text wx:else class="position">{{item.rank}}</text>
-              <view class="player"><text class="name">{{item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text></view>
+              <view class="player"><text class="name">{{item.name}}</text><text wx:if="{{item.mine}}" class="self">我</text><text wx:if="{{form}}" class="v3-intents">意向 {{item.intents || 0}}</text></view>
               <view class="tier">{{item.tier}}<template wx:if="{{item.nextTier}}" is="rank-stars" data="{{count:item.stars}}"/></view><text class="score">{{item.rating}}</text>
             </view>
           </scroll-view>
           <view wx:if="{{!previous}}" class="peak-standing">
-            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:elif="{{board.mine.provisionalRank}}">暂定第 {{board.mine.provisionalRank}} 名</text><text wx:elif="{{board.prizeMinimum && board.mine.played<board.official}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
-            <text wx:if="{{board.day && board.last.complete}}" class="peak-last {{board.last.delta<0?'loss':''}}">上场 {{board.last.wins}} 胜 · {{board.last.delta>0?'+':''}}{{board.last.delta}} 分</text>
+            <text wx:if="{{board.mine.rank}}">我 · 第 {{board.mine.rank}} 名</text><text wx:elif="{{board.mine.provisionalRank}}">暂定第 {{board.mine.provisionalRank}} 名</text><text wx:elif="{{board.v3 && board.mine.played<board.official}}">再打 {{board.official-board.mine.played}} 把上榜</text><text wx:elif="{{board.prizeMinimum && board.mine.played<board.official}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:else>定段进度 {{board.mine.played}} / {{board.qualify}}</text>
+            <button class="v3-overnight" wx:if="{{arena.overnight && board.today<4}}" data-panel="history" bindtap="showPanel">昨夜 {{arena.overnight}} 分 ›</button>
+            <text wx:elif="{{board.v3 && board.last.complete}}" class="peak-last {{board.last.delta<0?'loss':''}}">上场 {{board.last.delta>0?'+':''}}{{board.last.delta}} 分</text>
+            <text wx:elif="{{board.day && board.last.complete}}" class="peak-last {{board.last.delta<0?'loss':''}}">上场 {{board.last.wins}} 胜 · {{board.last.delta>0?'+':''}}{{board.last.delta}} 分</text>
             <text wx:elif="{{board.last && !board.day}}" class="peak-last {{board.last.delta<0?'loss':''}}">上局巅峰分 {{board.last.delta>0?'+':''}}{{board.last.delta}}<text wx:if="{{board.last.bonus}}"> · 整场奖励 +{{board.last.bonus}}</text></text>
             <text wx:if="{{board.mine.provisionalRank}}">再打 {{board.official-board.mine.played}} 局上榜</text><text wx:elif="{{board.mine.rank && board.mine.gap}}">距上一名 {{board.mine.gap}} 分</text>
             <text wx:elif="{{board.rows.length}}">共 {{board.rows.length}} 人上榜</text>

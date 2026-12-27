@@ -68,7 +68,10 @@ test('单排锁定牌局，完赛按同牌参考分结算一次，换季清零',
   const again=await call('mjpeakstart',{season:b.season,played:20})
   assert.notEqual(again.room.id,id)
   h.advance(28*86400000)
-  const next=await call('mjpeak')
+  // December 12 + 28 days lands in the January challenge window.
+  await assert.rejects(call('mjpeak'),e=>e.status===409 && /更新小程序/.test(e.message))
+  const next=await call('mjpeak',{rulesVersion:3})
+  assert.equal(next.limit,16)
   assert.equal(next.mine.stars,0)
   assert.equal(next.mine.rating,1000)
   assert.equal(next.last,null)

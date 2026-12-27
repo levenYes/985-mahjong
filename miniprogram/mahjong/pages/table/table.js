@@ -418,6 +418,9 @@ function alreadyShown(data, patch) {
 function updateStatus(page, patch) {
   if (!alreadyShown(page.data, patch)) page.setData(patch)
 }
+function peakChanged(peak,error) {
+  return peak?.rulesVersion===3 && error.status===409 && /刷新榜单/.test(error.message)
+}
 
 Page({
   ...require('../../../hall/pages/choice/cards'),
@@ -582,7 +585,7 @@ Page({
     if (this.returning || this.exiting && !this.leftRoom) return
     this.endRiverPeek()
     this.returning=true
-    const fallback=()=>wx.reLaunch({url:'/hall/pages/lobby/lobby',fail:()=>{
+    const fallback=()=>wx.reLaunch({url:this.data.peak?.rulesVersion===3?'/mahjong/pages/peak/peak':'/hall/pages/lobby/lobby',fail:()=>{
       this.returning=false
       if (this.active) wx.showToast({title:'返回失败，请再点一次',icon:'none'})
     }})
@@ -1062,10 +1065,10 @@ Page({
       this.setData({watchVisible:false,sheet:'',watchMessage:error.message || '正在重新连接'})
       return
     }
-    if (roomGone(error)) {
+    if (roomGone(error) || peakChanged(this.data.peak,error)) {
       if (this.data.dissolveConsent?.proposal) return this.roomDissolved()
       try { receipts.abandon(this.id) } catch (_) {}
-      wx.showToast({title:this.g?.matchFinished?'本桌已结束':'当前牌桌已关闭或座位已失效',icon:'none'})
+      wx.showToast({title:this.data.peak?.rulesVersion===3?'牌桌有变，请在榜单核对进度':this.g?.matchFinished?'本桌已结束':'当前牌桌已关闭或座位已失效',icon:'none'})
       return this.completeExit()
     }
     this.setData({syncError:error.connection?'连接中断，正在重连…':error.message})
@@ -1173,7 +1176,7 @@ Page({
         }
       }
       if (!this.active) return
-      if (roomGone(error)) return this.problem(error)
+      if (roomGone(error) || peakChanged(this.data.peak,error)) return this.problem(error)
       const stale=error.status===409 && /解散申请已|正在表决|牌桌已更新|入座人数已变|准备阶段已结束|这桌已经开局|换牌已结束|定缺已结束|原班续桌需要|流局申请已/.test(error.message)
       if (!exiting && (stale || uncertain(error))) {
         if (preview && this.confirmedDiscard===preview) return
@@ -1228,7 +1231,7 @@ Page({
   accept(room) {
     const checkingExit=this.checkingExit
     this.checkingExit=false
-    if (room.peak) rankCeremony.prepare()
+    if (room.peak && !room.peak.duel) rankCeremony.prepare()
     if (room.id && this.id && room.id!==this.id) {
       if (!this.redirecting) {
         this.redirecting=true
@@ -3265,7 +3268,7 @@ Page({
   },
   async shareFinal() {
     const {sheet,phase,matchFinished,watchMode,replayMode,players}=this.data
-    if (this.finalShare || this.sending || this.returning || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
+    if (this.data.peak?.duel || this.finalShare || this.sending || this.returning || sheet!=='result' || phase!=='ended' || !matchFinished || watchMode || replayMode || players.length!==4) return
     const request={}
     const current=()=>this.finalShare===request && this.data.sheet==='result' && this.data.matchFinished && !this.leftRoom
     this.finalShare=request
@@ -3304,21 +3307,40 @@ Page({
     this.peakDestination=null
     try { await wx.redirectTo({url:'/mahjong/pages/table/table?id='+encodeURIComponent(id)}) }
     catch (_) {
+      if (this.data.peak?.rulesVersion===3) {
+        if (this.active) wx.showToast({title:'新桌已开，请从榜单续打',icon:'none'})
+        return this.completeExit()
+      }
       if (this.active) wx.showToast({title:'新桌已开，请重试进入',icon:'none'})
     }
   },
   async nextPeak() {
     const peak=this.data.peak
-    if (!this.active || !peak?.result || peak.today>=64 || !this.g?.matchFinished || this.data.openingPeak) return
+    const v3=peak?.rulesVersion===3
+    if (!this.active || !peak?.result || peak.duel || peak.today>=(v3?peak.limit:64) || !this.g?.matchFinished || this.data.openingPeak) return
+    if (v3 && (this.leftRoom || this.returning)) return
     // Starting the next hand retires the old room, including outstanding state polls.
     this.stopReading()
     this.setData({openingPeak:true})
     try {
-      const {room}=await api.call('mjpeakstart',{season:peak.season,day:peak.day,played:peak.number,roundLimit:4})
+      const {room}=await api.call('mjpeakstart',{season:peak.season,day:peak.day,played:peak.number,roundLimit:4,...(v3?{rulesVersion:3}:{})})
+      if (v3 && !room?.id) throw Error('未确认开局')
       this.leftRoom=true
       this.peakDestination=room.id
       if (this.active) await this.enterPeakTable()
     } catch (error) {
+      if (v3 && (uncertain(error) || !error.status)) {
+        // The old room may already be retired. Check the player's current
+        // regular match without sending another start or touching a duel.
+        const board=await api.call('mjpeak',{rulesVersion:3}).catch(()=>null)
+        let title='未确认开局，请在榜单核对'
+        if (board?.season===peak.season && board.day===peak.day) {
+          if (board.active===true) title='常规赛已开，请从榜单续打'
+          if (board.active===false) title='未查到进行中的常规赛，请看榜单'
+        }
+        if (this.active) wx.showToast({title,icon:'none'})
+        return this.completeExit()
+      }
       if (!this.active) return
       if (error.status===409 && /刷新榜单/.test(error.message)) {
         wx.showToast({title:'赛季或进度有变化，已返回榜单',icon:'none'})

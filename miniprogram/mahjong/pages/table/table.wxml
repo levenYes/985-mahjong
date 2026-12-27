@@ -130,9 +130,10 @@
   </button>
 </template>
 <template name="match-end-control">
-  <text wx:if="{{peak.day && peak.today>=64}}" class="finish-order">今日已打满 64 局</text>
-  <button wx:elif="{{peak.result}}" class="primary peak-next" disabled="{{openingPeak}}" bindtap="nextPeak">{{openingPeak?'进桌中…':'再开一场'}}</button>
-  <button class="secondary leave-action" disabled="{{openingPeak || !!roomAction}}" bindtap="finishMatch">{{weekend || peak?'查看排名':roomAction==='mjleave'?'离桌中…':'离桌'}}</button>
+  <text wx:if="{{peak.rulesVersion===3 && !peak.duel && peak.today>=peak.limit}}" class="finish-order">今日已打满 4 场</text>
+  <text wx:elif="{{peak.day && peak.today>=64}}" class="finish-order">今日已打满 64 局</text>
+  <button wx:elif="{{peak.result && !peak.duel}}" class="primary peak-next{{peak.rulesVersion===3?' regular-next':''}}" disabled="{{openingPeak}}" bindtap="nextPeak">{{openingPeak?'进桌中…':'再开一场'}}<text wx:if="{{peak.rulesVersion===3}}" class="next-cost">24 点前打完，未完扣 12 分</text></button>
+  <button class="secondary leave-action" disabled="{{openingPeak || !!roomAction}}" bindtap="finishMatch">{{peak.rulesVersion===3?'返回榜单':weekend || peak?'查看排名':roomAction==='mjleave'?'离桌中…':'离桌'}}</button>
   <button wx:if="{{rematch}}" class="secondary rematch-action" bindtap="rematch" disabled="{{rematch.mine || !!roomAction}}">
     <text>{{rematch.mine?'已确认':roomAction==='mjrematch'?'续桌中…':practiceRoom?'再练一场':'原班续桌'}}</text><text wx:if="{{rematch.count}}" class="rematch-count">{{rematch.count}}/{{rematch.total}}</text>
   </button>
@@ -226,7 +227,7 @@
             <view wx:if="{{sheet==='settings' && musicPanel}}" class="menu-context">
               <button class="music-back" bindtap="backMusic">‹ 返回设置</button>
             </view>
-            <text wx:else class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend.king?'王者锦标赛':weekend?'周末挑战赛':peak?'巅峰单排':'房间 '+number}}</text>
+            <text wx:else class="menu-context">{{sheet==='settings'?'设置':replayMode?'牌局回放':weekend.king?'王者锦标赛':weekend?'周末挑战赛':peak.rulesVersion===3?'巅峰'+peak.display.mode+'赛':peak?'巅峰单排':'房间 '+number}}</text>
             <scroll-view wx:if="{{sheet==='settings' && musicPanel}}" class="drawer-settings music-picker" scroll-y><view class="drawer-body">
               <template is="music-picker" data="{{musicPanel,musicModes,musicMode,musicTrack,musicTracks,musicPreview,canListen:sound && musicVolume && !watchMode && !replayMode}}"/>
             </view></scroll-view>
@@ -329,6 +330,14 @@
               </button>
             </view></scroll-view>
             <scroll-view wx:else class="drawer-settings" scroll-y><view class="drawer-body">
+              <view wx:if="{{peak.rulesVersion===3 && !replayMode && !watchMode}}" class="peak-deadline">
+                <view>{{peak.display.progress}}</view>
+                <block wx:if="{{!matchFinished}}">
+                  <view>{{peak.display.deadline}} 前可从榜单续打。</view>
+                  <view>{{peak.display.risk}}。</view>
+                </block>
+                <view wx:elif="{{peak.duel}}">{{peak.display.deadline}} 统一结算。</view>
+              </view>
               <view wx:if="{{practice}}" class="bot-setting">
                 <view class="bot-heading"><view class="bot-symbol" aria-hidden="true"></view>出牌提示</view>
                 <view class="bot-modes">
@@ -452,6 +461,9 @@
           <view wx:if="{{weekend.penalty}}">已扣 {{weekend.penalty}} 分</view>
           <view wx:if="{{phase!=='ended'}}" class="next-timeout-cost">{{weekendTimeoutHints[weekend.timeouts] || '下次扣 6 分'}}</view>
         </view>
+      </view>
+      <view class="round-label event-round" wx:elif="{{peak.rulesVersion===3}}">{{peak.display.mode}} {{round}}/{{roundLimit}}
+        <view class="turn-penalty">{{peak.duel?'战书 '+peak.duel.stake+' 分':'今日第 '+peak.display.match+' 场'}}</view>
       </view>
       <view class="round-label" wx:elif="{{peak}}">单排 {{round}}/{{roundLimit}}</view>
       <view class="round-label cup-round" hover-class="hud-press" wx:elif="{{cupReplay}}" catchtap="pickCupRound" aria-role="button"
@@ -665,13 +677,13 @@
           <view wx:if="{{watchCounts[player.seat]}}" class="watch-count" bindtap="inspectWatchers" data-seat="{{player.seat}}">◉ {{watchCounts[player.seat]}}人观战</view>
           <text wx:if="{{watchMode && player.seat===0 && watchAction}}" class="watch-action">{{watchAction}}</text>
           <block wx:if="{{phase!=='ended'}}">
-            <text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text>
+            <text wx:if="{{peak && !peak.duel && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text>
             <view class="seat-id" catchtap="showSeatName" data-seat="{{player.seat}}" aria-role="button" aria-label="{{player.botLabel || player.name}}，{{player.score}}分，查看完整昵称">
               <text class="seat-name">{{player.botLabel || player.name}}</text>
               <text class="points score-{{player.scoreTone}}{{player.score.length>5?' score-long':''}}">{{player.score}}</text>
             </view>
           </block>
-          <view wx:else class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text>
+          <view wx:else class="seat-id"><text>{{player.botLabel || player.name}}</text><text wx:if="{{peak && !peak.duel && player.seat===0}}" class="peak-badge">{{peak.tier}}<text wx:if="{{peak.stars>0}}" class="seat-stars"> ★{{peak.stars}}</text></text>
             <text wx:if="{{player.resultRole}}" class="seat-outcome {{player.winner?'seat-hu':'seat-payer'}}">{{player.resultRole}}</text><text class="seat-net score-{{player.roundTone}}{{player.roundChange.length>5?' score-long':''}}" aria-label="本局{{player.roundChange}}分">{{player.roundChange}}</text></view>
           <template wx:if="{{player.seat===2}}" is="seat-progress" data="{{player}}"/>
           <view wx:if="{{player.fourthPayer}}" class="risk-badge payer-badge fourth-payer" data-seat="{{player.seat}}" catchtap="openMeldRisk" aria-role="button" aria-label="{{player.fourthPayer.label}}，{{player.fourthPayer.detail}}，查看详情">
@@ -852,10 +864,11 @@
       </view>
       <view wx:elif="{{watchMode}}" class="actions end-actions"><text wx:if="{{nextReadyLabel}}">{{nextReadyLabel}}</text></view>
       <view class="actions end-actions{{peak?' peak-actions':''}}" wx:elif="{{phase==='ended' && (!sheet || sheet==='winReveal' && !peak.summary)}}">
-        <view wx:if="{{peak.result}}" class="finish-order">{{peak.result.tier}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/><text wx:if="{{peak.summary}}"> · 本场巅峰分 {{peak.display.label}}</text><text wx:elif="{{peak.day}}"> · 第 4 局结算巅峰分</text><text wx:else> · 巅峰分 {{peak.display.handLabel}}</text><block wx:if="{{!matchFinished}}"><template is="peak-distance" data="{{peak}}"/></block></view>
+        <view wx:if="{{peak.duel}}" class="finish-order">{{peak.summary?'待结算':'已打 '+peak.today+'/4 局'}}</view>
+        <view wx:elif="{{peak.result}}" class="finish-order">{{peak.result.tier}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/><text wx:if="{{peak.summary}}"> · 本场巅峰分 {{peak.display.label}}</text><text wx:elif="{{peak.day}}"> · 第 4 局结算巅峰分</text><text wx:else> · 巅峰分 {{peak.display.handLabel}}</text><block wx:if="{{!matchFinished}}"><template is="peak-distance" data="{{peak}}"/></block></view>
         <text wx:if="{{weekend.finishOrder}}" class="finish-order">第 {{weekend.finishOrder}} 位完赛{{weekend.bonus?' · 技术分 +'+weekend.bonus:''}}</text>
         <button wx:if="{{dealerMa.count && !sheet && !winStage}}" class="ma-summary" data-sheet="maReveal" bindtap="showSheet">庄码 {{dealerMa.count}} 张</button>
-        <button class="secondary summary-action" data-sheet="result" bindtap="showSheet">{{matchFinished?'全场总成绩':'结算明细'}}</button>
+        <button class="secondary summary-action" data-sheet="result" bindtap="showSheet">{{matchFinished?peak.duel?'我的成绩':'全场总成绩':'结算明细'}}</button>
         <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak,roomAction,practiceRoom}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel,roomAction}}"/>
       </view>
@@ -962,8 +975,8 @@
   </view>
   <view wx:elif="{{sheet==='result'}}" class="settlement">
     <view class="result-bar sheet-head">
-      <text>{{cupReplay?'赛事第 '+replayNumber+' 局结算':matchFinished?'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{blood?' · 血战到底':multiWin?' · '+winReveal.method:''}}</text>
-      <button wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode}}" class="share-final" bindtap="shareFinal" disabled="{{sharingFinal || !!roomAction}}">{{sharingFinal?'核对中…':'战绩结算图'}}</button>
+      <text>{{cupReplay?'赛事第 '+replayNumber+' 局结算':matchFinished?peak.duel?'我的'+peak.display.mode+'成绩':'全场总成绩 · '+round+'局':'第 '+round+' 局结算'}}{{blood?' · 血战到底':multiWin?' · '+winReveal.method:''}}</text>
+      <button wx:if="{{matchFinished && phase==='ended' && !watchMode && !replayMode && !peak.duel}}" class="share-final" bindtap="shareFinal" disabled="{{sharingFinal || !!roomAction}}">{{sharingFinal?'核对中…':'战绩结算图'}}</button>
       <button wx:if="{{!watchMode && !sharedReplay}}" class="wall-audit-link" bindtap="showWallProof">{{replayMode?'本局验牌':wallStatus || '本局验牌'}}</button>
       <view bindtap="closeSheet">看牌桌 ›</view>
     </view>
@@ -975,7 +988,15 @@
         <view class="score-detail"><text wx:if="{{item.winner}}" class="score-hu">胡</text><text wx:elif="{{item.resultRole}}" class="score-payer">{{item.resultRole}}</text><text>{{cupReplay?'本场累计':matchFinished?'本局':'累计'}} <text class="score-{{matchFinished && !cupReplay?item.roundTone:item.scoreTone}}">{{matchFinished && !cupReplay?item.roundChange:item.score}}</text></text><text wx:if="{{item.dealer && dealerMaCount}}">庄买{{dealerMaCount}}码</text></view>
       </view>
     </view>
-    <view wx:if="{{peak.result}}" class="round-bill peak-result">
+    <view wx:if="{{peak.duel}}" class="round-bill peak-result duel-result">
+      <view>{{peak.display.progress}}</view>
+      <block wx:if="{{peak.summary}}">
+        <view class="peak-earned">我的四局净分 {{peak.summary.total>0?'+':''}}{{peak.summary.total}} · 待结算</view>
+        <text>对手成绩保密，{{peak.display.deadline}} 统一结算，回榜单看结果。不计常规场次。</text>
+      </block>
+      <text wx:else>已打 {{peak.today}}/4 局 · {{peak.display.deadline}} 截止。{{peak.display.risk}}。</text>
+    </view>
+    <view wx:elif="{{peak.result}}" class="round-bill peak-result">
       <block wx:if="{{peak.summary}}">
         <view>本场巅峰分 {{peak.display.label}}（{{peak.display.previous}} → {{peak.display.rating}}）</view>
         <text wx:if="{{peak.summary.bonus}}">四局净赢奖励 +4{{peak.summary.bonus>4?' · 保底补分 +'+(peak.summary.bonus-4):''}}</text>
@@ -985,9 +1006,11 @@
       <block wx:elif="{{!peak.day}}">
         <view>{{peak.result.tier}}{{peak.result.nextTier && peak.result.stars>0?' · 段内 '+peak.result.stars+' 星':''}}<template wx:if="{{peak.result.nextTier}}" is="rank-stars" data="{{count:peak.result.stars}}"/>　巅峰分 {{peak.display.previous}} → {{peak.display.rating}}（{{peak.display.handLabel}}）</view>
       </block>
+      <text wx:if="{{peak.rulesVersion===3}}" class="regular-progress">{{peak.display.progress}}</text>
       <block wx:if="{{peak.day}}">
         <block wx:if="{{peak.summary}}">
-          <view>四局净分 {{peak.summary.total>0?'+':''}}{{peak.summary.total}} · 同牌 {{peak.summary.wins}} 胜<text wx:if="{{peak.summary.weightPercent}}" class="peak-weight"> · {{peak.summary.rawDelta>0?'+':''}}{{peak.summary.rawDelta}} × {{peak.summary.weightPercent}}%</text><text wx:else class="peak-weight">（平局算半胜）</text></view>
+          <view wx:if="{{peak.rulesVersion===3}}">四局净分 {{peak.summary.total>0?'+':''}}{{peak.summary.total}} · 同牌平均 {{peak.summary.average>0?'+':''}}{{peak.summary.average}} · 差额 ÷ 20，基础 {{peak.summary.baseDelta>0?'+':''}}{{peak.summary.baseDelta}}<text wx:if="{{peak.summary.firstBonus}}" class="peak-weight"> · 首场 +{{peak.summary.firstBonus}}，保底 0 分</text></view>
+          <view wx:else>四局净分 {{peak.summary.total>0?'+':''}}{{peak.summary.total}} · 同牌 {{peak.summary.wins}} 胜<text wx:if="{{peak.summary.weightPercent}}" class="peak-weight"> · {{peak.summary.rawDelta>0?'+':''}}{{peak.summary.rawDelta}} × {{peak.summary.weightPercent}}%</text><text wx:else class="peak-weight">（平局算半胜）</text></view>
           <view class="peak-refs"><text wx:for="{{peak.summary.references}}" wx:key="name">{{item.name}} {{item.score>0?'+':''}}{{item.score}}</text></view>
         </block>
         <text wx:else>本局净分 {{peak.result.score>0?'+':''}}{{peak.result.score}} · 第 4 局结束后结算巅峰分</text>

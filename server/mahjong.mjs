@@ -638,10 +638,14 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
   }
   function handle(action, me, body, now, preparedDeal) {
     responses.expire(now)
-    if (action==='mjpeak' || action==='mjpeakstart') {
+    if (['mjpeak','mjpeakstart','mjpeakregister','mjpeakreply','mjpeakduel'].includes(action)) {
       if (!one('SELECT 1 FROM wechat_accounts WHERE person=?',me.id)) fail('请使用微信小程序参加巅峰单排',403)
-      if (action==='mjpeak') return peak.board(me,now)
-      const id=peak.enter(me,body,now,preparedDeal,(id,event,deal,start)=>{
+      if (action==='mjpeakregister') peak.challenge.register(me.id,body,now)
+      if (action==='mjpeakreply') peak.challenge.duels.reply(me.id,body,now)
+      if (action==='mjpeak') return peak.board(me,now,body.rulesVersion)
+      if (action==='mjpeakregister' || action==='mjpeakreply') return peak.board(me,now,3)
+      const enter=action==='mjpeakduel'?peak.challenge.duels.enter:peak.enter
+      const id=enter(me,body,now,preparedDeal,(id,event,deal,start)=>{
         // Older clients only know how to open single-hand ranked rooms.
         const roundLimit=body.roundLimit===4 ? 4 : 1
         const room={host:0,peak:event,peakReference:deal.reference,peakStart:roundLimit===4 ? start : undefined,roundLimit,minDealerMa:match.defaultMinDealerMa,
@@ -817,7 +821,7 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (!id) fail('没有找到这个麻将房间',404)
       if (mine && mine!==id) fail('请先退出当前麻将房间',409)
     } else if (action!=='mjcurrent' && !creating && (!mine || id!==mine)) {
-      if (typeof id!=='string' || !(one('SELECT 1 FROM king_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_peak_entries WHERE room=? AND person=?',id,me.id)))
+      if (typeof id!=='string' || !(one('SELECT 1 FROM king_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_weekend_entries WHERE room=? AND person=?',id,me.id) || one('SELECT 1 FROM mahjong_peak_entries WHERE room=? AND person=?',id,me.id) || peak.challenge.duels.owns(id,me.id,now)))
         fail('你已不在这个麻将房间',403)
     }
     if (action==='mjnext') peak.sweep(now)
@@ -1010,7 +1014,9 @@ export function mahjongRooms({db, one, all, run, fail, availableNumber, replay})
       if (matchFinished(r)) fail('本场已结束',409)
       if (body.round === undefined ? body.version!==row.version : body.round!==g.round) fail('牌桌已更新',409)
       const person = r.people[self]
-      if(r.peak?.day){
+      if(r.peak?.duel){
+        preparedDeal=peak.challenge.duels.next(id,r,now)
+      }else if(r.peak?.day){
         preparedDeal=peak.daily.prepare(r.peak.day,me.id,r.peak.today,r.peak.botVersion)
       }else if (r.peak) {
         const version=peak.nextVersion(id,r.peak)

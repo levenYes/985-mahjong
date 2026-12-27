@@ -2957,3 +2957,8 @@ button.hud-press,.hud-press .counter-total,.round-label.hud-press {
 
 .peak-result text.peak-weight {display:inline;font-size:inherit;}
 .peak-result .peak-refs {display:flex;justify-content:center;flex-wrap:wrap;gap:0 12px;color:#ffd985;}
+
+.peak-deadline { padding:4px 3px 10px; border-bottom:1px solid #edca8433; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.peak-deadline view:first-child,.peak-result .regular-progress { color:#ffe098; }
+.end-actions .regular-next,.result-footer .regular-next { flex-direction:column; gap:2px; }
+.regular-next .next-cost { font-size:11px; font-weight:500; white-space:nowrap; }

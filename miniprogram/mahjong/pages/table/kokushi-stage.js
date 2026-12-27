@@ -122,6 +122,7 @@ function releaseAudio(page) {
   if (audio) audio.destroy()
 }
 function stopSound(page) {
+  if (page.kokushiRun) page.kokushiRun.countPending=false
   releaseAudio(page)
   if (page.kokushiIntro) page.kokushiIntro.finish()
 }
@@ -133,6 +134,17 @@ function stop(page) {
   if (run) clearTimeout(run.timer)
   if (run?.frame!=null) run.canvas.cancelAnimationFrame(run.frame)
   stopSound(page)
+}
+// The table normally preloads this pack. Don't delay the dice or replay a
+// count over a later event when a cold download finishes out of order.
+function playCount(page,run) {
+  const src='/table-audio/kokushi-count.mp3'
+  if (!page.data.sound || !page.data.effectsVolume) return
+  if (page.audioPackReady || typeof require.async!=='function') return play(page,src)
+  run.countPending=true
+  require.async('../../../table-audio/ready.js').then(()=>{
+    if (page.active && page.kokushiRun===run && run.countPending && Date.now()-run.start<500) play(page,src)
+  }).catch(()=>{})
 }
 function play(page,src,done) {
   if (!page.data.sound || !page.data.effectsVolume || !wx.createInnerAudioContext) return done?.(false)
@@ -295,7 +307,8 @@ function sync(page) {
   }
   // A missing canvas or a stalled first decode must not hide the roll button.
   if (run.flying) run.timer=setTimeout(fallback,450)
-  else play(page,'/mahjong/assets/table/kokushi-'+(roll.dice?'count':'summon')+'.mp3')
+  else if (roll.dice) playCount(page,run)
+  else play(page,'/mahjong/assets/table/kokushi-summon.mp3')
   if (!wx.createSelectorQuery) return fallback()
   const q=wx.createSelectorQuery().in(page)
   q.select('#kokushi-light').fields({node:true,size:true})

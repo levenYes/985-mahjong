@@ -1,4 +1,7 @@
 import test from 'node:test'
+import {existsSync,readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import stage from '../miniprogram/mahjong/pages/table/kokushi-stage.js'
 
@@ -21,7 +24,8 @@ test('国士动画同一手牌只响一次，快速摇骰、多人胡牌和离�
   page.g.kokushiRoll.dice=[1,6]
   stage.sync(page)
   assert.equal(clips[0].stopped,true)
-  assert.match(clips[1].src,/count/)
+  assert.equal(clips[1].src,'/table-audio/kokushi-count.mp3')
+  assert.ok(existsSync(new URL('../miniprogram'+clips[1].src,import.meta.url)))
   clips[0].end()
   assert.equal(page.kokushiAudio,clips[1])
   queries[0]([{get node(){throw Error('旧画布不应启动')}}])
@@ -108,4 +112,46 @@ test('首张图迟到也能掷骰，逾时回调不覆盖牌桌',t=>{
   assert.equal(page.data.kokushiFlying,false)
   assert.equal(stage.flying(page,page.g),false)
   stage.stop(page)
+})
+
+test('点数声沿用牌桌音频包，迟到、静音、退桌或下载失败都不补播',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1000})
+  const file=new URL('../miniprogram/mahjong/pages/table/kokushi-stage.js',import.meta.url)
+  const loader=createRequire(file),mod={exports:{}},clips=[]
+  let done,failed,requests=0
+  loader.async=path=>{
+    assert.equal(path,'../../../table-audio/ready.js')
+    requests++
+    return new Promise((resolve,reject)=>{done=resolve;failed=reject})
+  }
+  const wx={createInnerAudioContext(){return {play(){clips.push(this.src)},destroy(){},onEnded(){},onError(){}}}}
+  vm.runInNewContext(readFileSync(file,'utf8'),{module:mod,require:loader,wx,Date,Math,setTimeout,clearTimeout})
+  const page={active:true,data:{sound:true,effectsVolume:50},g:{round:0,kokushiRoll:{seat:0,dice:[1,2]}}}
+  const step=()=>{page.g.round++;mod.exports.sync(page);mod.exports.sync(page)}
+  step()
+  assert.deepEqual(clips,[])
+  done()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(clips,['/table-audio/kokushi-count.mp3'])
+  step()
+  t.mock.timers.tick(2000)
+  done()
+  await new Promise(resolve=>setImmediate(resolve))
+  step()
+  mod.exports.stopSound(page)
+  done()
+  await new Promise(resolve=>setImmediate(resolve))
+  step()
+  mod.exports.stop(page)
+  done()
+  await new Promise(resolve=>setImmediate(resolve))
+  step()
+  failed(Error('offline'))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(requests,5)
+  assert.equal(clips.length,1)
+  page.audioPackReady=true
+  step()
+  assert.equal(clips.length,2)
+  assert.equal(requests,5)
 })

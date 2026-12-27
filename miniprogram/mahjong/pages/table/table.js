@@ -132,22 +132,6 @@ function riverPreview({seat,name,wind,river}) {
   return {seat,name,wind,count:river.length,grid:grid(river.length > 21 ? 8 : 7),compact:grid(river.length > 20 ? 6 : 5),
     river:river.map(({key,tile,declaration})=>({key,tile,declaration}))}
 }
-// The record sheet searches only the four displayed rows, independently of hand selection.
-function recordMatches(players,tile) {
-  if (!isTileId(tile) || !Array.isArray(players)) return null
-  let total=0
-  const seats=[]
-  for (const player of players) {
-    if (!Array.isArray(player?.river)) continue
-    const count=player.river.filter(card=>card?.tile===tile).length
-    if (!count) continue
-    total+=count
-    seats.push((player.wind ? player.wind+'家' : '座风未知')+(count>1?'×'+count:''))
-  }
-  if (!total) return null
-  const name=tile==='white'?'白板':tile==='red'?'红中':tileLabel(tile).replace(/^[1-9]/,n=>'零一二三四五六七八九'[n])
-  return {tile,label:name+' · 牌河 '+total+' 张 · '+seats.join('、')}
-}
 // Only reorder the flex items. Taps, wait hints and discards keep the engine's hand indices.
 function sevenPairsOrder(hand) {
   const counts=countsFromTiles(hand)
@@ -525,7 +509,6 @@ Page({
     autoWinAvailable: false,
     autoWinOn: false,
     riverPeek: null,
-    recordLookup: null,
     seatDetail: null,
     players: [],
     hand: [],
@@ -592,7 +575,7 @@ Page({
     this.stopVoice()
     this.clearExchangeFeedback()
     this.g=null
-    this.setData({watchVisible:false,watchAction:'',watchDraw:false,sheet:'',recordLookup:null,hand:[],players:[],received:'',watchMessage})
+    this.setData({watchVisible:false,watchAction:'',watchDraw:false,sheet:'',hand:[],players:[],received:'',watchMessage})
   },
   async readWatch() {
     const generation=this.watchGeneration
@@ -2307,18 +2290,7 @@ Page({
         concealed: m.kind === 'concealedKan',
       })),
     }))
-    // Only the lower five rows of the right river cross the response lane.
-    if (claim?.seat===1 && phase==='response') {
-      const river=players[1].river, last=river[river.length-1]
-      if (last?.row>2) claim.clearColumn=last.column
-    } else if (phase==='response' && claim?.seat>1 && choices.length===3 &&
-        players[1].river.length && players.every(player=>player.river.length<=3)) {
-      // Once a fourth discard arrives, shifting inward could cover our own river.
-      claim.earlyGap=true
-    }
-    const lookup=this.data.recordLookup
-    const recordPatch=lookup ? {recordLookup:this.data.sheet==='record' ? recordMatches(players,lookup.tile) : null} : {}
-    if (perspectiveOnly && this.replayRound) return this.setData({players,...recordPatch})
+    if (perspectiveOnly && this.replayRound) return this.setData({players})
     let hint = own
       ? '点两次或上滑出牌，滑回可取消'
       : '等待' + (actor === null ? '' : g.names[actor]) + '行动'
@@ -2432,7 +2404,6 @@ Page({
       own,
       submitted:g.submitted,
       players,
-      ...recordPatch,
       ...(this.data.riverPeek ? {riverPeek:riverPreview(players[this.data.riverPeek.seat])} : {}),
       activeSeat: publicSeat === null ? -1 : publicSeat,
       discardSeat,
@@ -2495,7 +2466,6 @@ Page({
       indicators: tiles(g.indicators).map((t) =>
         Object.assign(t, { dora: tileLabel(nextDora(t.tile)) }),
       ),
-      dice: g.dice.join(' · '),
       received, direction,
       ...(!billSelf ? {viewOrder:!offset ? '' : offset===2 ? position(0)+'⇄'+direction :
         direction+'→'+position(0)+'→'+position(4-offset)} : {}),
@@ -3437,21 +3407,14 @@ Page({
     this.inspectWinner(e)
   },
   showSheet(e) {
+    const sheet=e?.currentTarget?.dataset?.sheet
+    // Ignore stale tap targets before dismissing a preview or pausing playback.
+    if (!['rules','watch','result','maReveal'].includes(sheet)) return
     this.closeSeatDetail()
     this.endRiverPeek()
     this.cancelWinShow()
     if (this.replayRound) this.pauseReplay()
-    const sheet=e.currentTarget.dataset.sheet
-    const recordLookup=sheet==='record' ? recordMatches(this.data.players,this.data.selectedRiverTile) : null
-    this.setData({sheet,recordLookup},()=>rankCeremony.present(this))
-  },
-  lookupRecordTile(e) {
-    const {players,sheet,recordLookup}=this.data
-    if (sheet!=='record' || this.watchMode && !this.data.watchVisible) return
-    const {tile,seat,key}=e.currentTarget.dataset
-    if (key!=null && players?.[seat]?.river?.[key]?.tile!==tile) return
-    const hit=recordMatches(players,tile)
-    if (hit) this.setData({recordLookup:recordLookup?.tile===tile?null:hit})
+    this.setData({sheet},()=>rankCeremony.present(this))
   },
   scheduleMaReveal() {
     clearTimeout(this.maRevealTimer)
@@ -3532,7 +3495,7 @@ Page({
     this.stopEmoteObserver()
     this.cancelFinalShare()
     this.cancelWinShow()
-    this.setData({ sheet: '', winnerAnchor: '', recordLookup:null },()=>rankCeremony.present(this))
+    this.setData({ sheet: '', winnerAnchor: '' },()=>rankCeremony.present(this))
     if (this.data.autoDiscardOn || this.data.foldDiscardOn) this.render()
     this.schedule()
   },

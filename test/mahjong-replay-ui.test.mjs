@@ -607,8 +607,8 @@ test('轮内轮外点手牌均可查弃牌和碰牌，轮外查牌不会触发�
   }
   pick(0)
   page.showSheet({currentTarget:{dataset:{sheet:'record'}}})
-  assert.equal(marked(table.draw()),6)
-  page.closeSheet()
+  assert.equal(page.data.sheet,'')
+  assert.equal(marked(table.draw()),3)
   page.accept({...room,game:{...g,actor:1}})
   assert.equal(marked(table.draw()),0)
   assert.equal(page.data.riverMatchLabel,'')
@@ -647,9 +647,11 @@ test('牌桌显示当前快照的余牌，耗尽时仍显示零张', {skip:!exis
   for(const wallCount of [room.game.wallCount,3,1,0]){
     page.accept({...room,game:{...room.game,wallCount}})
     assert.equal(counter(),String(wallCount))
-    const record=table.find(table.draw(),'ariaLabel','牌墙剩余 '+wallCount+' 张，查看桌面记录')
-    assert.equal(record.attr.bindtap,'showSheet')
-    assert.equal(record.attr['data-sheet'],'record')
+    const count=table.find(table.draw(),'ariaLabel','牌墙剩余 '+wallCount+' 张')
+    assert.ok(count,'余牌数不再提示查看记录')
+    assert.equal(count.attr.bindtap,undefined)
+    assert.equal(count.attr['data-sheet'],undefined)
+    assert.equal(count.attr.ariaRole,undefined)
   }
 })
 
@@ -678,12 +680,10 @@ test('碰杠跟随四家牌架，暗杠各家都看见顶上一张，另三张�
       assert.ok(table.find(kong[3],'src','/mahjong/assets/hand/9p.png'))
       assert.ok(table.find(kong[3],'src','/mahjong/assets/tiles/9p.png'))
       assert.equal(melds.children[0].children.some(c=>c.attr.class.includes('covered')),false)
-      if (seat===0) {
-        assert.equal(table.find(rack,'catchtap','showSheet'),undefined,'下沿副露不能打开桌面记录')
-        assert.equal(table.find(rack,'bindtap','showSheet'),undefined)
-      } else {
-        assert.equal(melds.attr.catchtap,'showSheet')
-      }
+      assert.equal(table.find(rack,'catchtap','showSheet'),undefined)
+      assert.equal(table.find(rack,'bindtap','showSheet'),undefined)
+      assert.equal(melds.attr['data-sheet'],undefined)
+      assert.equal(melds.attr.catchtap,'noop')
     }
   }
 })
@@ -1091,8 +1091,8 @@ test('胡牌亮牌后逐张翻本局实际的立直指示，标明来源后才�
     assert.equal(p.data.sheet,hasMa?'maReveal':'')
     if(hasMa)t.mock.timers.tick(1800)
     assert.deepEqual(cornerTiles(),revealed)
-    p.showSheet({currentTarget:{dataset:{sheet:'record'}}})
-    if(expected.length)assert.ok(JSON.stringify(ui.draw()).includes(expected[0][2]))
+    const indicators=ui.find(ui.draw(),'class','indicator')
+    assert.deepEqual(Array.from(indicators.children.slice(1),tile=>tile.attr.ariaLabel.split('，')[0]),expected.map(row=>row[2]))
     p.accept({...room,game:{...room.game,phase:'turn',actor:null,round:g.round+1,indicators:['1s']}})
     assert.deepEqual(cornerTiles(),['1s'])
     p.onHide()

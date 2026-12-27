@@ -313,24 +313,26 @@ test('按住牌河也能点过，换出牌人后旧按压不能替新牌过，�
   assert.deepEqual(sent[1],['mjrespond','pass',true])
 })
 
-test('应答只为下家牌河落入操作区的那一列留空，换人、抢杠或换行不复用旧位置',()=>{
+test('应答牌源跟随换人、抢杠和换行，动作槽位不再依赖哪一列留空',()=>{
   const {p,sends}=table()
-  for(const [source,n,column,phase='response'] of [
-    [1,1,1],[1,5,1],[1,6],[1,7],[1,8,2],[2,8],[1,15,3],[3,15],
-    [1,22,4],[1,22,undefined,'rob'],[1,27],[1,28]
+  for(const [source,n,phase='response'] of [
+    [1,1],[1,5],[1,6],[1,7],[1,8],[2,8],[1,15],[3,15],
+    [1,22],[1,22,'rob'],[1,27],[1,28]
   ]){
     const g=frame()
     g.players[source].river=Array(n-1).fill('2p').concat('west')
     p.g={...g,phase,actor:0,turn:source,event:{seat:source,text:'动画已结束'},
       pending:{source,tile:'west',sinceVersion:n},options:[{kind:'win'},{kind:'pass'}]}
     p.render()
-    assert.equal(p.data.claim.clearColumn,column,source+' 家第 '+n+' 张 '+phase)
-    assert.equal(p.data.actions.at(-1).kind,'pass')
+    assert.deepEqual(structuredClone(p.data.claim),{tile:'west',label:'西',seat:source,
+      source:['我','下家','对家','上家'][source]+(phase==='rob'?'杠牌':'打出')})
+    if(source===1)assert.equal(p.data.players[1].river.at(-1).column,Math.ceil(n/7))
+    assert.deepEqual(Array.from(p.data.actions,a=>a.kind),['win','pass'])
   }
   assert.deepEqual(sends,[])
 })
 
-test('开局三动作让出下家首列，任一家到第四张或抢杠时恢复原布局',()=>{
+test('开局三动作、任一家到第四张和抢杠均不交换应答顺序',()=>{
   const {p,sends}=table()
   for(const source of [2,3])for(const n of [0,1,2,3])for(const longer of [-1,0,1,2,3]){
     const g=frame()
@@ -339,10 +341,12 @@ test('开局三动作让出下家首列，任一家到第四张或抢杠时恢�
     p.g={...g,phase:'response',actor:0,turn:source,pending:{source,tile:'west',sinceVersion:12},
       options:[{kind:'win'},{kind:'pass'}],meldsAfterWin:['pon']}
     p.render()
-    assert.equal(!!p.data.claim.earlyGap,n>0 && longer===-1)
+    assert.deepEqual(Array.from(p.data.actions,a=>a.kind),['win','pon','pass'])
+    assert.match(p.data.claim.source,/打出$/)
     p.g.phase='rob'
     p.render()
-    assert.ok(!p.data.claim.earlyGap)
+    assert.deepEqual(Array.from(p.data.actions,a=>a.kind),['win','pon','pass'])
+    assert.match(p.data.claim.source,/杠牌$/)
   }
   assert.deepEqual(sends,[])
 })

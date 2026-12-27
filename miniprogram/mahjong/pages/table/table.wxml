@@ -172,7 +172,7 @@
   </view>
 </template>
 <template name="seat-melds">
-  <view wx:if="{{player.hasMelds}}" class="melds melds-{{player.seat}}" data-sheet="record" catchtap="{{player.seat===0 ? 'noop' : 'showSheet'}}">
+  <view wx:if="{{player.hasMelds}}" class="melds melds-{{player.seat}}" catchtap="noop">
     <view class="meld-set meld-{{set.tile}}" wx:for="{{player.melds}}" wx:key="key" wx:for-item="set" aria-label="{{set.label}}">
       <view class="table-piece {{set.pon && set.tile===selectedRiverTile?'river-match':''}} {{set.tile && (!set.concealed || item===3)?'':'covered'}} {{item===3?'stacked-piece':''}}" wx:for="{{set.pieces}}" wx:key="*this"><template wx:if="{{set.tile && (!set.concealed || item===3)}}" is="tile-face" data="{{tile:set.tile}}"/><text wx:if="{{set.tile && (!set.concealed || item===3) && player.dora[set.tile]}}" class="dora-badge">宝</text></view>
       <view wx:if="{{set.sourceDirection}}" class="kong-source arrow-{{set.sourceDirection}}" data-source="{{set.source}}" catchtap="showKongSource" aria-role="button" aria-label="{{set.label}}"></view>
@@ -264,7 +264,7 @@
   <block wx:else>
   <template wx:if="{{replayMode && !replayReady}}" is="loading-table" data="{{message:syncError || '正在读取回放…', moving:!syncError, retry:!!syncError && !replayExpired}}"/>
   <view class="frame" wx:else>
-    <view style="--river-line:{{riverLineSize}};--badge-extra:{{phase==='ended'?0:(players[2].dealer && dealerMaCount?(players[2].stars?25:10):players[2].stars?10:0)}}px; {{fieldStyle}}{{motionStage?exchangeTiming:''}}--delay:{{motionDelay||0}}ms" class="felt {{canToggleNoPon && (noPon || autoDiscardAvailable)?'multiple-switches':''}} {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || !claim && (phase==='response' || phase==='rob')) && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[0].riverGroups>3?'near-full':''}} {{players[2].riverGroups>3?'far-full':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}} {{phase==='ended' && matchFinished && !replayMode && !watchMode?'show-final':''}}">
+    <view style="--river-line:{{riverLineSize}};--badge-extra:{{phase==='ended'?0:(players[2].dealer && dealerMaCount?(players[2].stars?25:10):players[2].stars?10:0)}}px; {{fieldStyle}}{{motionStage?exchangeTiming:''}}--delay:{{motionDelay||0}}ms" class="felt {{hasChoices && !autoPassing && !autoWinning?'action-row':''}} {{canToggleNoPon && (noPon || autoDiscardAvailable)?'multiple-switches':''}} {{practice && botMode!=='off' && !autoDiscardOn && !foldDiscardOn && (phase==='turn' || !claim && (phase==='response' || phase==='rob')) && !players[0].riichi?'bot-lane':''}} {{hasWaitMarkers?'has-wait-markers':''}} {{medal?'presenting':''}} {{replayMode?'replay-table':''}} {{wideRivers?'wide-rivers':''}} {{players[0].riverGroups>3?'near-full':''}} {{players[2].riverGroups>3?'far-full':''}} {{players[1].riichi || replayMode || (phase==='ended' && !nextSeatWait)?'clear-right-rack':''}} {{players[2].hasMelds?'far-melds':''}} {{players[2].hasOpenKan?'far-kong':''}} {{!replayMode && phase!=='ended'?'live-rack':''}} {{winStage==='claim'?'win-claim':''}} {{winFallback?'win-fallback':''}} {{phase==='ended' && !nextSeatWait?'table-ended':''}} {{phase==='ended' && !nextSeatWait && !matchFinished && !replayMode?'show-next-round':''}} {{phase==='ended' && matchFinished && !replayMode && !watchMode?'show-final':''}}">
       <image class="cloth table-plane" src="/mahjong/assets/table/mahjong-table-straight.jpg" mode="scaleToFill"/>
       <template wx:if="{{weather && (weather.sky || weather.cue) && !winStage && !nextSeatWait && (!weather.play || phase==='ended')}}" is="table-sky" data="{{sky:weather.sky,cue:weather.cue,play:weather.play}}"/>
       <view wx:if="{{selectedRiverTile && !sheet && !watchMode && !replayMode && !pendingDiscard}}" class="clear-selection" bindtap="clearSelection" aria-label="取消选牌"></view>
@@ -578,13 +578,18 @@
           <scroll-view scroll-y class="coach-body">{{coachTip.text}}</scroll-view>
         </view>
       </block>
-      <view class="table-counters {{!blood && showExchangeOrder && direction && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}"
-        hover-class="hud-press" bindtap="showSheet" data-sheet="{{blood?'rules':'record'}}" aria-role="button" aria-label="{{wallCount!=null?'牌墙剩余 '+wallCount+' 张，':''}}查看{{blood?'规则':'桌面记录'}}">
-        <view wx:if="{{!blood || wallCount!=null}}" class="counter-total{{!blood?' record-entry':''}}">
-          <text wx:if="{{wallCount!=null}}" class="wall-count">{{wallCount}}</text>
-          <text wx:if="{{!blood}}" class="record-label">记录</text>
+      <view wx:if="{{blood}}" class="table-counters counter-rules" hover-class="hud-press" bindtap="showSheet"
+        data-sheet="rules" aria-role="button" aria-label="{{wallCount!=null?'牌墙剩余 '+wallCount+' 张，':''}}查看规则">
+        <view wx:if="{{wallCount!=null}}" class="counter-total"><text class="wall-count">{{wallCount}}</text></view>
+        <view wx:if="{{showExchangeOrder && direction && motionStage!=='dice'}}" class="order-tag">
+          <text class="order-title">血战 · {{cap}}番封顶</text>
+          <text class="exchange-order">{{viewOrder || exchangeOrders[direction]}}</text>
         </view>
-        <view wx:if="{{!blood}}" class="indicator" aria-label="宝牌指示">
+        <view wx:else class="sc-label">血战 · {{cap}}番封顶</view>
+      </view>
+      <view wx:else class="table-counters {{showExchangeOrder && direction && motionStage!=='dice'?'with-order':''}} {{indicators.length>1 || extraIndicators.length?'many-indicators':''}}">
+        <view wx:if="{{wallCount!=null}}" class="counter-total" aria-label="牌墙剩余 {{wallCount}} 张"><text class="wall-count">{{wallCount}}</text></view>
+        <view class="indicator" aria-label="宝牌指示">
           <view wx:if="{{awaitingIndicator}}" class="back single"></view>
           <view wx:for="{{indicators}}" wx:key="key" class="tiny" aria-label="指示牌{{item.label}}，宝牌{{item.dora}}">
             <template is="standing-face" data="{{tile:item.tile}}"/>
@@ -598,10 +603,9 @@
           </block>
         </view>
         <view wx:if="{{showExchangeOrder && direction && motionStage!=='dice'}}" class="order-tag">
-          <text class="order-title">{{blood?'血战 · '+cap+'番封顶':'换牌'}}</text>
+          <text class="order-title">换牌</text>
           <text class="exchange-order">{{viewOrder || exchangeOrders[direction]}}</text>
         </view>
-        <view wx:elif="{{blood}}" class="sc-label">血战 · {{cap}}番封顶</view>
       </view>
       <view class="table-plane {{pendingDiscard && pendingDiscard.target?'landing-self':discardFlight.length?'landing-peer':(pendingDiscard && pendingDiscard.confirmed || flashTile)?'landing-wait':''}}">
         <view class="wall-row wall-row-{{wallRow.seat}}" wx:for="{{wallRows}}" wx:for-item="wallRow" wx:key="seat">
@@ -974,12 +978,12 @@
         <template wx:if="{{matchFinished}}" is="match-end-control" data="{{rematch,weekend,peak,openingPeak,roomAction,practiceRoom}}"/>
         <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel,roomAction}}"/>
       </view>
-      <view class="actions tactical {{claim?'with-claim':''}} {{claim.seat?'reply reply-'+claim.seat:''}} {{claim.clearColumn?'reply-gap reply-col-'+claim.clearColumn:claim.earlyGap?'reply-early':''}} {{canToggleNoPon || autoDiscardAvailable || autoWinAvailable || (claim.seat && readyHint)?'above-auto':''}} {{actions[4] || claim && actions[3] ? 'many-moves' : ''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing && !autoWinning}}">
+      <view class="actions tactical {{claim?'with-claim':''}} {{claim.seat?'reply reply-'+claim.seat:''}}" wx:elif="{{phase!=='ended' && phase!=='exchange' && !motionStage && hasChoices && !autoPassing && !autoWinning}}">
         <view wx:if="{{claim}}" class="claim-source" aria-label="{{claim.source+' '+claim.label}}">
           <view class="claim-face"><template is="tile-face" data="{{tile:claim.tile}}"/><text wx:if="{{publicDora[claim.tile]}}" class="dora-badge">宝</text></view>
           <view class="claim-copy"><text>{{claim.source}}</text><text>{{claim.label}}</text></view>
         </view>
-        <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}} {{item.kind==='riichi' && choosingRiichi?'move-cancel-riichi':''}} {{pendingMove===item.key?'move-sending':pendingMove?'move-waiting':''}}" bindtap="action" data-index="{{index}}" data-command="{{item.key}}"
+        <button wx:for="{{actions}}" wx:key="key" class="move move-{{item.kind}} {{item.kind==='concealedKan' || item.kind==='addedKan'?'move-kan':''}} {{item.kind==='riichi' && choosingRiichi?'move-cancel-riichi':''}} {{pendingMove===item.key?'move-sending':pendingMove?'move-waiting':''}}" bindtap="action" data-index="{{index}}" data-command="{{item.key}}"
           bindtouchstart="actionStart" bindtouchcancel="cancelAction" hover-class="move-pressed" hover-start-time="{{0}}" hover-stay-time="90" aria-label="{{item.kind==='win'?(phase==='rob'?'抢杠胡':phase==='turn'?'自摸':'胡牌'):item.label}} {{item.tileName || (claim && item.kind!=='pass'?claim.label:'')}}">
           <view class="move-wave"></view>
           <view class="move-aura"></view>
@@ -1175,22 +1179,20 @@
       <template wx:else is="next-round-control" data="{{selfNextReady,nextReadyLabel,roomAction}}"/>
     </view>
   </view>
-  <view wx:elif="{{sheet==='rules' || sheet==='record'}}" class="shade{{sheet==='record'?' record-shade':''}}" bindtap="closeSheet"><view class="sheet{{sheet==='record'?' record-sheet':''}}" catchtap="noop">
+  <view wx:elif="{{sheet==='rules'}}" class="shade" bindtap="closeSheet"><view class="sheet" catchtap="noop">
     <view class="sheet-head">
-      <text>{{sheet==='rules'?'本桌规则':'桌面记录'}}</text>
-      <text wx:if="{{sheet==='record'}}" class="record-tip{{recordLookup?' record-lookup':''}}" aria-live="polite">{{recordLookup?recordLookup.label:players[0].river[0] || players[1].river[0] || players[2].river[0] || players[3].river[0]?'点一张弃牌，查四家同牌':'有弃牌后，点一张查四家同牌'}}</text>
-      <text wx:if="{{sheet==='record' && recordLookup}}" class="record-clear-tip">再点同牌清除</text>
+      <text>本桌规则</text>
       <view bindtap="closeSheet" aria-role="button">关闭</view>
     </view>
     <scroll-view scroll-y class="scroll">
-      <button wx:if="{{sheet==='rules'}}" class="hand-guide-link" bindtap="openHandGuide" hover-class="hand-guide-pressed">
+      <button class="hand-guide-link" bindtap="openHandGuide" hover-class="hand-guide-pressed">
         <text>牌型图鉴</text><text>{{blood?'血战到底 · 查看牌型与加番':'查看全部胡牌资格'}}</text>
       </button>
-      <block wx:if="{{sheet==='rules' && blood}}">
+      <block wx:if="{{blood}}">
         <view class="rule"><text>四川麻将 · 血战到底</text>本桌 {{cap}} 番封顶{{bloodVersion===1?' · 沿用旧版计番':''}}</view>
         <view wx:for="{{guide}}" wx:key="title" class="rule"><text>{{item.title}}</text>{{item.body}}</view>
       </block>
-      <block wx:elif="{{sheet==='rules'}}">
+      <block wx:else>
         <view class="rule"><text>开局与换牌</text>四人 136 张，不吃。先各选三张同门数牌或三张幺九字牌，再掷骰定向交换。换后不定缺。</view>
         <view class="rule"><text>牌山尾段</text>摸牌后余牌至少 4 张可立直，剩 3 张及以下不能立直。余牌至少 5 张可碰。余牌至少 2 张可杠：翻一张指示牌，再补摸一张。自摸和吃胡照常。</view>
         <view class="rule"><text>胡牌资格</text>完成牌形还须至少一个资格名目。三色同顺为万、筒、索各有一组相同顺子，计 3 番。</view>
@@ -1207,46 +1209,6 @@
         <view class="rule"><text>海底捞月</text>自摸牌墙最后四张中的任意一张，加 2 番。吃胡不加。</view>
         <view class="rule"><text>结算</text>每番 2 分。自摸三家各付，已立直的付款者自己多付2番，庄码也跟该家实际付款计算。放铳者独付，允许一炮多响。暗杠三家各付2分，公杠（碰后加杠）三家各付1分，明杠由点杠一家付3分。成杠只记账，胡牌时统一结算，流局不收杠分。明杠旁的箭头指向放杠人，点箭头可看昵称和座风。杠后补牌，紧接着打出的第一张被胡，算杠炮，每位胡家加 2 番。连续杠按最后一次补牌算一次。立直放炮另加 2 番，两项可叠加，买码按加番后的胡分收付。胡家或放炮者已立直，各多翻一张指示牌。四家都立直时，自摸额外翻两张。不预留牌，结算时从牌山尾部依次翻，剩几张就翻几张。</view>
       </block>
-      <block wx:elif="{{sheet==='record'}}">
-        <view class="rule record-seat{{recordSeat.seat===0 && !watchMode && !replayMode?' record-self':''}}" wx:for="{{players}}" wx:for-item="recordSeat" wx:key="seat">
-          <view class="record-player score-light">
-            <text class="record-wind">{{recordSeat.wind}}</text>
-            <text class="record-name">{{recordSeat.name}}</text>
-            <text class="score-{{recordSeat.scoreTone}}">{{recordSeat.score}} 分</text>
-          </view>
-          <view class="record-cards">
-            <view class="record-row">
-              <text wx:if="{{!recordSeat.river[0]}}" class="record-empty">牌河暂无牌</text>
-              <view class="face small record-discard {{card.declaration?'declaration':''}} {{recordLookup.tile===card.tile?'river-match':''}}" wx:for="{{recordSeat.river}}" wx:for-item="card" wx:key="key"
-                data-tile="{{card.tile}}" data-seat="{{recordSeat.seat}}" data-key="{{card.key}}" catchtap="lookupRecordTile" aria-role="button"
-                aria-pressed="{{recordLookup.tile===card.tile}}" aria-label="{{card.label}}{{card.declaration?'，立直':''}}{{publicDora[card.tile]?'，宝牌':''}}">
-                <template is="discard-face" data="{{tile:card.tile}}"/>
-                <text wx:if="{{publicDora[card.tile]}}" class="dora-badge">宝</text>
-              </view>
-            </view>
-            <view wx:if="{{recordSeat.melds[0]}}" class="record-melds">
-              <view wx:for="{{recordSeat.melds}}" wx:for-item="meld" wx:key="key" class="record-meld">
-                <text>{{meld.label}}</text>
-                <view class="dora-inline-face" wx:if="{{meld.tile}}">
-                  <template is="tile-face" data="{{tile:meld.tile}}"/>
-                  <text wx:if="{{publicDora[meld.tile]}}" class="dora-badge">宝</text>
-                </view>
-              </view>
-            </view>
-          </view>
-        </view>
-        <view class="rule record-info" wx:if="{{dice || !blood}}">
-          <view wx:if="{{dice}}"><text>换牌骰 {{dice}}</text> 从{{direction}}换入 {{received}}</view>
-          <view wx:if="{{!blood}}" class="record-indicators">
-            <text>宝牌指示</text>
-            <view wx:for="{{indicators}}" wx:key="key">{{item.label}} → {{item.dora}}</view>
-            <view wx:for="{{extraIndicators}}" wx:key="key">{{item.label}} → {{item.dora}} · {{item.reason}}（{{item.player}}）<text wx:if="{{multiWin}}"> · 计入{{item.winner}}</text></view>
-            <view wx:if="{{awaitingIndicator}}">换牌完成后翻开</view>
-          </view>
-          <view class="record-hold-tip">桌上按住牌河放大，松开收起</view>
-        </view>
-      </block>
-
     </scroll-view>
   </view></view>
   </block>

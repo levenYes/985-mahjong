@@ -20,7 +20,7 @@ async function launch(t){
 }
 
 // Sample the projected felt on a blank face so printed green bamboo cannot pass as a seam.
-test('四家每七张之间都有可见的深绿缝，同排相邻两张的缝更细',{skip:!chromium},async t=>{
+test('四家每七张之间的深绿缝比同排更宽，密排牌身都向屏幕下缘露出厚度',{skip:!chromium},async t=>{
   const browser=await launch(t)
   if(!browser)return
   const page=await browser.newPage({deviceScaleFactor:2,offline:true})
@@ -34,6 +34,7 @@ test('四家每七张之间都有可见的深绿缝，同排相邻两张的缝�
         const tile=document.createElement('div'),row=Math.floor(i/7),slot=i%7
         tile.className='face small'
         tile.style.gridRow=[row+1,7-slot,3-row,slot+1][seat]
+        tile.style.zIndex=tile.style.gridRow // Match the table's screen-row stacking order.
         tile.style.gridColumn=[slot+1,row+1,7-slot,3-row][seat]
         river.appendChild(tile)
       }
@@ -65,13 +66,30 @@ test('四家每七张之间都有可见的深绿缝，同排相邻两张的缝�
           return dark/dpr
         }
         const mean=values=>values.reduce((a,b)=>a+b,0)/values.length
+        // Only count the warm side inside the tile. A drop shadow or green felt
+        // outside the box cannot stand in for thickness between dense rows.
+        const band=(rect,lower)=>{
+          const x=Math.floor((rect.left+rect.right)*dpr/2)
+          const edge=Math.round((lower?rect.bottom:rect.top)*dpr)
+          let side=0
+          for(let j=0;j<4*dpr;j++){
+            const i=((edge+(lower?-1-j:j))*img.width+x)*4
+            const [r,g,b]=rgba.subarray(i,i+3)
+            if(g>76 && g<200 && Math.max(r,g,b)-Math.min(r,g,b)<64)side++
+          }
+          return side/dpr
+        }
+        const thickness=lower=>rects.map(r=>band(r,lower)).sort((a,b)=>a-b)[Math.floor(rects.length/2)]
         return {
+          front:thickness(true),back:thickness(false),
           across:mean(rects.slice(0,7).map((tile,i)=>seam(tile,rects[i+7],seat%2))),
           within:mean(rects.slice(0,6).map((tile,i)=>seam(tile,rects[i+1],!(seat%2))))
         }
       })
     },(await page.screenshot()).toString('base64'))
-    for(const [seat,{across,within}] of widths.entries()){
+    for(const [seat,{across,within,front,back}] of widths.entries()){
+      assert.ok(front>=1 && front>=back+.5,
+        width+' seat '+seat+' front '+front+' vs back '+back+' px')
       // Leave one physical pixel for projection and raster rounding at 2x.
       assert.ok(across>=1 && across<=2.5 && across>=within+.5,
         width+' seat '+seat+' group gap '+across+' vs '+within+' px')

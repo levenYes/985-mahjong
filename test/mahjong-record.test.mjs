@@ -11,7 +11,7 @@ function byClass(node,name) {
   return [...(match?[node]:[]),...(node.children||[]).flatMap(child=>byClass(child,name))]
 }
 
-test('余牌旁明示记录，先读四家弃牌与副露，再读换牌和宝牌，血战仍打开规则',{skip:!existsSync(compiler)},async()=>{
+test('985 左上只显示余牌、宝牌与换牌方向，四家弃牌仍在桌上，血战仍打开规则',{skip:!existsSync(compiler)},async()=>{
   const {page,draw,find,use}=mounted('table',{},{})
   const players=Array.from('东南西北',(wind,seat)=>({
     seat,name:'牌友'+seat,wind,score:'-12345',
@@ -20,32 +20,38 @@ test('余牌旁明示记录，先读四家弃牌与副露，再读换牌和宝�
     })),
     melds:seat===2?[{key:0,tile:'east',label:'碰'}]:[]
   }))
-  page.setData({phase:'turn',wallCount:0,blood:false,players,selectedRiverTile:'9m',
-    publicDora:{east:true},dice:'3 · 1',direction:'对家',received:'一万、二万、三万',
-    indicators:[{key:0,label:'五筒',dora:'六筒'}],
-    extraIndicators:[{key:1,label:'八筒',dora:'九筒',reason:'立直',player:'牌友1',winner:'牌友2'}],multiWin:true})
-  const entry=find(draw(),'ariaLabel','牌墙剩余 0 张，查看桌面记录')
-  assert.match(text(entry),/0记录/)
-  await use('showSheet',{match:{'data-sheet':'record'}})
-  const record=byClass(draw(),'record-sheet')[0]
-  const copy=text(record)
-  assert.match(copy,/桌面记录.*按住.*牌河.*放大.*松开.*收起/)
-  assert.match(copy,/牌友0.*-12345 分.*牌友1.*牌友2.*碰.*牌友3.*换牌骰.*对家.*三万.*宝牌指示.*五筒.*六筒.*八筒.*九筒.*立直.*牌友1.*计入牌友2/)
-  const rows=byClass(record,'record-row')
+  page.setData({phase:'turn',wallCount:0,blood:false,players,selectedRiverTile:'9m',showExchangeOrder:true,
+    publicDora:{east:true},direction:'对家',
+    indicators:[{key:0,tile:'5p',label:'五筒',dora:'六筒'}],
+    extraIndicators:[{key:1,tile:'8p',label:'八筒',dora:'九筒',reason:'立直',player:'牌友1',winner:'牌友2'}],multiWin:true})
+  const tree=draw(), counters=byClass(tree,'table-counters')[0]
+  const total=find(counters,'ariaLabel','牌墙剩余 0 张')
+  assert.ok(total,'剩余零张可独立读出')
+  assert.equal(text(total),'0')
+  for(const attr of ['bindtap','catchtap','data-sheet','hoverClass','ariaRole'])assert.equal(counters.attr[attr],undefined)
+  assert.equal(find(tree,'data-sheet','record'),undefined)
+  assert.doesNotMatch(text(counters),/记录/)
+  assert.ok(find(counters,'ariaLabel','指示牌五筒，宝牌六筒'))
+  assert.ok(find(counters,'ariaLabel','立直，指示牌八筒，宝牌九筒'))
+  assert.equal(text(byClass(counters,'exchange-order')[0]),'我⇄对家')
+  const rows=byClass(tree,'river')
   assert.deepEqual(rows.map(row=>byClass(row,'small').length),[22,14,1,0])
   assert.deepEqual(byClass(rows[0],'small').map(card=>card.attr.ariaLabel),
-    players[0].river.map(card=>card.label+(card.declaration?'，立直':'')+(card.tile==='east'?'，宝牌':'')))
-  assert.match(text(rows[3]),/暂无牌/)
+    players[0].river.map(card=>card.label+(card.tile==='east'?'，宝牌':'')+(card.declaration?'，立直':'')))
   assert.equal(byClass(rows[0],'declaration').length,1)
   assert.equal(byClass(rows[0],'river-match').length,11)
   assert.equal(byClass(rows[0],'dora-badge').length,11)
-  assert.equal(byClass(record,'record-meld').length,1)
-  assert.ok(find(record,'bindtap','closeSheet'))
-  page.setData({blood:true,sheet:''})
+  page.setData({wallCount:null})
+  assert.equal(byClass(draw(),'counter-total').length,0)
+  assert.ok(find(draw(),'ariaLabel','指示牌五筒，宝牌六筒'))
+  page.setData({blood:true,wallCount:0,cap:3,sheet:''})
   const rules=find(draw(),'ariaLabel','牌墙剩余 0 张，查看规则')
   assert.equal(rules.attr['data-sheet'],'rules')
+  assert.equal(rules.attr.ariaRole,'button')
   assert.doesNotMatch(text(rules),/记录/)
+  assert.equal(byClass(rules,'indicator').length,0)
   await use('showSheet',{match:{'data-sheet':'rules'}})
   assert.equal(page.data.sheet,'rules')
+  assert.match(text(byClass(draw(),'sheet')[0]),/本桌规则.*四川麻将 · 血战到底/)
   assert.equal(byClass(draw(),'record-sheet').length,0)
 })

@@ -31,6 +31,7 @@ test('点知道了后，其他入口、切后台、重新启动都不再提示�
   const {app,mount}=launch(storage)
   const lobby=mount(),score=mount()
   assert.equal(lobby.data.visible,true)
+  assert.doesNotMatch(JSON.stringify(lobby.data.news),/river-lookup|桌面记录|左上角「记录」/)
   lobby.acknowledge()
   assert.equal(lobby.data.visible,false)
   score.show()

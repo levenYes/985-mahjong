@@ -35,6 +35,7 @@ async function isolate(m,device,local) {
   await m.evaluate(person=>{
     const app=getApp(),account=app.account
     if(app.trialFixture)throw Error('已有验收在运行')
+    if(account.signingIn)throw Error('模拟器已有登录尚未结束')
     const keys=['profile','room','create','transfer'].map(k=>account.local[k])
     keys.push('practice-music-choice:'+person.id,'985-confirmed-updates-v1')
     const state=app.trialFixture={keys,storage:keys.map(k=>wx.getStorageSync(k)),
@@ -120,10 +121,21 @@ export async function exercise({automator,port,shots,test,appid}){
     const device=local.device()
     await device.boot()
     await device.page.call('saveprofile',{name:'测试牌友',gender:'private',avatar:''})
-    await m.reLaunch('/hall/pages/lobby/lobby')
-    assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'hall/pages/lobby/lobby')
+    // Stop the startup poll before it can replace the local fixture with a
+    // late login. Both lobby navigations must already use the isolated API.
+    await m.evaluate(()=>{getCurrentPages().slice(-1)[0]?.onHide?.()})
+    await until(()=>m.evaluate(()=>!getApp().account.signingIn),'初始登录尚未完成',45000)
     const stopReplies=await isolate(m,device,local)
     try {
+      await m.reLaunch('/hall/pages/lobby/lobby')
+      assert.equal(await m.evaluate(()=>wx.getLaunchOptionsSync().path),'hall/pages/lobby/lobby')
+      await checkMute(m)
+      assert.equal(await m.evaluate(id=>{
+        const {account,trialFixture:f}=getApp()
+        return !!f?.pending && !account.signingIn && account.profile?.id===id &&
+          !account.profile.token && account.call!==f.call && account.ensureProfile!==f.ensure
+      },device.page.profile.id),true,'验收账号未隔离')
+      console.log('[验收] 静音和隔离账号已确认')
       const table=await practice(m,shot,current)
       if(test) await test({m,table,local,device,until,wait,shot,current})
     } catch(e) {

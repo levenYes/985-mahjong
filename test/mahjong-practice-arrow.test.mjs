@@ -182,3 +182,110 @@ test('菜单、桌面和牌边都叫出牌提示，文字讲解可单独开关',
   assert.deepEqual(next.arrows(),[0])
   assert.deepEqual(sent,[])
 })
+
+function comparison(ui) {
+  const nodes=(root,key)=>root?.attr?.class?.split(' ').includes(key)?[root]:
+    Array.from(root?.children||[]).flatMap(child=>nodes(child,key))
+  const text=node=>typeof node==='string'?node:Array.from(node.children||[],text).join('')
+  const [panel]=nodes(ui.draw(),'bot-compare')
+  if (!panel) return null
+  const values=(row,key)=>nodes(row,key).map(card=>card.attr['data-tile'])
+  assert.match(text(panel),/仅供参考/)
+  return nodes(panel,'bc-row').map(row=>[row.attr['data-discard'],values(row,'bc-card'),values(row,'bc-diff')])
+}
+
+test('练习对照仅展开两种出法涉及的花色，改选同牌时合并，撤销或切换模式时收起',async t=>{
+  const {mount,sent}=await fixture(t),ui=mount(),{page:p,pick,show,mode}=ui
+  show({botDiscard:'1m',drawn:'north'},'1357m 2567p 2359s WN')
+  const hand=p.g.players[0].hand.slice()
+  assert.equal(comparison(ui),null)
+  pick(1)
+  assert.deepEqual(comparison(ui),[
+    ['3m',['1m','5m','7m'],['1m']],['1m',['3m','5m','7m'],['3m']],
+  ])
+  pick(0)
+  assert.deepEqual(comparison(ui),[['1m',['3m','5m','7m'],[]]])
+  pick(13)
+  assert.deepEqual(comparison(ui),[
+    ['north',['1m','3m','5m','7m','west'],['1m']],['1m',['3m','5m','7m','west','north'],['north']],
+  ])
+  assert.deepEqual(p.g.players[0].hand,hand)
+  for (const key of ['pendingDiscard','autoDiscardOn','foldDiscardOn','motionStage','passWinDialog','syncError','sheet']) {
+    p.setData({[key]:true})
+    assert.equal(comparison(ui),null,key)
+    if (key==='syncError') assert.deepEqual(ui.arrows(),[])
+    p.setData({[key]:false})
+  }
+  await mode('follow')
+  assert.equal(comparison(ui),null)
+  await mode('off')
+  assert.equal(comparison(ui),null)
+  await mode('compare')
+  assert.equal(comparison(ui).length,2)
+  p.clearSelection()
+  assert.equal(comparison(ui),null)
+  for(const botDiscard of [null,'','east','?']) {
+    show({botDiscard})
+    pick(3)
+    assert.equal(comparison(ui),null)
+  }
+  assert.deepEqual(sent,[])
+})
+
+test('对照逐张保留重牌，只标出多留的一张，按上滑目标暂时切换并在滑回时还原',async t=>{
+  const {mount,sent}=await fixture(t),ui=mount(),{page:p,pick,show}=ui
+  show({botDiscard:'7s'})
+  pick(12)
+  const same=[['7s',['5s','6s','7s'],[]]]
+  assert.deepEqual(comparison(ui),same)
+  const touch=y=>[{identifier:2,clientX:125,clientY:y}]
+  p.startSwipe({...event({index:2}),touches:touch(200)})
+  p.moveSwipe({touches:touch(140)})
+  const rows=comparison(ui)
+  assert.deepEqual(rows.map(([tile,cards,diffs])=>[tile,cards.length,...diffs]),[['6m',12,'7s'],['7s',12,'6m']])
+  p.moveSwipe({touches:touch(195)})
+  assert.deepEqual(comparison(ui),same)
+  p.cancelSwipe()
+  show({botDiscard:'7p'})
+  pick(9)
+  assert.deepEqual(comparison(ui),[['7p',[],[]]])
+  assert.deepEqual(sent,[])
+  pick(9)
+  assert.deepEqual(sent,[['mjturn',{kind:'discard',index:9,discardSource:'manual'}]])
+  show()
+  assert.equal(comparison(ui),null)
+})
+
+test('练习切后台丢弃旧对照，回桌等快照后首次点选和上滑都能立即对照',async t=>{
+  const {mount,sent}=await fixture(t),ui=mount(),{page:p,pick,show}=ui
+  p.refresh=p.prepareTableAudio=p.syncMusic=()=>{}
+  const resume=()=>{
+    p.onHide()
+    p.onShow()
+    assert.equal(p.resumePending,true)
+    assert.equal(p.data.discardIndex,-1)
+    assert.equal(p.data.botArrow,-1)
+    assert.equal(comparison(ui),null)
+    pick(3)
+    assert.equal(p.highlight,-1)
+    show({eventNumber:p.g.eventNumber})
+    assert.ok(p.data.returnNotice)
+    assert.equal(comparison(ui),null)
+  }
+  pick(1)
+  assert.ok(comparison(ui))
+  resume()
+  pick(2)
+  assert.equal(comparison(ui)?.[0][0],'6m')
+  assert.equal(p.data.returnNotice,'')
+  resume()
+  const touch=y=>[{identifier:2,clientX:125,clientY:y}]
+  p.startSwipe({...event({index:9}),touches:touch(200)})
+  assert.ok(p.data.returnNotice)
+  p.moveSwipe({touches:touch(140)})
+  assert.equal(comparison(ui)?.[0][0],'7p')
+  assert.equal(p.data.returnNotice,'')
+  p.cancelSwipe()
+  assert.equal(comparison(ui),null)
+  assert.deepEqual(sent,[])
+})

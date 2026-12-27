@@ -1,5 +1,6 @@
 {
   "usingComponents": {
+    "rank-badge": "/assets/peak/badge",
     "effect-image": "/effects/image"
   },
   "pageOrientation": "landscape",
@@ -7,6 +8,7 @@
   "disableScroll": true,
   "navigationBarTitleText": "985麻将",
   "componentPlaceholder": {
+    "rank-badge": "view",
     "effect-image": "view"
   }
 }

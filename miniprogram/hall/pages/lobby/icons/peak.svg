@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="26" viewBox="0 0 36 26" fill="none" stroke-linejoin="round">
-  <circle cx="25.4" cy="6.5" r="4.1" fill="#ffdc90"/>
-  <path d="M1 22 10 9l4 5 4-6 4 6 3-3 10 11" fill="#7cd4ba" fill-opacity=".32"/>
-  <path d="m2 21 7-9 4 5M21 20l6-8 7 9" stroke="#a8d9bb" stroke-width="1.6" stroke-linecap="round"/>
-  <path d="M6 23 17 3l12 20H6Z" fill="#ffdf9c"/>
-  <path d="m17 8-5 10 5-3 6 6-6-13Z" fill="#236553"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="32" viewBox="0 0 90 32">
+  <linearGradient id="s" x2="0" y2="1"><stop stop-color="white"/><stop offset=".5" stop-color="#abbcd4"/><stop offset=".7" stop-color="white"/><stop offset="1" stop-color="#7c95b5"/></linearGradient>
+  <linearGradient id="m" x2="0" y2="1"><stop stop-color="#8ccdf6" stop-opacity=".7"/><stop offset="1" stop-color="#93d4ff" stop-opacity="0"/></linearGradient>
+  <path fill="url(#m)" d="M0 28 17 14 24 20 44 9 67 19 77 12 90 24V32H0Z"/>
+  <path fill="url(#s)" stroke="#33476c" stroke-width=".5" d="M35 24Q23 23 21 10L31 15Q21 12 19 4Q26 9 35 10L45 1 55 10Q64 9 71 4Q69 12 59 15L69 10Q67 23 55 24L45 31Z"/>
+  <path fill="#6682a1" d="M22 15 35 20 33 21ZM68 15 55 20 57 21Z"/>
+  <path fill="#113357" d="M33 9 45 4 57 9 55 21 45 29 35 21Z"/>
+  <rect fill="ivory" x="37" y="7" width="16" height="15" rx="3"/>
+  <path fill="#275f9d" d="M38 20 45 9 52 20 45 15Z"/>
+  <path fill="#68d9ff" d="M45 22 48 25 45 28 42 25Z"/>
 </svg>

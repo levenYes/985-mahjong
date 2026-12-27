@@ -85,6 +85,7 @@ function honorDiscardRisks(game, players, positions) {
 function assignedHonorPayer(game, seat) {
   const ended = game.phase === 'ended'
   const win = ended && game.results.find(result => result.seat === seat)
+  if (win && !Array.isArray(win.payers)) return null
   const liability = ended ? win?.liability : game.players[seat].honorLiability
   if (!liability || !['fourWinds','threeDragons'].includes(liability.reason)) return null
   const payer = liability.payer
@@ -103,6 +104,7 @@ function assignedHonorPayer(game, seat) {
 
 function assignedFourthPayer(game, seat) {
   const win = game.results.find(result => result.seat === seat && result.liability?.reason === 'fourthSet')
+  if (win && !Array.isArray(win.payers)) return null
   const payer = game.players[seat].fourthSetPayer ?? win?.liability.payer
   if (!Number.isInteger(payer) || payer === seat || !game.names[payer]) return null
   const supplier = game.names[payer], caller = game.names[seat]

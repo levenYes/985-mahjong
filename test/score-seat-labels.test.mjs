@@ -18,7 +18,7 @@ test('名单、记分、补记和流水沿用账单的同名座号，转为观�
     assert.deepEqual(Array.from(seats,s=>s.name),names)
     assert.deepEqual(Array.from(bill.rows,s=>s.name),labels)
     assert.deepEqual(Array.from(seats,s=>s.displayName),labels)
-    assert.deepEqual(Array.from(seats,s=>s.score),['36.5','12345.67','-36.5','-12345.67'])
+    assert.deepEqual(Array.from(seats,s=>s.score),['+36.5','+12345.67','-36.5','-12345.67'])
   }
   const page=host.page
   const hand=page.data.room.hands[0]

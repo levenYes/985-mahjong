@@ -54,17 +54,42 @@ button::after {border:0}
 .sectionHead {min-height:80rpx;gap:12rpx;padding:6rpx 4rpx 0;font-size:29rpx;font-weight:650}
 .panel {background:white;border:1rpx solid var(--line);border-radius:20rpx;margin-bottom:14rpx}
 .playerRow + .playerRow {border-top:1rpx solid var(--divider)}
-.seat {align-items:stretch;padding:0 12rpx 0 18rpx;gap:4rpx}
-.seatMain {display:flex;align-items:center;gap:14rpx;flex:1;min-width:0;box-sizing:border-box;min-height:135.15rpx;padding:8rpx 0;text-align:left}
+.seats {
+  --raw-width:154rpx;--settled-width:160rpx;--seat-gap:18rpx;
+  --actions-inset:calc(12rpx + var(--seat-gap) + 74rpx);
+  overflow:hidden
+}
+.scoreHead,.seatScores {display:grid;align-items:baseline;text-align:right}
+.scoreHead {
+  grid-template-columns:1fr var(--raw-width) var(--settled-width);
+  padding:0 var(--actions-inset) 0 18rpx;background:#f6f9f7;border-bottom:1rpx solid #e7eee9;
+  line-height:58rpx;font-size:max(12px,23rpx);font-weight:550;color:#52655c
+}
+.scoreHead text:first-child {text-align:left}
+.settledHeading {color:var(--action);font-weight:650}
+.seat {align-items:stretch;padding:0 12rpx 0 18rpx;gap:var(--seat-gap)}
+.seatMain {display:flex;align-items:center;gap:10rpx;flex:1;min-width:0;box-sizing:border-box;min-height:121rpx;padding:8rpx 0;text-align:left}
 .seatMain .avatar {height:66rpx;width:66rpx;font-size:28rpx}
 .who {display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:4rpx;line-height:1.35;word-break:break-all}
 .badge {font-size:18rpx;background:var(--quiet-bg);color:#505e57;padding:2rpx 8rpx}
 .seatName,.sourceFrom,.sourceTo,.subtotalName,.recipient-name,.pickPlayer {max-width:100%;min-width:0;word-break:break-all;text-wrap:balance}
-.seatScores {max-width:49.5%;flex:none;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;text-align:right;font-variant-numeric:tabular-nums}
+.seatName {font-size:max(12px,26rpx);font-weight:600;letter-spacing:-.2px}
+.seatScores {flex:none;grid-template-columns:var(--raw-width) var(--settled-width);font-variant-numeric:tabular-nums}
+.seatScores .score {font-size:30rpx;font-weight:500;letter-spacing:-.3px}
+.settledScore {font-size:35rpx;font-weight:650;letter-spacing:-.35px}
 .seatScores .score,.settledScore,.flowAmount,.subtotalScore {white-space:nowrap}
-.capHint {flex:0 0 100%;min-width:0;font-size:22rpx;line-height:1.4;font-weight:400;color:#95453e;word-break:normal;text-wrap:balance;overflow-wrap:anywhere}
+.capHint {grid-column:1 / -1;min-width:0;margin-top:3rpx;font-size:22rpx;line-height:1.4;font-weight:400;color:#95453e;word-break:normal;text-wrap:balance;overflow-wrap:anywhere}
 .capHint text {white-space:nowrap;font-weight:700;font-size:25rpx}
-.score {font-weight:650;font-size:38rpx}
+.stackedScores .seatScores {
+  width:310rpx;grid-template-columns:auto minmax(0,1fr);column-gap:6rpx;row-gap:2rpx
+}
+.longScores .seatScores {width:max(164px,340rpx)}
+.scoreLabel {text-align:left;color:var(--muted);font-size:max(11px,21rpx);font-weight:400}
+.scoreLabel.settledHeading {color:var(--action)}
+.stackedScores .score,.stackedScores .settledScore {white-space:normal;overflow-wrap:anywhere;font-size:max(14px,29rpx)}
+.stackedScores .settledScore {font-size:max(16px,32rpx)}
+.stackedScores .seatMain {min-height:max(60px,121rpx)}
+.stackedScores .capHint {font-size:max(10px,21rpx)}
 .editProfile {display:flex;align-items:center;align-self:stretch;gap:14rpx;flex:1;min-width:0;text-align:left}
 .editAvatar {position:relative;display:flex;flex:none}
 .editMark {position:absolute;right:-4rpx;bottom:-4rpx;width:26rpx;line-height:26rpx;border-radius:50%;background:#fff;color:var(--muted);font-size:21rpx;text-align:center}
@@ -117,7 +142,6 @@ button::after {border:0}
 
 .emptyHands {padding:28rpx 8rpx;text-align:center;color:var(--muted);font-size:26rpx}
 
-.settledScore {font-size:28rpx;font-weight:500}
 
 .bar .trendEntry {background:var(--action-bg);color:var(--action);font-weight:600}
 .mask.trendMask {padding:0;align-items:flex-end;justify-content:center}
@@ -355,7 +379,6 @@ button::after {border:0}
 .expenseForm {padding:28rpx;max-height:62vh;overflow-y:auto}
 
 .paired {background:#f6faf7;border-left:6rpx solid #80b098}
-.jointTotal {display:flex;align-items:center;justify-content:space-between;gap:10rpx;padding:10rpx 94rpx 10rpx 18rpx;background:#e5f2e9;color:#26583e;font-size:26rpx;font-weight:600;word-break:break-all}
-.jointTotal .score {font-size:34rpx}
-.paired .seatMain {min-height:98rpx}
-.paired .seatMain .score {font-size:29rpx;font-weight:500}
+.jointTotal {display:flex;align-items:center;justify-content:space-between;gap:10rpx;padding:10rpx var(--actions-inset) 10rpx 18rpx;background:#e5f2e9;color:#26583e;font-size:26rpx;font-weight:600;word-break:break-all}
+.paired .seatMain {min-height:max(46px,98rpx)}
+.paired .seatMain .score {font-size:max(14px,29rpx)}

@@ -85,7 +85,7 @@ test('多人多笔按百分位合计后再分摊，超出可承担上限不入�
   assert.deepEqual(next.seats,room.seats)
 })
 
-test('封顶后房间括号与明细实结逐人一致，垫付人战绩仍为零，散场回看不变',async t=>{
+test('封顶后房间实结列与明细逐人一致，垫付人战绩仍为零，散场回看不变',async t=>{
   const table=await localTable(t),[a,b,c,d]=await table.four()
   const code=a.page.data.room.code
   await a.pay(b.page.profile.id,'1100')

@@ -107,7 +107,10 @@ Page({
   ...historyView.actions,
   ...expenses.actions,
   ...edits.actions,
-  onResize(){if(this.data.sheet==='trend') chart.mount(this)},
+  onResize({size}) {
+    this.setData({narrowScores:size.windowWidth<=360})
+    if(this.data.sheet==='trend') chart.mount(this)
+  },
   data: {
     screen:'home',historyDays,name:'牌友',avatarUrl:avatarUrl(),room:null,sheet:'',history:[],managingHistory:false,wins:0,total:'0',
     historyRows:[],historyFilter:'all',historyTop:0,fromHistory:false,
@@ -116,6 +119,7 @@ Page({
   },
   onLoad(query) {
     usage.feature('ledger')
+    this.setData({narrowScores:wx.getWindowInfo?.().windowWidth<=360})
     if (query?.watchRoom) {
       this.forwardWatch=true
       wx.redirectTo({url:'/mahjong/pages/watch/watch?id='+encodeURIComponent(query.watchRoom)+'&target='+encodeURIComponent(query.watchTarget || ''),
@@ -219,7 +223,7 @@ Page({
     const names=expenses.labels(raw.seats)
     const members = raw.seats.map((seat,i) => ({
       ...seat, photo:photos[i], displayName:names.get(seat.id),
-      isMe: seat.id === this.profile.id, score: String(seat.points / 100), scoreTone: scoreTone(seat.points),
+      isMe: seat.id === this.profile.id, score: points(seat.points), scoreTone: scoreTone(seat.points),
       uncapWin: 0
     }))
     const self = members.find(seat=>seat.isMe)
@@ -232,8 +236,8 @@ Page({
     for(const unit of units){
       const active=(unit.ids || [unit.id]).map(id=>byId.get(id)).filter(s=>!s.spectator)
       if(!active.length)continue
-      // Brackets mirror the payable total, including reimbursements. The
-      // game-only settledPoints still determines the 920 cap hint and win/loss record.
+      // Settlement includes reimbursements. The game-only settledPoints still determines
+      // the 920 cap hint and win/loss record.
       const row=byUnit.get(unit.id)
       const actual={settlementScore:row.final,settlementTone:row.tone,uncapWin:unit.uncapWin||0}
       if(unit.ids?.length===2){
@@ -243,6 +247,10 @@ Page({
       }else Object.assign(active[0],actual)
       seats.push(...active)
     }
+    // The two columns fit 8 and 6 tabular characters plus the decimal point.
+    // If any amount is wider, stack both values for the entire table.
+    const longScore=s=>s.score.replace('.','').length>8 || (s.settlementScore || '').replace('.','').length>6
+    const longScores=seats.some(s=>longScore(s) || (s.joint && longScore(s.joint)))
     const accounts = new Map(members.map(seat => [seat.id, {name:seat.displayName,spectator:seat.spectator}]))
     accounts.set('tea', {name: '茶水'})
     if (this.data.room?.code !== raw.code) {
@@ -252,7 +260,7 @@ Page({
     const hands = buildHands(raw.entries, accounts, this.expandedSources, this.profile.id, raw.teaDue || raw.quickTea)
     const room = {joint:!!raw.groups,bill,code: raw.code, number: raw.number || raw.code, closed: raw.closed,
       host:!!self?.host,spectator:!!self?.spectator,tea: raw.tea, teaScore: String(raw.tea / 100),
-      seats, handCount: hands.length,
+      seats, longScores, settlementLabel:raw.closed?'实结':'预计实结', handCount: hands.length,
       hands: abnormalTeaOnly ? hands.filter(hand => !hand.teaPaid && !hand.teaExempt) : hands}
     const previous=this.lastSnapshot
     if(previous!==raw) this.serverClockOffset=raw.serverTime-Date.now()

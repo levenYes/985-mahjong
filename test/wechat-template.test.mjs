@@ -94,8 +94,8 @@ test('微信官方编译器：四个已渲染页面经真实控件绑定建房�
   for(const subtotal of subtotals) assert.equal(subtotal.children.length,2,'未交水的其他玩家显示姓名和本把净赢')
   const cells=host.all().filter(n=>n.attr?.class?.startsWith('settledScore '))
   assert.deepEqual(Array.from(cells,n=>[n.attr.class,n.children.join('')]),[
-    ['settledScore scoreNegative','（-3）'],['settledScore scorePositive','（+3）'],
-    ['settledScore scoreZero','（0）'],['settledScore scoreZero','（0）']])
+    ['settledScore scoreNegative','-3'],['settledScore scorePositive','+3'],
+    ['settledScore scoreZero','0'],['settledScore scoreZero','0']])
   await host.use('bindchange','filterTea',{},true)
   assert.ok(host.all().some(n=>n.attr?.class==='emptyHands'))
   await host.use('bindchange','filterTea',{},false)
@@ -377,9 +377,9 @@ test('线下记分房通过报销控件代记、查看实结和撤销', {
   const [entry]=a.page.data.room.bill.entries
   assert.equal(entry.payer,d.page.profile.id)
   assert.equal(entry.category,'外卖')
-  const brackets=()=>ui.all().filter(n=>n.attr?.class?.startsWith('settledScore ')).map(n=>n.children.join(''))
-  assert.deepEqual(brackets(),['（-50）','（-50）','（-50）','（+150）'])
-  assert.deepEqual(brackets(),Array.from(a.page.data.room.bill.rows,r=>'（'+r.final+'）'))
+  const settlements=()=>ui.all().filter(n=>n.attr?.class?.startsWith('settledScore ')).map(n=>n.children.join(''))
+  assert.deepEqual(settlements(),['-50','-50','-50','+150'])
+  assert.deepEqual(settlements(),Array.from(a.page.data.room.bill.rows,r=>r.final))
   await ui.use('bindtap','toggleBillRow',{'data-id':entry.payer})
   const steps=()=>ui.all().filter(n=>n.attr?.class?.startsWith('billStep')).map(n=>Array.from(n.children,c=>c.children.join('')))
   assert.deepEqual(steps(),[['牌局输赢','0'],['战绩','0'],['差额分摊','-50'],['垫付返还','+200'],['实结','+150']])
@@ -388,7 +388,7 @@ test('线下记分房通过报销控件代记、查看实结和撤销', {
   await ui.use('bindtap','cancelExpense',{'data-id':entry.id})
   assert.ok(ui.all().some(n=>n.children?.includes('已撤销')))
   assert.equal(a.page.data.room.bill.total,'0')
-  assert.deepEqual(brackets(),['（0）','（0）','（0）','（0）'])
+  assert.deepEqual(settlements(),['0','0','0','0'])
 })
 
 test('本人头像和昵称共用独立的资料按钮，不能被整行记分拦截，其他牌友仍能记分', {

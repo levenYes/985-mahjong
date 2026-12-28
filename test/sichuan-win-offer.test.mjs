@@ -75,7 +75,7 @@ test('放弃二筒前显示杠上炮与四番门槛，下次摸牌前未加番�
   await discard(2,'2p')
   const ui=await open()
   await ui.use('toggleWaits')
-  const panel=JSON.stringify(ui.find(ui.draw(),'class','wait-panel'))
+  const panel=JSON.stringify(ui.find(ui.draw(),'class','wait-panel wait-with-notice'))
   assert.ok(panel.includes('2筒，自摸3番 / 点胡3番'))
   assert.ok(panel.includes('杠上炮'))
   await ui.use('toggleWaits')

@@ -127,8 +127,8 @@
     </button>
     <block wx:if="{{expanded}}">
       <view wx:if="{{sheet==='waits'}}" class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
-      <view class="wait-panel" style="--wait-kinds:{{readyHint.cards.length}};--wait-limit:{{!sheet && hasChoices?'46vw':'76vw'}}" catchtap="noop">
-        <view class="wait-total{{readyHint.notice?' with-notice':''}}">
+      <view class="wait-panel{{readyHint.notice?' wait-with-notice':''}}" style="--wait-kinds:{{readyHint.cards.length}};--wait-limit:{{!sheet && hasChoices?'46vw':'76vw'}}" catchtap="noop">
+        <view class="wait-total">
           <text class="wait-total-label">合计未见</text>
           <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
         </view>

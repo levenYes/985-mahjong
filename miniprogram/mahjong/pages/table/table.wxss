@@ -1808,7 +1808,6 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 .has-wait-markers .wait-total {
   position:absolute; top:5px; right:8px; flex-direction:row; gap:3px; border:0; padding:0;
 }
-.has-wait-markers .wait-total.with-notice { position:static; justify-content:flex-start; }
 .has-wait-markers .wait-total-number { font-size:16px; }
 .has-wait-markers .wait-heading { line-height:18px; }
 .has-wait-markers .wait-grid { grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:3px; }
@@ -1856,6 +1855,21 @@ button.wait-compact { max-width:42vw; gap:4px; padding:0 7px; font:600 clamp(11p
 }
 .felt.action-row:not(.has-wait-markers) .wait-scroll {
   max-height:min(45vh,calc(100vh - var(--move-base) - 65px - clamp(32px,9vh,42px)));
+}
+/* Reserve a shared header for the current offer and the unseen count. */
+.felt .wait-panel.wait-with-notice {
+  display:block; width:min(58vw,460px); max-width:76vw; padding:6px 8px;
+}
+.wait-with-notice .wait-total {
+  position:absolute; top:6px; right:8px; flex-direction:row; gap:3px; border:0; padding:0;
+}
+.wait-with-notice .wait-total-number { font-size:16px; }
+.wait-with-notice .wait-heading { margin-right:96px; line-height:20px; font-size:14px; }
+.wait-with-notice .wait-grid { grid-template-columns:repeat(auto-fit,minmax(146px,1fr)); gap:4px; }
+.wait-with-notice .wait-card { gap:6px; padding:4px; }
+.wait-with-notice .wait-fan, .wait-with-notice .wait-remaining { font-size:clamp(13px,3.6vh,16px); }
+.felt.action-row .wait-with-notice .wait-scroll {
+  max-height:calc(100vh - var(--move-base) - 112px - clamp(32px,9vh,42px));
 }
 @media (max-width:785px) {
   .felt { --switch-space:120px; --move-gap:clamp(3.5px,.62vw,5px); }

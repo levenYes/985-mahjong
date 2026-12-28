@@ -82,7 +82,7 @@ export async function localTable(t,seed) {
     const accountModule={exports:{}}
     vm.runInNewContext(accountSource,{wx,module:accountModule,require:path=>path==='./config'?{api:base}:createRequire(accountFile)(path)})
     const account=accountModule.exports
-    vm.runInNewContext(pageSource, {wx, getApp:()=>({account}), Page: definition => { page=definition }, require: path => path==='../../account' ? account : path==='../../config' ? {api:base} : createRequire(pageFile)(path), setInterval, clearInterval}, {filename:pageFile.pathname})
+    vm.runInNewContext(pageSource, {wx, getApp:()=>({account}), Page: definition => { page=definition }, require: path => path==='../../account' ? account : path==='../../config' ? {api:base} : createRequire(pageFile)(path), setInterval, clearInterval, setTimeout, clearTimeout}, {filename:pageFile.pathname})
     page.setData = patch => Object.assign(page.data, patch)
     driver.page = page
     driver.fail = (action,phase) => driver.faults.push({action,phase})

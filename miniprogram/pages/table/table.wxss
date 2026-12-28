@@ -121,6 +121,11 @@ button::after {border:0}
 .sources {flex:1;min-width:0}
 .sourceLine {display:flex;align-items:baseline;justify-content:space-between;gap:9rpx;font-size:27rpx;line-height:1.5}
 .sourceLine + .sourceLine {margin-top:16rpx}
+.postedLine {background:#d7f1df;box-shadow:0 0 0 7rpx #d7f1df;border-radius:6rpx;color:#154c34}
+.postedNotice {position:fixed;z-index:5;top:10rpx;left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:94%;display:flex;gap:12rpx;align-items:center;background:#20513c;color:white;border-radius:18rpx;padding:15rpx 24rpx;font-size:26rpx;line-height:1.4;box-shadow:0 4rpx 16rpx #14332222;pointer-events:none}
+.postedNotice button {pointer-events:auto;flex:none;font-size:25rpx;font-weight:650;color:#ddf9de}
+.pendingStatus {display:flex;flex-direction:column;gap:5rpx;margin:0 30rpx 24rpx;padding:18rpx 22rpx;border-radius:12rpx;color:var(--tea-ink);background:var(--tea-bg);font-size:25rpx;line-height:1.5}
+.pendingTitle {font-weight:650;font-size:27rpx}
 .sourceName {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8rpx;min-width:0}
 .sourceFrom {max-width:min(100%,8.5em)}
 .sourceTarget {display:flex;align-items:baseline;gap:8rpx;max-width:min(100%,10em);min-width:0}

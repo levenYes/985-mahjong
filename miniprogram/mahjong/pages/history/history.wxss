@@ -24,7 +24,9 @@ button.proceed[disabled] { background:#e8ddbb44; color:#fff5daac; }
 .enter-code,.replay-row .round-link { line-height:36px; }
 .replay-row { display:flex; align-items:center; padding-right:1.2vw; border-bottom:1px solid #ded8c8; }
 .replay-row .match-card { min-width:0; flex:1; padding-right:8px; border:0; }
-.replay-row .star,.replay-row .copy-match { position:static; transform:none; flex:none; }
+/* Keep WeChat's absolute button border inside its own control, off the rest of the row. */
+.replay-row .star,.replay-row .copy-match { position:relative; top:auto; right:auto; transform:none; flex:none; }
+.replay-row button::after { pointer-events:none; }
 .quick-replay { flex:none; border-radius:7px; padding:0 12px; font:650 14px/38px sans-serif; white-space:nowrap; color:#fff9e6; background:#215e46; }
 @media (max-width:790px) {
   .quick-replay { font-size:13px; padding:0 8px; }

@@ -16,7 +16,7 @@
 
 点「听」查看当次可胡牌的实际番数，杠上炮、杠上花、抢杠胡和海底等加番按本次牌局计算。其他听口仍显示通常情况下的番数。放弃点胡前，确认框会写明本次番数和下次摸牌前的接炮条件。例如二筒平时点胡 2 番，这次是杠上炮，算 3 番。点过后，下次摸牌前只能接 4 番及以上的炮。已封顶时，这段时间不能再接炮。自摸不套用这项限制。
 
-服务端只给本人实时牌面补充本次可胡的番数和过胡限制，不改变结算、观战或回放。使用 esbuild 0.25.12 运行 `node tools/bundle-mahjong.mjs`，部署文件 `deployed/mahjong.mjs` 的 SHA-256 为 `ea163c6410184b094b757395480bd8c115c02d509fa1062bb043240ab7e72cee`。回归用例见 `test/sichuan-win-offer.test.mjs`。
+服务端只给本人实时牌面补充本次可胡的番数和过胡限制，不改变结算、观战或回放。使用 esbuild 0.25.12 运行 `node tools/bundle-mahjong.mjs`，部署文件 `deployed/mahjong.mjs` 的 SHA-256 为 `8413fe6468acf305e9e2381deb2f96ae81a27cc903e98f837b6d6c1840853938`。回归用例见 `test/sichuan-win-offer.test.mjs`。
 
 ## 在牌桌上查看细节
 

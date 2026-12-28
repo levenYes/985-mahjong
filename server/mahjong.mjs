@@ -246,9 +246,13 @@ function board(room, self, recording = false, deferKongs = recording) {
     if (view.options.some(o=>o.kind==='win')) {
       const q=g.pending
       const result=game.winScore(g,self,q ? q.source : null,q ? q.tile : g.drawn,g.phase==='rob')
-      const tags=result.qualifications.concat(result.bonuses)
-        .filter(b=>['heavenly','earthly','kong','robbing-kan','last'].includes(b.code)).map(b=>b.label)
-      view.winOffer={fan:result.totalFan,tags}
+      // A stored response can outlive the scoring context that created it.
+      // An unavailable preview must not block the original actions.
+      if (result) {
+        const tags=result.qualifications.concat(result.bonuses)
+          .filter(b=>['heavenly','earthly','kong','robbing-kan','last'].includes(b.code)).map(b=>b.label)
+        view.winOffer={fan:result.totalFan,tags}
+      }
     }
   }
   if (!recording && room.practice && !room.peak && !room.weekend && game===standard &&

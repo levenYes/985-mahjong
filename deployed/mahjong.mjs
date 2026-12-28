@@ -6504,8 +6504,10 @@ function board(room, self, recording = false, deferKongs = recording) {
     if (view.options.some((o) => o.kind === "win")) {
       const q = g.pending;
       const result = game6.winScore(g, self, q ? q.source : null, q ? q.tile : g.drawn, g.phase === "rob");
-      const tags = result.qualifications.concat(result.bonuses).filter((b) => ["heavenly", "earthly", "kong", "robbing-kan", "last"].includes(b.code)).map((b) => b.label);
-      view.winOffer = { fan: result.totalFan, tags };
+      if (result) {
+        const tags = result.qualifications.concat(result.bonuses).filter((b) => ["heavenly", "earthly", "kong", "robbing-kan", "last"].includes(b.code)).map((b) => b.label);
+        view.winOffer = { fan: result.totalFan, tags };
+      }
     }
   }
   if (!recording && room.practice && !room.peak && !room.weekend && game6 === standard && g.phase === "turn" && acting === self && !g.players[self].riichi && room.people.filter(Boolean).length === 1) {

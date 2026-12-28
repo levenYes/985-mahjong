@@ -78,7 +78,7 @@ for(const name of ['webkit','chromium'])test(name+' 按可见位置点离桌、�
   }
 })
 
-for(const name of ['webkit','chromium'])test(name+' 战绩行按实际位置点分数、明细、回放和收藏不误触复制',
+for(const name of ['webkit','chromium'])test(name+' 战绩行按实际位置点分数、明细、回放和收藏互不遮挡',
   {skip:!engines||!existsSync(compiler)},async t=>{
   const tab=await touchPage(t,name)
   if(!tab)return
@@ -93,8 +93,9 @@ for(const name of ['webkit','chromium'])test(name+' 战绩行按实际位置点�
   const ui=mounted('history',{call:async()=>({historyNow,byRound:true,items})},{})
   await ui.page.onLoad({})
   const rows=[0,1].map(i=>markup(ui.find(ui.draw(),'id','match-'+i))).join('')
+  assert.doesNotMatch(rows,/复制/)
   await tab.setContent('<style>'+baseCss+styles+'</style><div class="layout"><div class="ledger">'+rows+'</div></div>')
-  const targets=['.when','.match-scores','.round-link','.quick-replay','.star','.copy-match']
+  const targets=['.when','.match-scores','.round-link','.quick-replay','.star']
   for(const width of [844,640]){
     await tab.setViewportSize({width,height:390})
     const points=await tab.evaluate(targets=>{
@@ -106,7 +107,7 @@ for(const name of ['webkit','chromium'])test(name+' 战绩行按实际位置点�
       }))
     },targets)
     for(const [x,y] of points)await tab.touchscreen.tap(x,y)
-    const expected=['selectMatch','selectMatch','selectMatch','quickReplay','favorite','copyScores']
+    const expected=['selectMatch','selectMatch','selectMatch','quickReplay','favorite']
     assert.deepEqual(await tab.evaluate(()=>window.hits),[...expected,...expected],width+'px 单局与多局场次')
   }
 })

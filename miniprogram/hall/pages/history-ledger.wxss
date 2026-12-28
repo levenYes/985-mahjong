@@ -119,10 +119,9 @@ button::after { border:0; }
 .score-cell.focused { background:#e1ebdd; border-radius:7px; }
 .score-name { display:block; font-size:clamp(13px,1.8vw,18px); color:#3c5243; }
 .match-points { display:block; margin-top:3px; font:700 clamp(19px,2.7vw,28px)/1.13 -apple-system,sans-serif; font-variant-numeric:tabular-nums; }
-.round-link,.copy-match { color:#295940; font:550 14px/38px sans-serif; white-space:nowrap; }
+.round-link { color:#295940; font:550 14px/38px sans-serif; white-space:nowrap; }
 .round-link { gap:4px; padding:0 6px; }
 .next.up { transform:rotate(-45deg); }
-.copy-match { position:absolute; top:50%; right:1.2vw; width:47px; transform:translateY(-50%); border-radius:7px; box-shadow:inset 0 0 0 1px #c4cbb7; }
 @media (max-width:790px) {
   .record { display:none; }
   .breakdown .short-record { display:block; }
@@ -130,7 +129,6 @@ button::after { border:0; }
   .mast { gap:2vw; }
   .scope-option,.preset,.reset { padding:0 9px; font-size:13px; }
   .match-card { padding:0 85px 0 8px; gap:5px; }
-  .copy-match { right:6px; width:40px; }
 }
 @media (max-width:665px) {
   .mast { padding-right:92px; }
@@ -147,11 +145,10 @@ button::after { border:0; }
   .match-points { font-size:17px; }
 }
 
-.enter-code,.copy-all {
+.enter-code {
   flex:none; border:1px solid #c7b17e85; background:#0e2e2877; color:#f5dea4; border-radius:16px;
   padding:0 13px; font:600 14px/31px -apple-system,"PingFang SC",sans-serif;
 }
-.copy-all { margin-left:auto; }
 .finished { font-size:14px; color:#e0dabe; }
 .seal {
   width:clamp(29px,4.4vw,45px); height:clamp(29px,4.4vw,45px); flex:none;
@@ -196,7 +193,7 @@ button::after { border:0; }
 .code-error { display:block; color:#ffc4ad; margin-top:8px; }
 @media (max-width:790px) {
   .star { right:45px; width:38px; font-size:21px; }
-  .enter-code,.copy-all { font-size:13px; padding:0 9px; }
+  .enter-code { font-size:13px; padding:0 9px; }
   .board-head,.hand-row { --start:100px; --end:106px; }
 }
 @media (max-width:665px) {
@@ -204,7 +201,7 @@ button::after { border:0; }
   .star { width:32px; right:46px; }
   .score-name { font-size:12px; }
   .mast { gap:9px; }
-  .enter-code,.copy-all { padding:0 7px; font-size:12px; }
+  .enter-code { padding:0 7px; font-size:12px; }
   .back,.finished { font-size:12px; }
   .board-head,.hand-row { --start:86px; --end:94px; }
   .person,.round-col,.play-action,.share-hand { font-size:13px; }
@@ -214,5 +211,4 @@ button::after { border:0; }
 .loss-row { background:linear-gradient(90deg,#dee9e9,transparent 24%); }
 .match-card .round-link { border:1px solid #b7c9ae; background:#e4ecd9; border-radius:6px; padding:0 9px; line-height:32px; }
 .match-card .next { width:5px; height:5px; }
-.copy-match { box-shadow:none; color:#745126; }
 @media (max-width:710px) { .match-card .round-link { padding:0 4px; } }

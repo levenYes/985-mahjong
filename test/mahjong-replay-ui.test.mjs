@@ -55,8 +55,8 @@ test('大厅点历史回放，逐步还原换牌，拖到结算并返回，整�
   const rounds=mounted('history',api,wx,matches.page)
   await rounds.page.onLoad(Object.fromEntries(matchURL.searchParams))
   assert.equal(rounds.page.data.items[0].round,1)
-  assert.deepEqual(Array.from(rounds.page.data.matchScores,p=>Number(p.amount)),
-    room.game.players.map((p,i)=>p.score-room.game.openingScores[i]).sort((a,b)=>b-a))
+  assert.deepEqual(Array.from(rounds.page.data.columns,p=>Number(p.amount)),
+    room.game.players.map((p,i)=>p.score-room.game.openingScores[i]))
   assert.ok(!rounds.find(rounds.draw(),'bindtap','shareImage'))
   assert.ok(!rounds.find(rounds.draw(),'id','history-image'))
   assert.equal(rounds.page.data.items[0].amount,signed(room.game.players[0].score-room.game.openingScores[0]))

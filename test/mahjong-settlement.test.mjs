@@ -82,7 +82,7 @@ test('不完整、超额、负数、非法持有人与机器人未分完都不�
   for(const seats of [players([0,1,2,3]),players([0,1,-1]),players([0,0,0,0],0),players([0,0,0,null]),players().map(p=>({...p,bot:null}))])assert.throws(()=>settle(seats))
 })
 const options={skip:!existsSync(compiler)}
-test('整场详情识别机器人、过滤身份字段，保留原分复制，不完整的旧局不猜座位',options,async()=>{
+test('整场详情识别机器人、过滤身份字段，不提供战绩复制，不完整的旧局不猜座位',options,async()=>{
   const historyNow=Date.now()
   const participants=players().map((p,i)=>({...p,key:p.bot?'bot:'+p.name:'secret-'+i}))
   const hand={round:1,id:'abc',names:participants.map(p=>p.name),total:180,delta:180,finished:historyNow,participants,points:[180,-60,-30,-90]}
@@ -92,7 +92,8 @@ test('整场详情识别机器人、过滤身份字段，保留原分复制，�
   await ui.use('openSettlement')
   assert.deepEqual(JSON.parse(JSON.stringify(data.seats)),players())
   assert.doesNotMatch(JSON.stringify(data),/secret-|abc/)
-  assert.ok(ui.find(ui.draw(),'bindtap','copyScores'))
+  assert.ok(!ui.find(ui.draw(),'bindtap','copyScores'))
+  assert.ok(ui.find(ui.draw(),'bindtap','shareRound'))
   participants[2].key='seat:abc:2'
   await ui.page.load()
   assert.ok(!ui.find(ui.draw(),'bindtap','openSettlement'))

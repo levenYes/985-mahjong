@@ -5,7 +5,6 @@
 .pick-tools { height:36px; color:#536451; font-size:13px; }
 .cancel-picks { line-height:42px; font-size:15px; }
 .count-picks { color:#f6e7c0; font-variant-numeric:tabular-nums; font-size:15px; }
-.proceed { margin-left:auto; }
 button.proceed[disabled] { background:#e8ddbb44; color:#fff5daac; }
 .match-card.choosing { padding-right:2vw; }
 .match-card.choosing.checked { background:#d9eddc; box-shadow:inset 4px 0 #236445; }
@@ -19,13 +18,13 @@ button.proceed[disabled] { background:#e8ddbb44; color:#fff5daac; }
   .tools .filter-toggle { max-width:22vw; padding:0 5px; gap:4px; }
   .filter-toggle.on .funnel { display:none; }
 }
-.settle-match { flex:none; color:#193e33; background:#ffdc93; font:650 14px/34px sans-serif; border-radius:17px; padding:0 14px; }
+.settle-match { margin-left:auto; flex:none; color:#193e33; background:#ffdc93; font:650 14px/34px sans-serif; border-radius:17px; padding:0 14px; }
 @media (max-width:760px) { .finished { display:none; } .settle-match { font-size:13px; padding:0 10px; } }
 .enter-code,.replay-row .round-link { line-height:36px; }
 .replay-row { display:flex; align-items:center; padding-right:1.2vw; border-bottom:1px solid #ded8c8; }
 .replay-row .match-card { min-width:0; flex:1; padding-right:8px; border:0; }
 /* Keep WeChat's absolute button border inside its own control, off the rest of the row. */
-.replay-row .star,.replay-row .copy-match { position:relative; top:auto; right:auto; transform:none; flex:none; }
+.replay-row .star { position:relative; top:auto; right:auto; transform:none; flex:none; }
 .replay-row button::after { pointer-events:none; }
 .quick-replay { flex:none; border-radius:7px; padding:0 12px; font:650 14px/38px sans-serif; white-space:nowrap; color:#fff9e6; background:#215e46; }
 @media (max-width:790px) {

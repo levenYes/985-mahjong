@@ -35,7 +35,8 @@ test('战绩单局直接回放所点场次，明细、输入码和收藏独立',
   await h.use('enterCode')
   assert.equal(h.page.data.codeDialog,'enter')
   await h.use('closeCode')
-  assert.ok(h.seen('favorite','other') && h.seen('copyScores','other'))
+  assert.ok(h.seen('favorite','other'))
+  assert.ok(!h.seen('copyScores'))
 })
 
 test('筛选只剩一局时按全场选局，仍可单看筛选明细，能选对真实局号',options,async()=>{

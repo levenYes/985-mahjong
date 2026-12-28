@@ -161,9 +161,7 @@ function scorecard(match) {
   // The viewer stays in the first column even when the winner changes.
   const seats=people.map(({name,score,key},seat)=>({key,name,mine:seat===0,
     amount:(score>0?'+':'')+score,tone:scoreTone(score)}))
-  const scores=seats.slice().sort((a,b)=>Number(b.amount)-Number(a.amount))
-  scores.forEach((p,i)=>{ p.rank=i && p.amount===scores[i-1].amount ? scores[i-1].rank : i+1 })
-  return {id:match.id,finished:match.finished,round:match.round,total:match.total,scores,seats,unbalanced:!!match.unbalanced,
+  return {id:match.id,finished:match.finished,round:match.round,total:match.total,seats,unbalanced:!!match.unbalanced,
     variant:match.variant==='sichuan'?'四川血战':'985麻将'}
 }
 
@@ -187,7 +185,7 @@ function entries(items, rounds, cards, now) {
 }
 
 Page({
-  data: {picking:false,picked:[],pickCount:0,pickRounds:0,matchId:'', columns:[], favoritesOnly:false, codeDialog:'', matchScores:[], showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, historyDays, ranges, range:'month', variant:'',
+  data: {picking:false,picked:[],pickCount:0,pickRounds:0,matchId:'', columns:[], favoritesOnly:false, codeDialog:'', showStandings:false, filtersOpen:false, filterLabel:'', showTotals:false, scrollTarget:'', items:[], loading:true, error:'', partial:false, historyDays, ranges, range:'month', variant:'',
     tableTypes, tableType:'all', playerKey:'', playerName:'', expandedId:'', start:'', end:'', today:''},
   onLoad(query) {
     usage.feature(query.id?'detail':'history')
@@ -243,7 +241,7 @@ Page({
           !Number.isSafeInteger(row.round) || row.round<1
         const stack=getCurrentPages()
         const columns=matrix(this.card,display,response.avatars,stack[stack.length-2]?.matches)
-        this.setData({items:display,columns,canSettle:eligible(this.card) && columns.length===4,multiDay:display.some((r,i)=>i>0 && r.dayHeading),matchScores:this.card?.scores || [],
+        this.setData({items:display,columns,canSettle:eligible(this.card) && columns.length===4,multiDay:display.some((r,i)=>i>0 && r.dayHeading),
           total:last ? scoreLabel(last.total) : '', totalTone:scoreTone(last?.total),
           time:last ? timeLabel(last.finished) : '', partial:!!last && items.length<last.round})
       } else {
@@ -400,13 +398,6 @@ Page({
     const restore=this.data.favoritesOnly
     this.setData({showStandings:!this.data.showStandings,favoritesOnly:false,filtersOpen:false,showTotals:false,scrollTarget:''})
     if (restore) this.applyRange(this.data.range)
-  },
-  copyScores(e) {
-    const card=this.data.matchId ? this.card : this.cards.get(e.currentTarget.dataset.id)
-    if (!card) return
-    const title=card.variant+' · '+timeLabel(card.finished)+' · '+card.round+' 局'
-    const data=[title,...card.scores.map(p=>p.name+'  '+p.amount+' 分')].join('\n')
-    wx.setClipboardData({data,fail:()=>wx.showToast({title:'复制失败，请重试',icon:'none'})})
   },
   selectPlayer(e) {
     const key=e.currentTarget.dataset.key

@@ -22,7 +22,6 @@
     <block wx:if="{{matchId}}">
       <text class="title">全场战绩</text>
       <text class="finished" wx:if="{{time}}">{{time}} · {{items.length}} 局</text>
-      <button wx:if="{{matchScores.length && !loading && !error}}" class="copy-all" bindtap="copyScores" aria-label="复制全场战绩">复制</button>
       <button wx:if="{{canSettle && !loading && !error}}" class="settle-match" bindtap="openSettlement">战绩结算图</button>
     </block>
     <block wx:else>
@@ -148,7 +147,6 @@
             </button>
             <button wx:if="{{!picking && item.quick}}" class="quick-replay" bindtap="quickReplay" data-id="{{item.id}}" aria-label="{{item.time}}，{{allReplays && expandedId===item.id?'收起选局':item.quick}}">{{allReplays && expandedId===item.id?'收起选局':item.quick}}</button>
             <button wx:if="{{!picking}}" class="star {{item.saved?'saved':''}}" bindtap="favorite" data-id="{{item.id}}" aria-label="{{item.saved?'取消收藏':'收藏'}}{{item.time}}">{{item.saved?'★':'☆'}}</button>
-            <button wx:if="{{!picking}}" class="copy-match" bindtap="copyScores" data-id="{{item.id}}" aria-label="复制{{item.time}}的全场战绩">复制</button>
           </view>
           <view wx:else class="match-entry {{item.tone}}-row" id="match-{{index}}">
           <button disabled="{{picking}}" class="entry incomplete" hover-class="pressed" bindtap="selectMatch" data-id="{{item.id}}" aria-label="{{item.time}}，{{item.tableLabel}}计入{{item.round}}局，同桌{{item.others}}，{{playerName||'我'}}的得失 {{item.amount}}，明细">

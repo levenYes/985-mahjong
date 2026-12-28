@@ -32,7 +32,7 @@ const scores=p=>Object.fromEntries(p.data.card.rows.map(r=>[r.name,r.final]))
 test('勾选多场按身份合计，保留换座和改名，四人一键平分某人原分，生成一张含逐场原分的图',options,async()=>{
   const h=await list()
   await h.use('startCombine')
-  assert.ok(!h.find(h.draw(),'bindtap','copyScores'))
+  assert.ok(!h.find(h.draw(),'bindtap','favorite'))
   await h.choose(a.id)
   await h.use('openCombined')
   assert.equal(h.events.length,0)
@@ -63,7 +63,8 @@ test('勾选多场按身份合计，保留换座和改名，四人一键平分�
   await h.choose(a.id)
   assert.equal(h.page.data.pickCount,1)
   await h.use('cancelCombine')
-  assert.ok(h.find(h.draw(),'bindtap','copyScores'))
+  assert.ok(h.find(h.draw(),'bindtap','favorite'))
+  assert.ok(!h.find(h.draw(),'bindtap','copyScores'))
 })
 test('筛选范围内全选只取完整可核对场次，取消、切范围和刷新不会带入旧勾选',options,async()=>{
   const incomplete={...a,id:'incomplete',round:2}

@@ -13,9 +13,9 @@ function hand(round,scores,names=['小南','同名','同名','小北']){
 const items=[hand(2,[-20,35,-15,0]),hand(1,[30,-10,-20,0],['小南','曾用名','同名','小北'])]
 
 test('场次首屏直接给出四人整场成绩，跨日、同名、改名、平分和牌友筛选不串分',options,async()=>{
-  const calls=[],copies=[]
+  const calls=[]
   const ui=mounted('history',{call:async action=>{calls.push(action);return {historyNow,byRound:true,items}}},
-    {setClipboardData:o=>copies.push(o.data),navigateTo:()=>assert.fail('看分无需跳转')})
+    {setClipboardData:()=>assert.fail('查看战绩不写剪贴板'),navigateTo:()=>assert.fail('看分无需跳转')})
   await ui.page.onLoad({})
   const read=()=>Array.from(ui.page.data.items[0].scores,p=>[p.name,p.amount,p.mine])
   const expected=[['小南','+10',true],['同名','+25',false],['同名','-35',false],['小北','0',false]]
@@ -27,11 +27,7 @@ test('场次首屏直接给出四人整场成绩，跨日、同名、改名、�
   await ui.use('selectPlayer',{match:{'data-key':'person-2'}})
   assert.equal(ui.page.data.net,'-35 分')
   assert.deepEqual(read(),expected)
-  await ui.use('copyScores',{match:{'data-id':'table'}})
-  assert.equal(copies.length,1)
-  assert.match(copies[0],/2026\/12\/16 00:20.*2 局/)
-  assert.match(copies[0],/同名.*\+25 分\n小南.*\+10 分\n小北.*0 分\n同名.*-35 分/)
-  assert.doesNotMatch(copies[0],/person-|曾用名/)
+  assert.ok(!ui.find(ui.draw(),'bindtap','copyScores'))
   await ui.use('selectMatch',{match:{'data-id':'table'}})
   assert.deepEqual(Array.from(ui.page.data.expandedRounds,r=>r.amount),['-15 分','-20 分'])
   assert.deepEqual(calls,['mjmatches'])
@@ -57,23 +53,22 @@ test('详情复用列表整场成绩，新结算一局时不用过时的分数',
   await ui.use('selectMatch')
   const rounds=[{...items[1],delta:30},{...items[0],delta:-20,total:10}]
   for(const changed of [false,true]){
-    const calls=[],copied=[]
-    const last={...hand(3,[5,0,0,-5]),finished:historyNow,total:15,delta:5}
+    const calls=[]
+    const last={...hand(3,[5,0,0,-5]),finished:historyNow,total:15,delta:5,points:[5,0,0,-5]}
     const detail=mounted('history',{call:async a=>{
       calls.push(a)
       if(a==='mjmatches')return {historyNow,items:[{...hand(3,[15,25,-35,-5]),finished:historyNow}]}
       return {historyNow,items:changed?[...rounds,last]:rounds}
-    }},{setClipboardData:o=>copied.push(o.data)},ui.page)
+    }},{},ui.page)
     await detail.page.onLoad({id:'table'})
-    assert.equal(detail.page.data.matchScores.find(p=>p.mine).amount,changed?'+15':'+10')
+    assert.equal(detail.page.data.columns.find(p=>p.mine).amount,changed?'+15':'+10')
     assert.deepEqual(calls,changed?['mjmatchrounds','mjmatches']:['mjmatchrounds'])
-    await detail.use('copyScores')
-    assert.ok(copied[0].includes(changed?'小南  +15 分':'小南  +10 分'))
+    assert.ok(!detail.find(detail.draw(),'bindtap','copyScores'))
     assert.ok(detail.find(detail.draw(),'bindtap','replay'))
   }
 })
 
-test('连续看多场时我固定在第一列，复制仍按名次，收起筛选后仍能看到生效条件',options,async()=>{
+test('连续看多场时我固定在第一列，收起筛选后仍能看到生效条件',options,async()=>{
   const other={...hand(1,[-90,35,30,25]),id:'second'}
   const ui=mounted('history',{call:async()=>({historyNow,byRound:true,items:[...items,other]})},{})
   await ui.page.onLoad({})

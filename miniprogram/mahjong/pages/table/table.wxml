@@ -128,12 +128,13 @@
     <block wx:if="{{expanded}}">
       <view wx:if="{{sheet==='waits'}}" class="wait-dismiss" catchtap="closeSheet" catchtouchmove="noop"></view>
       <view class="wait-panel" style="--wait-kinds:{{readyHint.cards.length}};--wait-limit:{{!sheet && hasChoices?'46vw':'76vw'}}" catchtap="noop">
-        <view class="wait-total">
+        <view class="wait-total{{readyHint.notice?' with-notice':''}}">
           <text class="wait-total-label">合计未见</text>
           <text class="wait-total-number">{{readyHint.total}}</text><text>张</text>
         </view>
         <view class="wait-details">
           <text wx:if="{{readyHint.discard}}" class="wait-heading">{{choosingRiichi==='open'?'明牌立直打':choosingRiichi?'立直打':'打'}}{{readyHint.discard}}后听</text>
+          <text wx:if="{{readyHint.notice}}" class="wait-heading">{{readyHint.notice}}</text>
           <scroll-view scroll-y class="wait-scroll">
             <view class="wait-grid">
               <view wx:for="{{readyHint.cards}}" wx:key="tile" class="wait-card {{item.remaining===0?'wait-empty':''}}" aria-label="{{item.label}}，{{item.fan}}，未见{{item.remaining}}张">

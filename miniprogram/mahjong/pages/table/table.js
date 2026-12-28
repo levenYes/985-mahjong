@@ -11,7 +11,7 @@ const teaching = require('./teaching')
 const {WinPresentation} = require('./win-presentation')
 const { defaultMinDealerMa, legacyMinDealerMa } = require('../../match')
 const { roundBills, roundDelta, validLiability, winPaymentLabel, winSourceAction, fourthSetNotes } = require('./round-bills')
-const { waitHint, discardHints, unseenCopies } = require('../../engine/wait-hint')
+const { waitHint, discardHints, unseenCopies, passLimit, offerLabel } = require('../../engine/wait-hint')
 const { foldDiscardIndex } = require('./fold-discard')
 const game = require('../../engine/table')
 const api = require('../../room')
@@ -2325,7 +2325,7 @@ Page({
       this.waitBoard = g
       this.waitRiichi = this.choosingRiichi
       this.discardWaits = discardHints(g, this.choosingRiichi)
-      this.defaultWait = this.discardWaits.length ? this.discardWaits[p.hand.lastIndexOf(g.drawn)] : waitHint(g, -1, this.choosingRiichi)
+      this.defaultWait = this.discardWaits.length && !g.winOffer ? this.discardWaits[p.hand.lastIndexOf(g.drawn)] : waitHint(g, -1, this.choosingRiichi)
     }
     const risks = showWaits && own && phase === 'turn' && !blood && !p.riichi
       ? honorDiscardRisks(g, players, seatPositions) : {}
@@ -2838,7 +2838,8 @@ Page({
     const id = this.passWinSequence
     this.winPrompt = {id, submit, version:this.version, round:g.round, phase:g.phase, offer:g.pending?.sinceVersion}
     this.setData({passWinDialog:{id, tile:tile || '', title:selfDraw ? '放弃这次自摸？' : '放弃这次胡牌？',
-      context:tile ? source + ' · ' + tileLabel(tile) : '', confirmText}})
+      context:tile ? source + ' · ' + tileLabel(tile) + (g.winOffer ? ' · ' + offerLabel(g.winOffer) : '') : '',
+      disclosure:g.winOffer && !selfDraw ? passLimit(g.winOffer.fan,g.cap) : '', confirmText}})
   },
   canPeekRiver(seat) {
     const d=this.data

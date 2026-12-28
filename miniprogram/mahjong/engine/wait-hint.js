@@ -22,6 +22,14 @@ function unseenCopies(g) {
   return remaining
 }
 
+function passLimit(fan,cap) {
+  return fan>=cap ? '已封顶，下次摸牌前不能再接炮' : '下次摸牌前，只能接'+(fan+1)+'番及以上的炮'
+}
+
+function offerLabel(offer) {
+  return [...offer.tags,offer.fan+'番'].join(' · ')
+}
+
 function waitHint(g, selected, declaringRiichi) {
   if (!['turn', 'response', 'rob'].includes(g.phase)) return null
   const self = g.players[0]
@@ -40,11 +48,22 @@ function waitHint(g, selected, declaringRiichi) {
   if (g.variant==='sichuan') {
     const seen=visibleCounts(g)
     const earthly=g.bloodVersion===2 && g.dealer!==0 && self.draws===0
-    const cards=require('../sichuan').get().waits(self,base,g.cap,g.bloodVersion||1).map(({tile,fan})=>({
-      tile,label:tileLabel(tile),remaining:Math.max(0,4-seen[tileIndex(tile)]),
-      fan:'自摸'+(earthly?g.cap:Math.min(g.cap,fan+1))+'番 / 点胡'+fan+'番'
-    }))
-    return cards.length?{cards,discard:discard && tileLabel(discard),total:cards.reduce((n,c)=>n+c.remaining,0)}:null
+    // A selected discard previews a future hand, not the current winning draw.
+    const offer=selected<0 && g.winOffer
+    const selfDraw=g.phase==='turn'
+    const offeredTile=offer && (selfDraw ? g.drawn : g.pending.tile)
+    const notice=offer ? '本次'+tileLabel(offeredTile)+' · '+offerLabel(offer)
+      : g.passedFan>=0 ? passLimit(g.passedFan,g.cap) : ''
+    const cards=require('../sichuan').get().waits(self,base,g.cap,g.bloodVersion||1).map(({tile,fan})=>{
+      const now=tile===offeredTile
+      const drawFan=now && selfDraw ? offer.fan : earthly ? g.cap : Math.min(g.cap,fan+1)
+      const pointFan=now && !selfDraw ? offer.fan : fan
+      const point=g.passedFan==null || pointFan>g.passedFan ? '点胡'+pointFan+'番'
+        : g.passedFan>=g.cap ? '暂不能接炮' : '点胡需加番'
+      return {tile,label:tileLabel(tile),remaining:Math.max(0,4-seen[tileIndex(tile)]),
+        fan:'自摸'+drawFan+'番 / '+point}
+    })
+    return cards.length?{cards,notice,discard:offer ? '' : discard && tileLabel(discard),total:cards.reduce((n,c)=>n+c.remaining,0)}:null
   }
   const held = knownPhysicalCounts({concealedTiles:base, melds:self.melds})
   const seen = visibleCounts(g)
@@ -81,4 +100,4 @@ function discardHints(g, declaringRiichi) {
   })
 }
 
-module.exports = {waitHint, discardHints, unseenCopies, visibleCounts}
+module.exports = {waitHint, discardHints, unseenCopies, visibleCounts, passLimit, offerLabel}

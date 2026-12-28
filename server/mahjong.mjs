@@ -238,6 +238,19 @@ function board(room, self, recording = false, deferKongs = recording) {
       ...(r.riichiPayment ? {riichiPayment:{...r.riichiPayment,payers:r.riichiPayment.payers.map(rel)}} : {}),
       ...(r.payers ? {payers:r.payers.map(rel)} : {})})),
   }
+  // A reconnect may have missed the kong. Only the player making the
+  // decision needs this offer and their current pass restriction.
+  if (!recording && game===blood && g.phase!=='ended' && !g.players[self].won) {
+    const passed=g.players[self].passed
+    if (passed>=0) view.passedFan=passed
+    if (view.options.some(o=>o.kind==='win')) {
+      const q=g.pending
+      const result=game.winScore(g,self,q ? q.source : null,q ? q.tile : g.drawn,g.phase==='rob')
+      const tags=result.qualifications.concat(result.bonuses)
+        .filter(b=>['heavenly','earthly','kong','robbing-kan','last'].includes(b.code)).map(b=>b.label)
+      view.winOffer={fan:result.totalFan,tags}
+    }
+  }
   if (!recording && room.practice && !room.peak && !room.weekend && game===standard &&
       g.phase==='turn' && acting===self && !g.players[self].riichi && room.people.filter(Boolean).length===1) {
     const tile=practiceDiscard(g,self,view.options)

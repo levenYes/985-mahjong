@@ -325,6 +325,6 @@ module.exports=function createRules(tiles,shapes,fair) {
   }
   const guide=require('./guide')
   return {guide,guideFor:version=>version===2?guide:guide.filter(row=>!row.expanded),
-    newRound,exchangeAll,validExchange,suggestExchange,chooseSuit,suggestSuit,score,waits,
+    newRound,exchangeAll,validExchange,suggestExchange,chooseSuit,suggestSuit,score,waits,winScore,
     turnOptions,activeResponses,actor,respond,takeTurn,autoStep,mustDiscard}
 }

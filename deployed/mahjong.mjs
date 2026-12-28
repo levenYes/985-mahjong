@@ -3272,6 +3272,7 @@ var require_engine = __commonJS({
         suggestSuit,
         score,
         waits,
+        winScore,
         turnOptions,
         activeResponses,
         actor,
@@ -6497,6 +6498,16 @@ function board(room, self, recording = false, deferKongs = recording) {
       ...r.payers ? { payers: r.payers.map(rel) } : {}
     }))
   };
+  if (!recording && game6 === blood && g.phase !== "ended" && !g.players[self].won) {
+    const passed = g.players[self].passed;
+    if (passed >= 0) view.passedFan = passed;
+    if (view.options.some((o) => o.kind === "win")) {
+      const q = g.pending;
+      const result = game6.winScore(g, self, q ? q.source : null, q ? q.tile : g.drawn, g.phase === "rob");
+      const tags = result.qualifications.concat(result.bonuses).filter((b) => ["heavenly", "earthly", "kong", "robbing-kan", "last"].includes(b.code)).map((b) => b.label);
+      view.winOffer = { fan: result.totalFan, tags };
+    }
+  }
   if (!recording && room.practice && !room.peak && !room.weekend && game6 === standard && g.phase === "turn" && acting === self && !g.players[self].riichi && room.people.filter(Boolean).length === 1) {
     const tile = practiceDiscard(g, self, view.options);
     if (tile) view.botDiscard = tile;

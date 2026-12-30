@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process'
 import vm from 'node:vm'
 import {compiler,mini} from './wechat-page.mjs'
 import {localTable} from './local-room.mjs'
+import {deal,options,perspective} from '../server/poker/engine.mjs'
 
 const read=path=>readFileSync(new URL(path,mini),'utf8')
 const path='poker/index'
@@ -272,9 +273,13 @@ test('竖屏玩家可以切换桌布和单位，弧形快捷加注只预填，�
   await tap('show-raise')
   assert.equal(data.amount,250)
   assert.equal(data.edit,'2.5')
-  for(const raw of ['2.555','-1','1.99','100.01','', '2e2']) {
+  assert.ok(Number(select('amount-input')[0].attr.maxlength)>='100.001'.length,'错误小数不能被控件截成可提交金额')
+  for(const raw of ['100.001','2.555','-1','1.99','100.01','','2e2']) {
     page.size({currentTarget:{dataset:{input:true}},detail:{value:raw}})
     assert.equal(data.invalid,true,raw)
+    const confirm=select('confirm-raise')[0]
+    assert.ok(confirm.attr.disabled)
+    assert.match(confirm.children.join(''),/两位小数/)
   }
   page.size({currentTarget:{dataset:{input:true}},detail:{value:'3.01'}})
   assert.equal(data.amount,301)
@@ -289,4 +294,32 @@ test('竖屏玩家可以切换桌布和单位，弧形快捷加注只预填，�
   assert.equal(reopened.data.room.id,id)
   assert.equal(reopened.data.room.hand.stacks[0],9699)
   assert.equal(reopened.data.v.self.balance,'96.99 BB')
+})
+
+test('短码仍可加注时先确认全下，仅够跟注时不显示加注入口',{skip:!compile},async t=>{
+  const table=await localTable(t), device=table.device()
+  await device.boot()
+  const {show,page,tap,nodes,data}=mounted(t,device)
+  await show()
+  const select=cls=>nodes().find(n=>n.attr?.class?.split(' ').includes(cls))
+  function short(chips) {
+    const hand=deal([chips,20000-chips],0)
+    const room={id:'short',number:1,version:chips,code:'123456',mode:'friends',phase:'playing',me:0,
+      players:[{name:'本机',total:0},{name:'对手',total:0}],hand:perspective(hand,0),options:options(hand)}
+    page.display({room,serverTime:Date.now()})
+  }
+  short(150)
+  assert.equal(select('quick-size'),undefined)
+  assert.match(select('activity').children.join(''),/全下/)
+  assert.match(select('show-raise').children.join(''),/全下/)
+  await tap('show-raise')
+  assert.equal(select('amount-input'),undefined)
+  assert.match(select('confirm-raise').children.join(''),/全下至 1\.5 BB/)
+  await tap('close-sheet')
+  assert.equal(data.room.hand.stacks[0],100)
+  short(75)
+  assert.equal(select('show-raise'),undefined)
+  assert.match(select('activity').children.join(''),/只能跟注或弃牌/)
+  assert.ok(select('call-action'))
+  assert.ok(select('fold-action'))
 })

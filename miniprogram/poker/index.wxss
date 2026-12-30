@@ -304,6 +304,9 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .amount-input { width:47%; text-align:center; border:1px solid #abc9e694; height:clamp(38px,5.6vh,56px); border-radius:8px; color:#fff; font-size:1.5em; font-weight:600; background:#0011249c; padding:0; }
 .wager-slider { margin:2vh 12px; }
 .sizes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.sizes-5,.sizes-6,.sizes-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.sizes-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.sizes-5 button:last-child,.sizes-7 button:last-child { grid-column:span 2; }
 .sizes button { font-size:1em; min-height:clamp(38px,5vh,48px); }
 .sizes .chosen { background:#ecd19724; border-color:#f0c276; color:#f8d698; }
 .choices { display:flex; width:100%; gap:10px; }

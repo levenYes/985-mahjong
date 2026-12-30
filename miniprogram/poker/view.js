@@ -94,6 +94,9 @@ function describe(room,bb=false) {
   if(!h)return {seats,others,self,empty:Array.from({length:8-players.length},(_,i)=>players.length+i+1)}
   const raising=!!opt?.legal.includes('raise')
   const opening=h.street>0 && h.streetBets.every(n=>!n)
+  const onlyAllIn=raising && opt.minRaiseTo===opt.maxRaiseTo
+  const guide=onlyAllIn?(opening?'下注只能全下':'加注只能全下'):
+    raising?'可自定金额':opt?.toCall?'只能跟注或弃牌':'可以过牌'
   const active=seats[h.actor]
   const imprint=!done && !others.some(p=>(p.slot===2||p.slot===6) && p.bet && !p.folded && p.betText.length>6)
   const result=h.result
@@ -111,7 +114,7 @@ function describe(room,bb=false) {
   const history=h.history.map((a,i)=>({index:i,street:a.street!==h.history[i-1]?.street?streets[a.street]:'',
     name:a.model==='honest'?'Honest·'+a.seat:a.model?players[a.seat].name:seats[a.seat].name,
     seat:a.seat+1,move:actionText(a,h.history,bb)}))
-  return {solo,done,ready,seats,others,self,imprint,street:streets[h.street],board,raising,opening,
+  return {solo,done,ready,seats,others,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
     pot:format(h.pot,bb),made:madeHand([...h.holes[me],...h.board]),
     quick:raising?raiseMenu(room,bb).quick:[],callText:format(opt?.toCall||0,bb),
     call:opt?.toCall,callAll:opt?.toCall===self.chips,active:active?.name || '',

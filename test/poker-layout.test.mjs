@@ -54,9 +54,9 @@ function tableScreens(){
   const draw=ctx.$gwx('poker/index.wxml')
   const players=Array.from({length:8},(_,i)=>({name:'牌友长昵称'+i,avatar:'',total:0}))
   const hand=deal(players.map(()=>10000),5)
-  function screen(sheet=''){
-    const room={id:'layout',version:1,number:99,code:'123456',mode:'friends',me:0,players,deadline:hand.result?null:1,
-      phase:hand.result?'settled':'playing',hand:perspective(hand,0),options:hand.result?null:options(hand)}
+  function screen(sheet='',state=hand){
+    const room={id:'layout',version:1,number:99,code:'123456',mode:'friends',me:0,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
+      phase:state.result?'settled':'playing',hand:perspective(state,0),options:options(state)}
     const menu=sheet?raiseMenu(room,true):null
     return html(draw({room,v:describe(room,true),bb:true,green:false,seconds:45,sheet,menu,amount:menu?.value}))
   }
@@ -69,7 +69,12 @@ function tableScreens(){
   // Force a single long winner label and a dealer at the edge of the table.
   hand.result.ranks[5]='皇家同花顺'
   hand.result.pots=[{winners:[5],amount:2408}]
-  return {pre,flop,bet,settled:screen()}
+  const wide=deal([17791,5000,17539,5000,5000,6900,17770,5000],3)
+  act(wide,6,{action:'raise',raiseTo:16337})
+  act(wide,7,{action:'fold'})
+  const short=deal([150,19850],0)
+  return {pre,flop,bet,settled:screen(),large:screen('',wide),heads:screen('',short),
+    allIn:screen('raise',short),call:screen('',deal([75,19925],0))}
 }
 function inspectTable({bottom,sheet}) {
   const all=s=>Array.from(document.querySelectorAll(s)),issues=[]
@@ -82,7 +87,7 @@ function inspectTable({bottom,sheet}) {
       issues.push(name(a)+' overlaps '+name(b))
   }
   const selectors=sheet?'.bet-context .face,.context-time,.sheet-raise':
-    '.badge,.seat .name,.stack,.last,.wager,.rank,.board-card,.pot,.street,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.result button,.settle-note,.decision,.my-position,.desk-title,.table-head button'
+    '.badge,.seat .name,.stack,.last,.wager,.rank,.board-card,.pot,.street,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.table-head button'
   const visible=all(selectors)
   for(const [i,el] of visible.entries()){
     const r=box(el)
@@ -104,12 +109,12 @@ for(const engine of ['chromium','webkit']){
     const page=await browser.newPage()
     const screens=tableScreens()
     const failures=[]
-    for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[375,812,44,34],[390,844,47,34],[430,932,59,34],[768,1024,24,20]]){
+    for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[360,800,30,20],[375,812,44,34],[390,844,47,34],[430,932,59,34],[768,1024,24,20]]){
       await page.setViewportSize({width,height})
       for(const [key,screen] of Object.entries(screens)){
         const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'
         await page.setContent('<!doctype html><style>'+css+styles('poker/index.wxss')+'</style>'+screen)
-        const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'})
+        const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'})
         if(issues.length)failures.push([width,key,issues])
       }
     }

@@ -37,7 +37,7 @@ async function isolate(m,device,local) {
     if(app.trialFixture)throw Error('已有验收在运行')
     if(account.signingIn)throw Error('模拟器已有登录尚未结束')
     const keys=['profile','room','create','transfer'].map(k=>account.local[k])
-    keys.push('practice-music-choice:'+person.id,'985-confirmed-updates-v1')
+    keys.push('practice-music-choice:'+person.id,'985-confirmed-updates-v1','985-poker-view-v1')
     const state=app.trialFixture={keys,storage:keys.map(k=>wx.getStorageSync(k)),
       profile:account.profile,call:account.call,ensure:account.ensureProfile,pending:{},
       confirmed:app.confirmedUpdates,deferred:app.updatesDeferred}

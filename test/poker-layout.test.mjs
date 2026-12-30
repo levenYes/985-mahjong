@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {existsSync,readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
+import {execFileSync} from 'node:child_process'
+import vm from 'node:vm'
+import {act,deal,options,perspective} from '../server/poker/engine.mjs'
 import {compiler,mini,mounted} from './wechat-page.mjs'
 
 let engines
@@ -14,8 +17,8 @@ function find(node) {
 }
 function html(node){
   if(typeof node!=='object')return String(node)
-  const tag=node.tag.slice(3)
-  return '<'+tag+' class="'+(node.attr.class||'')+'">'+(node.children||[]).map(html).join('')+'</'+tag+'>'
+  const tag=node.tag?.slice(3)||'view',attr=node.attr||{}
+  return '<'+tag+' class="'+(attr.class||'')+'" style="'+(attr.style||'')+'">'+(node.children||[]).map(html).join('')+'</'+tag+'>'
 }
 for(const engine of ['chromium','webkit']){
   test(engine+' 麻将馆新增扑克后，原三项赛事标题和继续提示仍完整可点',{skip:!engines || !existsSync(compiler)},async t=>{
@@ -41,5 +44,80 @@ for(const engine of ['chromium','webkit']){
         assert.deepEqual(result.filter(r=>!r.valid),[],width+'×'+height+' 入口文字须在按钮内')
       }
     }
+  })
+}
+
+const {describe,raiseMenu}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
+function tableScreens(){
+  const ctx={window:{},console}
+  vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
+  const draw=ctx.$gwx('poker/index.wxml')
+  const players=Array.from({length:8},(_,i)=>({name:'牌友长昵称'+i,avatar:'',total:0}))
+  const hand=deal(players.map(()=>10000),5)
+  function screen(sheet='',state=hand){
+    const room={id:'layout',version:1,number:99,code:'123456',mode:'friends',me:0,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
+      phase:state.result?'settled':'playing',hand:perspective(state,0),options:options(state)}
+    const menu=sheet?raiseMenu(room,true):null
+    return html(draw({room,v:describe(room,true),bb:true,green:false,seconds:45,sheet,menu,amount:menu?.value}))
+  }
+  const pre=screen()
+  act(hand,0,{action:'raise',raiseTo:301})
+  while(hand.street===0)act(hand,hand.actor,{action:'call'})
+  while(hand.actor!==0)act(hand,hand.actor,{action:'check'})
+  const flop=screen(), bet=screen('raise')
+  while(!hand.result)act(hand,hand.actor,{action:'check'})
+  // Force a single long winner label and a dealer at the edge of the table.
+  hand.result.ranks[5]='皇家同花顺'
+  hand.result.pots=[{winners:[5],amount:2408}]
+  const wide=deal([17791,5000,17539,5000,5000,6900,17770,5000],3)
+  act(wide,6,{action:'raise',raiseTo:16337})
+  act(wide,7,{action:'fold'})
+  const short=deal([150,19850],0)
+  return {pre,flop,bet,settled:screen(),large:screen('',wide),heads:screen('',short),
+    allIn:screen('raise',short),call:screen('',deal([75,19925],0))}
+}
+function inspectTable({bottom,sheet}) {
+  const all=s=>Array.from(document.querySelectorAll(s)),issues=[]
+  const box=el=>el.getBoundingClientRect()
+  const name=el=>el.className+' '+el.innerText.trim().slice(0,16)
+  function separate(a,b) {
+    const x=box(a),y=box(b)
+    if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1 &&
+      Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)
+      issues.push(name(a)+' overlaps '+name(b))
+  }
+  const selectors=sheet?'.bet-context .face,.context-time,.sheet-raise':
+    '.badge,.seat .name,.stack,.last,.wager,.rank,.board-card,.pot,.street,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.table-head button'
+  const visible=all(selectors)
+  for(const [i,el] of visible.entries()){
+    const r=box(el)
+    if(r.width && (r.top<0 || r.bottom>innerHeight-bottom+1 || r.left<0 || r.right>innerWidth+1))issues.push('offscreen '+name(el))
+    for(const other of visible.slice(i+1))separate(el,other)
+  }
+  for(const el of all(sheet?'.sheet button':'.poker button')){
+    const r=box(el)
+    if(r.width<30 || r.height<30 || document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==el)
+      issues.push('unreachable '+name(el))
+    if(el.closest('.topbar') && r.right>innerWidth-100)issues.push('under capsule '+name(el))
+  }
+  return issues
+}
+for(const engine of ['chromium','webkit']){
+  test(engine+' 竖屏扑克在短屏、安全区和满桌亮牌时牌面、金额、操作互不遮挡',{skip:!engines||!existsSync(compiler)},async t=>{
+    const browser=await engines[engine].launch({headless:true})
+    t.after(()=>browser.close())
+    const page=await browser.newPage()
+    const screens=tableScreens()
+    const failures=[]
+    for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[360,800,30,20],[375,812,44,34],[390,844,47,34],[430,932,59,34],[768,1024,24,20]]){
+      await page.setViewportSize({width,height})
+      for(const [key,screen] of Object.entries(screens)){
+        const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'
+        await page.setContent('<!doctype html><style>'+css+styles('poker/index.wxss')+'</style>'+screen)
+        const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'})
+        if(issues.length)failures.push([width,key,issues])
+      }
+    }
+    assert.deepEqual(failures,[])
   })
 }

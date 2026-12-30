@@ -1,4 +1,5 @@
-const {describe,raiseMenu}=require('./view')
+const {describe,raiseMenu,format,units,parseAmount}=require('./view')
+const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
 const digits=['1','2','3','4','5','6','7','8','9','清空','0','退格']
@@ -6,16 +7,44 @@ const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
 const titles={create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',restart:'重新开局',leave:'离桌'}
 
 Page({
-  data:{room:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0},
+  data:{room:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0,
+    bb:true,green:false,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
     this.serial=0
+    try {
+      const stored=wx.getStorageSync(prefs)
+      this.setData({bb:stored?.bb!==false,green:stored?.green===true})
+    } catch(_) {}
     wx.hideShareMenu?.()
     if(/^\d{6}$/.test(query.code||'')) {
       this.invite={code:query.code,id:query.invite || ''}
       this.setData({code:query.code})
     }
   },
+  measure() {
+    // The first call while navigating from the lobby can still be landscape.
+    const w=wx.getWindowInfo?.()
+    if(!w || w.windowWidth>w.windowHeight)return
+    const cap=wx.getMenuButtonBoundingClientRect?.()
+    const fits=cap?.left>w.windowWidth/2 && cap.right<=w.windowWidth && cap.top<100
+    const safeTop=Math.max(w.statusBarHeight||0,fits?cap.top-5:0)
+    const safeRight=fits?Math.ceil(w.windowWidth-cap.left+5):100
+    const safeBottom=Math.max(0,w.screenHeight-(w.safeArea?.bottom||w.screenHeight))||0
+    if(safeTop!==this.data.safeTop || safeRight!==this.data.safeRight || safeBottom!==this.data.safeBottom)
+      this.setData({safeTop,safeRight,safeBottom})
+  },
+  onResize() {this.measure()},
+  onReady() {this.measure()},
+  preference(e) {
+    const {bb,green,room,sheet}=this.data
+    if(sheet)return
+    const toggle=e.currentTarget.dataset.toggle
+    const next={bb:toggle==='unit'?!bb:bb,green:toggle==='felt'?!green:green}
+    try {wx.setStorageSync(prefs,next)} catch(_) {}
+    this.setData({...next,...(next.bb!==bb?{v:describe(room,next.bb)}:{})})
+  },
   onShow() {
+    this.measure()
     this.active=true
     this.setData({loading:true})
     return this.refresh()
@@ -90,7 +119,7 @@ Page({
     const patch={loading:false,busy:false,error:message,uncertain:false}
     if(changed) {
       patch.room=room
-      patch.v=describe(room)
+      patch.v=describe(room,this.data.bb)
       if(room?.phase==='waiting' && prev?.phase!=='waiting')wx.showShareMenu?.({menus:['shareAppMessage']})
       if(prev?.phase==='waiting' && room?.phase!=='waiting')wx.hideShareMenu?.()
       const invite=this.invite
@@ -212,9 +241,13 @@ Page({
     const sheet=e.currentTarget.dataset.sheet
     if(sheet==='raise') {
       const r=this.data.room
-      if(!r?.options?.legal.includes('raise') || this.data.busy || this.data.uncertain)return
-      const menu=raiseMenu(r)
-      this.setData({sheet,menu,amount:menu.value,invalid:false})
+      if(!this.matches(e) || !r.options?.legal.includes('raise') || this.data.busy || this.data.loading || this.data.uncertain)return
+      const {bb}=this.data
+      const menu=raiseMenu(r,bb)
+      const pick=e.currentTarget.dataset.n
+      if(pick!=null && !menu.quick.some(item=>item.n===Number(pick)))return
+      const amount=pick==null?menu.value:Number(pick)
+      this.setData({sheet,menu,amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false})
     } else this.setData({sheet})
   },
   close(){
@@ -224,16 +257,20 @@ Page({
   },
   noop(){},
   size(e) {
-    const {lo,hi}=this.data.menu
+    if(this.data.sheet!=='raise' || this.data.busy)return
+    const {menu:{lo,hi},bb}=this.data
+    const input=e.currentTarget.dataset.input
     const raw=e.currentTarget.dataset.n ?? e.detail.value
-    const amount=/^\d+$/.test(String(raw))?Number(raw):''
-    this.setData({amount,invalid:!Number.isInteger(amount)||amount<lo||amount>hi})
+    const amount=input?parseAmount(raw,bb):Number(raw)
+    const edit=input?String(raw):units(amount,bb)
+    const invalid=!Number.isInteger(amount)||amount<lo||amount>hi
+    this.setData({amount,edit,invalid,summary:invalid?'':format(amount,bb)})
   },
   play(e) {
     const {action}=e.currentTarget.dataset
     const {room,amount}=this.data
     if(!this.matches(e) || !room.options?.legal.includes(action))return
-    if(action==='raise' && (!Number.isInteger(amount)||amount<room.options.minRaiseTo||amount>room.options.maxRaiseTo))return
+    if(action==='raise' && (this.data.sheet!=='raise'||this.data.invalid||!Number.isInteger(amount)||amount<room.options.minRaiseTo||amount>room.options.maxRaiseTo))return
     return this.send('act',{action,...(action==='raise'?{raiseTo:amount}:{})})
   }
 })

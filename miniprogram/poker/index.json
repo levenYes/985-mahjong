@@ -1,8 +1,8 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "985Poker",
-  "pageOrientation": "landscape",
-  "backgroundColor": "#081c20",
+  "pageOrientation": "portrait",
+  "backgroundColor": "#031b32",
   "navigationBarTextStyle": "white",
   "disableScroll": true
 }

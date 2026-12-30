@@ -352,6 +352,8 @@ test('牌桌默认有声，关声即停，偏好跨回桌，恢复不重放整�
   await p.show()
   assert.deepEqual(events,[])
   await p.tap('start-solo')
+  assert.deepEqual(events,['/poker/sfx/deal.mp3'])
+  await new Promise(resolve=>setTimeout(resolve,480))
   assert.deepEqual(events,['/poker/sfx/deal.mp3','/poker/sfx/turn.mp3'])
   await p.page.refresh()
   assert.equal(events.length,2)
@@ -395,10 +397,76 @@ test('上一版已选深海和筹码，升级后沿用原选择且默认开启�
   assert.equal(d.storage.get('985-poker-view-v1').green,false)
 })
 
-test('八类扑克反馈使用独立的本地 MP3 文件',()=>{
-  for(const key of ['allin','call','check','deal','fold','raise','turn','win']){
+test('九类扑克反馈使用独立的本地 MP3 文件',()=>{
+  for(const key of ['allin','call','check','deal','fold','raise','sweep','turn','win']){
     const mp3=readFileSync(new URL('poker/sfx/'+key+'.mp3',mini))
     assert.ok(mp3.byteLength>500 && mp3.byteLength<40000,key)
     assert.ok(mp3[0]===255 || mp3.toString('ascii',0,3)==='ID3')
   }
+})
+
+test('微信实页同步发牌与筹码，不把预填、取消、重复查询或恢复当作新动作',{skip:!compile},async t=>{
+  const table=await localTable(t), d=table.device()
+  await d.boot()
+  const {show,tap,data,page,nodes}=mounted(t,d)
+  const select=key=>nodes().filter(n=>n.attr?.class?.split(' ').includes(key))
+  await show()
+  await tap('start-solo')
+  const id=data.room.id
+  assert.equal(select('deal-pair').length,8,'每个座位收到一对暗牌')
+  assert.equal(select('moving-chip').length,4,'两份盲注')
+  const original=data.motion
+  await page.refresh()
+  assert.equal(data.motion,original)
+  await tap('quick-size')
+  await tap('close-sheet')
+  assert.equal(data.motion,original)
+  await tap('toggle-sound')
+  await tap('show-raise')
+  await tap('confirm-raise')
+  assert.equal(data.room.id,id)
+  assert.equal(select('deal-pair').length,0)
+  assert.ok(select('moving-chip').length>=3)
+  assert.equal(data.motion.transfers[0].seat,0)
+  assert.equal(data.motion.transfers[0].amount,250)
+  page.onHide()
+  assert.equal(select('moving-chip').length,0)
+  await page.onShow()
+  assert.equal(data.room.id,id)
+  assert.equal(data.motion,null)
+  assert.equal(select('deal-pair').length,0)
+})
+
+test('加注回包未到时不扣筹码或播放，确认后只出现一次，重新读取同一局不重放',{skip:!compile},async t=>{
+  const table=await localTable(t),d=table.device()
+  await d.boot()
+  const events=[]
+  d.makeClip=()=>({
+    onEnded(fn){this.end=fn},onError(){},play(){events.push(this.src);this.end()},stop(){},destroy(){}
+  })
+  const {show,tap,data,page,nodes}=mounted(t,d)
+  await show()
+  await tap('start-solo')
+  await new Promise(resolve=>setTimeout(resolve,540))
+  assert.equal(data.motion,null)
+  await tap('show-raise')
+  assert.equal(data.amount,250)
+  assert.ok(nodes().some(n=>n.attr?.class?.split(' ').includes('confirm-raise')))
+  let release
+  d.faults.push({action:'poker',hold:new Promise(r=>{release=r})})
+  const sent=tap('confirm-raise')
+  const raises=()=>events.filter(e=>e==='/poker/sfx/raise.mp3').length
+  try {
+    assert.equal(data.busy,true)
+    assert.equal(data.motion,null)
+    assert.equal(data.room.hand.stacks[0],10000)
+    assert.equal(raises(),0)
+  } finally {release()}
+  await sent
+  assert.equal(data.sheet,'')
+  assert.equal(data.room.hand.stacks[0],9750)
+  assert.equal(data.motion.transfers.filter(t=>t.kind==='bet' && t.seat===0).length,1)
+  assert.equal(raises(),1)
+  page.display({room:data.room,serverTime:Date.now()})
+  assert.equal(raises(),1)
 })

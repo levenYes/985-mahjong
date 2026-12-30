@@ -1,8 +1,11 @@
+const {createTableTimeline}=require('./motion')
+
 // One short local clip at a time. Keep the platform's mute behaviour and leave
 // global audio settings, the Mahjong table and other apps alone.
 function createTableSound(wx) {
+  const timeline=createTableTimeline()
   let enabled=true, paused=false, destroyed=false
-  let previous, current=null, queue=[]
+  let generation=0, current=null, timer
 
   function release() {
     const clip=current
@@ -13,84 +16,56 @@ function createTableSound(wx) {
     try {clip.audio?.destroy()} catch(_) {}
   }
   function clear() {
-    queue=[]
+    generation++
+    clearTimeout(timer)
     release()
   }
-  function playNext() {
-    if(current || !queue.length || paused || destroyed || !enabled)return
-    const clip=current={name:queue.shift()}
-    const finish=()=>{
-      if(current!==clip)return
-      release()
-      playNext()
-    }
+  function play(name) {
+    release()
+    const clip=current={}
+    const finish=()=>{if(current===clip)release()}
     try {
       const audio=clip.audio=wx.createInnerAudioContext()
       audio.onEnded(finish)
       audio.onError(finish)
       audio.onStop?.(finish)
-      // On decoder timeout, skip directly to the latest cue (turn or pot
-      // when applicable). Never drain a backlog of stale moves.
-      clip.timer=setTimeout(()=>{
-        if(current!==clip)return
-        queue=queue.slice(-1)
-        finish()
-      },1500)
-      audio.src='/poker/sfx/'+clip.name+'.mp3'
+      clip.timer=setTimeout(finish,1500)
+      audio.src='/poker/sfx/'+name+'.mp3'
       if(current===clip)audio.play()
     } catch(_) {finish()}
   }
-  function update(room) {
-    if(destroyed)return
-    const prev=previous
-    const same=room && prev && room.id===prev.id && room.me===prev.me
-    const hand=room?.hand
-    const count=hand?.history.length || 0, board=hand?.board.length || 0
-    const done=!!hand?.result
-    const turn=!!hand && !done && hand.actor===room.me
-    // An initial read can contain a whole hand. From an empty lobby (null),
-    // only a first hand with just the blinds is a fresh deal on this device.
-    const inProgress=prev===null && hand && (room.number>1 || count>2 || done)
-    const restored=paused || prev===undefined || (prev && !same) || inProgress
-    paused=false
-    if(!restored && same && room.version<=prev.version)return
-    previous=room && {id:room.id,me:room.me,version:room.version,number:room.number,
-      dealt:!!hand,count,board,turn,done}
-    if(!hand || !enabled)return clear()
-    if(restored) {
-      clear()
-      if(turn)queue.push('turn')
-      return playNext()
-    }
-
-    const fresh=!prev?.dealt || prev.number!==room.number
-    if(!fresh && count===prev.count && board===prev.board && done===prev.done && turn===prev.turn)return
-    if(fresh || done)clear()
-    else {
-      // Do not tell the player to act after the move has already landed.
-      queue=queue.filter(name=>name!=='turn')
-      if(current?.name==='turn')release()
-    }
-    if(fresh)queue.push('deal')
-    let reveal=!fresh && board>prev.board
-    // Polls can span multiple moves. On settlement, only the closing action
-    // is still timely. A runout shown all at once needs just one card cue.
-    const start=Math.max(fresh?0:prev.count,count-(done?1:3))
-    for(const move of hand.history.slice(start)) {
-      if(reveal && move.street===hand.street) {
-        queue.push('deal')
-        reveal=false
+  // Anchor the cues to the render, not the duration or decoder callbacks of
+  // previous MP3s. Skip missed beats if the device was busy.
+  function score(sounds) {
+    const id=generation
+    return ()=>{
+      const origin=Date.now()
+      let i=0
+      function beat() {
+        if(id!==generation || !enabled || destroyed || paused || i>=sounds.length)return
+        const elapsed=Date.now()-origin
+        while(i+1<sounds.length && sounds[i+1].at<=elapsed)i++
+        play(sounds[i++].name)
+        if(i<sounds.length && id===generation)
+          timer=setTimeout(beat,Math.max(0,origin+sounds[i].at-Date.now()))
       }
-      if(move.action==='call' || move.action==='raise')queue.push(move.allIn?'allin':move.action)
-      else if(move.action==='check' || move.action==='fold')queue.push(move.action)
+      beat()
     }
-    if(reveal)queue.push('deal')
-    queue=queue.slice(-4)
-    if(done)queue.push('win')
-    else if(turn)queue.push('turn')
-    playNext()
   }
-
+  function update(room,render) {
+    if(destroyed)return
+    paused=false
+    const plan=timeline.advance(room)
+    if(!plan) {
+      render?.()
+      return
+    }
+    clear()
+    const start=score(plan.sounds)
+    if(render)render(plan.motion,start)
+    else start()
+    return plan.motion
+  }
   return {
     setEnabled(value) {
       enabled=value===true
@@ -100,11 +75,10 @@ function createTableSound(wx) {
     preview() {
       if(!enabled || paused || destroyed)return
       clear()
-      queue.push('turn')
-      playNext()
+      play('turn')
     },
-    pause() {paused=true; clear()},
-    destroy() {destroyed=true; previous=undefined; clear()}
+    pause() {paused=true; timeline.reset(); clear()},
+    destroy() {destroyed=true; timeline.reset(); clear()}
   }
 }
 module.exports={createTableSound}

@@ -17,14 +17,27 @@ function table(me=0,stacks=[10000,10000]) {
 
 function speaker(t) {
   const played=[], timers=new Map()
-  let current,serial=0
-  t.mock.method(globalThis,'setTimeout',fn=>{timers.set(++serial,fn); return serial})
+  let current,serial=0,now=0
+  const moments=[]
+  t.mock.method(Date,'now',()=>now)
+  t.mock.method(globalThis,'setTimeout',(fn,delay)=>{timers.set(++serial,{fn,at:now+delay}); return serial})
+  function advance(ms) {
+    const end=now+ms
+    for(;;) {
+      const first=[...timers].sort((a,b)=>a[1].at-b[1].at)[0]
+      if(!first || first[1].at>end)break
+      now=first[1].at
+      timers.delete(first[0])
+      first[1].fn()
+    }
+    now=end
+  }
   t.mock.method(globalThis,'clearTimeout',id=>{timers.delete(id)})
   const wx={
     createInnerAudioContext() {
       const clip={
         onEnded(fn){this.end=fn},onError(fn){this.fail=fn},onStop(fn){this.stopped=fn},
-        play(){played.push(this.src)},
+        play(){played.push(this.src);moments.push(now)},
         stop(){this.stopped?.()},
         destroy(){this.destroyed=true; if(current===this)current=null}
       }
@@ -39,10 +52,11 @@ function speaker(t) {
     return src.slice(11,-4)
   })
   function drain() {
-    for(let n=0;current;n++) {
-      assert.ok(n<12,'音效队列应有上限')
-      assert.ok(timers.size<=1)
-      current.end()
+    for(let n=0;current||timers.size;n++) {
+      assert.ok(n<20,'音效队列应有上限')
+      assert.ok(timers.size<=2,'最多一个音频看门狗和一个时序计时器')
+      if(current)current.end()
+      else advance([...timers.values()][0].at-now)
     }
     assert.equal(timers.size,0)
     const sequence=names()
@@ -54,7 +68,7 @@ function speaker(t) {
     assert.ok(!current)
     assert.equal(timers.size,0)
   })
-  return {sound,wx,drain,names,timers,get current(){return current}}
+  return {sound,wx,drain,names,timers,advance,moments,get current(){return current}}
 }
 
 test('新开单人桌发牌并提示轮次，轮询、无关版本变化、迟到回包不重播',t=>{
@@ -82,16 +96,16 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   sound.update(move('call'))
   assert.deepEqual(drain(),['call','turn'])
   sound.update(move('check'))
-  assert.deepEqual(drain(),['check','deal','turn'])
+  assert.deepEqual(drain(),['check','sweep','deal','turn'])
   sound.update(move('raise',200))
   assert.deepEqual(drain(),['raise'])
   sound.update(move('fold'))
-  assert.deepEqual(drain(),['fold','win'])
+  assert.deepEqual(drain(),['fold','sweep','win'])
   sound.update(room({version:20,phase:'finished'}))
   assert.deepEqual(drain(),[])
   const next=table(1,[50,100]).room({version:21,number:2})
   sound.update(next)
-  assert.deepEqual(drain(),['deal','win'],'盲注直接结算，不补播两次全下')
+  assert.deepEqual(drain(),['deal','sweep','deal','win'],'盲注直接结算，不补播两次全下')
 })
 
 test('加注全下和跟注全下都只响一次，自动跑完公共牌只发一次牌、收一次池',t=>{
@@ -102,7 +116,7 @@ test('加注全下和跟注全下都只响一次，自动跑完公共牌只发�
   assert.deepEqual(drain(),['allin','turn'])
   sound.update(move('call'))
   sound.update(room())
-  assert.deepEqual(drain(),['allin','deal','win'])
+  assert.deepEqual(drain(),['allin','sweep','deal','win'])
 })
 
 test('快速多步只保留近期动作，跨街的牌声在新街首个动作之前',t=>{
@@ -115,7 +129,7 @@ test('快速多步只保留近期动作，跨街的牌声在新街首个动作�
   assert.deepEqual(drain(),['fold','call','call','turn'])
   move('check')
   sound.update(move('raise',200))
-  assert.deepEqual(drain(),['check','deal','raise','turn'])
+  assert.deepEqual(drain(),['check','sweep','deal','raise','turn'])
 })
 
 test('操作已生效时撤下旧轮次提示，快速结算时不再补播旧动作',t=>{
@@ -131,7 +145,7 @@ test('操作已生效时撤下旧轮次提示，快速结算时不再补播旧�
   s.sound.update(move('fold'))
   assert.ok(old.destroyed)
   old.end()
-  assert.deepEqual(s.drain(),['check','fold','win'])
+  assert.deepEqual(s.drain(),['check','raise','fold','sweep','win'])
 })
 
 test('冷回桌或切后台恢复只提示当下轮次，已收池不重播，换座和离桌中止旧声音',t=>{
@@ -196,11 +210,12 @@ test('播放失败、没有回调或平台不支持音频不阻断后续行动',
   s.sound.update(null)
   s.sound.update(room())
   s.current.fail()
+  assert.deepEqual(s.names(),['deal'])
+  s.advance(440)
   assert.deepEqual(s.names(),['deal','turn'])
   assert.equal(s.timers.size,1)
   const hung=s.current
-  const [expire]=s.timers.values()
-  expire()
+  s.advance(1500)
   assert.ok(hung.destroyed)
   const create=s.wx.createInnerAudioContext
   s.wx.createInnerAudioContext=()=>{throw Error('no device')}
@@ -214,28 +229,59 @@ test('播放失败、没有回调或平台不支持音频不阻断后续行动',
   assert.ok(!s.current)
   s.wx.createInnerAudioContext=create
   s.sound.update(move('check'))
-  assert.deepEqual(s.drain(),['deal','turn','check','deal'])
+  assert.deepEqual(s.drain(),['deal','turn','check','sweep','deal'])
   const silent=createTableSound({})
   silent.update(room())
   silent.preview()
   silent.destroy()
 })
 
-test('解码超时优先提醒当前行动，旧定时器不能跳过新的声音',t=>{
+test('上一段音效未解码完或结束过早都不改变收筹、发牌和轮次时刻',t=>{
   const s=speaker(t)
-  const {room,move}=table(2,Array(8).fill(10000))
+  const {room,move}=table(1)
   s.sound.update(room())
-  for(let i=0;i<5;i++)s.sound.update(move('fold'))
   s.sound.update(move('call'))
+  const [stale]=s.timers.values()
+  let start
+  const motion=s.sound.update(move('check'),(_,ready)=>{start=ready})
+  s.advance(62)
+  assert.deepEqual(s.names(),['call'],'等待视图层提交')
+  start()
+  const check=s.current
+  stale.fn()
+  assert.ok(!check.destroyed)
+  const sweep=motion.transfers[0].at
+  s.advance(sweep-1)
+  assert.deepEqual(s.names(),['call','check'])
+  s.advance(1)
+  assert.equal(check.destroyed,true)
+  assert.deepEqual(s.names(),['call','check','sweep'])
+  s.current.end()
+  const fly=motion.board[0].at
+  s.advance(fly-sweep-1)
+  assert.deepEqual(s.names(),['call','check','sweep'])
+  s.advance(1)
+  assert.deepEqual(s.moments,[0,62,62+sweep,62+fly])
+  assert.deepEqual(s.drain(),['call','check','sweep','deal','turn'])
+  assert.ok(s.moments.at(-1)>=motion.board[2].flip+62)
+})
+
+test('旧页面完成渲染、后台和切静音不会意外恢复旧音轨',t=>{
+  const s=speaker(t)
+  const {room,move}=table(1)
+  let start
+  s.sound.update(null)
+  s.sound.update(room(),(_,ready)=>{start=ready})
   s.sound.update(move('call'))
-  assert.equal(s.timers.size,1)
-  const [expire]=s.timers.values()
-  expire()
-  const turn=s.current
-  assert.deepEqual(s.names(),['fold','turn'])
-  expire()
-  assert.equal(s.current,turn)
-  assert.deepEqual(s.drain(),['fold','turn'])
+  start()
+  const stale=[...s.timers.values()].at(-1)
+  s.sound.setEnabled(false)
+  s.sound.setEnabled(true)
+  stale.fn()
+  s.sound.update(move('check'))
+  s.sound.pause()
+  s.advance(5000)
+  assert.deepEqual(s.drain(),['call','check'])
 })
 
 test('大厅同步到另一台设备已开打或收池的牌局，不把历史当成新开局',t=>{

@@ -1,4 +1,5 @@
 const {describe,raiseMenu,format,units,parseAmount}=require('./view')
+const {createTableSound}=require('./sound')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
@@ -8,13 +9,15 @@ const titles={create:'开桌',join:'加入',start:'开局',act:'操作',next:'�
 
 Page({
   data:{room:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0,
-    bb:true,green:false,safeTop:22,safeRight:100,safeBottom:0},
+    bb:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
     this.serial=0
     try {
       const stored=wx.getStorageSync(prefs)
-      this.setData({bb:stored?.bb!==false,green:stored?.green===true})
+      this.setData({bb:stored?.bb!==false,green:stored?.green!==false,sound:stored?.sound!==false})
     } catch(_) {}
+    this.cues=createTableSound(getApp().pokerAudio || wx)
+    this.cues.setEnabled(this.data.sound)
     wx.hideShareMenu?.()
     if(/^\d{6}$/.test(query.code||'')) {
       this.invite={code:query.code,id:query.invite || ''}
@@ -36,10 +39,14 @@ Page({
   onResize() {this.measure()},
   onReady() {this.measure()},
   preference(e) {
-    const {bb,green,room,sheet}=this.data
-    if(sheet)return
+    const {bb,green,sound,room,sheet}=this.data
+    if(sheet && sheet!=='menu')return
     const toggle=e.currentTarget.dataset.toggle
-    const next={bb:toggle==='unit'?!bb:bb,green:toggle==='felt'?!green:green}
+    const next={bb:toggle==='unit'?!bb:bb,green:toggle==='felt'?!green:green,sound:toggle==='sound'?!sound:sound}
+    if(next.sound!==sound) {
+      this.cues.setEnabled(next.sound)
+      if(next.sound)this.cues.preview()
+    }
     try {wx.setStorageSync(prefs,next)} catch(_) {}
     this.setData({...next,...(next.bb!==bb?{v:describe(room,next.bb)}:{})})
   },
@@ -50,13 +57,14 @@ Page({
     return this.refresh()
   },
   onHide() {
+    this.cues?.pause()
     this.active=false
     this.serial++
     clearTimeout(this.timer)
     clearInterval(this.clock)
     this.setData({busy:false,sheet:''})
   },
-  onUnload(){this.onHide()},
+  onUnload(){this.onHide(); this.cues?.destroy()},
   onShareAppMessage() {
     const r=this.data.room
     if(r?.phase==='waiting' && r.mode==='friends')
@@ -76,6 +84,7 @@ Page({
     const id=api().profile?.id
     if(this.owner===id)return
     if(this.owner) {
+      this.cues?.pause()
       this.pending=null
       this.invite=null
       wx.hideShareMenu?.()
@@ -141,6 +150,7 @@ Page({
     this.setData(patch)
     this.countdown(room,serverTime)
     this.schedule()
+    if(this.active)this.cues?.update(room)
   },
   async refresh() {
     if(!this.active || this.data.busy)return

@@ -3,7 +3,7 @@
     <text class="pip-rank">{{c.rank}}</text><text class="pip">{{c.symbol}}</text>
   </view>
 </template>
-<view class="poker {{room.hand?'live':'foyer'}} {{room.hand&&green?'jade-felt':'ocean'}}"
+<view class="poker {{room.hand?'live':'foyer'}} {{room.hand&&green?'jade-felt':'ocean'}}{{sheet==='raise'?' editing':''}}"
       style="--status:{{safeTop}}px;--capsule:{{safeRight}}px;--bottom:{{safeBottom}}px">
   <image wx:if="{{!room.hand||!green}}" class="water" src="/poker/deep.jpg" mode="scaleToFill" aria-hidden="true"/>
   <image wx:else class="grain" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>

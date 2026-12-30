@@ -133,6 +133,8 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await see(s=>s.amount===10000,'全下数额')
   await capture('all-in')
   await tap('confirm-raise')
+  await finished('allin')
+  await capture('solo-action')
   const {room:end}=await see(s=>s.room?.phase==='settled','机器人行动和结算',40000)
   const actions=end.hand.history.filter(a=>a.model)
   assert.equal(actions.length,7)
@@ -242,9 +244,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.equal((await device.page.call('poker',{op:'state'})).room,null)
   const list=await sounds()
   const started=new Set(list.filter(a=>a[0]==='play').map(a=>a[1]))
-  for(const name of ['deal','turn','check','fold','call','raise','allin','win'])
+  const completed=new Set(list.filter(a=>a[0]==='ended').map(a=>a[1]))
+  for(const name of ['deal','turn','check','fold','call','raise','allin','win']) {
     assert.ok(started.has(name+'.mp3'),name+' 未触发')
+    assert.ok(completed.has(name+'.mp3'),name+' 未完整播完')
+  }
   assert.ok(list.every(([type,,volume])=>!type.startsWith('error') && volume===0))
-  console.log('[985Poker] 微信静音播放回调',Array.from(started).sort().join(' '),'自然播放完毕',list.filter(a=>a[0]==='ended').length)
+  console.log('[985Poker] 微信静音开始和结束回调',Array.from(completed).sort().join(' '),'自然播放完毕',list.filter(a=>a[0]==='ended').length)
   console.log('[985Poker] 好友开桌、回桌、摊牌、轮庄、按号和邀请加入、离桌 PASS')
 }

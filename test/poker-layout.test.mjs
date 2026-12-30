@@ -91,7 +91,10 @@ function inspectTable({bottom,sheet}) {
   }
   const selectors=sheet?'.bet-context .face,.context-time,.sheet-raise':
     '.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
-  if(!sheet) {
+  if(sheet) {
+    const visibleCards=all('.face').filter(el=>getComputedStyle(el).visibility!=='hidden'&&box(el).width)
+    if(visibleCards.some(el=>!el.closest('.bet-context')))issues.push('duplicate cards behind editor')
+  } else {
     const viewport=Math.min(innerWidth,innerHeight*.64,630)
     const board=all('.community .face')
     if(all('.table-head,.ghost-suit,.backs').length)issues.push('remove repeated controls and placeholders')

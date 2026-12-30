@@ -289,11 +289,16 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .digits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25vh 8px; }
 .digits button,.sizes button { min-height:clamp(40px,6vh,60px); font-size:1.3em; font-weight:600; border-radius:8px; background:#ffffff14; border:1px solid #e2efe41a; }
 .digits .erase { font-weight:500; font-size:1em; color:var(--soft); }
+/* The editor already shows this hand, board and pot. Avoid a second,
+   faint set of cards under the countdown without re-dealing on close. */
+.editing .arena,.editing .hero-seat { visibility:hidden; }
 .bet-shade { justify-content:flex-end; gap:3vh; background:linear-gradient(#001328bf 3%,#001224f2 33%,#011125e6); padding-bottom:calc(var(--toe) + 1.2vh); }
-.bet-context { display:flex; flex:1; min-height:0; flex-direction:column; justify-content:flex-end; align-items:center; gap:1.3vh; color:#dcf2ff; }
+.jade-felt .bet-shade { background:linear-gradient(#00222787,#001e24c7); }
+.bet-context { display:flex; flex:1; min-height:0; flex-direction:column; justify-content:center; align-items:center; gap:1.7vh; color:#dcf2ff; }
 .context-pot { font-size:1.25em; font-weight:650; color:var(--gold); }
 .context-board { font-size:min(10vw,4.8vh,58px); }
 .bet-context .my-cards { font-size:min(13vw,5.8vh,72px); }
+.context-board+.my-cards { margin-top:min(1.4vh,14px); }
 .context-time { color:#ffda91; font-weight:600; }
 .sheet-raise { width:min(96vw,520px); }
 .amount-row { display:flex; align-items:center; justify-content:space-between; margin:1.7vh 0; color:var(--soft); }

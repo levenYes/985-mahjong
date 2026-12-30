@@ -17,9 +17,20 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
     if(data.error)throw Error(data.error)
     if(!data.busy && !data.loading && condition(data))return data
   },what,ms)
+  const orientation=async portrait=>{
+    const size=await until(async()=>{
+      const {width,height}=await m.evaluate(()=>{
+        const {windowWidth:width,windowHeight:height}=wx.getWindowInfo()
+        return {width,height}
+      })
+      return (portrait?height>width:width>height) && {width,height}
+    },portrait?'扑克没有转为竖屏':'麻将馆没有恢复横屏',8000)
+    console.log('[985Poker]',portrait?'扑克竖屏':'麻将馆横屏',size)
+  }
   const enter=async()=>{
     await tap('poker-link')
     page=await current('poker/index')
+    await orientation(true)
     return see(()=>true,'从首页打开扑克')
   }
   const exit=async()=>{
@@ -38,6 +49,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
     return asGuest('act',{id,version,action})
   }
   await until(()=>page.$('.poker-link'),'大厅里的 985Poker')
+  await orientation(false)
   await capture('lobby')
   assert.equal((await enter()).room,null)
   await capture('home')
@@ -51,7 +63,20 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.deepEqual(solo.hand.holes.map(x=>x.length),[2,0,0,0,0,0,0,0])
   if(process.env.POKER_MODELS)assert.deepEqual(solo.players.slice(1).map(p=>p.model).sort(),
     ['evo','evo','evo','honest','zero','zero','zero'])
+  await see(s=>s.bb && !s.green && s.v.self.balance==='100 BB' && s.v.made,'BB 和当前牌型')
   await capture('solo')
+  await tap('toggle-unit')
+  await tap('toggle-felt')
+  await see(s=>!s.bb && s.green && s.v.self.balance==='10000','切换桌布与计量')
+  await capture('green')
+  await tap('quick-size')
+  await see(s=>s.sheet==='raise' && s.amount===200 && s.edit==='200','快捷选择 2 BB')
+  await capture('quick')
+  await tap('close-sheet')
+  await see(s=>!s.sheet && s.room.version===solo.version,'快捷金额取消不扣筹码')
+  await tap('toggle-unit')
+  await tap('toggle-felt')
+  await see(s=>s.bb && !s.green,'恢复个人显示')
   await tap('show-raise')
   await see(s=>s.sheet==='raise','选择下注额')
   const sizes=await page.$$('.size-option')
@@ -101,12 +126,15 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
       await capture('flop')
       await tap('back')
       page=await current(root.slice(1))
+      await orientation(false)
       const resumed=await enter()
       assert.equal(resumed.room.id,friends.id)
       assert.deepEqual(resumed.room.hand.holes,first.hand.holes)
       assert.equal(resumed.room.hand.pot,500)
-      await tap('show-raise')
-      await see(s=>s.sheet==='raise' && s.amount===250,'翻牌半池')
+      const fractions=await page.$$('.quick-size')
+      assert.equal(fractions.length,5)
+      await fractions[1].tap()
+      await see(s=>s.sheet==='raise' && s.amount===250 && s.edit==='2.5','翻牌半池')
       assert.equal((await page.$$('.bet-context .face')).length,5)
       await capture('flop-bet')
       await tap('close-sheet')
@@ -142,6 +170,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await see(s=>s.room?.id===invite.id && s.room.me===1,'按号入桌')
   await exit()
   page=await m.reLaunch('/poker/index?code='+invite.code+'&invite='+invite.id)
+  await orientation(true)
   await see(s=>s.sheet==='join' && !s.room && s.code===invite.code,'打开邀请先确认')
   assert.equal((await asGuest('state')).players.length,1)
   await capture('invited')

@@ -8,7 +8,7 @@ const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
 const titles={create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',restart:'重新开局',leave:'离桌'}
 
 Page({
-  data:{room:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0,
+  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0,
     bb:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
     this.serial=0
@@ -62,7 +62,8 @@ Page({
     this.serial++
     clearTimeout(this.timer)
     clearInterval(this.clock)
-    this.setData({busy:false,sheet:''})
+    this.stopMotion()
+    this.setData({busy:false,sheet:'',motion:null})
   },
   onUnload(){this.onHide(); this.cues?.destroy()},
   onShareAppMessage() {
@@ -89,7 +90,8 @@ Page({
       this.invite=null
       wx.hideShareMenu?.()
       clearInterval(this.clock)
-      this.setData({room:null,v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
+      this.stopMotion()
+      this.setData({room:null,motion:null,v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
     }
     this.owner=id
   },
@@ -107,9 +109,32 @@ Page({
     const {room,v,error}=this.data
     if(!this.active || !room && !error)return
     let delay=error?2700:room?.phase==='playing'?900:1500
-    if(!error && v.botTurn)delay=v.self.folded?180:395
+    if(!error && v.botTurn)delay=Math.max(v.self.folded?180:395,(this.revealUntil||0)-Date.now())
     if(!error && v.solo && !v.botTurn)delay=8000
     this.timer=setTimeout(()=>this.refresh(),delay)
+  },
+  stopMotion() {
+    clearTimeout(this.cleanupMotion)
+    this.latestMotion=null
+    this.revealUntil=0
+  },
+  paint(patch,motion,start) {
+    if(motion===undefined)return this.setData(patch)
+    this.stopMotion()
+    this.latestMotion=motion
+    patch.motion=motion
+    // Let newly dealt cards turn face up before asking the next bot to act.
+    // Human controls and the server action clock are never held up.
+    if(motion?.botAfter)this.revealUntil=Date.now()+motion.botAfter
+    this.setData(patch,()=>{
+      if(!this.active || this.latestMotion!==motion)return
+      start()
+      if(motion)this.cleanupMotion=setTimeout(()=>{
+        if(this.latestMotion!==motion)return
+        this.stopMotion()
+        this.setData({motion:null})
+      },motion.until)
+    })
   },
   countdown(room,serverTime) {
     clearInterval(this.clock)
@@ -147,10 +172,10 @@ Page({
         patch.code=''
       }
     }
-    this.setData(patch)
+    if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start))
+    else this.setData(patch)
     this.countdown(room,serverTime)
     this.schedule()
-    if(this.active)this.cues?.update(room)
   },
   async refresh() {
     if(!this.active || this.data.busy)return

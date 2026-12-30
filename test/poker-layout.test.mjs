@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process'
 import vm from 'node:vm'
 import {act,deal,options,perspective} from '../server/poker/engine.mjs'
 import {compiler,mini,mounted} from './wechat-page.mjs'
+import {createTableTimeline} from '../miniprogram/poker/motion.js'
 
 let engines
 try {engines=createRequire(import.meta.url)('playwright-core')} catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e}
@@ -133,11 +134,94 @@ for(const engine of ['chromium','webkit']){
       await page.setViewportSize({width,height})
       for(const [key,screen] of Object.entries(screens)){
         const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'
-        await page.setContent('<!doctype html><style>'+css+styles('poker/index.wxss')+'</style>'+screen)
+        await page.setContent('<!doctype html><style>'+css+styles('poker/motion.wxss')+styles('poker/index.wxss')+'</style>'+screen)
         const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'})
         if(issues.length)failures.push([width,key,issues])
       }
     }
     assert.deepEqual(failures,[])
+  })
+}
+
+function movingTable(){
+  const ctx={window:{},console}
+  vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
+  const draw=ctx.$gwx('poker/index.wxml')
+  const players=Array.from({length:8},(_,i)=>({name:'牌友'+i,total:0}))
+  const timeline=createTableTimeline(),hand=deal(players.map(()=>10000),5)
+  timeline.advance(null)
+  function render() {
+    const room={id:'motion',mode:'friends',me:0,number:1,code:'100001',players,version:hand.history.length,
+      phase:hand.result?'settled':'playing',hand:perspective(hand,0),options:hand.actor===0?options(hand):null}
+    const {motion}=timeline.advance(room)
+    const screen=html(draw({v:describe(room,true),bb:true,green:true,sound:true,room,motion,seconds:45}))
+    return {motion,screen}
+  }
+  const opening=render()
+  act(hand,0,{action:'raise',raiseTo:250})
+  const bet=render()
+  while(hand.actor!==7) {
+    act(hand,hand.actor,{action:'call'})
+    render()
+  }
+  act(hand,7,{action:'call'})
+  const flop=render()
+  act(hand,hand.actor,{action:'raise',raiseTo:1000})
+  while(!hand.result) {
+    render()
+    act(hand,hand.actor,{action:'fold'})
+  }
+  return {opening,bet,flop,settled:render()}
+}
+
+for(const engine of ['chromium','webkit']){
+  test(engine+' 发牌到实际座位，收筹和翻牌可见，静态偏好显示最终结果，动作层不拦点击',{skip:!engines||!existsSync(compiler)},async t=>{
+    const browser=await engines[engine].launch({headless:true})
+    t.after(()=>browser.close())
+    const page=await browser.newPage({reducedMotion:'no-preference'})
+    const {opening,bet,flop,settled}=movingTable()
+    const css=styles('poker/motion.wxss')+styles('poker/index.wxss')
+    async function draw({screen},top,bottom){
+      await page.setContent('<!doctype html><style>body{margin:0}view,image{display:block}'+css+
+        '.poker{--status:'+top+'px!important;--bottom:'+bottom+'px!important}</style>'+screen)
+    }
+    async function at(t,selector) {
+      return page.evaluate(([t,selector])=>{
+        for(const a of document.getAnimations()){a.pause();a.currentTime=t}
+        return [...document.querySelectorAll(selector)].map(el=>{
+          const r=el.getBoundingClientRect(),s=getComputedStyle(el)
+          return {x:r.left+r.width/2,y:r.top+r.height/2,alpha:Number(s.opacity),width:r.width,
+            hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===el}
+        })
+      },[t,selector])
+    }
+    for(const [width,height,top,bottom] of [[320,568,20,0],[390,844,47,34],[768,1024,24,20]]){
+      await page.setViewportSize({width,height})
+      await draw(opening,top,bottom)
+      const own=opening.motion.selfAt
+      const [pair,hand]=await at(own-12,'.deal-pair.slot-0,.hero-seat .my-cards')
+      assert.ok(pair.alpha>.85 && Math.abs(pair.x-hand.x)<3 && Math.abs(pair.y-hand.y)<3,'自己的手牌落点')
+      const left=opening.motion.holes.find(d=>d.seat===1)
+      const [pitch,badge]=await at(left.at+186,'.deal-pair.slot-1,.seat.slot-1 .badge')
+      assert.ok(pitch.alpha>.8 && Math.abs(pitch.x-badge.x)<3 && Math.abs(pitch.y-badge.y)<5,'对手收到牌背')
+      assert.ok((await at(175,'.poker button')).every(b=>b.hit),'飞牌过程中按钮可操作')
+      await draw(bet,top,bottom)
+      const [chip]=await at(75,'.route-bet')
+      assert.ok(chip.alpha>.95 && chip.x>width/2 && chip.y>height*.65)
+      await draw(flop,top,bottom)
+      const {sweepAt,board}=flop.motion
+      assert.equal((await at(sweepAt+80,'.route-sweep')).filter(x=>x.alpha>.9).length,24)
+      assert.ok((await at(board[0].at+145,'.board-card .face')).every(c=>c.alpha<.01))
+      const faces=await at(board[1].flip+44,'.board-card .face')
+      assert.ok(faces[0].width>faces[1].width && faces[1].width>faces[2].width)
+      assert.ok((await at(board[2].flip+150,'.board-card .face')).every(c=>c.alpha===1))
+      await draw(settled,top,bottom)
+      assert.equal((await at(settled.motion.awardAt-165,'.route-payout')).filter(c=>c.alpha>.9).length,4)
+      assert.ok((await at(160,'.result button')).every(b=>b.hit))
+    }
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await draw(flop,47,34)
+    assert.equal(await page.locator('.motion-layer').isVisible(),false)
+    assert.ok((await at(0,'.board-card .face')).every(c=>c.alpha===1 && c.width>15))
   })
 }

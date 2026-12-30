@@ -1,0 +1,171 @@
+/* The animation layer is decorative. All coordinates derive from the same
+   arena and seat variables as the static table, including the short layout. */
+.motion-layer { position:absolute; inset:0; pointer-events:none; z-index:2; }
+.deal-pair,.moving-chip,.resting {
+  position:absolute; left:0; top:0; opacity:0;
+  --x:calc(var(--width) * var(--sx));
+  --y:calc(var(--arena-h) * var(--sy));
+  --middle:calc(var(--width) * .5);
+  --pool:calc(var(--arena-h) * .34 + var(--ui) * .85);
+}
+.slot-0 { --sx:.5; --sy:1; }
+
+/* Two backs leave the deck together. Only our own pair opens face up. */
+.card-back {
+  flex:none; box-sizing:border-box; position:relative; width:1em; height:1.39em;
+  border-radius:.09em; border:.045em solid #fff6dd; background-color:#b31c38;
+  background-image:repeating-linear-gradient(45deg,transparent 0,transparent .085em,#ffd7b43d .09em,#ffd7b43d .11em),
+    repeating-linear-gradient(-45deg,transparent 0,transparent .085em,#ffdfb932 .09em,#ffdfb932 .11em),
+    linear-gradient(150deg,#dc3343,#88112d);
+  box-shadow:inset 0 0 0 .035em #8b1b31,inset 0 0 0 .055em #f4cd9f,0 .05em .1em #00162377;
+}
+.card-back::after {
+  content:""; position:absolute; top:50%; left:50%; width:.24em; height:.24em;
+  transform:translate(-50%,-50%) rotate(45deg); border:.025em solid #fff4cb;
+  box-shadow:0 0 0 .04em #a51633,0 0 0 .055em #ffc685; background:#edb16f;
+}
+.deal-pair {
+  display:flex; gap:.065em; margin:-.695em 0 0 -1.0325em; font-size:var(--hole);
+  --scale:.49; --spin:calc((var(--sx) - .5) * 230deg);
+  animation:pitch 232ms cubic-bezier(.23,.45,.29,1) var(--at) both;
+}
+.deal-pair .card-back { transform:translateX(24%) rotate(-10deg); }
+.deal-pair .card-back+.card-back { transform:translateX(-24%) rotate(9deg); }
+.deal-pair.slot-0 { --scale:1; --spin:38deg; --y:calc(var(--arena-h) + var(--hero-h) * .825 - var(--hole) * .695); }
+.paying .deal-pair.slot-0 { --y:calc(var(--arena-h) + var(--hero-h) * .582 - var(--hole) * .695); }
+.deal-pair.slot-0 .card-back { animation:open-pair 204ms ease-in-out var(--at) both; }
+@keyframes pitch {
+  0% { opacity:0; transform:translate3d(var(--middle),calc(var(--arena-h) * .41),0) rotate(var(--spin)) scale(.36); }
+  14% { opacity:1; }
+  82% { opacity:1; transform:translate3d(var(--x),var(--y),0) rotate(0deg) scale(var(--scale)); }
+  100% { opacity:0; transform:translate3d(var(--x),var(--y),0) rotate(0deg) scale(var(--scale)); }
+}
+@keyframes open-pair {
+  62% { transform:translateX(0) rotate(0deg) perspective(6em) rotateY(0deg); }
+  100% { transform:translateX(0) rotate(0deg) perspective(6em) rotateY(90deg); }
+}
+.dealing .hero-seat .my-cards .face { animation:face-up 136ms ease-out var(--self-at) backwards; }
+.board-back { position:absolute; inset:0; opacity:0; animation:spread 174ms ease-out var(--at) both; }
+.board-back .card-back { animation:edge-on 65ms ease-in calc(var(--flip) - 65ms) both; }
+.opening .face { animation:face-up 126ms ease-out var(--flip) backwards; }
+@keyframes spread {
+  0% { opacity:0; transform:translate3d(calc((2 - var(--col)) * 1.074em),calc(var(--arena-h) * -.31),0) rotate(-54deg) scale(.58); }
+  16% { opacity:1; }
+  100% { opacity:1; transform:translate3d(0,0,0) rotate(0deg) scale(1); }
+}
+@keyframes edge-on {
+  0% { transform:perspective(6em) rotateY(0deg); }
+  100% { transform:perspective(6em) rotateY(90deg); opacity:0; }
+}
+@keyframes face-up {
+  0% { opacity:0; transform:perspective(6em) rotateY(-90deg); }
+  20% { opacity:1; }
+  100% { transform:perspective(6em) rotateY(0deg); }
+}
+
+/* A short toss out, a simultaneous sweep in, and a slower stream of
+   gold chips from the pot. A refund takes the direct route home. */
+.moving-chip,.resting {
+  --near:calc(var(--x) + var(--width) * .098);
+  --label:calc(var(--y) + var(--small) * .72);
+  --wallet:var(--y);
+}
+.resting {
+  left:var(--near); top:var(--label); margin:-.68em 0 0 -.5em; opacity:1; font-size:var(--small);
+  animation:leave-table 48ms ease-in var(--sweep-at) forwards;
+}
+.resting .inbound { animation:arrive 64ms ease-out var(--at) backwards; }
+@keyframes leave-table { to { opacity:0; } }
+.moving-chip {
+  --duration:151ms; --gap:23ms; --lift:-.54em; --bend:0px;
+  --delay:calc(var(--at) + var(--i) * var(--gap));
+  font-size:clamp(13px,min(4vw,2vh),24px);
+  animation:transfer var(--duration) cubic-bezier(.24,.37,.34,1) var(--delay) both;
+}
+.motion-layer .slot-5,.motion-layer .slot-6,.motion-layer .slot-7 { --near:calc(var(--x) - var(--width) * .136); }
+.motion-layer .slot-0 {
+  --wallet:calc(var(--y) + var(--hero-h) * .36);
+  --near:calc(var(--width) * .808);
+  --label:calc(var(--y) + var(--hero-h) * .71);
+}
+.route-bet { --from-x:var(--x); --from-y:var(--wallet); --to-x:var(--near); --to-y:var(--label); }
+.route-sweep,.route-refund {
+  --from-x:var(--near); --from-y:var(--label); --to-x:var(--middle); --to-y:var(--pool);
+  --duration:197ms; --gap:26ms; --lift:-.83em;
+}
+.route-refund { --to-x:var(--x); --to-y:var(--wallet); }
+.route-payout {
+  --from-x:var(--middle); --from-y:var(--pool); --to-x:var(--x); --to-y:calc(var(--y) + var(--avatar) * .7);
+  --duration:309ms; --gap:36ms; --lift:-1.2em; font-size:clamp(15px,min(4.7vw,2.35vh),30px);
+}
+.route-payout.slot-0 {
+  --to-y:calc(var(--y) + var(--hero-h) * .73);
+  --bend:calc(var(--width) * .312); animation-timing-function:linear;
+}
+.route-sweep.slot-0 { animation-name:bank-right; animation-timing-function:linear; }
+@keyframes bank-right {
+  0% { opacity:0; transform:translate3d(var(--from-x),var(--from-y),0); }
+  10% { opacity:1; }
+  57% { transform:translate3d(var(--near),calc(var(--arena-h) * .75),0); }
+  70% { transform:translate3d(calc(var(--width) * .775),calc(var(--arena-h) * .58),0); }
+  82% { opacity:1; transform:translate3d(calc(var(--width) * .69),calc(var(--arena-h) * .46),0); }
+  100% { opacity:0; transform:translate3d(var(--to-x),var(--to-y),0); }
+}
+.route-sweep.slot-1,.route-payout.slot-1 { --bend:calc(var(--width) * -.15); }
+.route-sweep.slot-7,.route-payout.slot-7 { --bend:calc(var(--width) * .15); }
+.community,.hero-seat .my-cards,.hero-seat .moves { z-index:3; }
+.hero-seat .quick-arc { z-index:4; }
+.turning .seat-action,.turning .timer { animation:arrive 95ms ease-out calc(var(--face-at) - 95ms) backwards; }
+.moving-chip .chip {
+  margin:-.5em 0 0 -.5em; box-shadow:0 1px 0 #025249,0 2px 0 #ffdc8d,0 3px 4px #00162c77;
+  animation:toss var(--duration) ease-out var(--delay) both;
+}
+.moving-chip.route-payout .chip {
+  border-color:#fff2a2; background:repeating-conic-gradient(#fff4b4 0deg 27deg,#d67412 27deg 60deg);
+  box-shadow:0 1px 0 #a25c10,0 2px 0 #ffd061,0 4px 4px #49280077,0 0 5px #ffdd6859;
+}
+.route-payout .chip::after { background:linear-gradient(125deg,#fff9ba,#f0a01b 60%,#e98e21); border-color:#fff7c3; }
+.route-refund .chip { filter:grayscale(.88); }
+@keyframes transfer {
+  0% { opacity:0; transform:translate3d(var(--from-x),var(--from-y),0); }
+  10%,77% { opacity:1; }
+  100% { opacity:0; transform:translate3d(var(--to-x),var(--to-y),0); }
+}
+@keyframes toss {
+  0% { transform:translateY(0) scale(.7) rotate(0deg); }
+  44% { transform:translate3d(var(--bend),var(--lift),0) scale(1.08) rotate(73deg); }
+  100% { transform:translateY(0) scale(.82) rotate(128deg); }
+}
+
+.gathering .chip { animation:land 186ms ease-out var(--pool-at); }
+.matching .wager { animation:land 151ms ease-out var(--landed) backwards; }
+.paying .shown { animation:face-up 150ms ease-out 80ms backwards; }
+.paying .settle-note,.paying .decision,.paying .last.win,.before-award+text {
+  animation:arrive 160ms ease-out var(--award-at) backwards;
+}
+.paying .receiving .stack { position:relative; animation:credit 405ms ease-out var(--award-at) backwards; }
+.before-award {
+  position:absolute; top:0; left:50%; transform:translateX(-50%);
+  animation:leave-table 55ms ease-out var(--award-at) forwards;
+}
+.paying .won .face { animation:highlight 250ms ease-out var(--award-at) backwards; }
+@keyframes highlight { from { box-shadow:0 1px 3px #00132196; } }
+.dealing .hand-value>text:first-child { animation:arrive 105ms ease-out var(--self-at) backwards; }
+.turning .hand-value>text:first-child { animation:arrive 105ms ease-out var(--face-at) backwards; }
+@keyframes land {
+  0% { opacity:0; transform:scale(.82); }
+  42% { opacity:1; transform:scale(1.16); }
+  100% { transform:scale(1); }
+}
+@keyframes arrive { from { opacity:0; } to { opacity:1; } }
+@keyframes credit {
+  0% { transform:scale(1); }
+  25% { opacity:1; transform:scale(1.13); color:#3d2100; background:#ffdc83; }
+  100% { transform:scale(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .motion-layer,.board-back,.before-award { display:none; }
+  .turning .seat-action,.turning .timer,.opening .face,.dealing .hero-seat .my-cards .face,.gathering .chip,.matching .wager,.paying .shown,
+  .paying .settle-note,.paying .decision,.paying .last.win,.before-award+text,.paying .won .face,.paying .receiving .stack,
+  .dealing .hand-value>text:first-child,.turning .hand-value>text:first-child { animation:none; }
+}

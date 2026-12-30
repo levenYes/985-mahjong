@@ -1,3 +1,5 @@
+@import "./motion.wxss";
+
 page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",sans-serif; }
 .poker {
   --gold:#ffdc8e; --milk:#f9fbff; --soft:#c2dce8;
@@ -6,7 +8,9 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   --inset:max(var(--status,22px),env(safe-area-inset-top));
   --toe:max(5px,var(--bottom,0px),env(safe-area-inset-bottom));
   --header:44px;
-  --width:min(100%,64vh,630px);
+  --width:min(100vw,64vh,630px);
+  --hero-h:min(32.5vh,76vw,382px); --hole:min(10.6vw,5.5vh,68px);
+  --arena-h:calc(100vh - var(--inset) - var(--toe) - var(--header) - var(--hero-h));
   position:relative; width:100%; height:100vh; box-sizing:border-box; padding:var(--inset) 0 var(--toe);
   display:flex; flex-direction:column; overflow:hidden; color:var(--milk); font-size:var(--ui);
   font-family:-apple-system,"PingFang SC",Arial,sans-serif; font-variant-numeric:tabular-nums;
@@ -115,15 +119,15 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   flex:1; min-height:0; text-shadow:0 1px 2px #001d29a8;
 }
 .seat {
-  position:absolute; transform:translate(-50%,-50%); width:19.6%; display:flex; flex-direction:column; align-items:center;
+  left:calc(var(--sx) * 100%); top:calc(var(--sy) * 100%); position:absolute; transform:translate(-50%,-50%); width:19.6%; display:flex; flex-direction:column; align-items:center;
   gap:clamp(2px,.36vh,4px); white-space:nowrap; font-size:var(--small); line-height:1.2;
 }
-.slot-1,.slot-2,.slot-3 { left:10.5%; }
-.slot-5,.slot-6,.slot-7 { left:89.5%; }
-.slot-4 { left:50%; top:10%; }
-.slot-3,.slot-5 { top:24%; }
-.slot-2,.slot-6 { top:55%; }
-.slot-1,.slot-7 { top:90%; }
+.slot-1,.slot-2,.slot-3 { --sx:.105; }
+.slot-5,.slot-6,.slot-7 { --sx:.895; }
+.slot-4 { --sx:.5; --sy:.1; }
+.slot-3,.slot-5 { --sy:.24; }
+.slot-2,.slot-6 { --sy:.55; }
+.slot-1,.slot-7 { --sy:.9; }
 .seat .name { font-size:.92em; font-weight:480; color:#e9fff8e0; text-align:center; }
 .badge { height:var(--avatar); position:relative; display:flex; align-items:center; justify-content:center; }
 .seat .portrait { width:var(--avatar); height:var(--avatar); }
@@ -190,13 +194,11 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .pip { font:.81em/.8 "Times New Roman",serif; text-align:center; }
 .shown,.my-cards,.context-board { display:flex; gap:.065em; align-items:center; justify-content:center; }
 .shown { font-size:calc(.635 * var(--avatar)); }
-.board-card .face,.shown .face { animation:reveal .2s ease-out; }
-@keyframes reveal { from { opacity:0; transform:perspective(8em) rotateY(70deg); } to { opacity:1; transform:none; } }
 /* Thumb area. The cards, current hand and balance don't move when a
    different player acts. Confirmation uses the same integer-chip amount. */
 .hero-seat {
-  height:min(32.5vh,76vw,382px); --orb:clamp(46px,min(14.8vw,7.1vh),82px);
-  --small-orb:min(10.2vw,4.9vh,57px); --hole:min(10.6vw,5.5vh,68px);
+  height:var(--hero-h); --orb:clamp(46px,min(14.8vw,7.1vh),82px);
+  --small-orb:min(10.2vw,4.9vh,57px);
   font-size:var(--ui); text-shadow:0 1px 3px #00132196;
 }
 .quick-arc {
@@ -330,8 +332,8 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   .topbar { gap:2px; }
   .topbar .nav { min-width:40px; padding:0 2px; }
   .seat { gap:1px; }
-  .slot-4 { top:11%; }
-  .slot-1,.slot-7 { top:89%; }
+  .slot-4 { --sy:.11; }
+  .slot-1,.slot-7 { --sy:.89; }
   .quick-arc { top:-1.15vh; }
   .quick-size:first-child,.quick-size:last-child { transform:translateY(2.6vh); }
   .pot { font-size:.97em; }

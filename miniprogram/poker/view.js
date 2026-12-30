@@ -86,6 +86,7 @@ function describe(room,bb=false) {
     const shortName=p.bot?name.replace(/(?: [VZ]\d+)?·/,' '):name
     return {seat:i,name,shortName,photo:photos[i],active,chips,sub,folded,out,net,departed:p.departed,
       ready:p.ready,label,tone,total:signed(p.total,bb),change:signed(net,bb),rank:h?.result?.ranks[i] || '',
+      beforeAward:done?units(chips-h.result.payouts[i],bb):'',
       stack:units(chips,bb),wager:units(bet,bb),gain:(net>0?'+':'')+units(net,bb),
       balance:format(chips,bb),betText:format(bet,bb),investment:format(h?.committed[i]||0,bb),
       cards:show.map(card),dealer:h?.button===i,blind:h?.sb===i?'小盲':h?.bb===i?'大盲':'',

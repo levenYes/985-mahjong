@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {act,deal,perspective} from '../server/poker/engine.mjs'
 import {createTableSound} from '../miniprogram/poker/sound.js'
 
@@ -96,7 +98,7 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   sound.update(move('call'))
   assert.deepEqual(drain(),['call','turn'])
   sound.update(move('check'))
-  assert.deepEqual(drain(),['check','sweep','deal','turn'])
+  assert.deepEqual(drain(),['check','sweep','board','turn'])
   sound.update(move('raise',200))
   assert.deepEqual(drain(),['raise'])
   sound.update(move('fold'))
@@ -105,7 +107,7 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   assert.deepEqual(drain(),[])
   const next=table(1,[50,100]).room({version:21,number:2})
   sound.update(next)
-  assert.deepEqual(drain(),['deal','sweep','showdown','deal','win'],'盲注直接结算，不补播两次全下')
+  assert.deepEqual(drain(),['deal','sweep','showdown','board','win'],'盲注直接结算，不补播两次全下')
 })
 
 test('加注全下和跟注全下都只响一次，自动跑完公共牌只发一次牌、收一次池',t=>{
@@ -116,7 +118,7 @@ test('加注全下和跟注全下都只响一次，自动跑完公共牌只发�
   assert.deepEqual(drain(),['allin','turn'])
   sound.update(move('call'))
   sound.update(room())
-  assert.deepEqual(drain(),['allin','sweep','showdown','deal','win'])
+  assert.deepEqual(drain(),['allin','sweep','showdown','board','win'])
 })
 
 test('快速多步只保留近期动作，跨街的牌声在新街首个动作之前',t=>{
@@ -129,7 +131,7 @@ test('快速多步只保留近期动作，跨街的牌声在新街首个动作�
   assert.deepEqual(drain(),['fold','call','call','turn'])
   move('check')
   sound.update(move('raise',200))
-  assert.deepEqual(drain(),['check','sweep','deal','raise','turn'])
+  assert.deepEqual(drain(),['check','sweep','board','raise','turn'])
 })
 
 test('操作已生效时撤下旧轮次提示，快速结算时不再补播旧动作',t=>{
@@ -229,7 +231,7 @@ test('播放失败、没有回调或平台不支持音频不阻断后续行动',
   assert.ok(!s.current)
   s.wx.createInnerAudioContext=create
   s.sound.update(move('check'))
-  assert.deepEqual(s.drain(),['deal','turn','check','sweep','deal'])
+  assert.deepEqual(s.drain(),['deal','turn','check','sweep','board'])
   const silent=createTableSound({})
   silent.update(room())
   silent.preview()
@@ -262,7 +264,7 @@ test('上一段音效未解码完或结束过早都不改变收筹、发牌和�
   assert.deepEqual(s.names(),['call','check','sweep'])
   s.advance(1)
   assert.deepEqual(s.moments,[0,62,62+sweep,62+fly])
-  assert.deepEqual(s.drain(),['call','check','sweep','deal','turn'])
+  assert.deepEqual(s.drain(),['call','check','sweep','board','turn'])
   assert.ok(s.moments.at(-1)>=motion.board[2].flip+62)
 })
 
@@ -315,4 +317,30 @@ test('亮牌声和两张牌背同时开始，重复版本不重播，切后台�
   assert.equal(s.timers.size,0)
   assert.equal(s.sound.update(last),null)
   assert.deepEqual(s.drain(),['allin','sweep','showdown'])
+})
+
+test('轻提示和筹码不盖过敲桌，第二下敲击与座位动效同步',t=>{
+  // Decode locally without playing through any device. The player tests above
+  // still run in Node environments without an MP3 decoder.
+  function decode(name) {
+    const file=fileURLToPath(new URL('../miniprogram/poker/sfx/'+name+'.mp3',import.meta.url))
+    const pcm=execFileSync('ffmpeg',['-nostdin','-v','error','-i',file,'-ar','48000','-ac','1','-f','f32le','-'])
+    return new Float32Array(pcm.buffer,pcm.byteOffset,pcm.byteLength/4)
+  }
+  const peak=samples=>samples.reduce((max,x)=>Math.max(max,Math.abs(x)),0)
+  let check
+  try {check=decode('check')} catch(e) {
+    if(e.code==='ENOENT')return t.skip('需要 ffmpeg 检查 MP3 音量和时间')
+    throw e
+  }
+  const tap=peak(check.subarray(0,48*80))
+  const echo=peak(check.subarray(48*180,48*260))
+  assert.ok(tap>.1 && tap<.55 && echo>tap*.65 && echo<tap*1.5,'两下敲桌')
+  assert.ok(peak(check.subarray(48*100,48*170))<tap*.2,'两下之间留空')
+  const turn=peak(decode('turn'))
+  assert.ok(turn>.015 && turn<tap*.5,'轮次提示应比敲桌轻')
+  for(const name of ['call','raise','allin']){
+    const chips=peak(decode(name))
+    assert.ok(chips>.025 && chips<tap,name+' 筹码声不得盖过敲桌')
+  }
 })

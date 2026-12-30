@@ -406,8 +406,8 @@ test('上一版已选深海和筹码，升级后沿用原选择且默认开启�
   assert.equal(d.storage.get('985-poker-view-v1').green,false)
 })
 
-test('十类扑克反馈使用独立的本地 MP3 文件',()=>{
-  for(const key of ['allin','call','check','deal','fold','raise','showdown','sweep','turn','win']){
+test('扑克发底牌与翻公共牌分开，所有反馈均使用本地 MP3 文件',()=>{
+  for(const key of ['allin','board','call','check','deal','fold','raise','showdown','sweep','turn','win']){
     const mp3=readFileSync(new URL('poker/sfx/'+key+'.mp3',mini))
     assert.ok(mp3.byteLength>500 && mp3.byteLength<40000,key)
     assert.ok(mp3[0]===255 || mp3.toString('ascii',0,3)==='ID3')

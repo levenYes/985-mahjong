@@ -33,9 +33,9 @@ function createTableTimeline() {
 }
 
 function sequence(h,now,prev) {
-  const sounds=[], transfers=[], holes=[], board=[]
+  const sounds=[], transfers=[], holes=[], board=[], actions=[]
   const landed=h.stacks.map(()=>0), rewards=h.stacks.map(()=>false)
-  const motion={transfers,holes,board,landed,rewards,until:0}
+  const motion={transfers,holes,board,actions,landed,rewards,until:0}
   const sound=(name,at)=>sounds.push({name,at})
   const extend=end=>{motion.until=Math.max(motion.until,end)}
   const zeros=()=>h.stacks.map(()=>0)
@@ -67,7 +67,10 @@ function sequence(h,now,prev) {
   // A delayed poll may include several players. Animate at most the latest
   // three moves. Reconstruct the sweep from every contribution, even when
   // the engine has already cleared streetBets or the contributor has folded.
-  const start=Math.max(prev?.count||2,now.count-(now.done?1:3))
+  const seen=prev?.count||2
+  // Keep adjacent shoves together. After a long gap, skip straight to
+  // the closing action rather than playing back a whole finished hand.
+  const start=now.done && now.count-seen>3?now.count-1:Math.max(seen,now.count-3)
   const dealsBoard=now.board>(prev?.board||0)
   const closed=now.done || dealsBoard
   const before=prev?.street||0
@@ -77,7 +80,16 @@ function sequence(h,now,prev) {
     const name=paid && a.allIn?'allin':a.action
     sound(name,time)
     if(paid)send('bet',a.seat,a.paid,time,a.allIn?4:a.action==='raise'?3:2)
-    time+=fast?158:({call:270,raise:345,allin:570,check:318,fold:340}[name]||240)
+    if(name==='check' || name==='allin' || name==='fold') {
+      const cue={key:prefix+'a'+actions.length,kind:name,seat:a.seat,at:time}
+      if(name==='check')cue.echo=time+190
+      actions.push(cue)
+      extend(time+({check:390,allin:550,fold:315})[name])
+    }
+    // Even on a batched refresh leave time for the second knock and
+    // the impact of a shove before starting another player's sound.
+    time+=fast?({check:290,allin:310,fold:215}[name]||158)
+      :({call:270,raise:345,allin:570,check:380,fold:340}[name]||240)
   }
   // If multiple streets passed between polls, an already closed bet
   // belongs to the sweep. Only current, open bets follow the board.
@@ -103,6 +115,19 @@ function sequence(h,now,prev) {
       time+=287
     }
   }
+  function show() {
+    // Use only seats whose cards are public. Our own cards are always
+    // present in the view, including after folding, so filter them too.
+    motion.reveals=h.holes.map((pair,i)=>!h.folded[i] && pair.length===2?time:0)
+    sound('showdown',time)
+    time+=360
+  }
+  // In a locked all-in the engine sends the remaining board and result
+  // together. Both hands turn up before the runout. On the river the
+  // last action (and any sweep) precedes the reveal.
+  const showdown=h.result?.showdown
+  const runout=showdown && dealsBoard && h.history[h.history.length-1].street<3
+  if(runout)show()
   if(dealsBoard) {
     sound('deal',time)
     const first=prev?.board||0
@@ -117,6 +142,7 @@ function sequence(h,now,prev) {
     const late=moves.filter(afterBoard)
     late.forEach((a,i)=>action(a,i+1<late.length))
   }
+  if(showdown && !runout)show()
   if(now.done) {
     // payouts includes the server's side-pot shares and odd chips. Net
     // profit alone misses a player who won one pot but lost overall.

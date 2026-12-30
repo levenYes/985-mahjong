@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 420 245">
+ <defs>
+  <linearGradient id="paper" x2=".8" y2="1"><stop stop-color="#fffefa"/><stop offset=".6" stop-color="#f7f1e3"/><stop offset="1" stop-color="#dfcba3"/></linearGradient>
+  <linearGradient id="shine" x2=".9" y2=".5"><stop stop-color="#fffbd8"/><stop offset=".4" stop-color="#dfae59"/><stop offset=".8" stop-color="#fff0b9"/><stop offset="1" stop-color="#c98a3a"/></linearGradient>
+  <radialGradient id="shadow"><stop stop-color="#001818" stop-opacity=".9"/><stop offset="1" stop-color="#001818" stop-opacity="0"/></radialGradient>
+  <path id="heart" d="M0 10C-2 6-11 1-11-5C-11-11-4-14 0-8C4-14 11-11 11-5C11 1 2 6 0 10"/>
+  <path id="spade" d="M0-12C-2-8-11-3-11 2C-11 8-5 10-1 6L-4 11H4L1 6C5 10 11 8 11 2C11-3 2-8 0-12"/>
+  <path id="diamond" d="M0-12L9 0L0 12L-9 0Z"/>
+  <g id="base">
+   <rect x="-5" y="3" width="136" height="196" rx="12" fill="#062b2d" opacity=".32"/>
+   <rect y="3" width="130" height="190" rx="10" fill="#c2a273" stroke="#796238"/>
+   <rect width="130" height="190" rx="10" fill="url(#paper)" stroke="#fffce4" stroke-width="1.5"/>
+   <rect x="5" y="5" width="120" height="180" rx="6" fill="none" stroke="#d5bc8f" stroke-opacity=".7"/>
+  </g>
+  <g id="nine" fill="#c63240">
+   <path d="M12 32Q25 32 26 20C27 9 13 8 13 17C12 26 24 26 25 19" fill="none" stroke="#c63240" stroke-width="4" stroke-linecap="round"/>
+   <use xlink:href="#heart" transform="translate(19 47) scale(.83)"/>
+  </g>
+  <g id="eight" fill="#142f36">
+   <path d="M19 22C3 30 20 37 25 31C31 24 13 22 13 16C13 8 27 9 26 16Q26 19 19 22Z" fill="none" stroke="#142f36" stroke-width="3.7"/>
+   <use xlink:href="#spade" transform="translate(19 48) scale(.83)"/>
+  </g>
+  <g id="five" fill="#c63240">
+   <path d="M26 12H14L13 22C24 17 30 25 25 30Q19 36 12 30" fill="none" stroke="#c63240" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+   <use xlink:href="#diamond" transform="translate(19 48) scale(.83)"/>
+  </g>
+  <g id="disc">
+   <circle r="41" fill="currentColor" stroke="#081a1d" stroke-width="1.5"/>
+   <circle r="36" stroke-width="9" stroke="#fff2d4" stroke-dasharray="11 17.27" fill="none"/>
+   <circle r="40" stroke="#ffe8b7" stroke-opacity=".55" fill="none"/>
+   <circle r="29" stroke="url(#shine)" stroke-width="2" fill="none"/>
+   <circle r="24" stroke="#f7dfa1" stroke-width="1.6" stroke-dasharray="2 3" fill="none"/>
+   <use xlink:href="#spade" transform="scale(1.35)" fill="url(#shine)"/>
+  </g>
+  <g id="chip">
+   <use xlink:href="#disc" transform="translate(0 5) scale(1 .62)"/>
+   <ellipse cy="4" rx="41" ry="25" fill="#0e1a1e" opacity=".3"/>
+   <use xlink:href="#disc" transform="scale(1 .62)"/>
+  </g>
+ </defs>
+ <ellipse cx="219" cy="207" rx="206" ry="38" fill="url(#shadow)"/>
+ <path d="M46 113Q50 53 127 28M294 26Q367 48 375 109" stroke="#f4d69a" fill="none" opacity=".5"/>
+ <g fill="#ecc28a"><path d="M49 100l3 11 9 3-9 3-3 11-3-11-9-3 9-3zM373 121l3 10 8 2-8 3-3 10-2-10-9-3 9-2zM340 33l2 8 7 2-7 2-2 8-2-8-7-2 7-2z"/></g>
+ <g transform="translate(65 34) rotate(-18 65 94)">
+  <use xlink:href="#base"/><use xlink:href="#nine"/><use xlink:href="#nine" transform="rotate(180 65 95)"/>
+  <g fill="#c63240">
+   <use xlink:href="#heart" x="43" y="32"/><use xlink:href="#heart" x="87" y="32"/>
+   <use xlink:href="#heart" x="43" y="74"/><use xlink:href="#heart" x="87" y="74"/>
+   <use xlink:href="#heart" x="65" y="95"/>
+   <use xlink:href="#heart" transform="translate(43 116) rotate(180)"/><use xlink:href="#heart" transform="translate(87 116) rotate(180)"/>
+   <use xlink:href="#heart" transform="translate(43 158) rotate(180)"/><use xlink:href="#heart" transform="translate(87 158) rotate(180)"/>
+  </g>
+ </g>
+ <g transform="translate(130 10) rotate(-3 65 95)">
+  <use xlink:href="#base"/><use xlink:href="#eight"/><use xlink:href="#eight" transform="rotate(180 65 95)"/>
+  <g fill="#142f36">
+   <use xlink:href="#spade" x="44" y="31"/><use xlink:href="#spade" x="86" y="31"/>
+   <use xlink:href="#spade" x="65" y="62"/><use xlink:href="#spade" x="44" y="95"/><use xlink:href="#spade" x="86" y="95"/>
+   <use xlink:href="#spade" transform="translate(65 128) rotate(180)"/>
+   <use xlink:href="#spade" transform="translate(44 159) rotate(180)"/><use xlink:href="#spade" transform="translate(86 159) rotate(180)"/>
+  </g>
+ </g>
+ <g transform="translate(210 38) rotate(15 65 95)">
+  <use xlink:href="#base"/><use xlink:href="#five"/><use xlink:href="#five" transform="rotate(180 65 95)"/>
+  <g fill="#c63240">
+   <use xlink:href="#diamond" x="45" y="38"/><use xlink:href="#diamond" x="85" y="38"/>
+   <use xlink:href="#diamond" x="65" y="95"/>
+   <use xlink:href="#diamond" x="45" y="152"/><use xlink:href="#diamond" x="85" y="152"/>
+  </g>
+ </g>
+ <g transform="translate(87 197) rotate(-7)" color="#b33d36">
+  <use xlink:href="#chip"/><use xlink:href="#chip" y="-8"/><use xlink:href="#chip" y="-16"/><use xlink:href="#chip" y="-24"/>
+ </g>
+ <g transform="translate(335 210) rotate(6)" color="#0c4c54">
+  <use xlink:href="#chip"/><use xlink:href="#chip" y="-8"/><use xlink:href="#chip" y="-16"/><use xlink:href="#chip" y="-24"/><use xlink:href="#chip" y="-32"/>
+ </g>
+ <use xlink:href="#chip" transform="translate(270 210) rotate(-15)" color="#233749"/>
+</svg>

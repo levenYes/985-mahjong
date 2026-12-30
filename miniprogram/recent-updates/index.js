@@ -13,7 +13,7 @@ function confirmedIds(){
 }
 
 Component({
-  data:{visible:false,tiles:['9m','8s','5p'],news:{date:news.date,items:[]}},
+  data:{visible:false,tiles:['9m','8s','5p','9m'],news:{date:news.date,items:[]}},
   lifetimes:{
     attached(){ this.syncVisibility() }
   },

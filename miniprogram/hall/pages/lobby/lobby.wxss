@@ -205,3 +205,11 @@
   .lobby .pg-card { --entry:52px; padding:10px; }
   .lobby button.friends-cta,.lobby button.practice-entry { font-size:20px; }
 }
+
+.contest-links .poker-link { --glow:#197975; --base:#0a3540; }
+@media (max-width:800px) {
+  .contest-links { gap:4px; }
+  .contest-links navigator { font-size:clamp(10px,1.65vw,13px); }
+  .contest-links navigator text+text { font-size:clamp(9px,1.32vw,11px); }
+  .contest-links .weekend-link { flex:1.25; }
+}

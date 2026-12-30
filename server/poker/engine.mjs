@@ -1,0 +1,197 @@
+import { randomInt } from 'node:crypto'
+import { rankName, score } from './hands.mjs'
+
+const smallBlind = 50, bigBlind = 100
+
+function fail(message, status = 400) {
+  throw Object.assign(new Error(message), { status })
+}
+
+function shuffledDeck() {
+  const deck = []
+  for (const suit of 'cdhs') for (const rank of '23456789TJQKA') deck.push(rank + suit)
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1)
+    const card = deck[i]
+    deck[i] = deck[j]
+    deck[j] = card
+  }
+  return deck
+}
+
+function clockwise(hand, after) {
+  const n = hand.stacks.length
+  return Array.from({length:n}, (_, i) => (after + 1 + i) % n)
+}
+
+export function deal(stacks, button) {
+  if (!Array.isArray(stacks) || stacks.length < 2 || stacks.length > 8 ||
+      Array.from(stacks).some(n => !Number.isSafeInteger(n) || n < 0) ||
+      !Number.isSafeInteger(stacks.reduce((a, b) => a + b, 0))) fail('座位数量或筹码有误')
+  if (!Number.isInteger(button) || !stacks[button]) fail('庄位无效')
+
+  const hand = {
+    button, actor:null, street:0, board:[], pot:0, stacks:stacks.slice(),
+    streetBets:stacks.map(() => 0), committed:stacks.map(() => 0), folded:stacks.map(n => !n),
+    history:[], result:null, holes:stacks.map(() => []),
+    actedAt:stacks.map(() => null), lastRaise:bigBlind,
+  }
+  const seats = clockwise(hand, button).filter(i => stacks[i] > 0)
+  if (seats.length < 2) fail('至少两位玩家有筹码才能开局')
+  hand.sb = seats.length === 2 ? button : seats[0]
+  hand.bb = seats.length === 2 ? seats[0] : seats[1]
+
+  const deck = shuffledDeck()
+  for (let round = 0; round < 2; round++) {
+    for (const seat of seats) hand.holes[seat].push(deck.pop())
+  }
+  // 每街先烧一张牌。持久化只留尚未发出的公共牌，视图中始终排除。
+  deck.pop()
+  hand.runout = [deck.pop(), deck.pop(), deck.pop()]
+  deck.pop()
+  hand.runout.push(deck.pop())
+  deck.pop()
+  hand.runout.push(deck.pop())
+
+  record(hand, hand.sb, 'sb', Math.min(smallBlind, stacks[hand.sb]))
+  record(hand, hand.bb, 'bb', Math.min(bigBlind, stacks[hand.bb]))
+  advance(hand, hand.bb)
+  return hand
+}
+
+function record(hand, seat, action, paid) {
+  const potBefore = hand.pot
+  hand.stacks[seat] -= paid
+  hand.pot += paid
+  hand.committed[seat] += paid
+  hand.streetBets[seat] += paid
+  hand.history.push({
+    seat, street:hand.street, action, paid, to:hand.streetBets[seat],
+    potBefore, allIn:hand.stacks[seat] === 0,
+  })
+}
+
+// 两人以上仍能下注时必须按完整大盲入池。只剩一人可行动时只需补实际差额。
+function betting(hand, after) {
+  const alive = clockwise(hand, after).filter(i => !hand.folded[i])
+  const active = alive.filter(i => hand.stacks[i] > 0)
+  const canBet = active.length > 1
+  const target = Math.max(...hand.streetBets, hand.street === 0 && canBet ? bigBlind : 0)
+  return { alive, active, canBet, target }
+}
+
+export function options(hand) {
+  if (hand.result) return null
+  const seat = hand.actor
+  const { canBet, target } = betting(hand, seat)
+  const toCall = Math.min(hand.stacks[seat], target - hand.streetBets[seat])
+  const legal = toCall ? ['fold', 'call'] : ['check']
+  const limit = hand.streetBets[seat] + hand.stacks[seat]
+  // 加注权按每席上次行动时的金额判断。数次短全下可能只重开一部分人的加注权。
+  const previous = hand.actedAt[seat]
+  const reopened = previous === null || target - previous >= hand.lastRaise
+  if (!canBet || !reopened || limit <= target) {
+    return { legal, toCall, minRaiseTo:null, maxRaiseTo:null }
+  }
+  legal.push('raise')
+  return { legal, toCall, minRaiseTo:Math.min(limit, target + hand.lastRaise), maxRaiseTo:limit }
+}
+
+export function act(hand, seat, input) {
+  if (hand.result) fail('本手已结束', 409)
+  if (seat !== hand.actor) fail('还没轮到你行动', 409)
+  const { action, raiseTo } = input ?? {}
+  const { legal, toCall, minRaiseTo, maxRaiseTo } = options(hand)
+  if (!legal.includes(action)) fail('当前不能这样操作')
+  let paid = 0
+  if (action === 'raise') {
+    if (!Number.isSafeInteger(raiseTo) || raiseTo < minRaiseTo || raiseTo > maxRaiseTo) {
+      fail('加注金额不在可选范围内')
+    }
+    const increase = raiseTo - (hand.streetBets[seat] + toCall)
+    hand.lastRaise = Math.max(hand.lastRaise, increase)
+    paid = raiseTo - hand.streetBets[seat]
+  } else {
+    if (raiseTo !== undefined) fail('只有加注才能指定金额')
+    if (action === 'fold') hand.folded[seat] = true
+    if (action === 'call') paid = toCall
+  }
+  record(hand, seat, action, paid)
+  hand.actedAt[seat] = hand.streetBets[seat]
+  advance(hand, seat)
+}
+
+function advance(hand, after) {
+  while (true) {
+    const { alive, active, canBet, target } = betting(hand, after)
+    if (alive.length === 1) return settle(hand, false)
+    const next = active.find(i => hand.streetBets[i] < target || (canBet && hand.actedAt[i] === null))
+    if (next !== undefined) {
+      hand.actor = next
+      return
+    }
+    if (hand.street === 3) return settle(hand, true)
+    hand.street++
+    hand.board.push(...hand.runout.splice(0, hand.street === 1 ? 3 : 1))
+    hand.streetBets.fill(0)
+    hand.actedAt.fill(null)
+    hand.lastRaise = bigBlind
+    after = hand.button
+  }
+}
+
+function settle(hand, showdown) {
+  const order = clockwise(hand, hand.button)
+  const scores = hand.holes.map((cards, i) => showdown && !hand.folded[i] ? score([...cards, ...hand.board]) : 0)
+  const ranks = scores.map(value => value ? rankName(value) : '')
+  const pots = [], payouts = hand.stacks.map(() => 0)
+  const levels = [...new Set(hand.committed)].filter(n => n > 0).sort((a, b) => a - b)
+  let previous = 0, eligibleCount = 0
+  for (const level of levels) {
+    const contributors = order.filter(i => hand.committed[i] >= level)
+    const amount = (level - previous) * contributors.length
+    previous = level
+    if (contributors.length === 1) {
+      pots.push({ amount, winners:contributors, refund:true })
+      continue
+    }
+    const eligible = contributors.filter(i => !hand.folded[i])
+    // 只有弃牌者的投入到顶时，争夺资格不变。先合并，再分零头。
+    if (eligible.length === eligibleCount) {
+      pots.at(-1).amount += amount
+      continue
+    }
+    eligibleCount = eligible.length
+    const high = Math.max(...eligible.map(i => scores[i]))
+    const winners = eligible.filter(i => scores[i] === high)
+    pots.push({ amount, winners, refund:false })
+  }
+  for (const {amount, winners} of pots) {
+    const share = Math.floor(amount / winners.length), extra = amount % winners.length
+    // winners 已按庄家左手起顺时针排列。
+    winners.forEach((seat, i) => { payouts[seat] += share + Number(i < extra) })
+  }
+  const net = payouts.map((value, i) => value - hand.committed[i])
+  hand.stacks = hand.stacks.map((value, i) => value + payouts[i])
+  hand.result = { showdown, net, payouts, ranks, pots }
+  hand.actor = null
+}
+
+// 仅导出协议白名单，包括嵌套记录。客户端和陪练均不持有服务端状态引用。
+export function perspective(hand, seat) {
+  if (!Number.isInteger(seat) || seat < 0 || seat >= hand.stacks.length) fail('座位无效')
+  const { button, sb, bb, actor, street, board, pot, stacks, streetBets, committed, folded, result } = hand
+  const holes = hand.holes.map((cards, i) => i === seat || (result?.showdown && !folded[i]) ? cards.slice() : [])
+  const history = hand.history.map(({seat, street, action, paid, to, potBefore, allIn, timeout, model}) => ({
+    seat, street, action, paid, to, potBefore, allIn, ...(timeout === true ? {timeout:true} : {}),
+    ...(['evo','zero','honest'].includes(model) ? {model} : {}),
+  }))
+  return {
+    button, sb, bb, actor, street, board:board.slice(), pot, stacks:stacks.slice(),
+    streetBets:streetBets.slice(), committed:committed.slice(), folded:folded.slice(), history, holes,
+    result:result && {
+      showdown:result.showdown, net:result.net.slice(), payouts:result.payouts.slice(), ranks:result.ranks.slice(),
+      pots:result.pots.map(({amount, winners, refund}) => ({amount, winners:winners.slice(), refund})),
+    },
+  }
+}

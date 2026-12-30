@@ -556,10 +556,16 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     } else fail('没有这个操作',404)
     return snapshot(one('SELECT * FROM rooms WHERE code=?',room.code))
   }
+  let poker
   const server=createServer(async(req,res)=>{
     res.setHeader('Content-Type','application/json; charset=utf-8')
     res.setHeader('Cache-Control','no-store')
     try {
+      if(req.url==='/api/poker') {
+        const {pokerHandler}=await import('./poker/http.mjs')
+        poker??=pokerHandler({identity:db,filename:db.location()?db.location()+'.poker':':memory:',now,directory:process.env.POKER_MODELS})
+        return await poker.serve(req,res)
+      }
       if(req.method==='GET' && /^\/api\/avatar\/[a-f0-9]{64}$/.test(req.url)) {
         const row=one('SELECT image FROM avatar_images WHERE key=?',req.url.slice('/api/avatar/'.length))
         if(!row) fail('头像不存在',404)
@@ -639,6 +645,6 @@ export function roomServer(filename, now = Date.now, exchange = exchangeLoginCod
     scheduleExpiry()
     replay?.start()
   })
-  server.on('close',()=>{clearInterval(peakTimer);clearTimeout(expiryTimer);pace.close();replay?.close();usage.close();db.close()})
+  server.on('close',()=>{clearInterval(peakTimer);clearTimeout(expiryTimer);pace.close();replay?.close();usage.close();poker?.close();db.close()})
   return server
 }

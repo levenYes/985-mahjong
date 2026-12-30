@@ -76,6 +76,20 @@
         <view wx:for="{{motion.holes}}" wx:key="key" class="deal-pair slot-{{v.seats[item.seat].slot}}" style="--at:{{item.at}}ms">
           <view class="card-back"></view><view class="card-back"></view>
         </view>
+        <view wx:for="{{motion.actions}}" wx:key="key" class="cue cue-{{item.kind}} slot-{{v.seats[item.seat].slot}}"
+              style="--at:{{item.at}}ms;--echo:{{item.echo||0}}ms">
+          <block wx:if="{{item.kind==='fold'}}">
+            <view class="card-back"></view><view class="card-back"></view>
+          </block>
+          <block wx:elif="{{item.kind==='check'}}">
+            <view class="knock"></view><view class="knock echo"></view>
+            <text wx:if="{{item.seat===room.me||v.done||v.seats[item.seat].tone!=='check'}}" class="cue-label">过牌</text>
+          </block>
+          <block wx:else>
+            <view class="flare"></view><view class="sparks"></view>
+            <text class="cue-label">全下</text>
+          </block>
+        </view>
         <view wx:for="{{motion.collection}}" wx:key="seat" class="resting slot-{{v.seats[item.seat].slot}}">
           <view class="wager{{item.at?' inbound':''}}" style="--at:{{item.at}}ms">
             <view class="chip"></view>{{bb?item.amount/100:item.amount}}
@@ -101,13 +115,17 @@
       <view wx:for="{{v.others}}" wx:key="seat" class="seat slot-{{item.slot}}{{item.active?' active':''}}{{item.folded||item.departed||item.out?' muted':''}}{{v.done&&item.net>0?' won':''}}{{motion.rewards[item.seat]?' receiving':''}}{{motion.landed[item.seat]?' matching':''}}"
             style="--landed:{{motion.landed[item.seat]||0}}ms">
         <text class="name" aria-label="{{item.name}}">{{item.shortName}}</text>
-        <view class="badge">
+        <view class="badge{{motion.reveals[item.seat]?' revealing':''}}" style="--show-at:{{motion.reveals[item.seat]||0}}ms">
           <view wx:if="{{item.cards.length}}" class="shown">
-            <template wx:for="{{item.cards}}" wx:for-item="c" wx:key="key" is="face" data="{{c:c}}"/>
+            <view wx:for="{{item.cards}}" wx:for-item="c" wx:key="key" class="show-card">
+              <view wx:if="{{motion.reveals[item.seat]}}" class="card-back" aria-hidden="true"></view>
+              <view class="front"><template is="face" data="{{c:c}}"/></view>
+            </view>
           </view>
-          <view wx:else class="portrait">
+          <view wx:if="{{!item.cards.length||motion.reveals[item.seat]}}" class="portrait{{item.tone==='all'&&!item.folded?' committed':''}}">
             <image src="{{item.photo}}" mode="aspectFill"/>
             <view wx:if="{{item.folded||item.departed||item.out}}" class="mask">{{item.departed?'离桌':item.out?'出局':'弃牌'}}</view>
+            <view wx:elif="{{item.tone==='all'}}" class="mask">全下</view>
             <view wx:elif="{{item.active&&room.deadline}}" class="mask timer">{{seconds}}s</view>
           </view>
           <view wx:if="{{item.dealer&&!v.done}}" class="dealer" aria-label="庄家">D</view>
@@ -120,7 +138,7 @@
           <text class="last ready" wx:if="{{item.ready}}">已准备</text>
           <text class="last win" wx:elif="{{v.done&&item.net>0}}">{{item.gain}}</text>
           <text class="last acting" wx:elif="{{item.active&&!room.deadline}}">思考中</text>
-          <text class="last {{item.tone}}" wx:elif="{{!v.done&&!item.active&&item.label&&!item.departed&&!item.out&&!item.folded}}">{{item.label}}</text>
+          <text class="last {{item.tone}}" wx:elif="{{!v.done&&!item.active&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded}}">{{item.label}}</text>
           <view class="wager" wx:if="{{item.bet&&!v.done&&!item.folded}}"><view class="chip"></view>{{item.wager}}</view>
         </view>
       </view>
@@ -149,7 +167,7 @@
         </button>
         <button wx:else class="orb check-action" bindtap="play" data-id="{{room.id}}" data-action="check" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">过牌</button>
       </view>
-      <view class="me-portrait portrait" wx:if="{{!room.options||!v.raising}}">
+      <view class="me-portrait portrait{{v.self.tone==='all'?' committed':''}}" wx:if="{{!room.options||!v.raising}}">
         <image src="{{v.self.photo}}" mode="aspectFill"/>
         <view wx:if="{{v.self.folded}}" class="mask">弃牌</view>
         <view wx:elif="{{!v.self.chips&&!v.done}}" class="mask">全下</view>
@@ -160,7 +178,7 @@
         <text class="decision{{seconds<=10?' urgent':''}}" wx:elif="{{room.options&&room.deadline}}">{{seconds}} 秒后{{v.call?'弃牌':'过牌'}}</text>
         <view wx:if="{{!v.done&&(v.self.dealer||v.self.blind)}}" class="my-position"><text class="dealer" wx:if="{{v.self.dealer}}">D</text>{{v.self.blind}}</view>
       </view>
-      <view class="my-cards{{v.self.folded?' folded':''}}">
+      <view class="my-cards{{v.self.folded?' folded':''}}{{motion.reveals[room.me]?' presenting':''}}" style="--show-at:{{motion.reveals[room.me]||0}}ms">
         <template wx:for="{{v.self.cards}}" wx:key="key" is="face" data="{{c:item}}"/>
       </view>
       <view class="my-info">

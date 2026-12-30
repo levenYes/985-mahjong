@@ -92,7 +92,10 @@ test('微信控件能从好友邀请入座、双人加注、断线核对、重�
   await guest.page.onShow()
   assert.equal(guest.data.room.id,id)
   await guest.tap('check-action')
+  assert.equal(guest.data.motion.actions[0].seat,1)
+  assert.ok(guest.nodes().some(n=>n.attr?.class==='cue cue-check slot-0'))
   await host.page.refresh()
+  assert.ok(host.nodes().some(n=>n.attr?.class==='cue cue-check slot-4'))
   await host.tap('show-raise')
   assert.deepEqual(labels(context()),[...host.data.v.board.filter(c=>c.rank),...host.data.v.self.cards].map(c=>c.label))
   await host.tap('confirm-raise')
@@ -100,6 +103,9 @@ test('微信控件能从好友邀请入座、双人加注、断线核对、重�
   await guest.page.refresh()
   await guest.tap('fold-action')
   assert.equal(guest.data.room.phase,'settled')
+  assert.ok(guest.nodes().some(n=>n.attr?.class==='cue cue-fold slot-0'))
+  assert.ok(!guest.nodes().some(n=>n.attr?.class==='shown'))
+  assert.equal(guest.data.motion.reveals,undefined)
   await guest.tap('next-hand')
   await host.page.refresh()
   await host.tap('next-hand')
@@ -115,7 +121,10 @@ test('单人练习从自己翻前首次决定，下一手轮庄，离开前可�
   await tap('start-solo')
   assert.equal(data.room.players.length,8)
   assert.equal(data.room.hand.actor,data.room.me)
+  await tap('toggle-sound')
   await tap('fold-action')
+  assert.equal(data.sound,false)
+  assert.equal(data.motion.actions[0].kind,'fold')
   for(let i=0;data.room.phase==='playing' && i<75;i++){table.advance(1000);await page.refresh()}
   assert.equal(data.room.phase,'settled')
   await tap('next-hand')
@@ -397,8 +406,8 @@ test('上一版已选深海和筹码，升级后沿用原选择且默认开启�
   assert.equal(d.storage.get('985-poker-view-v1').green,false)
 })
 
-test('九类扑克反馈使用独立的本地 MP3 文件',()=>{
-  for(const key of ['allin','call','check','deal','fold','raise','sweep','turn','win']){
+test('十类扑克反馈使用独立的本地 MP3 文件',()=>{
+  for(const key of ['allin','call','check','deal','fold','raise','showdown','sweep','turn','win']){
     const mp3=readFileSync(new URL('poker/sfx/'+key+'.mp3',mini))
     assert.ok(mp3.byteLength>500 && mp3.byteLength<40000,key)
     assert.ok(mp3[0]===255 || mp3.toString('ascii',0,3)==='ID3')

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {act,deal,perspective} from '../server/poker/engine.mjs'
 import {createTableTimeline} from '../miniprogram/poker/motion.js'
 import {createTableSound} from '../miniprogram/poker/sound.js'
+import {describe} from '../miniprogram/poker/view.js'
 
 function play(stacks=[10000,10000],me=0,button=0) {
   const hand=deal(stacks,button), timeline=createTableTimeline()
@@ -52,7 +53,11 @@ test('跟注只飞实际补入额，换街从所有投入位置收拢，翻牌�
   assert.equal(cards[0].at,at(flop,'deal'))
   assert.ok(cards[0].flip<cards[1].flip && cards[1].flip<cards[2].flip)
   for(const i of [3,4]) {
-    assert.equal(timeline.advance(move('check')).motion,null)
+    const tapped=timeline.advance(move('check'))
+    assert.deepEqual(cues(tapped),['check','turn'])
+    const [tap]=tapped.motion.actions
+    assert.deepEqual([tap.kind,tap.seat,tap.at,tap.echo],['check',1,0,190])
+    assert.ok(tapped.motion.until>=tap.echo+140 && at(tapped,'turn')>tap.echo+125)
     const next=timeline.advance(move('check'))
     assert.deepEqual(cues(next),['check','deal'])
     assert.equal(next.motion.board.length,i+1)
@@ -61,7 +66,10 @@ test('跟注只飞实际补入额，换街从所有投入位置收拢，翻牌�
   }
   timeline.advance(move('check'))
   const end=timeline.advance(move('check'))
-  assert.deepEqual(cues(end),['check','win'])
+  assert.deepEqual(cues(end),['check','showdown','win'])
+  assert.ok(end.motion.actions[0].echo+120<at(end,'showdown'))
+  assert.deepEqual(end.motion.reveals,[at(end,'showdown'),at(end,'showdown')])
+  assert.ok(at(end,'win')>=at(end,'showdown')+330)
   assert.ok(end.motion.transfers.every(t=>t.kind==='payout'))
   assert.equal(end.motion.transfers[0].at,at(end,'win'))
 })
@@ -73,6 +81,11 @@ test('弃牌结束时未跟的差额退回，不记作中奖，不把本街有�
   assert.deepEqual(chips(raise.motion,'bet'),[[0,530]])
   const closed=move('fold')
   const end=timeline.advance(closed)
+  assert.deepEqual(cues(end),['fold','sweep','win'])
+  const [discard]=end.motion.actions
+  assert.deepEqual([discard.kind,discard.seat,discard.at],['fold',1,at(end,'fold')])
+  assert.ok(end.motion.sweepAt>discard.at+270)
+  assert.equal(end.motion.reveals,undefined)
   assert.deepEqual(chips(end.motion,'sweep'),[[0,100],[1,100]])
   assert.deepEqual(chips(end.motion,'refund'),[[0,480]])
   assert.deepEqual(chips(end.motion,'payout'),[[0,200]])
@@ -90,13 +103,17 @@ test('跨多街直接结算时，先收齐筹码和翻公共牌，再按服务�
   const r=move('fold')
   assert.ok(hand.result && hand.result.pots.length>=3)
   const end=timeline.advance(r)
-  assert.deepEqual(cues(end),['fold','sweep','deal','win'])
+  assert.deepEqual(cues(end),['fold','sweep','showdown','deal','win'])
+  assert.equal(end.motion.reveals[2],0,'弃牌座位不亮')
+  assert.equal(end.motion.reveals.filter(Boolean).length,3)
+  assert.ok(at(end,'showdown')>end.motion.poolAt)
+  assert.ok(at(end,'deal')>=Math.max(...end.motion.reveals)+300)
   assert.equal(end.motion.board.length,5)
   assert.ok(at(end,'win')>end.motion.board[4].flip)
   const incoming=hand.stacks.map(()=>0)
   for(const t of end.motion.transfers)if(t.kind==='payout'||t.kind==='refund')incoming[t.seat]+=t.amount
   assert.deepEqual(incoming,r.hand.result.payouts)
-  assert.ok(end.motion.until<2300)
+  assert.ok(end.motion.until<2700)
   const split=play()
   split.timeline.advance(split.room())
   split.move('raise',10000)
@@ -161,4 +178,74 @@ test('连续快速迎来下一手，中断旧收池且不重复播牌，结算�
   assert.equal(timeline.advance(room()),undefined)
   assert.equal(timeline.advance(r),undefined)
   assert.ok(p.motion.transfers.every(t=>!opening.motion.transfers.some(s=>s.key===t.key)))
+})
+
+test('自己弃牌、对手全下、短码跟注全下只在对应座位出现，摊牌从不翻已弃的自己',()=>{
+  const {timeline,room,move}=play([3000,8000,3000],0)
+  timeline.advance(room())
+  const dropped=timeline.advance(move('fold'))
+  assert.deepEqual(cues(dropped),['fold'])
+  assert.deepEqual(dropped.motion.actions.map(a=>[a.seat,a.kind,a.at]),[[0,'fold',0]])
+  assert.ok(dropped.motion.until>=290 && dropped.motion.botAfter>=300)
+  const push=timeline.advance(move('raise',8000))
+  const end=timeline.advance(move('call'))
+  for(const [p,seat,paid] of [[push,1,7950],[end,2,2900]]) {
+    assert.deepEqual(p.motion.actions.map(a=>[a.seat,a.kind,a.at]),[[seat,'allin',at(p,'allin')]])
+    const bet=p.motion.transfers.find(t=>t.kind==='bet')
+    assert.deepEqual([bet.at,bet.seat,bet.amount,bet.pieces.length],[at(p,'allin'),seat,paid,4])
+  }
+  assert.equal(push.motion.reveals,undefined)
+  assert.equal(end.motion.reveals[0],0)
+  assert.equal(Math.min(...end.motion.reveals.filter(Boolean)),at(end,'showdown'))
+  assert.deepEqual(chips(end.motion,'refund'),[[1,5000]])
+  assert.ok(!JSON.stringify(end.motion).includes('suit'))
+  assert.equal(timeline.advance(room({version:10})),undefined)
+  timeline.reset()
+  assert.deepEqual(timeline.advance(room({version:11})),{motion:null,sounds:[]})
+})
+
+test('同次刷新收到连续全下先分别落筹，只有一次亮牌和一次派奖',()=>{
+  const {timeline,room,move}=play()
+  timeline.advance(room())
+  move('raise',10000)
+  const p=timeline.advance(move('call'))
+  assert.deepEqual(cues(p),['allin','allin','sweep','showdown','deal','win'])
+  assert.deepEqual(p.motion.actions.map(a=>a.at),p.sounds.slice(0,2).map(s=>s.at))
+  assert.equal(new Set(p.motion.actions.map(a=>a.key)).size,2)
+  assert.ok(p.sounds[1].at>=275)
+  assert.ok(p.motion.sweepAt>=p.sounds[1].at+500)
+  assert.ok(p.motion.awardAt>p.motion.board.at(-1).flip+400)
+  assert.ok(p.motion.until<3250)
+})
+
+test('同次刷新多人过牌的第二次敲击留在相应声段，换街后不重播',()=>{
+  const {timeline,room,move}=play([4000,4000,4000])
+  timeline.advance(room())
+  timeline.advance(move('call'))
+  timeline.advance(move('call'))
+  timeline.advance(move('check'))
+  move('check')
+  move('check')
+  const p=timeline.advance(move('check'))
+  assert.deepEqual(cues(p),['check','check','check','deal'])
+  assert.deepEqual(p.motion.actions.map(a=>a.seat),[1,2,0])
+  p.motion.actions.forEach((tap,i)=>{
+    assert.equal(tap.at,p.sounds[i].at)
+    assert.equal(tap.echo,tap.at+190)
+    assert.ok(tap.echo+70<p.sounds[i+1].at)
+  })
+  assert.equal(timeline.advance(room({version:20})),undefined)
+})
+
+test('即使快照夹有多余底牌，显示层也不画弃牌者和未摊牌的对手正面',()=>{
+  const players=[0,1,2].map(i=>({name:'玩家'+i,total:0}))
+  const visible=r=>describe({...r,players},true).seats.map(s=>s.cards.length)
+  const {room,move,hand}=play([1000,1000,1000])
+  const unsafe=r=>({...r,hand:{...r.hand,holes:hand.holes}})
+  assert.deepEqual(visible(unsafe(room())),[2,0,0])
+  move('raise',1000)
+  move('fold')
+  const r=move('call')
+  assert.deepEqual(visible(unsafe(r)),[2,0,2])
+  assert.deepEqual(visible(unsafe({...r,hand:{...r.hand,result:{...r.hand.result,showdown:false}}})),[2,0,0])
 })

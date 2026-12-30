@@ -105,7 +105,7 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   assert.deepEqual(drain(),[])
   const next=table(1,[50,100]).room({version:21,number:2})
   sound.update(next)
-  assert.deepEqual(drain(),['deal','sweep','deal','win'],'盲注直接结算，不补播两次全下')
+  assert.deepEqual(drain(),['deal','sweep','showdown','deal','win'],'盲注直接结算，不补播两次全下')
 })
 
 test('加注全下和跟注全下都只响一次，自动跑完公共牌只发一次牌、收一次池',t=>{
@@ -116,7 +116,7 @@ test('加注全下和跟注全下都只响一次，自动跑完公共牌只发�
   assert.deepEqual(drain(),['allin','turn'])
   sound.update(move('call'))
   sound.update(room())
-  assert.deepEqual(drain(),['allin','sweep','deal','win'])
+  assert.deepEqual(drain(),['allin','sweep','showdown','deal','win'])
 })
 
 test('快速多步只保留近期动作，跨街的牌声在新街首个动作之前',t=>{
@@ -294,4 +294,25 @@ test('大厅同步到另一台设备已开打或收池的牌局，不把历史�
   move('raise',200)
   sound.update(move('fold'))
   assert.deepEqual(drain(),[])
+})
+
+test('亮牌声和两张牌背同时开始，重复版本不重播，切后台取消剩余补牌和派奖',t=>{
+  const s=speaker(t)
+  const {room,move}=table(1)
+  s.sound.update(room())
+  s.sound.update(move('raise',10000))
+  s.drain()
+  const last=move('call')
+  const m=s.sound.update(last)
+  const open=Math.min(...m.reveals.filter(Boolean))
+  s.advance(open-1)
+  assert.deepEqual(s.names(),['allin','sweep'])
+  s.advance(1)
+  assert.deepEqual(s.names(),['allin','sweep','showdown'])
+  s.sound.update(last)
+  s.sound.update({...last,version:10})
+  s.sound.pause()
+  assert.equal(s.timers.size,0)
+  assert.equal(s.sound.update(last),null)
+  assert.deepEqual(s.drain(),['allin','sweep','showdown'])
 })

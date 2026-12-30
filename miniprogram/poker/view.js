@@ -76,7 +76,7 @@ function describe(room,bb=false) {
     const folded=!!h?.folded[i]
     const chips=h?.stacks[i] ?? 10000
     const active=h?.actor===i
-    const show=h?.holes[i] || []
+    const show=i===me || (h?.result?.showdown && !folded)?h?.holes[i] || []:[]
     const net=h?.result?.net[i] || 0
     const bet=h?.streetBets[i] || 0
     const label=p.departed?'已离桌':out?'已出局':done?signed(net,bb):folded?(last?.timeout?'超时弃牌':'弃牌'):

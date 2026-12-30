@@ -153,7 +153,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await capture('all-in')
   const allInFrom=(await sounds()).length
   await tap('confirm-raise')
-  await shot('poker-throw')
+  const [{motion:push}]=await Promise.all([
+    see(s=>s.room?.hand.history.length>2,'全下确认后标记本人座位'),
+    shot('poker-throw')
+  ])
+  assert.deepEqual(push.actions.map(a=>[a.seat,a.kind,a.at]),[[0,'allin',0]])
+  assert.equal(push.transfers[0].pieces.length,4)
   await finished('allin')
   await capture('solo-action')
   const {room:end,motion:award}=await see(s=>s.room?.phase==='settled','机器人行动和结算',40000)
@@ -243,11 +248,30 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
       await tap('close-sheet')
       await see(s=>!s.sheet && s.room.hand.pot===502,'取消下注没有扣筹码')
     }
+    await still()
+    const beforeCheck=(await sounds()).length
     await tap('check-action')
-    const {motion:after}=await see(s=>s.room?.hand.street>street || s.room?.phase==='settled','过牌转到下一街或结算')
+    const [{motion:after}]=await Promise.all([
+      see(s=>s.room?.hand.street>street || s.room?.phase==='settled','过牌转到下一街或结算'),
+      street===1?shot('poker-check-tap'):null
+    ])
+    assert.deepEqual(after.actions.map(a=>[a.seat,a.kind,a.at,a.echo]),[[0,'check',0,190]])
     if(street<3) {
       assert.equal(after.board.filter(Boolean).length,1)
       assert.equal(after.transfers.length,0)
+      assert.ok(!after.reveals)
+    } else {
+      const show=after.reveals[1]
+      assert.ok(show>after.actions[0].echo)
+      assert.equal(after.reveals[0],show)
+      await atCue('check',beforeCheck,show-215,'reveal')
+      await still()
+      const clips=(await sounds()).slice(beforeCheck).filter(c=>c[0]==='play')
+      assert.deepEqual(clips.map(c=>c[1]),['check.mp3','showdown.mp3','win.mp3'])
+      const times=clips.map(c=>c[3]-clips[0][3])
+      const planned=[0,show,after.transfers.find(f=>f.kind==='payout').at]
+      console.log('[985Poker] 过牌、摊牌、派奖计划和静音播放开始时间 (ms)',planned,times)
+      assert.ok(times.every((ms,i)=>Math.abs(ms-planned[i])<150))
     }
     await still()
   }
@@ -257,17 +281,39 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.equal(last.hand.stacks[0]+last.hand.stacks[1],20000)
   await capture('showdown')
   await finished('check')
+  await finished('showdown')
   await tap('next-hand')
   const {room:voted}=await see(s=>s.v.ready,'准备下一手')
   await capture('voted')
   await asGuest('next',{id:voted.id,version:voted.version})
   await see(s=>s.room.number===2,'两人继续')
+  const foldFrom=(await sounds()).length
   await act('fold')
-  const {room:won}=await see(s=>s.room.phase==='settled','弃牌不展示手牌')
+  const {room:won,motion:muck}=await see(s=>s.room.phase==='settled','弃牌不展示手牌')
   await shot('poker-collect')
+  assert.deepEqual(muck.actions.map(a=>[a.seat,a.kind]),[[1,'fold']])
+  assert.ok(!muck.reveals)
   assert.deepEqual(won.hand.holes.map(x=>x.length),[2,0])
   await finished('fold')
   await still()
+  await tap('next-hand')
+  const {room:third}=await see(s=>s.v.ready,'第三手准备')
+  await asGuest('next',{id:third.id,version:third.version})
+  await see(s=>s.room.number===3 && s.room.options?.toCall===50,'第三手由本人先行动')
+  await still()
+  await tap('fold-action')
+  const [{motion:drop,room:lost}]=await Promise.all([
+    see(s=>s.room.phase==='settled','本人弃牌结算'),
+    shot('poker-fold')
+  ])
+  assert.deepEqual(drop.actions.map(a=>[a.seat,a.kind]),[[0,'fold']])
+  assert.ok(!drop.reveals)
+  assert.deepEqual(lost.hand.holes.map(x=>x.length),[2,0])
+  await still()
+  const folded=(await sounds()).slice(foldFrom).filter(c=>c[0]==='play').map(c=>c[1])
+  assert.equal(folded.filter(c=>c==='fold.mp3').length,2)
+  assert.ok(!folded.includes('showdown.mp3'))
+  console.log('[985Poker] 双方分别弃牌，无误亮或重复摊牌',folded.join(' '))
   await exit()
   const alone=await asGuest('state')
   await asGuest('leave',{id:alone.id,version:alone.version})
@@ -294,7 +340,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   const list=await sounds()
   const started=new Set(list.filter(a=>a[0]==='play').map(a=>a[1]))
   const completed=new Set(list.filter(a=>a[0]==='ended').map(a=>a[1]))
-  for(const name of ['deal','turn','check','fold','call','raise','allin','sweep','win']) {
+  for(const name of ['deal','turn','check','fold','call','raise','allin','showdown','sweep','win']) {
     assert.ok(started.has(name+'.mp3'),name+' 未触发')
     assert.ok(completed.has(name+'.mp3'),name+' 未完整播完')
   }

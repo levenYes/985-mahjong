@@ -3,6 +3,7 @@
 page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",sans-serif; }
 .poker {
   --gold:#ffdc8e; --milk:#f9fbff; --soft:#c2dce8;
+  --orb:clamp(46px,min(14.8vw,7.1vh),82px);
   --ui:clamp(12px,min(3.65vw,1.94vh),18px);
   --small:clamp(10px,min(3.14vw,1.63vh),16px);
   --inset:max(var(--status,22px),env(safe-area-inset-top));
@@ -160,8 +161,9 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   font-weight:570; border-radius:1em; padding:.13em .65em; color:#fff; background:#164562cc;
   box-shadow:0 1px 2px #0004; font-size:.95em;
 }
-.last.raise,.last.all { background:linear-gradient(#ff9a3f,#d95306); }
-.last.all { background:linear-gradient(#ff6969,#c21633); }
+.last.raise { background:linear-gradient(#ff9a3f,#d95306); }
+.portrait.committed { border-color:#ffe191; box-shadow:0 0 0 1px #d99131,0 0 .72em #ffb33788; }
+.committed .mask { color:#ffe490; background:#391b0db8; text-shadow:0 1px 3px #2f0c00; }
 .last.call { background:linear-gradient(#349cff,#145bcc); }
 .last.acting,.last.win { color:#372200; background:linear-gradient(#ffeb94,#f7b549); text-shadow:none; }
 .last.check,.last.ready { background:linear-gradient(#27b8a3,#047766); }
@@ -197,7 +199,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 /* Thumb area. The cards, current hand and balance don't move when a
    different player acts. Confirmation uses the same integer-chip amount. */
 .hero-seat {
-  height:var(--hero-h); --orb:clamp(46px,min(14.8vw,7.1vh),82px);
+  height:var(--hero-h);
   --small-orb:min(10.2vw,4.9vh,57px);
   font-size:var(--ui); text-shadow:0 1px 3px #00132196;
 }

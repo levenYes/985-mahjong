@@ -143,7 +143,7 @@ for(const engine of ['chromium','webkit']){
   })
 }
 
-function movingTable(){
+function movingTable(locked=false){
   const ctx={window:{},console}
   vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
   const draw=ctx.$gwx('poker/index.wxml')
@@ -158,6 +158,18 @@ function movingTable(){
     return {motion,screen}
   }
   const opening=render()
+  if(locked) {
+    act(hand,0,{action:'fold'})
+    const discard=render()
+    act(hand,1,{action:'raise',raiseTo:10000})
+    const shove=render()
+    let runout
+    while(!hand.result) {
+      act(hand,hand.actor,{action:hand.actor===4?'call':'fold'})
+      runout=render()
+    }
+    return {discard,shove,runout}
+  }
   act(hand,0,{action:'raise',raiseTo:250})
   const bet=render()
   while(hand.actor!==7) {
@@ -166,12 +178,16 @@ function movingTable(){
   }
   act(hand,7,{action:'call'})
   const flop=render()
-  act(hand,hand.actor,{action:'raise',raiseTo:1000})
+  act(hand,hand.actor,{action:'check'})
+  const checked=render()
+  act(hand,hand.actor,{action:'check'})
+  render()
+  act(hand,0,{action:'raise',raiseTo:9750})
   while(!hand.result) {
     render()
     act(hand,hand.actor,{action:'fold'})
   }
-  return {opening,bet,flop,settled:render()}
+  return {opening,bet,flop,checked,settled:render()}
 }
 
 for(const engine of ['chromium','webkit']){
@@ -179,7 +195,8 @@ for(const engine of ['chromium','webkit']){
     const browser=await engines[engine].launch({headless:true})
     t.after(()=>browser.close())
     const page=await browser.newPage({reducedMotion:'no-preference'})
-    const {opening,bet,flop,settled}=movingTable()
+    const {opening,bet,flop,checked,settled}=movingTable()
+    const {discard,shove,runout}=movingTable(true)
     const css=styles('poker/motion.wxss')+styles('poker/index.wxss')
     async function draw({screen},top,bottom){
       await page.setContent('<!doctype html><style>body{margin:0}view,image{display:block}'+css+
@@ -215,6 +232,33 @@ for(const engine of ['chromium','webkit']){
       const faces=await at(board[1].flip+44,'.board-card .face')
       assert.ok(faces[0].width>faces[1].width && faces[1].width>faces[2].width)
       assert.ok((await at(board[2].flip+150,'.board-card .face')).every(c=>c.alpha===1))
+      await draw(checked,top,bottom)
+      const [tap,echo,who]=await at(26,'.knock,.seat.slot-6 .badge')
+      assert.ok(tap.alpha>.8 && echo.alpha===0 && Math.abs(tap.x-who.x)<3 && Math.abs(tap.y-who.y)<5)
+      const knocks=await at(216,'.knock')
+      assert.ok(knocks[0].alpha===0 && knocks[1].alpha>.8)
+      await draw(discard,top,bottom)
+      const [start,mine]=await at(31,'.cue-fold,.hero-seat .my-cards.folded')
+      assert.ok(Math.abs(start.x-mine.x)<3 && Math.abs(start.y-mine.y)<3)
+      const [muck]=await at(155,'.cue-fold')
+      assert.ok(muck.y<start.y-80 && muck.width<start.width && muck.alpha>.9)
+      assert.equal((await at(305,'.cue-fold'))[0].alpha,0)
+      assert.equal((await at(305,'.folded .face')).length,2)
+      await draw(shove,top,bottom)
+      const [ring,seat]=await at(96,'.flare,.seat.slot-1 .badge')
+      assert.ok(ring.alpha>.9 && Math.abs(ring.x-seat.x)<3 && Math.abs(ring.y-seat.y)<5)
+      assert.equal((await at(96,'.moving-chip.route-bet')).filter(c=>c.alpha>.95).length,4)
+      await draw(runout,top,bottom)
+      const reveal=runout.motion.reveals[1]
+      assert.equal((await at(0,'.presenting,.seat.muted .shown')).length,0)
+      const backs=await at(reveal+54,'.show-card .card-back')
+      assert.equal(backs.length,4)
+      assert.ok(backs.every(c=>c.alpha>.9 && c.width>15))
+      assert.ok((await at(reveal+100,'.show-card .front')).every(c=>c.alpha===0))
+      assert.ok((await at(reveal+224,'.show-card .front')).every(c=>c.alpha>.9 && c.width>10))
+      assert.ok((await at(reveal+324,'.show-card .card-back,.board-card .face')).every(c=>c.alpha===0))
+      assert.ok((await at(runout.motion.awardAt-10,'.settle-note,.decision,.last.win')).every(c=>c.alpha===0))
+      assert.ok((await at(runout.motion.awardAt+200,'.settle-note,.decision,.last.win')).every(c=>c.alpha===1))
       await draw(settled,top,bottom)
       assert.equal((await at(settled.motion.awardAt-165,'.route-payout')).filter(c=>c.alpha>.9).length,4)
       assert.ok((await at(160,'.result button')).every(b=>b.hit))
@@ -223,5 +267,8 @@ for(const engine of ['chromium','webkit']){
     await draw(flop,47,34)
     assert.equal(await page.locator('.motion-layer').isVisible(),false)
     assert.ok((await at(0,'.board-card .face')).every(c=>c.alpha===1 && c.width>15))
+    await draw(runout,47,34)
+    assert.equal(await page.locator('.revealing .portrait,.show-card .card-back').first().isVisible(),false)
+    assert.ok((await at(0,'.show-card .front,.board-card .face,.settle-note')).every(c=>c.alpha===1 && c.width>15))
   })
 }

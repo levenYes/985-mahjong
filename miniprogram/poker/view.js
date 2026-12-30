@@ -83,8 +83,10 @@ function describe(room,bb=false) {
       !chips?'全下':last?.action==='raise'?(h.street && last===firstPaid?'下注':'加注'):
       last?actionNames[last.action]:''
     const tone=done?(net>0?'win':''):!chips?'all':last?.action || ''
-    return {seat:i,name,photo:photos[i],active,chips,sub,folded,out,net,departed:p.departed,
+    const shortName=p.bot?name.replace(/(?: [VZ]\d+)?·/,' '):name
+    return {seat:i,name,shortName,photo:photos[i],active,chips,sub,folded,out,net,departed:p.departed,
       ready:p.ready,label,tone,total:signed(p.total,bb),change:signed(net,bb),rank:h?.result?.ranks[i] || '',
+      stack:units(chips,bb),wager:units(bet,bb),gain:(net>0?'+':'')+units(net,bb),
       balance:format(chips,bb),betText:format(bet,bb),investment:format(h?.committed[i]||0,bb),
       cards:show.map(card),dealer:h?.button===i,blind:h?.sb===i?'小盲':h?.bb===i?'大盲':'',
       bet,slot:i===me?0:positions[players.length][(i-me+players.length)%players.length-1]}
@@ -97,10 +99,9 @@ function describe(room,bb=false) {
   const onlyAllIn=raising && opt.minRaiseTo===opt.maxRaiseTo
   const guide=onlyAllIn?(opening?'下注只能全下':'加注只能全下'):
     raising?'可自定金额':opt?.toCall?'只能跟注或弃牌':'可以过牌'
-  const active=seats[h.actor]
   const imprint=!done && !others.some(p=>(p.slot===2||p.slot===6) && p.bet && !p.folded && p.betText.length>6)
   const result=h.result
-  const board=Array.from({length:5},(_,i)=>h.board[i]?card(h.board[i]):{key:'slot-'+i})
+  const board=h.board.map(card)
   const used=seats.filter(p=>!p.departed && (phase==='finished'||p.chips>0))
   const waiting=used.filter(p=>!p.ready)
   const waitNote=ready?(waiting.length===1?'等 '+waiting[0].name+' 准备，可离桌另开':'还有 '+waiting.length+' 人未准备'):'准备后等大家一起开局'
@@ -110,17 +111,16 @@ function describe(room,bb=false) {
   }))
   const winners=done?[...new Set(result.pots.filter(p=>!p.refund).flatMap(p=>p.winners))]:[]
   const win=winners.length===1?seats[winners[0]]:null
-  const verdict=done?(win?win.name+'赢下底池'+(win.rank?' · '+win.rank:''):winners.length+' 人分池'):''
+  const verdict=done?(win?win.shortName+' 赢下底池'+(win.rank?' · '+win.rank:''):winners.length+' 人分池'):''
   const history=h.history.map((a,i)=>({index:i,street:a.street!==h.history[i-1]?.street?streets[a.street]:'',
     name:a.model==='honest'?'Honest·'+a.seat:a.model?players[a.seat].name:seats[a.seat].name,
     seat:a.seat+1,move:actionText(a,h.history,bb)}))
   return {solo,done,ready,seats,others,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
     pot:format(h.pot,bb),made:madeHand([...h.holes[me],...h.board]),
-    quick:raising?raiseMenu(room,bb).quick:[],callText:format(opt?.toCall||0,bb),
-    call:opt?.toCall,callAll:opt?.toCall===self.chips,active:active?.name || '',
+    quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb),
+    call:opt?.toCall,callAll:opt?.toCall===self.chips,
     botTurn:!!players[h.actor]?.bot,verdict,history,pots,
-    fallback:seats.some(p=>p.sub)||players.filter(p=>p.model==='honest').length>1,eligible:used.length,waitNote,
-    handEnd:result?.showdown?'摊牌':'其余玩家弃牌'}
+    fallback:seats.some(p=>p.sub)||players.filter(p=>p.model==='honest').length>1,eligible:used.length,waitNote}
 }
 function raiseMenu(room,bb=false) {
   const {minRaiseTo:lo,maxRaiseTo:hi,toCall}=room.options
@@ -133,7 +133,7 @@ function raiseMenu(room,bb=false) {
       ({n:at+Math.ceil((pot+toCall)*a/b),label}))
   // Don't promote a pot fraction which would silently become an all-in.
   const quick=presets.filter(({n},i)=>n>=lo && n<hi && (!i || n!==presets[i-1].n))
-    .map(({n,label})=>({n,label,text:unopened?(bb?'BB':'筹码'):units(n,bb),main:unopened?units(n,bb):label}))
+    .map(({n,label})=>({n,label,text:unopened?'':units(n,bb),main:unopened?units(n,bb):label}))
   const value=quick.some(q=>q.n===presets[1].n)?presets[1].n:lo
   const choices=[...(lo<hi?[{n:lo,label:'最小'}]:[]),...quick.filter(q=>q.n!==lo),{n:hi,label:'全下'}]
   return {lo,hi,choices,quick,value,low:units(lo,bb),high:units(hi,bb)}

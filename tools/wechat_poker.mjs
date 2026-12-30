@@ -6,6 +6,35 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   const root='/hall/pages/lobby/lobby'
   const lobby=await m.reLaunch(root)
   assert.equal(await m.evaluate(()=>wx.getStorageSync('practice-sound')===false && !!getApp().trialFixture),true)
+  // Keep real WeChat decoding and callbacks but never send sound to the speakers.
+  await m.evaluate(()=>{
+    const app=getApp(), state=app.trialFixture
+    if(!state || app.pokerAudio || wx.getSystemInfoSync().platform!=='devtools')throw Error('需要独立静音模拟器')
+    state.clips=[]
+    state.pokerAudio=app.pokerAudio={
+      createInnerAudioContext(){
+        const player=wx.createInnerAudioContext()
+        player.volume=0
+        if(player.volume!==0) {
+          player.destroy()
+          throw Error('无法静音测试音效')
+        }
+        const log=type=>state.clips.push([type,player.src.split('/').pop(),player.volume])
+        player.onPlay(()=>log('play'))
+        player.onEnded(()=>log('ended'))
+        player.onError(e=>log('error-'+e.errCode))
+        return player
+      }
+    }
+    const probe=app.pokerAudio.createInnerAudioContext()
+    probe.destroy()
+  })
+  const sounds=()=>m.evaluate(()=>getApp().trialFixture.clips)
+  const finished=async name=>until(async()=>{
+    const clips=await sounds()
+    assert.ok(clips.every(([type,,volume])=>!type.startsWith('error') && volume===0),JSON.stringify(clips))
+    return clips.some(([type,file])=>type==='ended' && file===name+'.mp3')
+  },name+' 在微信中没有静音播完',6000)
   let page=lobby
   const capture=async name=>{await wait(300);await shot('poker-'+name)}
   const tap=async name=>{
@@ -33,7 +62,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
     await orientation(true)
     return see(()=>true,'从首页打开扑克')
   }
+  const menu=async()=>{
+    await tap('show-menu')
+    await see(s=>s.sheet==='menu','桌面菜单')
+  }
   const exit=async()=>{
+    if((await page.data()).room.hand)await menu()
     await tap('show-leave')
     await see(s=>s.sheet==='leave','显示离桌后果')
     await tap('confirm-leave')
@@ -63,20 +97,34 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.deepEqual(solo.hand.holes.map(x=>x.length),[2,0,0,0,0,0,0,0])
   if(process.env.POKER_MODELS)assert.deepEqual(solo.players.slice(1).map(p=>p.model).sort(),
     ['evo','evo','evo','honest','zero','zero','zero'])
-  await see(s=>s.bb && !s.green && s.v.self.balance==='100 BB' && s.v.made,'BB 和当前牌型')
+  await see(s=>s.bb && s.green && s.v.self.balance==='100 BB' && s.v.made,'BB 和当前牌型')
   await capture('solo')
+  await finished('deal')
+  await finished('turn')
+  await tap('toggle-sound')
+  await see(s=>s.sound===false,'静音')
+  const muted=(await sounds()).length
+  await menu()
+  await capture('menu')
   await tap('toggle-unit')
   await tap('toggle-felt')
-  await see(s=>!s.bb && s.green && s.v.self.balance==='10000','切换桌布与计量')
-  await capture('green')
+  await tap('close-sheet')
+  await see(s=>!s.bb && !s.green && s.v.self.balance==='10000','切换桌布与计量')
+  await capture('ocean')
   await tap('quick-size')
   await see(s=>s.sheet==='raise' && s.amount===200 && s.edit==='200','快捷选择 2 BB')
   await capture('quick')
   await tap('close-sheet')
   await see(s=>!s.sheet && s.room.version===solo.version,'快捷金额取消不扣筹码')
+  assert.equal((await sounds()).length,muted,'静音期间不能发声')
+  await tap('toggle-sound')
+  await see(s=>s.sound===true,'恢复声音')
+  await until(async()=>(await sounds()).slice(muted).some(([type,file])=>type==='play'&&file==='turn.mp3'),'恢复后提示音')
+  await menu()
   await tap('toggle-unit')
   await tap('toggle-felt')
-  await see(s=>s.bb && !s.green,'恢复个人显示')
+  await tap('close-sheet')
+  await see(s=>s.bb && s.green,'恢复个人显示')
   await tap('show-raise')
   await see(s=>s.sheet==='raise','选择下注额')
   const sizes=await page.$$('.size-option')
@@ -92,6 +140,8 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   if(process.env.POKER_MODELS)for(const row of actions)assert.equal(row.model,solo.players[row.seat].model)
   console.log('[985Poker] 七席独立行动',actions.map(a=>a.model).join(' '),'结算守恒')
   await capture('solo-end')
+  await finished('win')
+  await menu()
   await tap('show-record')
   await see(s=>s.sheet==='record','结算明细')
   await capture('record')
@@ -123,7 +173,11 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await capture('raise')
   await tap('confirm-raise')
   await see(s=>s.room?.hand.streetBets[0]===251,'按 251 筹码加注完成')
+  await finished('raise')
+  await capture('opponent')
   await act('call')
+  await see(s=>s.room?.hand.street===1 && !s.room.options,'等待对手行动')
+  await finished('call')
   for(let street=1;street<=3;street++){
     await act('check')
     await see(s=>s.room?.hand.street===street && s.room?.options?.legal.includes('check'),'轮到房主过牌')
@@ -153,6 +207,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.deepEqual(last.hand.holes.map(x=>x.length),[2,2])
   assert.equal(last.hand.stacks[0]+last.hand.stacks[1],20000)
   await capture('showdown')
+  await finished('check')
   await tap('next-hand')
   const {room:voted}=await see(s=>s.v.ready,'准备下一手')
   await capture('voted')
@@ -161,6 +216,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await act('fold')
   const {room:won}=await see(s=>s.room.phase==='settled','弃牌不展示手牌')
   assert.deepEqual(won.hand.holes.map(x=>x.length),[2,0])
+  await finished('fold')
   await exit()
   const alone=await asGuest('state')
   await asGuest('leave',{id:alone.id,version:alone.version})
@@ -184,5 +240,11 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await capture('joined')
   await exit()
   assert.equal((await device.page.call('poker',{op:'state'})).room,null)
+  const list=await sounds()
+  const started=new Set(list.filter(a=>a[0]==='play').map(a=>a[1]))
+  for(const name of ['deal','turn','check','fold','call','raise','allin','win'])
+    assert.ok(started.has(name+'.mp3'),name+' 未触发')
+  assert.ok(list.every(([type,,volume])=>!type.startsWith('error') && volume===0))
+  console.log('[985Poker] 微信静音播放回调',Array.from(started).sort().join(' '),'自然播放完毕',list.filter(a=>a[0]==='ended').length)
   console.log('[985Poker] 好友开桌、回桌、摊牌、轮庄、按号和邀请加入、离桌 PASS')
 }

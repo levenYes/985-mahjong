@@ -61,6 +61,7 @@ async function restore(m){
     if(!state)return
     try {getCurrentPages().slice(-1)[0]?.onHide?.()}
     finally {
+      if(state.pokerAudio && state.pokerAudio===app.pokerAudio)delete app.pokerAudio
       app.confirmedUpdates=state.confirmed
       app.updatesDeferred=state.deferred
       account.profile=state.profile

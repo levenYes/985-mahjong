@@ -72,8 +72,11 @@ function tableScreens(){
   const wide=deal([17791,5000,17539,5000,5000,6900,17770,5000],3)
   act(wide,6,{action:'raise',raiseTo:16337})
   act(wide,7,{action:'fold'})
+  const crowded=deal(Array(8).fill(10000),4)
+  act(crowded,crowded.actor,{action:'raise',raiseTo:501})
+  while(crowded.actor!==6)act(crowded,crowded.actor,{action:'call'})
   const short=deal([150,19850],0)
-  return {pre,flop,bet,settled:screen(),large:screen('',wide),heads:screen('',short),
+  return {pre,flop,bet,crowded:screen('',crowded),settled:screen(),large:screen('',wide),heads:screen('',short),
     allIn:screen('raise',short),call:screen('',deal([75,19925],0))}
 }
 function inspectTable({bottom,sheet}) {
@@ -87,7 +90,21 @@ function inspectTable({bottom,sheet}) {
       issues.push(name(a)+' overlaps '+name(b))
   }
   const selectors=sheet?'.bet-context .face,.context-time,.sheet-raise':
-    '.badge,.seat .name,.stack,.last,.wager,.rank,.board-card,.pot,.street,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.table-head button'
+    '.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
+  if(!sheet) {
+    const viewport=Math.min(innerWidth,innerHeight*.64,630)
+    const board=all('.community .face')
+    if(all('.table-head,.ghost-suit,.backs').length)issues.push('remove repeated controls and placeholders')
+    const cards=all('.hero-seat .my-cards')[0]
+    if(cards && box(cards).width>viewport*.245)issues.push('large hole cards')
+    if(board.some(card=>box(card).width>viewport*.118))issues.push('oversize board')
+    if(all('.seat .badge').some(el=>box(el).width>viewport*.173))issues.push('oversize badges')
+    if(board.length && Math.abs(box(board[0]).top+box(board[0]).height/2-innerHeight*.50)>innerHeight*.06)issues.push('board far from center')
+    if(all('.quick-disc').some(el=>box(el).width>viewport*.11))issues.push('oversize presets')
+    if(all('.quick-size,.moves button').some(el=>box(el).width<43||box(el).height<43))issues.push('small touch target')
+    const upper=all('.slot-3 .badge,.slot-5 .badge'),middle=all('.slot-4 .badge')[0]
+    if(middle && upper.some(side=>box(side).top-box(middle).top<innerHeight*.047))issues.push('seats form a dense row')
+  }
   const visible=all(selectors)
   for(const [i,el] of visible.entries()){
     const r=box(el)
@@ -109,7 +126,7 @@ for(const engine of ['chromium','webkit']){
     const page=await browser.newPage()
     const screens=tableScreens()
     const failures=[]
-    for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[360,800,30,20],[375,812,44,34],[390,844,47,34],[430,932,59,34],[768,1024,24,20]]){
+    for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[360,720,32,20],[360,800,30,20],[375,812,44,34],[390,844,47,34],[402,874,59,34],[430,932,59,34],[768,1024,24,20]]){
       await page.setViewportSize({width,height})
       for(const [key,screen] of Object.entries(screens)){
         const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'

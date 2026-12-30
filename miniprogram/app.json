@@ -12,6 +12,10 @@
   },
   "subPackages": [
     {
+      "root": "poker",
+      "pages": ["index"]
+    },
+    {
       "root": "pages",
       "pages": [
         "table/table",

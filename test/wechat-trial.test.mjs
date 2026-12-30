@@ -12,7 +12,7 @@ import {backgroundRequest,localPort} from '../tools/wechat_background.mjs'
 
 const appid=JSON.parse(readFileSync(new URL('../project.config.json',import.meta.url))).appid
 const lobby='hall/pages/lobby/lobby'
-function simulator({sound,platform='devtools',ignoreMute=false,other=false}={}){
+function simulator({sound,platform='devtools',ignoreMute=false,other=false,cold=false}={}){
   const store=new Map(sound===undefined?[]:[['practice-sound',sound]])
   const app={account:{local:{profile:'p',room:'r',create:'c',transfer:'t'}}}
   const wx={
@@ -23,7 +23,7 @@ function simulator({sound,platform='devtools',ignoreMute=false,other=false}={}){
   }
   const seen=[]
   const m={
-    async evaluate(fn,...args){return vm.runInNewContext('('+fn+')',{wx,getApp:()=>app,getCurrentPages:()=>[]})(...args)},
+    async evaluate(fn,...args){return vm.runInNewContext('('+fn+')',{wx,getApp:()=>{if(cold){cold=false;return undefined}return app},getCurrentPages:()=>[]})(...args)},
     async exposeFunction(){},async screenshot(){},
     async reLaunch(){
       seen.push(['practice-sound','practice-music-volume','practice-effects-volume'].map(k=>wx.getStorageSync(k)))
@@ -177,4 +177,11 @@ test('重开大厅前等旧登录完成，首次导航就用无会话凭据的�
   assert.deepEqual(seen,[true,true])
   assert.equal(account.profile,original)
   assert.equal(app.trialFixture,undefined)
+})
+
+test('模拟器端口早于应用就绪时，仍先静音和隔离，应用就绪后再导航',async()=>{
+  const {run,seen,store}=simulator({cold:true,sound:true})
+  await assert.rejects(run,/模拟练习入口失败/)
+  assert.deepEqual(seen,[[false,0,0],[false,0,0]])
+  assert.equal(store.get('practice-sound'),true)
 })

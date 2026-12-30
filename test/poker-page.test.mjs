@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync,existsSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import {execFileSync} from 'node:child_process'
+import vm from 'node:vm'
+import {compiler,mini} from './wechat-page.mjs'
+import {localTable} from './local-room.mjs'
+
+const read=path=>readFileSync(new URL(path,mini),'utf8')
+const path='poker/index'
+test('985Poker 是麻将馆首屏独立分包，旧大厅、记分和练习留在原处',()=>{
+  const app=JSON.parse(read('app.json'))
+  assert.equal(app.entryPagePath,'hall/pages/lobby/lobby')
+  assert.ok(app.subPackages.some(p=>p.root==='poker' && p.pages.includes('index')))
+  const lobby=read(app.entryPagePath+'.wxml')
+  assert.match(lobby,/url="\/poker\/index"/)
+  assert.match(lobby,/985Poker/)
+  assert.match(lobby,/url="\/pages\/table\/table"/)
+  assert.match(lobby,/bindtap="openPractice"/)
+  assert.equal(JSON.parse(read(path+'.json')).pageOrientation,'landscape')
+})
+
+const compile=existsSync(compiler)
+function mounted(t,d) {
+  let page
+  const file=new URL(path+'.js',mini)
+  const account={ensureProfile:()=>d.page.ensureProfile(),call:(...args)=>d.page.call(...args),get profile(){return d.page.profile}}
+  const wx={getStorageSync:k=>d.storage.get(k),setStorageSync:(k,v)=>d.storage.set(k,v),
+    removeStorageSync:k=>d.storage.delete(k),showToast(o){d.toast=o.title;d.toasts=(d.toasts||0)+1},
+    hideShareMenu(){d.sharing=false},showShareMenu(){d.sharing=true}}
+  vm.runInNewContext(read(path+'.js'),{Page:p=>{page=p},getApp:()=>({account}),wx,require:createRequire(file),
+    setTimeout,clearTimeout,setInterval,clearInterval,console})
+  page.setData=(patch,cb)=>{Object.assign(page.data,patch); cb?.()}
+  t.after(()=>page.onUnload())
+  const context={window:{},console}
+  vm.runInNewContext(execFileSync(compiler,[path+'.wxml'],{cwd:mini,encoding:'utf8'}),context)
+  const render=context.$gwx(path+'.wxml')
+  const flat=node=>typeof node!=='object'||node==null?[]:[node,...(node.children||[]).flatMap(flat)]
+  const nodes=()=>flat(render(page.data))
+  async function tap(selector) {
+    const button=nodes().find(n=>n.attr?.class?.split(/\s+/).includes(selector))
+    assert.ok(button,'可见控件 '+selector)
+    assert.ok(!button.attr.disabled,'可用控件 '+selector)
+    const dataset=Object.fromEntries(Object.entries(button.attr).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5),v]))
+    await page[button.attr.bindtap||button.attr.catchtap]({currentTarget:{dataset}})
+  }
+  const show=async(query={})=>{page.onLoad(query);await page.onShow()}
+  return {page,show,tap,nodes,data:page.data}
+}
+
+test('微信控件能从好友邀请入座、双人加注、断线核对、重回原桌并准备下一手',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device(), b=table.device()
+  await Promise.all([a.boot(),b.boot()])
+  const host=mounted(t,a), guest=mounted(t,b)
+  await host.show()
+  await host.tap('create-friends')
+  const invite=host.page.onShareAppMessage()
+  const url=new URL(invite.path,'https://local')
+  assert.equal(url.pathname,'/poker/index')
+  assert.equal(url.searchParams.get('code'),host.data.room.code)
+  assert.ok(!invite.path.includes(a.page.profile.id))
+  await guest.show(Object.fromEntries(url.searchParams))
+  assert.equal(guest.data.room,null,'查看邀请不自动入桌')
+  await guest.tap('join-table')
+  await host.page.refresh()
+  await host.tap('start-table')
+  await host.tap('show-raise')
+  const context=()=>host.nodes().find(n=>n.attr?.class==='bet-context')
+  assert.ok(context(),'输入加注额仍能看清手牌和底池')
+  const labels=node=>[node.attr?.ariaLabel,...(node.children||[]).flatMap(c=>typeof c==='object'?labels(c):[])].filter(Boolean)
+  assert.deepEqual(labels(context()),host.data.v.self.cards.map(c=>c.label))
+  await host.tap('confirm-raise')
+  const {id,hand,version}=host.data.room
+  assert.equal(hand.history.at(-1).action,'raise')
+  const paid=hand.streetBets[0]
+  assert.ok(paid>=200)
+  await guest.page.refresh()
+  b.fail('poker','before')
+  await guest.tap('call-action')
+  assert.equal(guest.data.room.version,version)
+  assert.equal(guest.data.room.hand.stacks[1],9900)
+  b.fail('poker','after')
+  await guest.tap('call-action')
+  assert.equal(guest.data.room.hand.stacks[1],10000-paid)
+  assert.equal(guest.data.room.hand.history.filter(x=>x.action==='call').length,1)
+  assert.equal(guest.data.room.hand.street,1)
+  guest.page.onHide()
+  await guest.page.onShow()
+  assert.equal(guest.data.room.id,id)
+  await guest.tap('check-action')
+  await host.page.refresh()
+  await host.tap('show-raise')
+  assert.deepEqual(labels(context()),[...host.data.v.board.filter(c=>c.rank),...host.data.v.self.cards].map(c=>c.label))
+  await host.tap('confirm-raise')
+  assert.match(host.data.v.history.at(-1).move,/^下注/)
+  await guest.page.refresh()
+  await guest.tap('fold-action')
+  assert.equal(guest.data.room.phase,'settled')
+  await guest.tap('next-hand')
+  await host.page.refresh()
+  await host.tap('next-hand')
+  assert.equal(host.data.room.number,2)
+  assert.equal(host.data.room.hand.button,1)
+})
+test('单人练习从自己翻前首次决定，下一手轮庄，离开前可取消',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device()
+  await a.boot()
+  const {show,tap,data,page}=mounted(t,a)
+  await show()
+  await tap('start-solo')
+  assert.equal(data.room.players.length,8)
+  assert.equal(data.room.hand.actor,data.room.me)
+  await tap('fold-action')
+  for(let i=0;data.room.phase==='playing' && i<75;i++){table.advance(1000);await page.refresh()}
+  assert.equal(data.room.phase,'settled')
+  await tap('next-hand')
+  assert.equal(data.room.number,2)
+  await tap('show-leave')
+  await tap('close-sheet')
+  assert.equal(data.room.number,2)
+  await tap('show-leave')
+  await tap('confirm-leave')
+  assert.equal(data.room,null)
+})
+
+test('切回小程序先核对账号，旧牌和旧回执不带给另一位牌友',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device(), b=table.device()
+  await Promise.all([a.boot(),b.boot()])
+  const d={storage:a.storage,page:a.page}
+  const {page,data,show,tap}=mounted(t,d)
+  await show()
+  await tap('start-solo')
+  const original=data.room.id
+  const oldKey='985-poker-pending:'+a.page.profile.id
+  const nextKey='985-poker-pending:'+b.page.profile.id
+  const held=Promise.withResolvers()
+  a.faults.push({action:'poker',phase:'after',hold:held.promise})
+  const sent=tap('call-action')
+  assert.ok(a.storage.get(oldKey))
+  page.onHide()
+  const seen=[]
+  a.storage.set(nextKey,{title:'加入',key:'another-device'})
+  d.page={profile:b.page.profile,call:(name,body)=>{seen.push(body.key);return b.page.call(name,body)}}
+  const refreshing=page.onShow()
+  assert.equal(data.room,null,'账号改变后不应显示上一位的牌')
+  await refreshing
+  assert.deepEqual(seen,['another-device'])
+  assert.ok(a.storage.get(oldKey))
+  assert.equal(a.storage.get(nextKey),undefined)
+  held.resolve()
+  await sent
+  assert.equal(data.room,null)
+  page.onHide()
+  d.page=a.page
+  await page.onShow()
+  assert.equal(data.room.id,original)
+  assert.equal(data.room.hand.stacks[0],9900)
+  assert.equal(a.storage.get(oldKey),undefined)
+})
+
+test('开桌在送达前切后台后返回，等原写完成再核对，原账号只坐一桌',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device()
+  await a.boot()
+  const held=Promise.withResolvers()
+  const d={storage:a.storage,page:{profile:a.page.profile,async call(n,body){
+    if(body.op==='create')await held.promise
+    return a.page.call(n,body)
+  }}}
+  const {show,tap,data,page}=mounted(t,d)
+  await show()
+  const opened=tap('create-friends')
+  const ref='985-poker-pending:'+a.page.profile.id
+  page.onHide()
+  await page.onShow()
+  const waiting=!!a.storage.get(ref)
+  held.resolve()
+  await opened
+  assert.ok(waiting,'在途请求完成前应保留回执')
+  assert.equal(data.room.phase,'waiting')
+  assert.equal(data.room.id,(await a.page.call('poker',{op:'state'})).room.id)
+  assert.equal(a.storage.get(ref),undefined)
+  assert.equal(d.sharing,true)
+})
+test('邀请中断后仍能确认加入，拒绝切换不连环弹窗，旧桌仅一次提醒',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device(),b=table.device()
+  await Promise.all([a.boot(),b.boot()])
+  const {room}=await a.page.call('poker',{op:'create',mode:'friends',key:'invite-host'})
+  const query={code:room.code,invite:room.id}
+  const d={storage:b.storage,page:{async ensureProfile(){throw Object.assign(new Error('已取消'),{status:409})}}}
+  const {show,page,data,tap}=mounted(t,d)
+  await show(query)
+  assert.equal(data.uncertain,true)
+  assert.ok(!page.timer,'等待主动重试')
+  d.page=b.page
+  b.fail('poker','before')
+  await page.refresh()
+  assert.equal(data.uncertain,true)
+  await page.refresh()
+  assert.equal(data.sheet,'join')
+  assert.equal(data.code,room.code)
+  assert.equal(data.room,null)
+  await tap('close-sheet')
+  await page.refresh()
+  assert.equal(data.sheet,'')
+  await tap('start-solo')
+  assert.equal(d.sharing,false)
+  page.onUnload()
+  const again=mounted(t,d)
+  await again.show(query)
+  const count=d.toasts
+  await again.tap('fold-action')
+  table.advance(500)
+  await again.page.refresh()
+  assert.equal(d.toasts,count)
+  await again.tap('show-leave')
+  await again.tap('confirm-leave')
+  assert.equal(again.data.sheet,'join')
+  assert.equal(again.data.room,null)
+  await again.tap('join-table')
+  assert.equal(again.data.room.id,room.id)
+})
+test('延迟的下一手点击不变成同意重开，相同版本的新桌也不接收旧动作',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device()
+  await a.boot()
+  const {show,tap,data,page}=mounted(t,a)
+  await show()
+  await tap('start-solo')
+  const sent=[]
+  page.send=(op)=>sent.push(op)
+  const {id,version}=data.room
+  page.play({currentTarget:{dataset:{action:'call',version,id:'another-room'}}})
+  data.room.phase='finished'
+  page.next({currentTarget:{dataset:{id,version:version-1,op:'next'}}})
+  page.next({currentTarget:{dataset:{id,version,op:'next'}}})
+  assert.deepEqual(sent,[])
+})

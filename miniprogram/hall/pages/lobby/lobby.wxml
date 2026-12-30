@@ -26,6 +26,10 @@
           <view class="display-tile tile-five"><template is="tile-face" data="{{tile:'5p'}}"/></view>
         </view>
         <view class="contest-links">
+          <navigator class="poker-link" url="/poker/index" aria-label="985Poker，无限注德州扑克">
+            <image class="contest-emblem" src="/hall/pages/lobby/icons/poker.svg" mode="aspectFit" aria-hidden="true"/>
+            <text>985Poker</text><text>德州扑克</text>
+          </navigator>
           <navigator class="peak-link" url="/mahjong/pages/peak/peak">
             <image class="contest-emblem" src="/hall/pages/lobby/icons/peak.svg" mode="aspectFit" aria-hidden="true"/>
             <text>巅峰单排</text><text>每日同牌</text>

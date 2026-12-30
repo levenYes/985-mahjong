@@ -102,13 +102,22 @@ function begin(room, stamp) {
   const stacks = room.players.map((p, i) => p.departed ? 0 : reset ? buyIn : room.hand.stacks[i])
   let button = room.hand ? room.hand.button : room.mode === 'solo' ? 4 : -1
   do { button = (button + 1) % stacks.length } while (!stacks[button])
-  // Entering heads-up, avoid charging the surviving big blind twice.
-  if (!reset && stacks.filter(Boolean).length === 2 && stacks[room.hand.bb]) button = room.hand.bb
+  if (!reset) {
+    // Advance the big blind to the next live seat even after eliminations.
+    // Count back to the button, which is also the small blind heads-up.
+    const live = stacks.flatMap((chips, i) => chips ? [i] : [])
+    const next = live.findIndex(i => i > room.hand.bb)
+    const offset = live.length === 2 ? 1 : 2
+    button = live[((next < 0 ? 0 : next) + live.length - offset) % live.length]
+  }
   room.hand = deal(stacks, button)
   room.number++
   room.phase = 'playing'
   room.voteVersion = null
-  for (const p of room.players) p.ready = false
+  for (const player of room.players) {
+    player.ready = false
+    if (player.bot) player.model = player.assigned
+  }
   afterMove(room, stamp)
 }
 

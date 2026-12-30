@@ -115,6 +115,8 @@ export async function exercise({automator,port,shots,test,appid}){
   const current=path=>until(async()=>{const p=await m.currentPage();return p?.path===path && p},path)
   let previous
   try {
+    // A fresh IDE session can accept connections before App() is registered.
+    await until(()=>m.evaluate(()=>typeof getApp==='function' && !!getApp()),'模拟器应用未就绪')
     previous=await muteSimulator(m,appid)
     const local=await localTable({after:fn=>cleanup.push(fn)})
     local.advance(Date.now()-Date.UTC(2026,0,1,10))

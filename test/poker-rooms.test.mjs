@@ -434,3 +434,28 @@ test('明确核对未送达会关闭该编号，晚到的建桌或下注不能�
   assert.equal((await send(0,{...quiet,key})).accepted,true)
   assert.equal((await send(0,{...charge,key})).room.hand.stacks[0],9900)
 })
+
+test('四人中小盲退出，下一手大盲由上一手大盲顺时针下一位承担',async t=>{
+  const {friends,write,state}=setup(t)
+  let r=await friends(4)
+  assert.equal(r.hand.bb,2)
+  for(const seat of [3,0,1])r=await write(seat,act(r,'fold'))
+  await write(1,turn(r,'leave'))
+  r=await state(0)
+  for(const seat of [0,2,3])r=await write(seat,turn(r,'next'))
+  assert.equal(r.hand.bb,3)
+  assert.equal(r.hand.sb,2)
+  assert.equal(r.hand.actor,0)
+})
+
+test('上一手有临时补位，下一手恢复原指派，上一手的行动来源不变',async t=>{
+  const {write,state,advance}=setup(t,async()=>({model:'honest',action:'fold'}))
+  let room=await write(0,{op:'create',mode:'solo'})
+  room=await write(0,act(room,'raise',250))
+  for(let n=0;n<7;n++){advance(500);room=await state(0)}
+  assert.equal(room.phase,'settled')
+  assert.equal(room.players[1].model,'honest')
+  const second=await write(0,turn(room,'next'))
+  assert.equal(second.players[1].model,'evo')
+  assert.equal(room.hand.history.at(-1).model,'honest')
+})

@@ -50,7 +50,7 @@ function describe(room) {
   const board=Array.from({length:5},(_,i)=>h.board[i]?card(h.board[i]):{key:'slot-'+i})
   const used=seats.filter(p=>!p.departed && (phase==='finished'||p.chips>0))
   const waiting=used.filter(p=>!p.ready)
-  const waitNote=ready?(waiting.length===1?'等 '+waiting[0].name+' 准备':'还有 '+waiting.length+' 人未准备'):'准备后等大家一起开局'
+  const waitNote=ready?(waiting.length===1?'等 '+waiting[0].name+' 准备，可离桌另开':'还有 '+waiting.length+' 人未准备'):'准备后等大家一起开局'
   const pots=(result?.pots||[]).map((pot,i)=>({
     index:i,label:pot.refund?'退回':i?'边池 '+i:'主池',
     amount:pot.amount,winners:pot.winners.map(n=>seats[n].name).join('、')

@@ -49,6 +49,7 @@ Page({
     if(this.owner) {
       this.pending=null
       this.invite=null
+      wx.hideShareMenu?.()
       clearInterval(this.clock)
       this.setData({room:null,v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
     }
@@ -90,8 +91,8 @@ Page({
     if(changed) {
       patch.room=room
       patch.v=describe(room)
-      if(room?.phase==='waiting')wx.showShareMenu?.({menus:['shareAppMessage']})
-      else wx.hideShareMenu?.()
+      if(room?.phase==='waiting' && prev?.phase!=='waiting')wx.showShareMenu?.({menus:['shareAppMessage']})
+      if(prev?.phase==='waiting' && room?.phase!=='waiting')wx.hideShareMenu?.()
       const invite=this.invite
       if(room) {
         if(invite && (invite.id?room.id===invite.id:room.code===invite.code))this.invite=null
@@ -225,7 +226,7 @@ Page({
   size(e) {
     const {lo,hi}=this.data.menu
     const raw=e.currentTarget.dataset.n ?? e.detail.value
-    const amount=raw===''?'':Number(raw)
+    const amount=/^\d+$/.test(String(raw))?Number(raw):''
     this.setData({amount,invalid:!Number.isInteger(amount)||amount<lo||amount>hi})
   },
   play(e) {

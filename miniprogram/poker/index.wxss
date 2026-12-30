@@ -185,7 +185,11 @@ page { background:#081c20; color:#fbf6e8; font-family:-apple-system,"PingFang SC
 .digits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25vh 7px; }
 .digits button,.sizes button { min-height:clamp(33px,9.2vh,52px); font-size:1.2em; font-weight:600; border-radius:7px; background:#ffffff12; border:1px solid #e2efe417; }
 .digits .erase { font-weight:500; font-size:1em; color:var(--soft); }
-.bet-shade { justify-content:flex-end; align-items:flex-end; padding:0 var(--safe) max(3vh,env(safe-area-inset-bottom)); background:#05121ac2; }
+.bet-shade { padding:var(--bar) var(--safe) max(3vh,env(safe-area-inset-bottom)); background:#04181dee; }
+.bet-context { --card:min(5.6vw,11.4vh,72px); display:flex; flex:1; flex-direction:column; align-items:center; gap:3.4vh; color:#d2e5de; }
+.context-pot { font-size:1.4em; font-weight:650; color:var(--gold); }
+.context-board { display:flex; font-size:calc(var(--card) * .54); gap:.22em; }
+.context-time { color:#ffda91; font-weight:600; }
 .sheet-raise { width:min(47vw,530px); }
 .amount-row { display:flex; align-items:center; justify-content:space-between; margin:1.8vh 0; color:var(--soft); }
 .amount-input { width:44%; text-align:center; border:1px solid #abc9b59c; height:clamp(34px,10vh,54px); border-radius:6px; color:var(--milk); font-size:1.5em; font-weight:600; background:#0019156e; }
@@ -196,6 +200,7 @@ page { background:#081c20; color:#fbf6e8; font-family:-apple-system,"PingFang SC
 .choices { width:100%; }
 .leave-copy { margin:5vh 0; font-size:1.12em; line-height:1.65; }
 .scroll { display:block; height:62vh; margin-top:2vh; }
+.sheet-record .line { padding-right:8px; }
 .line { display:flex; align-items:center; justify-content:space-between; gap:8px; line-height:1.5; padding:.47em 0; }
 .line+.line { border-top:1px solid #dbf3d711; }
 .line text:last-child { text-align:right; }
@@ -260,6 +265,8 @@ page { background:#081c20; color:#fbf6e8; font-family:-apple-system,"PingFang SC
   .moves button,.choices button,.poker button.full { min-height:46px; }
   .turn-info { flex:none; text-align:center; }
   .sheet { width:90vw; }
+  .bet-shade { flex-direction:column; justify-content:center; }
+  .bet-context { --card:10vw; flex:none; margin-bottom:3vh; gap:1.5vh; }
   .digits button,.sizes button { min-height:42px; }
 }
 @media (prefers-reduced-motion:reduce) {

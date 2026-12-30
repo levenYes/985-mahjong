@@ -105,6 +105,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
       assert.equal(resumed.room.id,friends.id)
       assert.deepEqual(resumed.room.hand.holes,first.hand.holes)
       assert.equal(resumed.room.hand.pot,500)
+      await tap('show-raise')
+      await see(s=>s.sheet==='raise' && s.amount===250,'翻牌半池')
+      assert.equal((await page.$$('.bet-context .face')).length,5)
+      await capture('flop-bet')
+      await tap('close-sheet')
+      await see(s=>!s.sheet && s.room.hand.pot===500,'取消下注没有扣筹码')
     }
     await tap('check-action')
     await see(s=>s.room?.hand.street>street || s.room?.phase==='settled','过牌转到下一街或结算')

@@ -129,7 +129,7 @@ function sequence(h,now,prev) {
   const runout=showdown && dealsBoard && h.history[h.history.length-1].street<3
   if(runout)show()
   if(dealsBoard) {
-    sound('deal',time)
+    sound('board',time)
     const first=prev?.board||0
     for(let i=0;i<first;i++)board.push(null)
     for(let i=first;i<now.board;i++) {

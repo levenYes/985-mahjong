@@ -220,13 +220,14 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await atCue('sweep',from,57,'flop-backs')
   await still()
   const actual=(await sounds()).slice(from).filter(c=>c[0]==='play')
-  assert.deepEqual(actual.map(c=>c[1]),['call.mp3','sweep.mp3','deal.mp3'])
+  assert.deepEqual(actual.map(c=>c[1]),['call.mp3','sweep.mp3','board.mp3'])
   const intervals=actual.map(c=>c[3]-actual[0][3])
   const expected=[0,flop.sweepAt,flop.board[0].at]
-  console.log('[985Poker] 跟注、收筹、发牌计划和静音播放开始时间 (ms)',expected,intervals)
+  console.log('[985Poker] 跟注、收筹、翻公共牌计划和静音播放开始时间 (ms)',expected,intervals)
   assert.ok(intervals.every((ms,i)=>Math.abs(ms-expected[i])<150))
   await finished('call')
   await finished('sweep')
+  await finished('board')
   for(let street=1;street<=3;street++){
     await act('check')
     await see(s=>s.room?.hand.street===street && s.room?.options?.legal.includes('check'),'轮到房主过牌')
@@ -340,7 +341,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   const list=await sounds()
   const started=new Set(list.filter(a=>a[0]==='play').map(a=>a[1]))
   const completed=new Set(list.filter(a=>a[0]==='ended').map(a=>a[1]))
-  for(const name of ['deal','turn','check','fold','call','raise','allin','showdown','sweep','win']) {
+  for(const name of ['deal','board','turn','check','fold','call','raise','allin','showdown','sweep','win']) {
     assert.ok(started.has(name+'.mp3'),name+' 未触发')
     assert.ok(completed.has(name+'.mp3'),name+' 未完整播完')
   }

@@ -231,3 +231,48 @@ if (process.env.POKER_TEST_MODELS) test('双模型接受真实引擎的各街视
   assert.equal(choices(short).minRaiseTo, null)
   await probe(short)
 })
+
+test('前注、盲注不传入策略行动序列，保留真实底池及各策略既有私有输入格式', async t => {
+  const {bots, seen} = fixture(t)
+  const hand = deal(Array(8).fill(10000), 4, {ante:true, straddle:true, postStraddle:true, posts:[2,5]})
+  act(hand, 0, {action:'raise', raiseTo:500})
+  const own = perspective(hand, 1)
+  own.holes[1] = ['Ks','Ad']
+  own.holes[0] = ['4s','4h']
+  own.history[0].extra = own.history.at(-1).secret = 'NEVER_FORWARD'
+  const before = structuredClone(own)
+  for (const model of ['evo','zero']) {
+    assert.deepEqual(await bots.decide(model, own, choices(hand)), {model, action:'call'})
+  }
+  assert.deepEqual(own, before)
+  const rows = seen()
+  assert.equal(rows.length, 2)
+  for (const [i,{input}] of rows.entries()) {
+    const move = {seat:0, street:0, action:'raise', to:500, raiseTo:500, allIn:false}
+    if (i === 0) Object.assign(move, {paid:500, potBefore:1100})
+    assert.deepEqual(input.history, [move])
+    assert.deepEqual(input.live, i === 0 ? [0,1,2,3,4,5,6,7] : 255)
+    assert.deepEqual(input.hole, ['Ks','Ad'])
+    assert.deepEqual(input.streetBets, [500,0,200,0,0,200,100,200])
+    assert.deepEqual(input.stacks, [9450,9950,9750,9950,9950,9750,9850,9750])
+    assert.deepEqual([input.pot,input.toCall,input.minRaiseTo,input.maxRaiseTo], [1600,500,800,9950])
+    assert.ok(!JSON.stringify(input).includes('NEVER_FORWARD'))
+  }
+})
+
+test('仅强制投入时给策略空历史，未知动作仍拒绝，后续合法检查保持可用', async t => {
+  const {bots, seen} = fixture(t)
+  const hand = deal(Array(8).fill(10000), 6, {ante:true, freeFold:true, posts:[1]})
+  const own = perspective(hand, 1)
+  own.holes[1] = ['6s','Ad']
+  const invalid = structuredClone(own)
+  invalid.history[0].action = 'antes'
+  await assert.rejects(bots.decide('evo', invalid, choices(hand)), /无效/)
+  assert.deepEqual(await bots.decide('evo', own, choices(hand)), {model:'evo', action:'check'})
+  assert.deepEqual(await bots.decide('honest', own, choices(hand)), {model:'honest', action:'check'})
+  const rows = seen()
+  assert.equal(rows.length, 1)
+  assert.deepEqual(rows[0].input.history, [])
+  assert.deepEqual(rows[0].input.legal, ['check','raise'])
+  assert.equal(rows[0].input.pot, 650)
+})

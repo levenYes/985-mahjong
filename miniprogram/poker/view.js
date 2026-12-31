@@ -3,7 +3,7 @@ const streets=['翻牌前','翻牌','转牌','河牌']
 const suits={s:'♠',h:'♥',c:'♣',d:'♦'}
 const suitNames={s:'黑桃',h:'红桃',c:'梅花',d:'方块'}
 const positions=[[],[],[4],[2,6],[2,4,6],[2,3,5,6],[1,2,4,6,7],[1,2,3,5,6,7],[1,2,3,4,5,6,7]]
-const actionNames={fold:'弃牌',check:'过牌',sb:'小盲',bb:'大盲',straddle:'第三盲',post:'补盲',call:'跟注',raise:'加到'}
+const actionNames={ante:'前注',fold:'弃牌',check:'过牌',sb:'小盲',bb:'大盲',straddle:'第三盲',post:'补盲',call:'跟注',raise:'加到'}
 
 function card(c) {
   const rank=c[0]==='T'?'10':c[0]
@@ -55,7 +55,7 @@ function madeHand(cards) {
 function actionText(a,history,bb) {
   if(!a)return ''
   const open=a.action==='raise' && a.street>0 && history.find(b=>b.street===a.street && b.paid)===a
-  const forced=['sb','bb','straddle','post'].includes(a.action)
+  const forced=['ante','sb','bb','straddle','post'].includes(a.action)
   const action=forced?actionNames[a.action]+(a.allIn?'全下':''):a.allIn?(a.action==='call'?'全下跟注':'全下至'):open?'下注':actionNames[a.action]
   const amount=a.action==='raise'?a.to:a.paid
   return (a.timeout?'超时':'')+action+(amount?' '+format(amount,bb):'')
@@ -64,23 +64,33 @@ function describe(room,bb=false) {
   if(!room)return {}
   const {players,hand:h,me,phase,mode,options:opt}=room
   const photos=avatarList(players.map((p,i)=>({name:p.name,avatar:p.avatar,tie:i})))
-  const solo=mode==='solo', done=!!h?.result, ready=players[me].ready
+  const modern=room.edition===2||room.edition===3, revised=room.edition===3
+  const watching=room.watching===true, solo=mode==='solo', done=!!h?.result, ready=!!players[me]?.ready
+  const origin=watching?0:players[me]?.place
+  const fixed=revised&&Number.isInteger(origin)&&players.every(p=>Number.isInteger(p.place))
+  const slotOf=place=>(place-origin+8)%8 || (watching?8:0)
+  const acted=revised && h?.history.some(m=>['fold','check','raise','call'].includes(m.action))
+  const forced=m=>m && ['sb','bb','straddle','post'].includes(m.action)
   const firstPaid=h?.history.find(a=>a.street===h.street && a.paid)
   const lastBySeat=[],blindBySeat=[]
   if(h)for(const a of h.history){
-    if(a.street===h.street)lastBySeat[a.seat]=a
-    if(['sb','bb','straddle','post'].includes(a.action))blindBySeat[a.seat]=actionNames[a.action]
+    if(a.street===h.street && a.action!=='ante')lastBySeat[a.seat]=a
+    if(!acted && forced(a))blindBySeat[a.seat]=actionNames[a.action]
   }
   const seats=players.map((p,i)=>{
-    const last=lastBySeat[i]
+    const last=acted&&forced(lastBySeat[i])?null:lastBySeat[i]
     const sub=p.bot && p.model==='honest' && !p.name.startsWith('Honest')
     const duplicate=!p.bot && (p.name==='我' || players.some((other,k)=>k!==i && other.name===p.name))
     const name=i===me?'我':sub?'Honest·'+i:duplicate?(i+1)+'·'+p.name:p.name
-    const out=h && !h.committed[i] && !h.stacks[i] && !h.result?.net[i]
+    const awayUntil=p.awayUntil||0
+    const resting=!!(p.waiting||awayUntil)
+    const out=h && !resting && !h.committed[i] && !h.stacks[i] && !h.result?.net[i]
     const folded=!!h?.folded[i]
-    const chips=h?.stacks[i] ?? p.balance ?? 10000
+    const chips=p.balance ?? h?.stacks[i] ?? 10000
     const active=h?.actor===i
-    const show=i===me || (h?.result && (h.result.showdown || h.shown===i) && !folded)?h?.holes[i] || []:[]
+    // A break begins at settlement. It cannot retract a public showdown.
+    const exposed=!!h?.result && !folded && (h.result.showdown || h.shown===i)
+    const show=exposed || (!resting&&i===me) ? h?.holes[i] || [] : []
     const net=h?.result?.net[i] || 0
     const bet=h?.streetBets[i] || 0
     const label=p.departed?'已离桌':out?'已出局':done?signed(net,bb):folded?(last?.timeout?'超时弃牌':'弃牌'):
@@ -88,51 +98,53 @@ function describe(room,bb=false) {
       last?actionNames[last.action]:''
     const tone=done?(net>0?'win':''):!chips?'all':last?.action || ''
     const shortName=p.bot?name.replace(/(?: [VZ]\d+)?·/,' '):name
-    const holding=!!h && !done && !folded && !p.departed && !out && !show.length
+    const holding=!!h && !resting && !done && !folded && !p.departed && !out && !show.length
     return {seat:i,name,shortName,photo:photos[i],active,chips,sub,folded,out,net,departed:p.departed,holding,
-      waiting:!!p.waiting,shareStats:!!p.shareStats,pending:p.pending||0,added:p.added||0,
+      awayUntil,waiting:!!p.waiting,shareStats:!!p.shareStats,pending:p.pending||0,added:p.added||0,
       pendingText:format(p.pending||0,bb),addedText:format(p.added||0,bb),
-      ready:p.ready,label,tone,total:signed(p.total,bb),change:signed(net,bb),rank:h?.result?.ranks[i] || '',
+      blindDot:!!(acted&&!done&&forced(lastBySeat[i])&&bet),ready:p.ready,label,tone,total:signed(p.total,bb),change:signed(net,bb),rank:h?.result?.ranks[i] || '',
       beforeAward:done?units(chips-h.result.payouts[i],bb):'',
       stack:units(chips,bb),wager:units(bet,bb),gain:(net>0?'+':'')+units(net,bb),
       balance:format(chips,bb),betText:format(bet,bb),investment:format(h?.committed[i]||0,bb),
       cards:show.map(card),dealer:h?.button===i,blind:blindBySeat[i]||'',
-      bet,slot:i===me?0:positions[players.length][(i-me+players.length)%players.length-1]}
+      bet,slot:fixed?slotOf(p.place):i===me?0:positions[players.length][(i-me+players.length)%players.length-1]}
   })
-  const self=seats[me]
+  const self=seats[me]||{cards:[],chips:0,added:0,blind:'',pending:0}
   const others=seats.filter(p=>p.seat!==me)
-  if(!h)return {seats,others,self,empty:Array.from({length:8-players.length},(_,i)=>players.length+i+1)}
+  if(!h)return {modern,revised,seats,others,self,empty:Array.from({length:8-players.length},(_,i)=>players.length+i+1)}
   const raising=!!opt?.legal.includes('raise')
   const opening=h.street>0 && h.streetBets.every(n=>!n)
   const onlyAllIn=raising && opt.minRaiseTo===opt.maxRaiseTo
   const guide=onlyAllIn?(opening?'下注只能全下':'加注只能全下'):
     raising?'可自定金额':opt?.toCall?'只能跟注或弃牌':'可以过牌'
   const imprint=!done && !others.some(p=>(p.slot===2||p.slot===6) && p.bet && p.betText.length>6)
-  const modern=room.edition===2
   const straddle=h.history.some(m=>m.action==='straddle')
   const stakes=bb?(straddle?'0.5 / 1 / 2':'0.5 / 1'):(straddle?'50 / 100 / 200':'50 / 100')
-  // Include forced bets in the opening pool. Folded seats' live wagers
-  // remain on the felt until the same street is collected.
-  const forced=h.street===0?h.history.reduce((n,m)=>n+(['sb','bb','post','straddle'].includes(m.action)?m.paid:0),0):0
-  const banked=format(done?h.pot:h.pot-h.streetBets.reduce((sum,n)=>sum+n,0)+forced,bb)
+  // In v3 only money that has left the seats (including antes) is banked.
+  const openingMoney=!revised&&h.street===0?h.history.reduce((n,m)=>n+(['sb','bb','post','straddle'].includes(m.action)?m.paid:0),0):0
+  const banked=format(done?h.pot:h.pot-h.streetBets.reduce((sum,n)=>sum+n,0)+openingMoney,bb)
   // Leave the current player's name against their bet. The queue uses the
   // same order as the next deal: departed indices first, then new seats.
   const vacant=others.filter(p=>p.departed)
-  const slots=vacant.map(p=>p.slot).concat([3,5,1,7,2,6,4].filter(slot=>!others.some(p=>p.slot===slot)))
-  const reserved=(room.queue||[]).map((p,i)=>({slot:slots[i],name:p.name,stack:units(p.balance,bb)}))
+  const slots=fixed?[1,2,3,4,5,6,7,...(watching?[8]:[])]:
+    vacant.map(p=>p.slot).concat([3,5,1,7,2,6,4].filter(slot=>!others.some(p=>p.slot===slot)))
+  const reserved=(room.queue||[]).map((p,i)=>({slot:fixed?slotOf(p.place):slots[i],name:p.name,stack:units(p.balance,bb)}))
   const visible=modern?others.filter(p=>!p.departed||!p.out):others
   const extra=[]
-  if(modern&&!solo)slots.forEach((slot,i)=>{
+  if(modern&&!solo)slots.forEach(slot=>{
     const previous=visible.find(p=>p.slot===slot)
-    if(!previous)extra.push(reserved[i]||{slot})
-    else if(reserved[i])previous.incoming=reserved[i]
+    const incoming=reserved.find(p=>p.slot===slot)
+    if(!previous)extra.push(incoming||{slot})
+    else if(incoming)previous.incoming=incoming
   })
-  const canPre=modern&&!done&&!opt&&!self.folded&&!self.out&&self.chips>0
+  const resting=watching||!!self.awayUntil||!!room.waitingSeat
+  const canPre=modern&&!resting&&!done&&!opt&&!self.folded&&!self.out&&self.chips>0
+  const price=canPre&&revised?Math.min(room.price||0,self.chips):0
   const myLast=!done&&!opt&&!self.folded&&self.blind!==self.label&&self.chips>0&&self.label
-  const mayNext=!!(phase==='settled' && !ready && (solo||self.chips||self.pending))
+  const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo||self.chips||self.pending))
   const result=h.result
   const board=h.board.map(card)
-  const used=seats.filter(p=>!p.departed && (phase==='finished'||p.chips>0||p.pending>0))
+  const used=seats.filter(p=>!p.departed && !p.awayUntil && (phase==='finished'||p.chips>0||p.pending>0))
   const waiting=used.filter(p=>!p.ready)
   const waitNote=ready?(waiting.length===1?'等 '+waiting[0].name+' 准备，可离桌另开':'还有 '+waiting.length+' 人未准备'):'准备后等大家一起开局'
   const pots=(result?.pots||[]).map((pot,i)=>({
@@ -146,9 +158,10 @@ function describe(room,bb=false) {
     name:a.model==='honest'?'Honest·'+a.seat:a.model?players[a.seat].name:seats[a.seat].name,
     seat:a.seat+1,move:actionText(a,h.history,bb)}))
   return {solo,done,ready,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
-    modern,stakes,banked,reserved,extra,canPre,myLast,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
+    modern,revised,resting,watching,price,priceText:units(price,bb),priceAll:!!price&&price===self.chips,
+    social:!!room.social&&!resting,stakes,banked,reserved,extra,canPre,myLast,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
     maxText:format(room.topUpMax||0,bb),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
-    pot:format(h.pot,bb),made:madeHand([...h.holes[me],...h.board]),
+    pot:format(h.pot,bb),made:resting?'':madeHand([...(h.holes[me]||[]),...h.board]),
     quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb),
     call:opt?.toCall,callAll:opt?.toCall===self.chips,
     botTurn:!!players[h.actor]?.bot,verdict,history,pots,
@@ -159,11 +172,26 @@ function raiseMenu(room,bb=false) {
   const {streetBets,street,pot}=room.hand
   const at=streetBets[room.me]+toCall
   const blind=room.hand.history?.some(m=>m.action==='straddle')?2*bigBlind:bigBlind
-  const unopened=street===0 && at===blind
+  const unopened=room.edition!==3 && street===0 && at===blind
   const presets=unopened?
     [2,2.5,3,4,5].map(x=>({n:x*blind,label:format(x*blind,bb)})):
     [[1,3,'1/3'],[1,2,'1/2'],[2,3,'2/3'],[1,1,'1'],[6,5,'1.2']].map(([a,b,label])=>
       ({n:at+Math.ceil((pot+toCall)*a/b),label}))
+  if(room.edition===3) {
+    let all=false
+    // Keep five stable targets. The first capped fraction becomes an explicit
+    // confirmation; all other impossible fractions remain visible and inert.
+    const quick=presets.map(({n,label},i)=>{
+      if(!all && (n>=hi||lo===hi)) {
+        all=true
+        return {n:hi,main:'All-in',text:units(hi,bb),all:true}
+      }
+      return {n,main:label,text:units(n,bb),disabled:n<lo||n>=hi||i>0&&n===presets[i-1].n}
+    })
+    const value=quick[1].disabled||quick[1].all?lo:quick[1].n
+    const choices=[...(lo<hi?[{n:lo,label:'最小'}]:[]),{n:hi,label:'全下'}]
+    return {lo,hi,choices,quick,value,low:units(lo,bb),high:units(hi,bb)}
+  }
   // Don't promote a pot fraction which would silently become an all-in.
   const quick=presets.filter(({n},i)=>n>=lo && n<hi && (!i || n!==presets[i-1].n))
     .map(({n,label})=>({n,label,text:unopened?'':units(n,bb),main:unopened?units(n,bb):label}))
@@ -178,7 +206,12 @@ function rates(counts) {
   if(!counts)return null
   const {hands,vpip,pfr,threeBet,threeBetOpp,cbet,cbetOpp}=counts
   const row=(label,n,total)=>({label,n,total,rate:total?Math.round(100*n/total)+'%':'—'})
-  return {hands,rows:[row('主动入池',vpip,hands),row('加注入池',pfr,hands),
-    row('再加注 · 3-Bet',threeBet,threeBetOpp),row('持续下注 · C-Bet',cbet,cbetOpp)]}
+  const rows=[row('主动入池',vpip,hands),row('加注入池',pfr,hands),
+    row('再加注 · 3-Bet',threeBet,threeBetOpp),row('持续下注 · C-Bet',cbet,cbetOpp)]
+  const {sawFlop,showdowns,showdownWins,showdownTies,postflopRaises:n,postflopCalls:total}=counts
+  if(!Number.isInteger(sawFlop))return {hands,rows}
+  rows.push(row('摊牌率',showdowns,sawFlop),row('摊牌胜率',showdownWins,showdowns),
+    {label:'激进度 · AF',n,total,rate:total?String(Math.round(100*n/total)/100):'—'})
+  return {hands,rows,ties:showdownTies}
 }
 module.exports={describe,raiseMenu,madeHand,format,units,parseAmount,rates,card}

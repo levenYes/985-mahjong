@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { rankName, score } from './hands.mjs'
 
-const smallBlind = 50, bigBlind = 100
+const anteAmount = 50, smallBlind = 50, bigBlind = 100
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -30,8 +30,8 @@ export function deal(stacks, button, rules = {}) {
       !Number.isSafeInteger(stacks.reduce((a, b) => a + b, 0))) fail('座位数量或筹码有误')
   if (!Number.isInteger(button) || !stacks[button]) fail('庄位无效')
   if (!rules || typeof rules !== 'object' || Array.isArray(rules)) fail('牌局规则有误')
-  const { straddle = false, posts = [], freeFold = false } = rules
-  if (typeof straddle !== 'boolean' || typeof freeFold !== 'boolean' || !Array.isArray(posts) ||
+  const { straddle = false, posts = [], freeFold = false, ante = false, postStraddle = false } = rules
+  if ([straddle, freeFold, ante, postStraddle].some(value => typeof value !== 'boolean') || !Array.isArray(posts) ||
       Array.from(posts).some(i => !Number.isInteger(i) || i < 0 || i >= stacks.length)) fail('牌局规则有误')
 
   const hand = {
@@ -58,18 +58,23 @@ export function deal(stacks, button, rules = {}) {
   deck.pop()
   hand.runout.push(deck.pop())
 
-  record(hand, hand.sb, 'sb', Math.min(smallBlind, stacks[hand.sb]))
-  record(hand, hand.bb, 'bb', Math.min(bigBlind, stacks[hand.bb]))
+  // 盲位在收前注前确定。前注全下仍有比牌资格，盲位不顺延。
+  if (ante) {
+    for (const seat of seats) record(hand, seat, 'ante', Math.min(anteAmount, hand.stacks[seat]))
+  }
+  if (hand.stacks[hand.sb]) record(hand, hand.sb, 'sb', Math.min(smallBlind, hand.stacks[hand.sb]))
+  if (hand.stacks[hand.bb]) record(hand, hand.bb, 'bb', Math.min(bigBlind, hand.stacks[hand.bb]))
   // 第三盲只收大盲后一席的足额活盲。补盲不改变起手位置，也不消耗行动权。
   let lastBlind = hand.bb
-  if (straddle && seats.length >= 3 && stacks[seats[2]] >= 2 * bigBlind) {
+  if (straddle && seats.length >= 3 && hand.stacks[seats[2]] >= 2 * bigBlind) {
     lastBlind = seats[2]
     hand.lastRaise = 2 * bigBlind
     record(hand, lastBlind, 'straddle', hand.lastRaise)
   }
+  const postTarget = postStraddle && lastBlind !== hand.bb ? 2 * bigBlind : bigBlind
   for (const seat of seats) {
     if (!posts.includes(seat)) continue
-    const due = Math.min(hand.stacks[seat], bigBlind - hand.streetBets[seat])
+    const due = Math.min(hand.stacks[seat], postTarget - hand.streetBets[seat])
     if (due > 0) record(hand, seat, 'post', due)
   }
   advance(hand, lastBlind)
@@ -81,7 +86,7 @@ function record(hand, seat, action, paid) {
   hand.stacks[seat] -= paid
   hand.pot += paid
   hand.committed[seat] += paid
-  hand.streetBets[seat] += paid
+  if (action !== 'ante') hand.streetBets[seat] += paid
   hand.history.push({
     seat, street:hand.street, action, paid, to:hand.streetBets[seat],
     potBefore, allIn:hand.stacks[seat] === 0,
@@ -97,11 +102,20 @@ function betting(hand, after) {
   return { alive, active, canBet, target }
 }
 
+function priceAt(hand, seat, target) {
+  return Math.min(hand.stacks[seat], target - hand.streetBets[seat])
+}
+
+export function callPrice(hand, seat) {
+  if (!Number.isInteger(seat) || !hand?.stacks?.[seat] || hand.result || hand.folded[seat]) return 0
+  return priceAt(hand, seat, betting(hand, seat).target)
+}
+
 export function options(hand) {
   if (hand.result) return null
   const seat = hand.actor
   const { canBet, target } = betting(hand, seat)
-  const toCall = Math.min(hand.stacks[seat], target - hand.streetBets[seat])
+  const toCall = priceAt(hand, seat, target)
   const legal = toCall ? ['fold', 'call'] : ['check']
   if (!toCall && hand.freeFold) legal.push('fold')
   const limit = hand.streetBets[seat] + hand.stacks[seat]
@@ -201,9 +215,17 @@ function settle(hand, showdown) {
   hand.actor = null
 }
 
-// 仅导出协议白名单，包括嵌套记录。客户端和陪练均不持有服务端状态引用。
 export function perspective(hand, seat) {
   if (!Number.isInteger(seat) || seat < 0 || seat >= hand.stacks.length) fail('座位无效')
+  return visibleHand(hand, seat)
+}
+
+export function spectator(hand) {
+  return visibleHand(hand, null)
+}
+
+// 仅导出协议白名单，包括嵌套记录。客户端和陪练均不持有服务端状态引用。
+function visibleHand(hand, seat) {
   const { button, sb, bb, actor, street, board, pot, stacks, streetBets, committed, folded, result } = hand
   const holes = hand.holes.map((cards, i) => i === seat || (result?.showdown && !folded[i]) ? cards.slice() : [])
   const history = hand.history.map(({seat, street, action, paid, to, potBefore, allIn, timeout, model}) => ({

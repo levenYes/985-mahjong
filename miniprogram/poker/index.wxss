@@ -166,10 +166,10 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 }
 .badge .dealer { position:absolute; left:-.63em; bottom:-.05em; }
 .seat-action {
-  position:absolute; top:50%; transform:translateY(-50%); left:91%; display:flex; flex-direction:column; gap:4px;
+  position:absolute; top:50%; transform:translateY(-50%); left:95%; display:flex; flex-direction:column; gap:4px;
   align-items:flex-start; text-align:center; color:white;
 }
-.slot-5 .seat-action,.slot-6 .seat-action,.slot-7 .seat-action { left:auto; right:91%; align-items:flex-end; }
+.slot-5 .seat-action,.slot-6 .seat-action,.slot-7 .seat-action { left:auto; right:95%; align-items:flex-end; }
 .seat-action.beside { left:calc(50% + var(--avatar) * .72 + 2px); font-size:.95em; }
 .beside .last { padding-inline:.42em; }
 .slot-5 .beside,.slot-6 .beside,.slot-7 .beside { right:calc(50% + var(--avatar) * .72 + 2px); left:auto; }
@@ -185,6 +185,8 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .last.acting,.last.win { color:#372200; background:linear-gradient(#ffeb94,#f7b549); text-shadow:none; }
 .last.check,.last.ready { background:linear-gradient(#27b8a3,#047766); }
 .last.bb,.last.sb,.last.straddle,.last.post { background:linear-gradient(#9b7af0,#5b42b3); }
+.seat-action .wager,.my-info .wager { flex-direction:column; line-height:1.1; }
+.seat-action:not(.beside) { align-items:center; min-width:3.1em; }
 .wager { display:flex; gap:.23em; align-items:center; justify-content:center; font-weight:650; color:#ffe787; font-size:1.03em; white-space:nowrap; }
 .chip {
   flex:none; width:1em; height:1em; position:relative; border-radius:50%; box-sizing:border-box;
@@ -192,6 +194,12 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   border:1px solid #efffd0aa; box-shadow:0 1px 0 #032d37,0 2px 3px #01172269;
 }
 .chip::after { content:""; position:absolute; inset:16%; border-radius:50%; background:#12a37c; border:1px solid #fcedb0; }
+.blind-remains .chip::before {
+  content:""; position:absolute; top:-.28em; left:100%; width:.49em; height:.49em;
+  border-radius:50%; background:#b098ff; box-shadow:0 0 0 1px #493196; animation:blind-dim .18s ease-out;
+}
+@keyframes blind-dim { from { transform:translate(-.6em,-.36em) scale(2); } to { transform:none; } }
+.scheduled-away { font-size:.96em; color:var(--gold); }
 .center { position:absolute; inset:0; pointer-events:none; }
 .imprint,.pot,.banked,.peek-note,.community { position:absolute; left:50%; transform:translate(-50%,-50%); display:flex; justify-content:center; align-items:center; white-space:nowrap; }
 .imprint { font-size:min(5.6vw,2.78vh,32px); top:53%; opacity:.19; text-shadow:none; }
@@ -233,7 +241,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   }
   .pip { background:linear-gradient(167deg,var(--ink) 20%,var(--shade)); }
 }
-.shown,.my-cards,.context-board { display:flex; gap:.065em; align-items:center; justify-content:center; }
+.shown,.my-cards { display:flex; gap:.065em; align-items:center; justify-content:center; }
 .shown { font-size:calc(.635 * var(--avatar)); }
 /* Thumb area. The cards, current hand and balance don't move when a
    different player acts. Confirmation uses the same integer-chip amount. */
@@ -275,25 +283,39 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 }
 .moves .call-action,.moves .check-action { left:75%; }
 .poker .check-action.orb { background:linear-gradient(165deg,#42cf9a,#059a69 55%,#03714b); border-color:#147157; }
-.poker .pre-fold.orb { left:25%; background:linear-gradient(155deg,#72848d,#465565); border-color:#38404b; color:#f6fbff; }
-.poker .pre-fold.chosen { background:linear-gradient(155deg,#ff7073,#c9193c); border-color:#9a1633; }
+.poker .pre-fold.orb,.poker .pre-checkfold.orb,.poker .pre-check.orb { left:25%; background:linear-gradient(155deg,#72848d,#465565); border-color:#38404b; color:#f6fbff; }
+.poker .pre-check.orb { left:75%; }
+.poker .pre-check.chosen { background:linear-gradient(155deg,#15a776,#017350); border-color:#82e3b3; }
+.poker .pre-checkfold.chosen,.poker .pre-fold.chosen { background:linear-gradient(155deg,#ff7073,#c9193c); border-color:#9a1633; }
+.wait-price {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  position:absolute; left:75%; top:47%; transform:translate(-50%,-50%);
+  width:var(--orb); height:var(--orb); border-radius:50%; color:#e0f5f5; font-weight:560;
+  background:#152f3c96; box-shadow:inset 0 1px 3px #0004; font-size:var(--small); line-height:1.32;
+}
+.wait-price text+text { font-size:1.12em; color:#fff; }
+.poker button.quick-size[disabled] { background:transparent !important; color:#c1d6d4; }
+.poker button.locked-size[disabled] { opacity:.83; }
+.poker button.menu-item[disabled] { background:transparent !important; color:#bdd5d2; }
+.shown-away .away-stamp { flex:none; font-size:.95em; color:#ffe2a2; }
+.locked-size .quick-disc { background:#304b53; border-color:#a0cec466; box-shadow:none; color:#c6d7d9; }
 .all-size .quick-disc {
   background:linear-gradient(160deg,#ffdc90,#ffa43a 42%,#cd4a0e); color:#441d00; font-size:.83em;
   border-color:#ab4013; text-shadow:0 1px 0 #ffeb9e88; box-shadow:inset 0 1px 1px #fff4c5,0 2px 3px #00163166;
 }
-.turn-clock { position:absolute; inset:-5px; pointer-events:none; --ring:#ffe373; }
+.turn-clock { position:absolute; inset:0; border-radius:50%; pointer-events:none; }
 .turn-clock::before {
   content:""; position:absolute; inset:0; border-radius:50%;
-  background:conic-gradient(var(--ring) var(--remain),#061c3763 0);
-  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));
-  mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));
+  background:conic-gradient(#ff989888 var(--elapsed),#42041a6b 0);
 }
+.check-action .turn-clock::before { background:conic-gradient(#88ffbe80 var(--elapsed),#00302e70 0); }
+.turn-clock.urgent::before { background:conic-gradient(#ff7b277d var(--elapsed),#3e0e257d 0); }
 .turn-clock text {
-  position:absolute; right:80%; top:13%; border-radius:10px; padding:.1em .44em; line-height:1.22;
-  color:#112b2a; background:var(--ring); text-shadow:none; font-size:var(--small); font-weight:700;
+  position:absolute; left:50%; top:-.43em; transform:translate(-50%,-50%); color:#fff8dd;
+  font-size:var(--small); font-weight:700; text-shadow:0 1px 3px #06172c;
 }
-.check-action .turn-clock text { right:auto; left:80%; }
-.turn-clock.urgent text { color:#691007; background:#ffcb59; }
+.turn-clock.urgent text { color:#ffdf80; }
+.orb-caption { position:relative; }
 .moves .call-action { font-size:.92em; gap:.12em; }
 .call-number { font-size:.92em; font-weight:700; }
 .hero-seat .my-cards { position:absolute; left:50%; bottom:17.5%; transform:translateX(-50%); font-size:var(--hole); }
@@ -328,13 +350,10 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .verdict { color:#ffdf91; font-weight:650; font-size:1.15em; }
 .hint { color:var(--soft); font-size:.92em; font-weight:450; }
 .settled .me-portrait { display:none; }
-.hero-seat.settled .my-cards { bottom:41.8%; }
-.settled .turn-info,.settled .my-info { top:45%; }
-.settled .hand-value { bottom:23%; }
-.result { position:absolute; left:4%; width:92%; bottom:1.4%; height:18%; display:flex; gap:3.5%; }
+.result { position:absolute; left:4%; width:92%; top:28%; height:18%; display:flex; gap:3.5%; }
 .result button,.choices button,.poker button.full { flex:1; min-height:42px; border-radius:11px; font-size:1.12em; font-weight:650; }
 .result button { min-height:35px; }
-/* In-table panels. Keep the visible cards, pot and time above the editor. */
+/* Secondary panels. Custom betting stays in the normal action area. */
 .shade {
   position:absolute; z-index:5; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
   padding:calc(var(--inset) + var(--header)) 0 var(--toe); background:#001023af;
@@ -347,7 +366,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .sheet-head { display:flex; align-items:center; justify-content:space-between; font-weight:680; font-size:1.24em; color:var(--gold); min-height:34px; }
 .sheet-head button.close-sheet { font-size:1.5em; width:44px; height:42px; margin:-4px -10px -4px 0; font-weight:400; }
 .poker button.full { width:100%; margin-top:2.2vh; font-size:1.18em; min-height:clamp(44px,6vh,60px); }
-.sheet-join,.sheet-menu { width:min(88vw,420px); }
+.sheet-join { width:min(88vw,420px); }
 .menu-about { font-size:.94em; color:var(--soft); padding-bottom:1.8vh; margin-top:1.1vh; }
 .sheet button.menu-item { width:100%; min-height:clamp(45px,7vh,63px); font-weight:530; justify-content:flex-start; border-top:1px solid #ffffff17; gap:.6em; }
 .menu-item .menu-setting,.menu-item .arrow:last-child { margin-left:auto; color:#c9ebfa; }
@@ -359,22 +378,11 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .digits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25vh 8px; }
 .digits button,.sizes button { min-height:clamp(40px,6vh,60px); font-size:1.3em; font-weight:600; border-radius:8px; background:#ffffff14; border:1px solid #e2efe41a; }
 .digits .erase { font-weight:500; font-size:1em; color:var(--soft); }
-/* The editor already shows this hand, board and pot. Avoid a second,
-   faint set of cards under the countdown without re-dealing on close. */
-.editing .arena,.editing .hero-seat { visibility:hidden; }
-.bet-shade { justify-content:flex-end; gap:3vh; background:linear-gradient(#001328bf 3%,#001224f2 33%,#011125e6); padding-bottom:calc(var(--toe) + 1.2vh); }
-.jade-felt .bet-shade { background:linear-gradient(#00222787,#001e24c7); }
-.bet-context { display:flex; flex:1; min-height:0; flex-direction:column; justify-content:center; align-items:center; gap:1.7vh; color:#dcf2ff; }
-.context-pot { font-size:1.25em; font-weight:650; color:var(--gold); }
-.context-board { font-size:min(10vw,4.8vh,58px); }
-.bet-context .my-cards { font-size:min(13vw,5.8vh,72px); }
-.context-board+.my-cards { margin-top:min(1.4vh,14px); }
-.context-time { color:#ffda91; font-weight:600; }
-.sheet-raise { width:min(96vw,520px); }
 .amount-row { display:flex; align-items:center; justify-content:space-between; margin:1.7vh 0; color:var(--soft); }
 .limits { display:flex; flex-direction:column; line-height:1.55; }
 .amount-input { width:47%; text-align:center; border:1px solid #abc9e694; height:clamp(38px,5.6vh,56px); border-radius:8px; color:#fff; font-size:1.5em; font-weight:600; background:#0011249c; padding:0; }
-.wager-slider { margin:2vh 12px; }
+.topup-track { height:44px; margin:1vh 0; }
+.topup-slider { flex:1; min-width:0; margin:0 12px; }
 .sizes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .sizes-5,.sizes-6,.sizes-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .sizes-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -394,7 +402,40 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .scores text,.row-title text { text-align:right; min-width:0; overflow-wrap:anywhere; }
 .scores text:first-child,.row-title text:first-child { text-align:left; }
 .guide { font-size:1.02em; line-height:1.7; color:#e2ecf3; }
-.sheet-menu button.menu-item { min-height:clamp(39px,6.2vh,58px); }
+/* A left rail leaves the live table and the hero's cards visible. */
+.menu-shade { align-items:flex-start; justify-content:flex-start; background:#00102036; padding:var(--inset) 0 var(--toe); }
+.sheet.sheet-menu {
+  background:linear-gradient(165deg,#0c2e3bf7,#061d2afa); border-left:0; border-radius:0 16px 16px 0;
+  width:clamp(135px,39vw,227px); max-height:100%; overflow-y:auto; padding:.8vh clamp(11px,3vw,19px) 1.3vh;
+  box-shadow:0 6px 20px #00161e52; font-size:var(--ui);
+}
+.jade-felt .sheet.sheet-menu { background:linear-gradient(160deg,#093831fa,#061e24f7); }
+.sheet-menu .sheet-head { font-size:1.11em; }
+.sheet-menu button.menu-item { min-height:clamp(36px,5.8vh,54px); font-size:.98em; }
+.sheet-menu .menu-about { margin:.1vh 0; display:flex; flex-direction:column; line-height:1.45; font-size:var(--small); padding-bottom:1vh; }
+.sheet-menu .menu-setting { font-size:.9em; }
+.sheet-menu .menu-time { color:#ffda8f; font-weight:650; }
+.sheet-stats,.sheet-topup { max-height:100%; overflow-y:auto; }
+.topup-estimate { text-align:center; color:var(--gold); font-weight:640; }
+.profile-name { min-height:2.4em; }
+.contact { margin-bottom:1.1vh; }
+.reaction-picks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.reaction-picks button { min-height:clamp(35px,5vh,46px); border-radius:10px; font-size:.98em; background:#ffffff15; }
+.reaction-picks button.react-heart { color:#ff7c87; font-size:1.4em; }
+.reaction-picks button.react-like { color:#ffda91; }
+.interact-controls { display:flex; align-items:center; gap:5px; color:var(--soft); font-size:.9em; }
+.interact-controls text { margin-right:auto; }
+.interact-controls button { color:#efdaac; min-height:37px; padding:0 .6em; }
+.interact-controls button.show-report { color:#ffbcb8; }
+.reactions {
+  display:flex; justify-content:center; align-items:center; gap:.34em; max-width:85%; padding:.49em .94em; border-radius:22px;
+  background:#051f2eef; color:#c9ece1; font-weight:550; position:absolute; left:50%; top:52%; transform:translate(-50%,-50%);
+  white-space:nowrap; font-size:var(--small); z-index:2; animation:reaction-in 180ms ease-out;
+}
+.reactions text { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.reactions text:last-child { color:#ffe58f; font-weight:680; flex:none; }
+@keyframes reaction-in { from { opacity:0; transform:translate(-50%,-25%); } }
+.sheet-stats .line { padding:.42em 0; }
 .profile-name { display:flex; align-items:center; gap:.7em; margin:.6em 0 1em; }
 .profile-name image { width:2.8em; height:2.8em; border-radius:50%; }
 .profile-name .name { font-weight:600; flex:1; }
@@ -424,12 +465,69 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   .hero-seat .my-cards { bottom:17.5%; }
   .hero-seat .orb { font-size:.99em; }
   .hero-seat .call-action,.hero-seat .show-raise { font-size:.86em; }
-  .sheet-raise { padding-block:10px; }
-  .bet-shade { gap:1.7vh; }
-  .bet-context { gap:.95vh; }
   .sizes button { min-height:34px; }
   .settle-note { top:9%; gap:0; }
 }
 @media (prefers-reduced-motion:reduce) {
   .loader,.board-card .face,.shown .face { animation:none; }
 }
+
+/* The betting rail replaces only the buttons, never a second copy of the table. */
+.raise-dock {
+  box-sizing:border-box; position:absolute; left:4%; width:92%; top:.8%; height:56.5%;
+  display:flex; flex-direction:column; justify-content:space-between; padding:1.8% 3%;
+  border-radius:clamp(13px,2vh,22px); color:#f5fcfa; border:1px solid #d2f4f244;
+  background:linear-gradient(145deg,#123b56f7,#021c31f2); box-shadow:0 3px 11px #00263026;
+}
+.jade-felt .raise-dock { background:linear-gradient(147deg,#0b483ff7,#032e2bf5); }
+.raise-head,.dock-actions,.rail,.raise-value { display:flex; align-items:center; }
+.raise-head { justify-content:space-between; height:27%; font-weight:560; }
+.raise-value { gap:.48em; }
+.raise-value .amount-input {
+  font-size:1.42em; color:var(--gold); font-weight:670; width:clamp(65px,21vw,120px);
+  height:clamp(30px,4.5vh,54px); min-height:0; line-height:1; border-color:#bee4cd40; background:#001a2773;
+}
+.raise-rest { color:var(--soft); font-size:var(--small); }
+.context-time { color:#ffe8ad; font-size:.92em; font-weight:650; white-space:nowrap; }
+.context-time.hurry { color:#ffc898; }
+.rail { height:32%; gap:.38em; }
+.rail .size-option {
+  color:#e4f4ed; font-size:.93em; width:clamp(38px,12vw,70px); height:100%; min-height:30px;
+  background:#c1ebe714; border-radius:9px; font-weight:600;
+}
+.rail .size-max { color:var(--gold); }
+.slide-track { position:relative; display:flex; align-items:center; }
+.raise-track { flex:1; min-width:0; height:100%; }
+.slide-hit { position:absolute; inset:0; z-index:1; }
+.rail .wager-slider { flex:1; min-width:0; margin:0 9px; }
+.dock-actions { height:31%; gap:3%; }
+.dock-actions button { border-radius:10px; height:100%; min-height:30px; font-size:1.04em; font-weight:650; }
+.dock-actions button.close-sheet { width:31%; background:#23534e; }
+.dock-actions button.confirm-raise { flex:1; }
+.dock-actions .confirm-raise.commit-all { background:linear-gradient(145deg,#ffe6a6,#ffae63); }
+.all-message { color:var(--soft); text-align:center; }
+.all-amount { font-weight:640; color:var(--gold); font-size:1.5em; }
+.table-options { width:96%; max-width:348px; border-radius:14px; padding:3px 12px; box-sizing:border-box; background:#02193185; }
+.table-options button.blind-option { width:100%; justify-content:space-between; min-height:clamp(36px,5.3vh,54px); }
+.table-options button+button { border-top:1px solid #c6e8e72e; }
+.portrait .away-clock { font-size:.91em; color:#ffe2a2; flex-direction:column; line-height:1.12; }
+.role-title { font-size:1.18em; font-weight:650; color:var(--gold); }
+.slot-8 { --sx:.5; --sy:1.09; }
+.resting-area,.away-seat,.watch-seat,.wait-seat { display:flex; align-items:center; flex-direction:column; justify-content:center; }
+.away-seat,.watch-seat,.wait-seat { gap:1.3vh; width:100%; text-align:center; }
+.resting-area .watch-seat { margin-top:min(12vh,26vw); }
+.resting-area button.gold,.waiting button.sit-down { min-height:44px; border-radius:12px; width:64%; font-weight:650; font-size:1.09em; }
+@media(max-height:690px) {
+  .raise-dock { padding:.65% 2%; top:.7%; }
+  .raise-value .amount-input { height:26px; font-size:1.2em; }
+  .sheet-menu .menu-about { flex-direction:row; flex-wrap:wrap; column-gap:5px; }
+  .sheet-menu button.menu-item { min-height:34px; }
+  .sheet.sheet-stats { padding-block:9px; }
+  .sheet-stats .line { padding:.3em 0; }
+  .sheet-stats .profile-name { margin:.3em 0; }
+  .waiting .invite { gap:.8vh; }
+  .waiting .invite-button,.waiting .start-table { margin-top:.65vh; min-height:40px; }
+  .waiting .waiting-grid { row-gap:1.5vh; }
+  .table-options button.blind-option { min-height:33px; }
+}
+@media (prefers-reduced-motion:reduce) { .blind-remains .chip::before,.reactions { animation:none; } }

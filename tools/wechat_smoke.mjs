@@ -118,6 +118,9 @@ export async function exercise({automator,port,shots,test,appid}){
   try {
     // A fresh IDE session can accept connections before App() is registered.
     await until(()=>m.evaluate(()=>typeof getApp==='function' && !!getApp()),'模拟器应用未就绪')
+    // App() may be registered before the IDE attaches its first webview.
+    // Wait for the route as well so a cold launch cannot race reLaunch.
+    await until(async()=>!!(await m.currentPage())?.path,'模拟器首页尚未就绪')
     previous=await muteSimulator(m,appid)
     const local=await localTable({after:fn=>cleanup.push(fn)})
     local.advance(Date.now()-Date.UTC(2026,0,1,10))

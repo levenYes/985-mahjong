@@ -1,26 +1,29 @@
 const {describe,raiseMenu,format,units,parseAmount}=require('./view')
-const {tableActions}=require('./actions')
+const {tableActions,socialTarget}=require('./actions')
 const {createTableSound}=require('./sound')
+const {sliderActions}=require('./slider')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
 const digits=['1','2','3','4','5','6','7','8','9','清空','0','退格']
 const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)
 const titles={create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',restart:'重新开局',leave:'离桌',
-  topup:'补入申请',show:'亮牌',straddle:'第三盲设置',shareStats:'统计设置'}
-const shareable=r=>r?.mode==='friends' && (r.phase==='waiting' ||
-  r.edition===2 && r.phase!=='queued' && r.players.filter(p=>!p.departed).length+(r.queue?.length||0)<8)
+  watch:'站起围观',sit:'重新入座',away:'保座设置',awayNext:'下手暂离设置',ante:'前注设置',postStraddle:'补盲设置',
+  react:'桌内回应',mute:'屏蔽设置',report:'举报',topup:'补入申请',show:'亮牌',straddle:'第三盲设置',shareStats:'统计设置'}
+const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
+  (r.edition===2||r.edition===3) && r.phase!=='queued' && r.players.filter(p=>!p.departed).length+(r.queue?.length||0)<8)
 
 Page({
   ...tableActions(api,wx),
-  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0,
-    autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
-    bb:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
+  ...sliderActions(wx),
+  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,amount:0,seconds:0,
+    response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
+    quiet:false,bb:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
     this.serial=0
     try {
       const stored=wx.getStorageSync(prefs)
-      this.setData({autoNext:stored?.autoNext!==false,bb:stored?.bb!==false,green:stored?.green!==false,sound:stored?.sound!==false})
+      this.setData({quiet:stored?.quiet===true,autoNext:stored?.autoNext!==false,bb:stored?.bb!==false,green:stored?.green!==false,sound:stored?.sound!==false})
     } catch(_) {}
     this.cues=createTableSound(getApp().pokerAudio || wx)
     this.cues.setEnabled(this.data.sound)
@@ -42,13 +45,13 @@ Page({
     if(safeTop!==this.data.safeTop || safeRight!==this.data.safeRight || safeBottom!==this.data.safeBottom)
       this.setData({safeTop,safeRight,safeBottom})
   },
-  onResize() {this.measure()},
+  onResize() {this.measure(); this.measureSlider()},
   onReady() {this.measure()},
   preference(e) {
     const {bb,green,sound,room,sheet,autoNext}=this.data
     if(sheet && sheet!=='menu')return
     const toggle=e.currentTarget.dataset.toggle
-    const next={autoNext:toggle==='auto'?!autoNext:autoNext,bb:toggle==='unit'?!bb:bb,green:toggle==='felt'?!green:green,sound:toggle==='sound'?!sound:sound}
+    const next={quiet:toggle==='quiet'?!this.data.quiet:this.data.quiet,autoNext:toggle==='auto'?!autoNext:autoNext,bb:toggle==='unit'?!bb:bb,green:toggle==='felt'?!green:green,sound:toggle==='sound'?!sound:sound}
     if(toggle==='auto')this.nextPaused=!next.autoNext
     if(next.sound!==sound) {
       this.cues.setEnabled(next.sound)
@@ -146,31 +149,45 @@ Page({
   },
   countdown(room,serverTime) {
     clearInterval(this.clock)
-    if(!room?.deadline)return
-    const end=Date.now()+room.deadline-serverTime
+    if(!room)return
+    const away=room.players.some(p=>p.awayUntil)
+    if(!room.deadline&&!away)return
+    const offset=serverTime-Date.now()
     const tick=()=>{
-      const seconds=Math.max(0,Math.ceil((end-Date.now())/1000))
-      if(this.data.seconds!==seconds)this.setData({seconds})
+      const now=Date.now()+offset
+      const left=deadline=>Math.max(0,Math.ceil((deadline-now)/1000))
+      const seconds=room.deadline?Math.min(45,left(room.deadline)):0
+      const patch={}
+      if(this.data.seconds!==seconds)patch.seconds=seconds
+      if(away){
+        const times=room.players.map(p=>p.awayUntil?left(p.awayUntil):0)
+        if(times.some((value,i)=>this.data.awaySeconds[i]!==value))patch.awaySeconds=times
+      }
+      if('seconds' in patch||patch.awaySeconds)this.setData(patch)
     }
     tick()
-    this.clock=setInterval(tick,500)
+    this.clock=setInterval(tick,400)
   },
   display({room,serverTime},message='') {
     const prev=this.data.room
-    const changed=!room || !prev || room.id!==prev.id || room.version!==prev.version || room.me!==prev.me
+    const roleChanged=!!room&&!!prev&&(prev.watching!==room.watching||!!room.waitingSeat!==!!prev.waitingSeat||
+      !!room.players[room.me]?.awayUntil!==!!prev.players[prev.me]?.awayUntil||room.phase==='queued'&&prev.phase!=='queued')
+    const changed=roleChanged||!room || !prev || room.id!==prev.id || room.version!==prev.version || room.me!==prev.me
     const patch={loading:false,busy:false,error:message,uncertain:false}
     if(changed) {
       patch.room=room
       patch.v=describe(room,this.data.bb)
       if(shareable(room)&&!shareable(prev))wx.showShareMenu?.({menus:['shareAppMessage']})
       if(shareable(prev)&&!shareable(room))wx.hideShareMenu?.()
-      if(!room||!prev||room.id!==prev.id||room.me!==prev.me||room.number!==prev.number) {
+      if(roleChanged||!room||!prev||room.id!==prev.id||room.me!==prev.me||room.number!==prev.number) {
         Object.assign(patch,this.resetActions())
       } else {
         if(room.hand?.street!==prev.hand?.street)patch.prefold=false
         const seat=this.data.focusPlayer?.seat
-        if(this.data.sheet==='stats'&&seat!=null) {
-          if(patch.v.seats[seat]?.departed||room.hand?.result&&!prev.hand?.result) {
+        if(['stats','report'].includes(this.data.sheet)&&seat!=null) {
+          const target=patch.v.seats[seat]
+          patch.contact=socialTarget(room,patch.v,seat)
+          if(!target||target.departed||target.awayUntil||target.waiting||room.hand?.result&&!prev.hand?.result) {
             this.inspecting=null
             Object.assign(patch,{sheet:'',profile:null,historyStats:false,focusPlayer:null})
           } else if(seat!==room.me&&!patch.v.seats[seat]?.shareStats&&this.data.profile?.history) {
@@ -182,7 +199,7 @@ Page({
       const invite=this.invite
       if(room) {
         const added=patch.v.self.added-(this.data.v.self?.added||0)
-        if(prev?.id===room.id&&prev.me===room.me&&prev.number+1===room.number&&added>0)
+        if(prev?.id===room.id&&prev.number+1===room.number&&added>0)
           wx.showToast({title:'已补入 '+format(added,this.data.bb),icon:'none'})
         if(invite && (invite.id?room.id===invite.id:room.code===invite.code))this.invite=null
         else if(invite && !invite.dismissed && !invite.warned) {
@@ -190,10 +207,12 @@ Page({
           wx.showToast({title:'你还在另一桌，离桌后可加入邀请',icon:'none'})
         }
         const sameTurn=room.options && room.actionVersion!=null && prev?.actionVersion===room.actionVersion
-        if(!prev || room.id!==prev.id || prev.number!==room.number || room.me!==prev.me ||
+        if(roleChanged || !prev || room.id!==prev.id || prev.number!==room.number || room.me!==prev.me ||
             !sameTurn && ['raise','freeFold','allCall'].includes(this.data.sheet) ||
             this.data.sheet==='show' && (!room.canShow || patch.v.ready) ||
-            this.data.sheet==='topup' && room.topUpMax!==prev.topUpMax)patch.sheet=''
+            this.data.sheet==='topup' && room.topUpMax!==prev.topUpMax ||
+            this.data.sheet==='awayNext'&&(!room.canAwayNext||room.awayNext) ||
+            this.data.sheet==='watch'&&!room.canWatch || this.data.sheet==='away'&&!room.canAway)patch.sheet=''
       } else if(invite && !invite.dismissed && this.data.sheet!=='join') {
         patch.sheet='join'
         patch.code=invite.code
@@ -202,9 +221,11 @@ Page({
         patch.code=''
       }
     }
+    if(patch.sheet!=null)this.clearSlider()
     if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start))
     else this.setData(patch)
     this.countdown(room,serverTime)
+    this.updateResponse(room,this.data.v,serverTime)
     this.armNext()
     this.schedule()
   },
@@ -238,12 +259,13 @@ Page({
       if(token!==this.serial)return
       this.syncOwner()
       this.pauseNext()
+      this.cancelSlide()
       this.setData({prefold:false,loading:false,uncertain:true,error:this.pending?'未确认刚才的操作，请核对牌桌':e.message||'暂时连不上牌桌'})
       if(e.status!==409 || api().profile)this.schedule()
     }
   },
   async send(op,params={}) {
-    if(!this.active || this.data.busy || this.data.loading || this.data.uncertain)return
+    if(!this.active || this.data.busy || this.data.loading || this.data.uncertain||this.drag)return
     if(this.owner!==api().profile?.id)return this.refresh()
     const r=this.data.room
     const body={op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
@@ -272,10 +294,14 @@ Page({
     }
     if(!error) {
       this.remember(null)
-      this.setData({sheet:'',profile:null,focusPlayer:null,historyStats:false})
+      this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,historyStats:false})
       this.display(state)
       if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb)+'，下一手到账',icon:'none'})
       if(op==='straddle'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手启用第三盲':'下一手仅收大小盲',icon:'none'})
+      if(op==='awayNext')wx.showToast({title:params.enabled?'本手照常打，结算后暂离':'已取消下手暂离',icon:'none'})
+      if(op==='mute')wx.showToast({title:params.enabled?'已屏蔽这位牌友的回应':'已取消屏蔽',icon:'none'})
+      if(op==='report')wx.showToast({title:'举报已记录',icon:'none'})
+      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 0.5 BB':'下一手不收前注',icon:'none'})
       if(op==='shareStats')wx.showToast({title:params.enabled?'已向本桌展示好友桌历史':'已停止展示好友桌历史',icon:'none'})
       return
     }
@@ -285,8 +311,8 @@ Page({
     } else this.setData({uncertain:true,sheet:'',error:'正在核对刚才的操作…'})
     return this.refresh()
   },
-  create(){return this.send('create',{mode:'friends',edition:2})},
-  solo(){return this.send('create',{mode:'solo',edition:2})},
+  create(){return this.send('create',{mode:'friends',edition:3})},
+  solo(){return this.send('create',{mode:'solo',edition:3})},
   matches(e) {
     const {id,version}=e.currentTarget.dataset
     return !!this.data.room && id===this.data.room.id && Number(version)===this.data.room.version
@@ -310,7 +336,7 @@ Page({
     const {code}=this.data
     if(!/^\d{6}$/.test(code))return
     const invite=code===this.invite?.code?this.invite.id:''
-    return this.send('join',{code,edition:2,...(invite?{invite}:{})})
+    return this.send('join',{code,edition:3,...(invite?{invite}:{})})
   },
   digit(e) {
     const key=e.currentTarget.dataset.key
@@ -322,6 +348,8 @@ Page({
     if(this.data.busy)return
     if(this.data.v.done)this.pauseNext()
     if(this.data.prefold)this.setData({prefold:false})
+    if(sheet==='awayNext'&&(!this.data.room?.canAwayNext||this.data.room.awayNext))return
+    if(sheet==='away'&&!this.data.room?.canAway || sheet==='watch'&&!this.data.room?.canWatch)return
     if(sheet==='show'&&(!this.matches(e)||!this.data.room.canShow||this.data.v.ready))return
     if(sheet==='topup')return this.openTopup()
     if(sheet==='raise') {
@@ -330,28 +358,39 @@ Page({
       const {bb}=this.data
       const menu=raiseMenu(r,bb)
       const pick=e.currentTarget.dataset.n
-      if(pick!=null && !menu.quick.some(item=>item.n===Number(pick)))return
+      if(pick!=null && !menu.quick.some(item=>!item.disabled&&item.n===Number(pick)))return
       const amount=pick==null?menu.value:Number(pick)
-      this.setData({sheet,menu,amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false})
-    } else this.setData({sheet})
+      this.clearSlider()
+      this.setData({sheet,menu,amount,edit:units(amount,bb),summary:format(amount,bb),raiseLeft:format(menu.hi-amount,bb),invalid:false,slideId:0},()=>this.measureSlider())
+    } else {
+      this.clearSlider()
+      this.setData({sheet})
+    }
   },
   close(){
     if(this.data.busy)return
+    this.clearSlider()
     if(this.data.sheet==='join' && this.invite)this.invite.dismissed=true
     if(this.data.sheet==='stats')this.inspecting=null
-    this.setData({sheet:'',profile:null,focusPlayer:null,statsError:'',historyStats:false})
+    this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,statsError:'',historyStats:false})
     this.armNext()
   },
   noop(){},
   size(e) {
+    if(this.drag || this.data.loading || this.data.uncertain)return
+    const {n,input}=e.currentTarget.dataset
+    this.changeSize(n??e.detail.value,input)
+  },
+  changeSize(raw,input=false) {
     if(!['raise','topup'].includes(this.data.sheet) || this.data.busy)return
     const {menu:{lo,hi},bb}=this.data
-    const input=e.currentTarget.dataset.input
-    const raw=e.currentTarget.dataset.n ?? e.detail.value
     const amount=input?parseAmount(raw,bb):Number(raw)
     const edit=input?String(raw):units(amount,bb)
     const invalid=!Number.isInteger(amount)||amount<lo||amount>hi
-    this.setData({amount,edit,invalid,summary:invalid?'':format(amount,bb)})
+    const patch={amount,edit,invalid,summary:invalid?'':format(amount,bb)}
+    if(this.data.sheet==='topup')patch.topupTotal=invalid?'':format(this.data.v.self.chips+amount,bb)
+    else patch.raiseLeft=invalid?'':format(hi-amount,bb)
+    this.setData(patch)
   },
   play(e) {
     const {action}=e.currentTarget.dataset

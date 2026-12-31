@@ -50,7 +50,9 @@ function singleSeat(model, view, options) {
   const history = []
   for (const item of view.history) {
     const {action, to, allIn, paid, potBefore} = item
-    if (['sb','bb','straddle','post'].includes(action)) continue
+    // Forced chips are already reflected in pot, stacks and streetBets.
+    // Both policies accept only voluntary actions in history.
+    if (['ante','sb','bb','straddle','post'].includes(action)) continue
     requireValid(seatIndex(item.seat) && Number.isInteger(item.street) && item.street >= 0 && item.street <= street)
     requireValid(actions.includes(action) && amount(to) && typeof allIn === 'boolean')
     const row = {seat: item.seat, street: item.street, action, to, allIn}

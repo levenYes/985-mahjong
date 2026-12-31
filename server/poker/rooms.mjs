@@ -1,9 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { act, deal, options, perspective } from './engine.mjs'
+import { act, callPrice, deal, options, perspective, spectator } from './engine.mjs'
+import { createSocial, socialSignature } from './social.mjs'
+import { arrangeSeats, canPause, canPauseNext, canWatch, chips, participated, vacantPlace, waitingForCards } from './seating.mjs'
 import { createStats } from './stats.mjs'
 
 const idleMs = 60 * 60_000
 const turnMs = 45_000
+const awayMs = 60_000
 const botClaimMs = 10_000
 const buyIn = 10_000
 const topUpLimit = 20_000
@@ -27,7 +30,7 @@ function command(body) {
         op === 'stats' && (!Number.isInteger(body.seat) || body.seat < 0 || body.seat > 7)) fail('牌桌信息无效')
     return null
   }
-  if (edition !== undefined && edition !== 2) fail('请更新后重新进入牌桌')
+  if (edition !== undefined && edition !== 2 && edition !== 3) fail('请更新后重新进入牌桌')
   if ((op !== 'state' || key !== undefined) && !validKey(key)) fail('操作编号无效，请核对牌桌')
   switch (op) {
     case 'state':
@@ -40,11 +43,18 @@ function command(body) {
       if (typeof code !== 'string' || !/^\d{6}$/.test(code)) fail('请输入六位数字房号')
       if (invite !== undefined && !validKey(invite)) fail('邀请无效')
       return JSON.stringify(edition ? [op, code, invite, edition] : [op, code, invite])
+    case 'ante': case 'postStraddle': case 'away': case 'awayNext': case 'watch': case 'sit':
+    case 'react': case 'report': case 'mute':
     case 'straddle': case 'shareStats': case 'topup': case 'show':
     case 'start': case 'act': case 'next': case 'restart': case 'leave':
       if (!validKey(id) || !Number.isSafeInteger(version) || version < 1) fail('牌桌信息无效，请核对牌桌')
-      if (op === 'straddle' || op === 'shareStats') {
+      if (['react','report','mute'].includes(op)) return socialSignature(body)
+      if (['straddle','ante','postStraddle','away','awayNext','shareStats'].includes(op)) {
         if (typeof body.enabled !== 'boolean') fail('请选择开启或关闭')
+        if (op === 'awayNext' && body.number !== undefined) {
+          if (!Number.isSafeInteger(body.number) || body.number < 1) fail('手数无效，请核对牌桌')
+          return JSON.stringify([op,id,version,body.enabled,body.number])
+        }
         return JSON.stringify([op, id, version, body.enabled])
       }
       if (op === 'topup') {
@@ -90,51 +100,78 @@ function canPeek(room, seat) {
   return !!(h?.result && !h.result.showdown && h.board.length < 5 && h.holes[seat].length === 2)
 }
 
-function publicSeat(p, modern) {
+function publicSeat(p, edition) {
   const { name, avatar, bot, model, departed, ready, total } = p
   const base = { name, avatar, bot, model, departed, ready, total }
-  if (modern) Object.assign(base, { added:p.added || 0, pending:p.pending || 0,
+  if (edition >= 2) Object.assign(base, { added:p.added || 0, pending:p.pending || 0,
     shareStats:p.shareStats === true, ...(p.balance != null ? { balance:p.balance } : {}) })
+  if (edition === 3) Object.assign(base, {place:p.place, awayUntil:p.awayUntil || 0})
   return base
 }
 
-function view(room, person) {
+function view(room, person, stamp, social, seatBlock) {
   if (!room) return null
   const { id, code, mode, version, phase, host, number, hand, deadline, edition, straddle } = room
   const base = { id, code, mode, version, number }
+  const v3 = edition === 3
+  if (v3) Object.assign(base,{ante:room.ante, postStraddle:room.postStraddle, canAwayNext:false, awayNext:false})
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
   if (queued >= 0) {
     // Reservations never borrow an occupied seat, even after its owner folds
     // and leaves. No perspective, private cards or current actions go to them.
     const active = room.players.filter(p => !p.departed)
-    const roster = [...active, ...room.queue].map((p,i) => ({...publicSeat(p,true), waiting:i >= active.length}))
-    return { ...base, edition, straddle, phase:'queued', me:active.length+queued, host:0, players:roster,
-      hand:null, canLeave:true, deadline:null, options:null }
+    const roster = [...active, ...room.queue].map((p,i) => ({...publicSeat(p,edition), waiting:i >= active.length}))
+    return { ...base, edition, straddle, phase:'queued', me:active.length+queued, host:active.indexOf(room.players[host]),
+      players:roster, hand:null, canLeave:true, deadline:null, options:null }
   }
-  const me = seatOf(room, person)
-  const players = room.players.map(p => publicSeat(p,edition === 2))
-  const result = { ...base, phase, me, host, players, deadline, hand:hand && perspective(hand, me),
-    options:hand?.actor === me ? options(hand) : null, canLeave:canLeave(room, me) }
-  if (edition === 2) {
-    Object.assign(result, { edition, straddle, canShow:canShow(room,me), canPeek:canPeek(room,me),
-      queue:room.queue.map(p => ({name:p.name, avatar:p.avatar, balance:p.balance})) })
+  const watching = v3 && room.watchers.includes(person)
+  const me = watching ? -1 : seatOf(room, person)
+  const players = room.players.map((p,i) => {
+    const seat = publicSeat(p,edition)
+    if (v3) seat.waiting = waitingForCards(room,i)
+    return seat
+  })
+  const dealt = !v3 || participated(room,me)
+  const result = { ...base, phase, me, host, players, deadline,
+    hand:hand && (dealt ? perspective(hand, me) : spectator(hand)),
+    options:dealt && hand?.actor === me ? options(hand) : null,
+    canLeave:watching || canLeave(room, me) }
+  if (edition >= 2) {
+    Object.assign(result, { edition, straddle, canShow:dealt && canShow(room,me), canPeek:dealt && canPeek(room,me),
+      queue:room.queue.map(p => ({name:p.name, avatar:p.avatar, balance:p.balance, ...(v3 ? {place:p.place} : {})})) })
     if (result.options) result.actionVersion = room.actionVersion ?? version
-    if (hand && mode === 'friends' && !players[me].pending && !players[me].ready) {
-      result.topUpMax = Math.max(0,topUpLimit-hand.stacks[me])
+    const mine = players[me]
+    if (v3) {
+      result.canAwayNext = canPauseNext(room,me)
+      result.awayNext = result.canAwayNext && room.players[me].pauseHand === number
+    }
+    if (hand && mode === 'friends' && mine && !mine.awayUntil && !mine.pending && !mine.ready && !result.awayNext) {
+      result.topUpMax = Math.max(0,topUpLimit-chips(room,me))
     }
     if (hand?.result && room.shown != null) {
       result.hand.shown = room.shown
       result.hand.holes[room.shown] = hand.holes[room.shown].slice()
+    }
+    if (v3) {
+      if (watching) result.sitBlocked = seatBlock(room,person) || ''
+      Object.assign(result, {
+        watching, canSit:watching && !result.sitBlocked, waitingSeat:waitingForCards(room,me),
+        canAway:!watching && canPause(room,me), canWatch:!watching && canWatch(room,me),
+        canRestart:phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
+        price:dealt ? callPrice(hand,me) : 0
+      })
+      if (dealt && mode === 'friends') result.social = social.view(room,person,stamp)
     }
   }
   return result
 }
 
 function inspect(room, person, body, stats) {
-  if (!room || room.edition !== 2 || !room.hand || room.id !== body.id || room.number !== body.number) {
+  if (!room || !(room.edition >= 2) || !room.hand || room.id !== body.id || room.number !== body.number) {
     fail('牌局已更新，请查看当前手牌',409)
   }
   const me = seatOf(room,person)
+  if (room.edition === 3 && !participated(room,me)) fail('本手未在座，无法查看',403)
   if (body.op === 'peek') {
     if (!canPeek(room,me)) fail('这手不能发发看',403)
     // Only the next street of the original deck is requested. No room
@@ -142,11 +179,12 @@ function inspect(room, person, body, stats) {
     return {peek:room.hand.runout.slice(0,room.hand.board.length ? 1 : 3)}
   }
   if (!room.players[body.seat] || room.players[body.seat].departed) fail('玩家已离桌',409)
+  if (room.edition === 3 && !participated(room,body.seat)) fail('该玩家本手未在座',409)
   return {profile:stats.profile(room,body.seat,me)}
 }
 
 function eligible(room, restart) {
-  return room.players.filter((p, seat) => !p.departed && (restart || room.hand.stacks[seat] > 0 || p.pending > 0))
+  return room.players.filter((p, seat) => !p.departed && !p.awayUntil && (restart || chips(room,seat) > 0 || p.pending > 0))
 }
 
 function activeCount(room) {
@@ -164,9 +202,15 @@ function afterMove(room, stamp) {
   const { hand, players } = room
   room.deadline = null
   room.botAt = null
-  if (room.edition === 2) room.actionVersion = room.version
+  if (room.edition >= 2) room.actionVersion = room.version
   if (hand.result) {
-    players.forEach((p, i) => { p.total += hand.result.net[i] })
+    players.forEach((p, i) => {
+      p.total += hand.result.net[i]
+      // When catching up, stamp is the actual timeout that settled the hand.
+      // Losing the last chip leaves the player present for a top-up or restart.
+      if (p.pauseHand === room.number && !p.departed && hand.stacks[i] > 0) p.awayUntil = stamp + awayMs
+      delete p.pauseHand
+    })
     waitForVotes(room)
   } else if (room.mode === 'friends') {
     room.deadline = stamp + turnMs
@@ -177,21 +221,25 @@ function afterMove(room, stamp) {
 
 function begin(room, stamp) {
   const reset = room.mode === 'solo' || !room.hand || room.phase === 'finished'
-  const posts = []
-  // Reuse vacant places only after the old ledger has closed. A new
-  // participant's stack and statistics belong to that person, not the seat.
-  for (const newcomer of room.queue || []) {
-    const vacant = room.players.findIndex(p => p.departed)
-    const seat = vacant < 0 ? room.players.length : vacant
-    room.players[seat] = newcomer
-    posts.push(seat)
+  const v3 = room.edition === 3
+  const {previousBig, previousButton, posts} = v3 ? arrangeSeats(room,reset) : {
+    previousBig:room.hand?.bb, previousButton:room.hand?.button ?? (room.mode === 'solo' ? 4 : -1), posts:[]
   }
-  if (room.edition === 2) {
+  if (!v3) {
+    // Older rooms use the array index as the permanent place.
+    for (const newcomer of room.queue || []) {
+      const vacant = room.players.findIndex(p => p.departed)
+      const seat = vacant < 0 ? room.players.length : vacant
+      room.players[seat] = newcomer
+      posts.push(seat)
+    }
+  }
+  if (room.edition >= 2) {
     room.queue = []
     delete room.shown
   }
   const stacks = room.players.map((p,i) => {
-    if (p.departed) return 0
+    if (p.departed || p.awayUntil) return 0
     const base = p.balance ?? (reset ? buyIn : room.hand.stacks[i])
     const extra = p.pending || 0
     if (p.balance != null) delete p.balance
@@ -201,34 +249,43 @@ function begin(room, stamp) {
     }
     return base + extra
   })
-  let button = room.hand ? room.hand.button : room.mode === 'solo' ? 4 : -1
-  do { button = (button + 1) % stacks.length } while (!stacks[button])
-  if (!reset) {
-    // Advance the big blind to the next live seat even after eliminations.
-    // Count back to the button, which is also the small blind heads-up.
-    const live = stacks.flatMap((chips, i) => chips ? [i] : [])
-    const next = live.findIndex(i => i > room.hand.bb)
-    const offset = live.length === 2 ? 1 : 2
-    button = live[((next < 0 ? 0 : next) + live.length - offset) % live.length]
-  }
-  room.hand = deal(stacks, button, {straddle:room.straddle === true, posts, freeFold:room.edition === 2})
+  // Move the big blind clockwise from its previous physical place. A
+  // heads-up button is also the small blind. Restarts advance the button.
+  const live = stacks.flatMap((amount,i) => amount ? [i] : [])
+  if (live.length < 2) fail('等待至少一位朋友入座',409)
+  const anchor = reset ? previousButton : previousBig
+  const next = live.findIndex(i => (v3 ? room.players[i].place : i) > anchor)
+  const offset = reset ? 0 : live.length === 2 ? 1 : 2
+  const button = live[((next < 0 ? 0 : next) + live.length - offset) % live.length]
+  room.hand = deal(stacks, button, {
+    straddle:room.straddle === true, posts, freeFold:room.edition >= 2,
+    ante:v3 && room.ante, postStraddle:v3 && room.postStraddle
+  })
   room.number++
   room.phase = 'playing'
   room.voteVersion = null
   for (const player of room.players) {
     player.ready = false
+    delete player.pauseHand
     if (player.bot) player.model = player.assigned
   }
   afterMove(room, stamp)
 }
 
 function advanceVotes(room, stamp) {
+  if (room.edition === 3) {
+    if (!room.hand?.result) return
+    // Swapping between a normal continuation and a reset changes what the
+    // vote means. Revoke those votes, but keep votes across unrelated updates.
+    if ((activeCount(room) < 2) !== (room.phase === 'finished')) waitForVotes(room)
+    if (room.phase === 'finished' && eligible(room,true).length < 2) return
+  }
   const voters = eligible(room, room.phase === 'finished')
   if (voters.length + (room.queue?.length || 0) < 2) waitForVotes(room)
   else if (voters.every(p => p.ready)) begin(room, stamp)
 }
 
-function catchUp(room, stamp) {
+function catchUp(room, stamp, persist) {
   // Each clock starts at the actual expiry of the previous one. Closing the
   // app cannot reset a deadline or suspend an entire table for the next poll.
   while (room.deadline !== null && room.deadline <= stamp) {
@@ -238,19 +295,28 @@ function catchUp(room, stamp) {
     hand.history.at(-1).timeout = true
     room.version++
     afterMove(room, deadline)
+    // Recording the settlement can deal a new hand to waiting players.
+    // Start that clock at the settlement as well and catch up any missed turns.
+    if (hand.result || room.deadline > stamp) persist(room,deadline)
   }
 }
 
 function leave(room, seat, stamp) {
   if (!canLeave(room, seat)) fail('本手还有牌，弃牌或结算后才能退出', 409)
   if (room.mode === 'solo') return null
+  const host = room.players[room.host]
   if (room.phase === 'waiting') room.players.splice(seat, 1)
   else {
     const p = room.players[seat]
-    if (room.edition === 2) Object.assign(p, {statPerson:p.person, pending:0, shareStats:false})
+    if (room.edition >= 2) Object.assign(p, {statPerson:p.person, pending:0, shareStats:false})
+    if (room.edition === 3) {
+      delete p.awayUntil
+      delete p.pauseHand
+    }
     Object.assign(p, { person:null, departed:true, ready:false })
   }
-  room.host = room.players.findIndex(p => !p.departed)
+  room.host = host.departed ? -1 : room.players.indexOf(host)
+  if (room.host < 0) room.host = room.players.findIndex(p => !p.departed)
   if (room.host < 0) {
     if (!room.queue?.length) return null
     room.players = room.queue
@@ -265,7 +331,7 @@ function leave(room, seat, stamp) {
   return room
 }
 
-function change(room, person, body, stamp) {
+function change(room, person, body, stamp, social) {
   if (!room || room.id !== body.id) fail('当前牌桌已改变，请核对牌桌', 409)
   const { op, version } = body
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
@@ -277,29 +343,54 @@ function change(room, person, body, stamp) {
     return room
   }
   const seat = seatOf(room, person)
+  const player = room.players[seat]
   // Independent votes may have been sent from the same snapshot. The floor
   // moves for every settlement or change from "next" to "restart".
   const vote = op === 'next' || op === 'restart'
   // Lobby changes, queued chips and sharing preferences cannot invalidate a
   // live decision in the last millisecond. Every actual move advances the floor.
-  const first = vote && room.voteVersion !== null ? room.voteVersion :
-    op === 'act' && room.edition === 2 ? room.actionVersion ?? room.version : room.version
+  const first = vote && room.voteVersion !== null ? Math.max(room.voteVersion,player.voteSince || 0) :
+    op === 'act' && room.edition >= 2 ? room.actionVersion ?? room.version : room.version
   if (version < first || version > room.version) fail('牌桌已更新，请核对牌桌', 409)
+  if (player.awayUntil && !['leave','watch','away'].includes(op)) fail('请先回到牌桌',409)
+  if (['react','report','mute'].includes(op)) {
+    if (room.edition !== 3 || room.mode !== 'friends' || !participated(room,seat)) fail('只有本手在座玩家可以互动',403)
+    social.apply(room,person,body,stamp)
+    room.version++
+    return room
+  }
   room.version++
   if (op === 'leave') return leave(room, seat, stamp)
-  if (['straddle','topup','show','shareStats'].includes(op) && room.edition !== 2) fail('此桌沿用原规则，请新开一桌',409)
-  if (op === 'straddle') {
-    if (seat !== room.host || room.mode === 'friends' && room.phase !== 'waiting') fail('只有房主能在开局前设置第三盲',403)
-    room.straddle = body.enabled
+  if (['straddle','topup','show','shareStats'].includes(op) && !(room.edition >= 2)) fail('此桌沿用原规则，请新开一桌',409)
+  if (['ante','postStraddle','away','awayNext','watch','sit'].includes(op) && room.edition !== 3) fail('此桌沿用原规则，请新开一桌',409)
+  if (op === 'sit') fail('仅围观者可重新入座',403)
+  if (op === 'watch') {
+    if (!canWatch(room,seat)) fail('弃牌或结算后，桌上还有朋友才能站起围观',409)
+    room.watchers.push(person)
+    return leave(room,seat,stamp)
+  }
+  if (op === 'awayNext') {
+    if (!canPauseNext(room,seat) || body.enabled === (player.pauseHand === room.number) ||
+        (body.number !== undefined && body.number !== room.number)) fail('本手已更新，请核对暂离设置',409)
+    if (body.enabled) player.pauseHand = room.number
+    else delete player.pauseHand
+  } else if (op === 'away') {
+    if (body.enabled ? !canPause(room,seat) : !player.awayUntil) fail('当前不能暂离或回桌，请核对牌桌',409)
+    player.awayUntil = body.enabled ? stamp + awayMs : 0
+    player.ready = false
+    player.voteSince = room.version
+    advanceVotes(room,stamp)
+  } else if (['straddle','ante','postStraddle'].includes(op)) {
+    if (seat !== room.host || room.mode === 'friends' && room.phase !== 'waiting') fail('只有房主能在开局前设置盲注或前注',403)
+    room[op] = body.enabled
   } else if (op === 'topup') {
-    const p = room.players[seat]
-    if (!room.hand || room.mode !== 'friends' || p.ready || p.pending) fail('当前不能再补入',409)
-    if (room.hand.stacks[seat]+body.amount > topUpLimit) fail('按当前余量最多补到 200 BB')
-    p.pending = body.amount
+    if (!room.hand || room.mode !== 'friends' || player.ready || player.pending || player.pauseHand === room.number) fail('当前不能再补入',409)
+    if (chips(room,seat)+body.amount > topUpLimit) fail('按当前余量最多补到 200 BB')
+    player.pending = body.amount
     if (room.phase === 'finished' && activeCount(room) >= 2) waitForVotes(room)
   } else if (op === 'shareStats') {
     if (!room.hand || room.mode !== 'friends') fail('请在好友牌桌内设置',409)
-    room.players[seat].shareStats = body.enabled
+    player.shareStats = body.enabled
   } else if (op === 'show') {
     if (!canShow(room,seat)) fail('只有本手未被跟注的赢家可以亮牌',403)
     room.shown = seat
@@ -317,9 +408,8 @@ function change(room, person, body, stamp) {
     if (room.phase !== (restart ? 'finished' : 'settled')) fail('本桌暂时不能这样开局', 409)
     if (room.mode === 'solo') begin(room, stamp)
     else {
-      const player = room.players[seat]
-      if (restart && eligible(room, true).length < 2) fail('不足两人，请退出后重新开桌', 409)
-      if (!restart && !room.hand.stacks[seat] && !player.pending) fail('筹码用完，可退出或等本场结束', 409)
+      if (restart && eligible(room, true).length < 2) fail('等待至少一位朋友入座', 409)
+      if (!restart && !chips(room,seat) && !player.pending) fail('筹码用完，可退出或等本场结束', 409)
       if (player.ready) fail('你已准备，请等待其他玩家', 409)
       player.ready = true
       advanceVotes(room, stamp)
@@ -352,6 +442,7 @@ export function createPoker({ db, now = Date.now, bots }) {
     ) WITHOUT ROWID;
   `)
   const stats = createStats(db)
+  const social = createSocial(db)
   const balance = db.prepare('SELECT chips,net,added,counts FROM poker_balances WHERE room=? AND person=?')
   const remember = db.prepare('INSERT OR REPLACE INTO poker_balances VALUES(?,?,?,?,?,?)')
   const current = db.prepare('SELECT data FROM poker_seats JOIN poker_rooms ON room=id WHERE person=?')
@@ -360,7 +451,7 @@ export function createPoker({ db, now = Date.now, bots }) {
     ON CONFLICT(id) DO UPDATE SET touched=excluded.touched,data=excluded.data,bot_key=NULL,bot_until=NULL`)
   const touch = db.prepare('UPDATE poker_rooms SET touched=? WHERE id=? AND touched<>?')
   const sit = db.prepare('INSERT INTO poker_seats VALUES(?,?)')
-  const remove = db.prepare('DELETE FROM poker_seats WHERE person=?')
+  const remove = db.prepare('DELETE FROM poker_seats WHERE person=? AND room=?')
   const closeTable = db.prepare('DELETE FROM poker_rooms WHERE id=?')
   const expire = db.prepare('DELETE FROM poker_rooms WHERE touched<=?')
   const receipt = db.prepare('SELECT command FROM poker_receipts WHERE person=? AND key=?')
@@ -391,7 +482,7 @@ export function createPoker({ db, now = Date.now, bots }) {
   }
 
   function persist(room, stamp) {
-    const settled = room.edition === 2 && room.hand?.result && !room.hand.statsSettled
+    const settled = room.edition >= 2 && room.hand?.result && !room.hand.statsSettled
     if (settled) stats.settle(room)
     save.run(room.id, room.code || null, stamp, JSON.stringify(room))
     if (settled && room.mode === 'friends') {
@@ -399,6 +490,13 @@ export function createPoker({ db, now = Date.now, bots }) {
         if (!room.hand.holes[i].length) return
         remember.run(room.id,p.statPerson ?? p.person,room.hand.stacks[i],p.total,p.added || 0,JSON.stringify(p.stats))
       })
+      // Everyone can opt out of the same hand. Two reservations already
+      // suffice for the next deal once the old ledger is recorded in this
+      // transaction. begin consumes the entire queue, so this runs at most once.
+      if (room.edition === 3 && room.queue.length >= 2 && !eligible(room,false).length) {
+        begin(room,stamp)
+        persist(room,stamp)
+      }
     }
   }
 
@@ -407,7 +505,11 @@ export function createPoker({ db, now = Date.now, bots }) {
       id: randomUUID(), code: '', mode, version: 1, phase: 'waiting', host: 0, number: 0,
       players: [human(me)], hand: null, deadline: null, botAt: null, voteVersion: null
     }
-    if (edition === 2) Object.assign(room, {edition, straddle:mode === 'friends', queue:[]})
+    if (edition >= 2) Object.assign(room, {edition, straddle:mode === 'friends', queue:[]})
+    if (edition === 3) {
+      Object.assign(room,{ante:mode === 'friends', postStraddle:true, watchers:[]})
+      room.players[0].place = 0
+    }
     if (mode === 'friends') {
       for (let i = 0; i < 32; i++) {
         room.code = String(randomInt(100000, 1000000))
@@ -418,17 +520,76 @@ export function createPoker({ db, now = Date.now, bots }) {
     const roster = bots.roster()
     if (roster.length !== 7) fail('陪练暂时不可用', 503)
     for (const { name, model } of roster) {
-      room.players.push({ name, avatar: '', bot: true, assigned: model, model, departed: false, ready: false, total: 0 })
+      room.players.push({ name, avatar: '', bot: true, assigned: model, model, departed: false, ready: false,
+        total: 0, ...(edition === 3 ? {place:room.players.length} : {}) })
     }
     begin(room, stamp)
     return room
+  }
+
+  // A poll, a join or a returning player can be the first caller after a
+  // timeout. Finish the ledger before admitting anyone or discarding a seat.
+  function refresh(room, stamp, viewer) {
+    catchUp(room,stamp,persist)
+    const expired = room.players.filter(p => p.awayUntil && p.awayUntil <= stamp).map(p => p.person)
+    if (expired.length) {
+      for (const person of expired) {
+        remove.run(person,room.id)
+        room.version++
+        if (!leave(room,seatOf(room,person),stamp)) {
+          closeTable.run(room.id)
+          return null
+        }
+      }
+      persist(room,stamp)
+      if (expired.includes(viewer)) return null
+    } else if (viewer) touch.run(stamp,room.id,stamp)
+    return room
+  }
+
+  function seatBlock(room,person,saved = balance.get(room.id,person)) {
+    if (room.phase === 'playing' && room.players.some((p,i) =>
+      p.statPerson === person && room.hand.holes[i].length)) return '请等本手结算后再回桌'
+    if (saved && !saved.chips) return '本桌筹码已用完，请另开一桌'
+    const occupied = room.players.filter(p => !p.departed).length + (room.queue?.length || 0)
+    if (occupied >= 8) return '这桌已经坐满'
+    return null
+  }
+
+  function admit(room,me,stamp) {
+    const saved = balance.get(room.id,me.id) ?? null
+    const reason = seatBlock(room,me.id,saved)
+    if (reason) fail(reason,409)
+    const guest = human(me)
+    if (room.edition === 3) {
+      guest.place = vacantPlace(room)
+      if (room.number > 0) guest.post = true
+    }
+    if (room.edition >= 2 && room.number > 0) {
+      Object.assign(guest,{balance:saved?.chips ?? buyIn, total:saved?.net ?? 0,
+        added:saved?.added ?? 0, stats:saved ? JSON.parse(saved.counts) : undefined})
+    }
+    room.version++
+    if (room.phase === 'waiting') room.players.push(guest)
+    else {
+      room.queue.push(guest)
+      if (room.edition === 3) advanceVotes(room,stamp)
+      else if (room.phase === 'finished' && activeCount(room) >= 2) waitForVotes(room)
+    }
+  }
+
+  function requireEdition(room, edition) {
+    if (room.edition >= 2 && !(edition >= room.edition)) fail('请更新微信小程序后加入这张桌',409)
   }
 
   function write(me, body, room, stamp) {
     const { op, code, invite } = body
     if (op === 'create' || op === 'join') {
       if (room) {
-        if (op === 'join' && room.code === code && (!invite || invite === room.id)) return room
+        if (op === 'join' && room.code === code && (!invite || invite === room.id)) {
+          requireEdition(room,body.edition)
+          return room
+        }
         fail('你已入座，请先退出当前牌桌', 409)
       }
       if (op === 'create') room = create(me, body.mode, stamp, body.edition)
@@ -437,36 +598,27 @@ export function createPoker({ db, now = Date.now, bots }) {
         if (!found) fail('房间不存在或已过期', 404)
         room = JSON.parse(found.data)
         if (invite && room.id !== invite) fail('原邀请已失效，请找房主重新邀请', 409)
-        if (room.edition === 2 && body.edition !== 2) fail('请更新微信小程序后加入这张桌',409)
-        if (room.edition !== 2 && room.phase !== 'waiting') fail('已经开局，不能再加入',409)
-        const priorVersion = room.version
-        catchUp(room,stamp)
-        // This join can be the first request after the last player's timeout.
-        // Close that hand's ledger before deciding a returning member's stack.
-        if (priorVersion !== room.version) persist(room,stamp)
-        const occupied = room.players.filter(p => !p.departed).length + (room.queue?.length || 0)
-        if (occupied >= 8) fail('这桌已经坐满',409)
-        const guest = human(me)
-        if (room.edition === 2 && room.number > 0) {
-          if (room.phase === 'playing' && room.players.some((p,i) =>
-              p.statPerson === me.id && room.hand.holes[i].length)) fail('请等本手结算后再回桌',409)
-          const saved = balance.get(room.id,me.id)
-          if (saved && !saved.chips) fail('本桌筹码已用完，请另开一桌',409)
-          Object.assign(guest,{balance:saved?.chips ?? buyIn, total:saved?.net ?? 0,
-            added:saved?.added ?? 0, stats:saved ? JSON.parse(saved.counts) : undefined})
-        }
-        room.version++
-        if (room.phase === 'waiting') room.players.push(guest)
-        else {
-          room.queue.push(guest)
-          if (room.phase === 'finished' && activeCount(room) >= 2) waitForVotes(room)
-        }
+        requireEdition(room,body.edition)
+        if (!room.edition && room.phase !== 'waiting') fail('已经开局，不能再加入',409)
+        room = refresh(room,stamp)
+        if (!room) fail('房间不存在或已过期',404)
+        admit(room,me,stamp)
       }
       persist(room, stamp)
       sit.run(me.id, room.id)
+    } else if (room?.watchers?.includes(me.id)) {
+      if (body.id !== room.id || body.version !== room.version) fail('牌桌已更新，请核对牌桌',409)
+      if (op !== 'sit' && op !== 'leave') fail('围观时不能操作牌局',403)
+      room.watchers.splice(room.watchers.indexOf(me.id),1)
+      if (op === 'sit') admit(room,me,stamp)
+      else {
+        remove.run(me.id,room.id)
+        room.version++
+      }
+      persist(room,stamp)
     } else {
-      const changed = change(room, me.id, body, stamp)
-      if (op === 'leave') remove.run(me.id)
+      const changed = change(room, me.id, body, stamp, social)
+      if (op === 'leave') remove.run(me.id,room.id)
       if (changed) persist(changed, stamp)
       else closeTable.run(room.id)
     }
@@ -510,13 +662,7 @@ export function createPoker({ db, now = Date.now, bots }) {
       const stamp = now()
       expire.run(stamp - idleMs)
       const row = current.get(me.id)
-      let room = row ? JSON.parse(row.data) : null
-      if (room) {
-        const version = room.version
-        catchUp(room, stamp)
-        if (room.version !== version) persist(room, stamp)
-        else touch.run(stamp, room.id, stamp)
-      }
+      let room = row ? refresh(JSON.parse(row.data),stamp,me.id) : null
       if (op === 'peek' || op === 'stats') return {reply:inspect(room,me.id,body,stats)}
       const prior = key && receipt.get(me.id, key)
       if (op !== 'state') {
@@ -540,7 +686,7 @@ export function createPoker({ db, now = Date.now, bots }) {
         const token = randomUUID(), until = stamp + botClaimMs
         if (claim.run(token, until, room.id, stamp).changes) return { job: room, token, until }
       }
-      const reply = { room: view(room, me.id), serverTime: stamp }
+      const reply = { room: view(room,me.id,stamp,social,seatBlock), serverTime: stamp }
       if (op === 'state' && key !== undefined) reply.accepted = Boolean(prior?.command)
       return { reply }
     })

@@ -88,7 +88,9 @@ function describe(room,bb=false) {
     const folded=!!h?.folded[i]
     const chips=p.balance ?? h?.stacks[i] ?? 10000
     const active=h?.actor===i
-    const show=!resting && (i===me || (h?.result && (h.result.showdown || h.shown===i) && !folded))?h?.holes[i] || []:[]
+    // A break begins at settlement. It cannot retract a public showdown.
+    const exposed=!!h?.result && !folded && (h.result.showdown || h.shown===i)
+    const show=exposed || (!resting&&i===me) ? h?.holes[i] || [] : []
     const net=h?.result?.net[i] || 0
     const bet=h?.streetBets[i] || 0
     const label=p.departed?'已离桌':out?'已出局':done?signed(net,bb):folded?(last?.timeout?'超时弃牌':'弃牌'):

@@ -79,3 +79,25 @@ test('高级统计分母、平分、零跟注和未开放的旧数据',()=>{
   assert.equal(p.ties,1)
   assert.equal(rates({...base,...extra,postflopCalls:0}).rows[6].rate,'—')
 })
+
+test('暂离倒计时不能盖住本手公开的两张牌。非摊牌赢家仍须自己决定是否亮牌',()=>{
+  const h=deal([10000,10000],0,{ante:true})
+  act(h,0,{action:'call'})
+  while(!h.result)act(h,h.actor,{action:'check'})
+  const room=roomOf(h,1)
+  room.players[0].awayUntil=90000
+  const other=describe(room,true).others[0]
+  assert.equal(other.awayUntil,90000)
+  assert.equal(other.cards.length,2)
+  const second=deal([10000,10000],0)
+  act(second,0,{action:'fold'})
+  const privateRoom=roomOf(second)
+  privateRoom.players[1].awayUntil=90000
+  assert.equal(describe(privateRoom).others[0].cards.length,0)
+  privateRoom.hand.shown=1
+  privateRoom.hand.holes[1]=second.holes[1]
+  assert.equal(describe(privateRoom).others[0].cards.length,2)
+  const folded=roomOf(second,1)
+  folded.players[0].awayUntil=90000
+  assert.equal(describe(folded).others[0].cards.length,0)
+})

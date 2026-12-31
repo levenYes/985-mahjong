@@ -143,7 +143,10 @@
       </view>
       <view wx:for="{{v.others}}" wx:key="seat" class="seat slot-{{item.slot}}{{item.active?' active':''}}{{item.folded||item.departed||item.out?' muted':''}}{{v.done&&item.net>0?' won':''}}{{motion.rewards[item.seat]?' receiving':''}}{{motion.landed[item.seat]?' matching':''}}"
             style="--landed:{{motion.landed[item.seat]||0}}ms">
-        <text class="name" aria-label="{{item.name}}">{{item.shortName}}</text>
+        <view wx:if="{{item.awayUntil&&item.cards.length}}" class="name shown-away">
+          <text>{{item.shortName}}</text><text class="away-stamp">暂离 {{awaySeconds[item.seat]||0}}s</text>
+        </view>
+        <text wx:else class="name" aria-label="{{item.name}}">{{item.shortName}}</text>
         <view class="badge{{motion.reveals[item.seat]?' revealing':''}}{{v.modern&&!v.resting&&!item.out&&!item.departed&&!item.awayUntil&&!item.waiting?' seat-stats':''}}" bindtap="stats" data-seat="{{item.seat}}" data-hand="{{room.number}}" data-id="{{room.id}}" aria-label="{{item.name}}的打法统计" style="--show-at:{{motion.reveals[item.seat]||0}}ms">
           <view wx:if="{{item.cards.length}}" class="shown">
             <view wx:for="{{item.cards}}" wx:for-item="c" wx:key="key" class="show-card">
@@ -153,7 +156,7 @@
           </view>
           <view wx:if="{{!item.cards.length||motion.reveals[item.seat]}}" class="portrait{{item.tone==='all'&&!item.folded?' committed':''}}">
             <image src="{{item.photo}}" mode="aspectFill"/>
-            <view wx:if="{{item.awayUntil}}" class="mask away-clock">暂离<text>{{awaySeconds[item.seat]||0}}s</text></view>
+            <view wx:if="{{item.awayUntil&&!item.cards.length}}" class="mask away-clock">暂离<text>{{awaySeconds[item.seat]||0}}s</text></view>
             <view wx:elif="{{item.waiting}}" class="mask">等候</view>
             <view wx:elif="{{item.folded||item.departed||item.out}}" class="mask">{{item.departed?'离桌':item.out?'出局':'弃牌'}}</view>
             <view wx:elif="{{item.tone==='all'}}" class="mask" aria-label="全下">All-in</view>
@@ -185,7 +188,7 @@
       </view>
       <view wx:elif="{{v.self.awayUntil}}" class="away-seat">
         <text class="role-title">保座还剩 {{awaySeconds[room.me]||0}} 秒</text>
-        <text class="hint">暂离期间不发牌，到期让出座位</text>
+        <text class="hint">{{v.done&&!v.self.waiting?'本手 '+v.self.change+' · ':''}}到期自动让出座位</text>
         <button class="gold resume-seat" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="seatAction" data-op="resume" disabled="{{busy||loading||uncertain}}">回到牌桌</button>
       </view>
       <view wx:else class="wait-seat">
@@ -389,7 +392,7 @@
         </view>
       </block>
       <block wx:elif="{{sheet==='watch'}}">
-        <view class="leave-copy">站起后把座位让给别人，只看公开牌。{{v.self.pending?'未到账的补入将取消。':''}}再入座要有空位，按原余额从下一手补盲。</view>
+        <view class="leave-copy">站起后把座位让给别人，只看公开牌。{{v.self.pending?'未到账的补入将取消。':''}}{{v.self.chips?'再入座要有空位，按原余额从下一手补盲。':'你的筹码已用完，站起后将无法再加入本桌。'}}</view>
         <view class="choices">
           <button class="secondary" bindtap="close">取消</button>
           <button class="gold confirm-watch" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="seatAction" data-op="watch" disabled="{{busy||loading||uncertain}}">站起围观</button>
@@ -403,7 +406,7 @@
         </view>
       </block>
       <block wx:elif="{{sheet==='leave'}}">
-        <view class="leave-copy">{{room.watching?'退出后不再观看这张桌，其他人可以继续。':!room.canLeave?'你还在这手牌里。弃牌或结算后可以离桌。回麻将馆会保留座位，超时仍会自动过牌或弃牌。':room.mode==='solo'?'离桌会结束这次练习，清空本桌累计。回麻将馆可以保留进度。':room.phase==='waiting'?'离桌后会空出你的座位。最后一人离开时房间关闭。':room.phase==='queued'?'离桌后取消等待，不会扣除补盲。':v.modern?(v.self.pending?'离桌会取消尚未到账的补入。':'离桌后座位将空出。回原桌沿用筹码，下一手重新补盲。'):'开局后离桌，本场不能再加入。其他玩家可以继续。'}}</view>
+        <view class="leave-copy">{{room.watching?'退出后不再观看这张桌，其他人可以继续。':!room.canLeave?'你还在这手牌里。弃牌或结算后可以离桌。回麻将馆会保留座位，超时仍会自动过牌或弃牌。':room.mode==='solo'?'离桌会结束这次练习，清空本桌累计。回麻将馆可以保留进度。':room.phase==='waiting'?'离桌后会空出你的座位。最后一人离开时房间关闭。':room.phase==='queued'?'离桌后取消等待，不会扣除补盲。':v.modern?(v.self.pending?'离桌会取消尚未到账的补入。':'离桌后座位将空出。')+(v.self.chips?'回原桌沿用筹码，下一手重新补盲。':'你的筹码已用完，离桌后无法再加入本桌。'):'开局后离桌，本场不能再加入。其他玩家可以继续。'}}</view>
         <view class="choices">
           <button class="secondary" bindtap="back">回麻将馆</button>
           <button wx:if="{{room.canLeave}}" class="gold confirm-leave" bindtap="leave" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">{{room.mode==='solo'?'结束练习':'确认离桌'}}</button>

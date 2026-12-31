@@ -1,0 +1,296 @@
+// Extra checks use only wechat_smoke's isolated, temporary accounts.
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+
+export async function friend(local,name) {
+  const device=local.device()
+  await device.boot()
+  await device.page.call('saveprofile',{name,gender:'private',avatar:''})
+  const call=async(op,params={})=>device.page.call('poker',{
+    op,...(['state','stats','peek'].includes(op)?{}:{key:randomUUID()}),
+    ...(['create','join'].includes(op)?{edition:3}:{}),...params
+  })
+  return {call,room:async(op,params)=>(await call(op,params)).room}
+}
+
+export async function box(page,selector) {
+  const el=await page.$(selector)
+  assert.ok(el,'未找到 '+selector)
+  const {left,top}=await el.offset()
+  const {width,height}=await el.size()
+  const rect=[left,top,width,height].map(Number)
+  assert.ok(rect.every(Number.isFinite)&&rect[2]>0&&rect[3]>0,selector+' 尺寸无效 '+rect)
+  return rect
+}
+
+export async function anchors(page,selectors) {
+  const points={}
+  for(const name of selectors)points[name]=await box(page,name)
+  return points
+}
+
+export async function unchanged(page,before) {
+  for(const [name,rect] of Object.entries(before)){
+    const now=await box(page,name)
+    assert.ok(now.every((v,i)=>Math.abs(v-rect[i])<=1),name+' 位置或尺寸改变 '+rect+' → '+now)
+  }
+  console.log('[985Poker] 原位检查 (x,y,w,h)',before)
+}
+
+// Exercise the native slider's two event handlers. A release may only
+// change the draft. Read the other account as well to rule out a hidden bet.
+export async function slide(page,see,asGuest,sheet,first,last) {
+  const before=(await page.data()).room
+  const slider=await page.$(sheet==='raise'?'.wager-slider':'.topup-slider')
+  assert.ok(slider)
+  for(const [event,value] of [['changing',first],['change',last]]) {
+    await slider.trigger(event,{value})
+    const draft=await see(s=>s.sheet===sheet&&s.amount===value&&!s.invalid,'滑杆 '+event+' 更新金额')
+    assert.equal(draft.room.version,before.version)
+    assert.equal(draft.edit,String(value/100))
+    assert.equal(draft.summary,value/100+' BB')
+    assert.equal(draft.v.self.chips,before.hand.stacks[before.me])
+    assert.equal((await asGuest('state')).version,before.version,'滑动和松手均不应提交')
+    if(sheet==='topup') {
+      assert.equal(draft.topupTotal,(draft.v.self.chips+value)/100+' BB')
+      assert.ok(await page.$('.topup-estimate'))
+    } else {
+      assert.equal(draft.raiseLeft,(draft.v.self.chips+draft.v.self.bet-value)/100+' BB')
+    }
+  }
+  console.log('[985Poker]',sheet,'changing / change 事件只更新草稿',first,last)
+}
+
+export async function advanced(page,counts,net) {
+  assert.equal((await page.$$('.stats-row')).length,7)
+  assert.equal(counts.hands,2)
+  assert.deepEqual(counts.rows.slice(4).map(x=>[x.n,x.total,x.rate]),[
+    [1,1,'100%'],[Number(net>0),1,net>0?'100%':'0%'],[0,0,'—']
+  ])
+  assert.equal(counts.ties,Number(net===0))
+}
+
+async function reactions({page,tap,menu,see,capture,wait,asGuest}) {
+  const stats=async()=>{
+    await tap('seat-stats')
+    const s=await see(d=>d.sheet==='stats'&&d.profile?.table,'查看本桌朋友')
+    assert.equal(s.focusPlayer.seat,0)
+    assert.equal(s.profile.history,null)
+    assert.equal((await page.$$('.stats-row')).length,7)
+    return s
+  }
+  const start=await stats()
+  assert.equal(start.profile.table.rows[6].n,2)
+  assert.equal(start.profile.table.rows[6].total,0)
+  await capture('react-options')
+  for(const kind of ['like','heart','nice']) {
+    if(kind!=='like') {
+      await wait(1100) // Room cooldown is one second per sender.
+      await stats()
+    }
+    await tap('react-'+kind)
+    const sent=await see(s=>!s.sheet&&s.room.social?.events.some(e=>e.kind===kind&&e.target===0&&e.seat===1),'回应 '+kind)
+    assert.deepEqual(sent.room.social.liked,[0])
+    assert.equal(sent.room.social.likes[0],1)
+    const remote=await asGuest('state')
+    assert.equal(remote.social.likes[0],1)
+    assert.ok(remote.social.events.some(e=>e.kind===kind&&e.target===0&&e.seat===1))
+    assert.ok(await page.$('.reactions'))
+    await capture('respond-'+kind)
+  }
+  await menu()
+  await tap('toggle-responses')
+  await see(s=>s.quiet,'关闭本机桌内回应')
+  assert.equal(await page.$('.reactions'),null)
+  await tap('toggle-responses')
+  await see(s=>!s.quiet,'恢复本机桌内回应')
+  await tap('close-sheet')
+  await stats()
+  await tap('mute-seat')
+  const muted=await see(s=>!s.sheet&&s.room.social?.muted.includes(0),'屏蔽同桌玩家')
+  const {id,number,version}=muted.room
+  const echo=await asGuest('react',{id,number,version,seat:1,kind:'clap'})
+  assert.ok(echo.social.events.some(e=>e.kind==='clap'&&e.target===1))
+  const hidden=await see(s=>s.room.version===echo.version,'同步屏蔽后的回应')
+  assert.deepEqual(hidden.room.social.events,[])
+  assert.equal(await page.$('.reactions'),null)
+  await stats()
+  await tap('show-report')
+  await see(s=>s.sheet==='report'&&!s.room.social.reported.length,'举报前二次确认')
+  await capture('report')
+  await tap('confirm-report')
+  await see(s=>!s.sheet&&s.room.social?.reported.includes(0),'举报已记入隔离桌')
+  assert.deepEqual((await asGuest('state')).social.reported,[],'被举报方看不到举报记录')
+  await stats()
+  await tap('mute-seat')
+  const again=await see(s=>!s.sheet&&!s.room.social.muted.length,'取消屏蔽')
+  assert.equal(again.room.social.likes[0],1)
+  assert.deepEqual(again.room.hand,start.room.hand,'互动不改变原手账本')
+  console.log('[985Poker] 隔离账号收发点赞、图案、短语，定向屏蔽和举报回读 PASS')
+}
+
+async function leaveSeat({page,device,see,tap,menu,until,capture,asGuest},end) {
+  const {id,number,me}=end
+  const away=async enabled=>{
+    const {version}=await asGuest('state')
+    const changed=await asGuest('away',{id,version,enabled})
+    return see(s=>s.room.version===changed.version,'同桌朋友'+(enabled?'暂离':'回桌'))
+  }
+  const out=await away(true)
+  assert.ok(out.room.players[0].awayUntil)
+  const readClock=async()=>{
+    const clock=await page.$('.away-clock')
+    return clock&&Number((await clock.text()).match(/\d+/)?.[0])
+  }
+  const seconds=await until(readClock,'同桌暂离倒计时')
+  assert.ok(seconds>0&&seconds<=60)
+  await until(async()=>{
+    const left=await readClock()
+    return left>0&&left<seconds
+  },'暂离倒计时递减',3500)
+  await capture('friend-away')
+  await away(false)
+  assert.equal(await page.$('.away-clock'),null)
+  await menu()
+  await tap('show-away')
+  await tap('confirm-away')
+  const paused=await see(s=>!s.sheet&&s.room.players[me]?.awayUntil,'本人暂离保座')
+  assert.equal(paused.room.hand.holes.flat().length,0)
+  assert.ok(await page.$('.away-seat'))
+  assert.equal(await page.$('.next-hand'),null)
+  await capture('away')
+  await tap('resume-seat')
+  const returned=await see(s=>!s.room.players[me].awayUntil&&s.room.canWatch,'保座后回桌')
+  assert.deepEqual(returned.room.hand.holes,end.hand.holes)
+  assert.equal(returned.v.self.chips,end.hand.stacks[me])
+  await menu()
+  await tap('show-watch')
+  await capture('watch-confirm')
+  await tap('confirm-watch')
+  const view=await see(s=>s.room.watching&&s.room.me===-1,'让出座位继续旁观')
+  assert.equal(view.room.hand.holes.flat().length,0)
+  assert.ok(view.room.canSit&&!view.room.options&&!view.room.social&&!view.profile&&!view.peek.length&&!view.prefold)
+  for(const name of ['my-cards','hand-value','pre-fold','pre-check','pre-checkfold','next-hand','peek','seat-stats','show-raise'])
+    assert.equal(await page.$('.'+name),null,'旁观仍出现 '+name)
+  for(const op of ['peek','stats'])await assert.rejects(
+    device.page.call('poker',{op,id,number,...(op==='stats'?{seat:0}:{})}),err=>[403,409].includes(err.status))
+  await capture('watch')
+  await menu()
+  for(const name of ['show-topup','invite-live','show-away','my-stats','toggle-auto'])
+    assert.equal(await page.$('.'+name),null,'围观菜单仍出现 '+name)
+  assert.ok(await page.$('.show-leave'))
+  await capture('watch-menu')
+  await tap('close-sheet')
+  await tap('sit-down')
+  const {room:q}=await see(s=>s.room.phase==='queued'&&!s.room.hand,'重新入座等候下一手')
+  assert.equal(q.players[q.me].balance,end.hand.stacks[me])
+  assert.equal(q.players[q.me].total,end.players[me].total)
+  await capture('sit')
+  return q.players[q.me].place
+}
+
+// The invited table never modifies a real player. Keep the default ante and
+// post-to-straddle options here, independent from the first table's controls.
+export async function invitedTable(ctx,invite) {
+  const {page,local,asGuest,see,tap,menu,still,capture}=ctx
+  const guestMove=async(op,params={})=>{
+    const {id,version}=await asGuest('state')
+    assert.equal(id,invite.id)
+    return asGuest(op,{id,version,...params})
+  }
+  const prior=(await ctx.sounds()).length
+  await guestMove('start')
+  const open=await see(s=>s.room?.number===1&&s.v.canPre,'默认前注开桌')
+  assert.equal(open.motion.anteTotal,100)
+  assert.equal(open.motion.transfers.filter(t=>t.kind==='ante').length,2)
+  assert.ok(open.motion.holes.every(h=>h.at>open.motion.anteUntil))
+  await ctx.shot('poker-ante-flight')
+  assert.deepEqual(open.room.hand.history.map(a=>[a.action,a.paid]),[['ante',50],['ante',50],['sb',50],['bb',100]])
+  assert.deepEqual(open.room.hand.streetBets,[50,100])
+  assert.equal(open.room.price,0)
+  assert.equal(open.v.pot,'2.5 BB')
+  assert.equal(open.v.banked,'1 BB')
+  await still()
+  await capture('ante')
+  const sequence=(await ctx.sounds()).slice(prior).filter(([t])=>t==='play')
+  assert.deepEqual(sequence.slice(0,2).map(([,name])=>name),['sweep.mp3','deal.mp3'])
+  console.log('[985Poker] 前注、发牌声音间隔',sequence[1][3]-sequence[0][3],'ms')
+  await menu()
+  await tap('toggle-auto')
+  await see(s=>!s.autoNext,'在第二桌关闭自动准备')
+  await tap('close-sheet')
+  await tap('pre-check')
+  await see(s=>s.prefold==='check','选中只过牌')
+  await guestMove('act',{action:'call'})
+  const flop=await see(s=>s.room.hand.street===1&&s.room.options&&!s.prefold,'翻前免费过牌恰好一次')
+  assert.deepEqual(flop.room.hand.history.slice(4).map(a=>[a.seat,a.action]),[[0,'call'],[1,'check']])
+  for(const [street,mode,raiseTo] of [[1,'check',200],[2,'checkFold',300]]) {
+    await still()
+    await tap('check-action')
+    await see(s=>s.v.canPre&&s.room.hand.street===street,'过牌后等待朋友')
+    await tap(mode==='check'?'pre-check':'pre-checkfold')
+    await see(s=>s.prefold===mode,'选择 '+mode)
+    await capture('pre-'+mode)
+    await guestMove('act',{action:'raise',raiseTo})
+    if(mode==='check'){
+      const decision=await see(s=>s.room.options?.toCall===raiseTo&&!s.prefold,'遇到加注交还决定')
+      assert.equal(decision.room.hand.history.at(-1).action,'raise')
+      assert.equal(decision.v.self.folded,false)
+      await capture('decide')
+      await tap('call-action')
+      await see(s=>s.room.hand.street===2&&s.room.options,'主动跟注后发转牌')
+    }
+  }
+  const {room:end}=await see(s=>s.room.phase==='settled'&&!s.prefold,'过或弃遇加注自动弃一次')
+  assert.deepEqual(end.hand.history.filter(a=>a.action==='fold').map(a=>a.seat),[1])
+  assert.equal(end.hand.stacks[1],9650)
+  await still()
+  await reactions(ctx)
+  const myPlace=await leaveSeat(ctx,end)
+  const callers=new Map([[0,asGuest]])
+  for(let i=0;i<6;i++) {
+    const {room:call}=await friend(local,'入桌朋友'+(i+1))
+    const r=await call('join',{invite:invite.id,code:invite.code})
+    assert.equal(r.phase,'queued')
+    callers.set(r.players[r.me].place,call)
+  }
+  assert.equal(callers.size,7)
+  assert.ok(!callers.has(myPlace))
+  await guestMove('next')
+  const {room:full,v}=await see(s=>s.room.number===2&&s.room.phase==='playing','八人桌重新发牌')
+  assert.equal(full.players[full.me].place,myPlace)
+  assert.deepEqual(full.players.map(p=>p.place),[0,1,2,3,4,5,6,7])
+  assert.deepEqual(v.seats.map(p=>p.slot),full.players.map(p=>(p.place-myPlace+8)%8))
+  assert.ok(full.straddle&&full.ante&&full.postStraddle)
+  assert.equal(full.hand.history.filter(a=>a.action==='ante'&&a.paid===50).length,8)
+  assert.ok(full.hand.history.some(a=>a.action==='straddle'&&a.paid===200))
+  assert.ok(full.hand.history.some(a=>a.action==='post'&&a.paid===200))
+  assert.equal(v.banked,'4 BB')
+  for(let i=1;i<8;i++)assert.equal(full.hand.streetBets[i],200,'新人按实际第三盲补足')
+  assert.equal(full.hand.stacks[full.me]+full.hand.committed[full.me],end.hand.stacks[1])
+  assert.deepEqual(full.hand.holes.map(c=>c.length),full.players.map((_,i)=>i===full.me?2:0))
+  await still()
+  await capture('eight')
+  const raise=callers.get(full.hand.actor)
+  assert.ok(raise)
+  const newer=await raise('act',{id:full.id,version:full.version,action:'raise',raiseTo:600})
+  const price=await see(s=>s.room.version===newer.version&&s.room.price===400,'未轮到时跟注差额更新')
+  assert.equal(price.v.priceText,'4')
+  assert.equal(price.room.options,null)
+  assert.equal(await page.$('.call-action'),null)
+  assert.match(await (await page.$('.wait-price')).text(),/4/)
+  assert.ok(price.v.others.every(p=>!['补盲','第三盲','大盲','小盲'].includes(p.label)))
+  assert.equal(price.v.seats[full.hand.actor].bet,600)
+  await still()
+  await capture('eight-raised')
+  let state=newer
+  while(state.hand.actor!==full.me){
+    const call=callers.get(state.hand.actor)
+    assert.ok(call)
+    state=await call('act',{id:state.id,version:state.version,action:'fold'})
+  }
+  await see(s=>s.room.options?.toCall===400,'轮到本人后才可跟注')
+  await tap('fold-action')
+  await see(s=>s.v.self.folded&&s.room.canLeave,'弃牌后可离桌')
+  console.log('[985Poker] 过牌与过或弃、保座、旁观、原余额再入座、八人前注与第三盲补盲 PASS')
+}

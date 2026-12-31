@@ -60,7 +60,7 @@ function tableScreens(){
   const players=Array.from({length:8},(_,i)=>({name:'牌友长昵称'+i,avatar:'',total:0}))
   const hand=deal(players.map(()=>10000),5,{freeFold:true})
   function screen(sheet='',state=hand,me=0,extra={}){
-    const room={id:'layout',version:1,edition:2,number:99,code:'123456',mode:'friends',me,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
+    const room={id:'layout',version:1,edition:3,number:99,code:'123456',mode:'friends',me,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
       phase:state.result?'settled':'playing',hand:perspective(state,me),options:state.actor===me?options(state):null,
       canShow:!!state.result&&!state.result.showdown&&!state.folded[me],canPeek:!!state.result&&!state.result.showdown&&state.board.length<5}
     const menu=sheet?raiseMenu(room,true):null
@@ -103,11 +103,13 @@ function inspectTable({bottom,sheet}) {
       Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)
       issues.push(name(a)+' overlaps '+name(b))
   }
-  const selectors=sheet?'.bet-context .face,.context-time,.sheet-raise':
-    '.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.banked,.imprint,.peek-note,.aside-btn,.empty-seat,.waiting-seat,.turn-clock text,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
+  const selectors='.raise-dock,.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.banked,.imprint,.peek-note,.aside-btn,.empty-seat,.waiting-seat,.turn-clock text,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
   if(sheet) {
     const visibleCards=all('.face').filter(el=>getComputedStyle(el).visibility!=='hidden'&&box(el).width)
-    if(visibleCards.some(el=>!el.closest('.bet-context')))issues.push('duplicate cards behind editor')
+    if(visibleCards.length!==2+all('.board-card').length || !all('.raise-dock').length ||
+       all('.shade,.bet-context').length || !all('.pot,.seat .badge').every(el=>getComputedStyle(el).visibility!=='hidden'&&box(el).width))
+      issues.push('amount slider must leave the original hand, players and pot visible')
+    if(all('.raise-dock input').some(input=>box(input).width<54))issues.push('unusable amount input')
   } else {
     const viewport=Math.min(innerWidth,innerHeight*.64,630)
     const board=all('.community .face')
@@ -147,7 +149,7 @@ function inspectTable({bottom,sheet}) {
     if(r.width && (r.top<0 || r.bottom>innerHeight-bottom+1 || r.left<0 || r.right>innerWidth+1))issues.push('offscreen '+name(el))
     for(const other of visible.slice(i+1))separate(el,other)
   }
-  for(const el of all(sheet?'.sheet button':'.poker button')){
+  for(const el of all('.poker button')){
     const r=box(el)
     if(r.width<30 || r.height<30 || document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==el)
       issues.push('unreachable '+name(el))
@@ -164,10 +166,16 @@ for(const engine of ['chromium','webkit']){
     const failures=[]
     for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[360,720,32,20],[360,800,30,20],[375,812,44,34],[390,844,47,34],[402,874,59,34],[430,932,59,34],[768,1024,24,20]]){
       await page.setViewportSize({width,height})
+      let anchor
       for(const [key,screen] of Object.entries(screens)){
         const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'
         await page.setContent('<!doctype html><style>'+css+tableCss+'</style>'+screen)
         const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'})
+        if(['flop','bet','settled'].includes(key)){
+          const cards=await page.locator('.hero-seat .my-cards').boundingBox()
+          if(!cards || anchor&&Math.abs(anchor.y-cards.y)>0.5)issues.push('hole cards shifted during decision or settlement')
+          if(key==='flop')anchor=cards
+        }
         if(issues.length)failures.push([width,key,issues])
       }
     }

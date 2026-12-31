@@ -38,7 +38,6 @@
 .deal-pair .card-back { transform:translateX(24%) rotate(-10deg); }
 .deal-pair .card-back+.card-back { transform:translateX(-24%) rotate(9deg); }
 .deal-pair.slot-0 { --scale:1; --spin:38deg; --y:calc(var(--arena-h) + var(--hero-h) * .825 - var(--hole) * .695); }
-.paying .deal-pair.slot-0 { --y:calc(var(--arena-h) + var(--hero-h) * .582 - var(--hole) * .695); }
 .deal-pair.slot-0 .card-back { animation:open-pair 204ms ease-in-out var(--at) both; }
 @keyframes pitch {
   0% { opacity:0; transform:translate3d(var(--middle),calc(var(--arena-h) * .41),0) rotate(var(--spin)) scale(.36); }
@@ -87,13 +86,8 @@
   animation:muck 292ms cubic-bezier(.23,.47,.39,1) var(--at) both;
 }
 .cue-fold.slot-0 { --scale:1; --spin:-28deg; --y:calc(var(--arena-h) + var(--hero-h) * .825 - var(--hole) * .695); }
-.paying .hero-seat .my-cards { pointer-events:none; animation:dock 235ms ease-out backwards; }
 .paying .hand-value { animation:arrive 94ms ease-out 138ms backwards; }
 .paying .result { animation:arrive 120ms ease-out 48ms backwards; }
-@keyframes dock {
-  from { transform:translate3d(-50%,calc(var(--hero-h) * .243),0); }
-  to { transform:translate3d(-50%,0,0); }
-}
 .cue-fold .card-back { --in:23%; --tilt:8deg; animation:close-pair 126ms ease-out var(--at) both; }
 .cue-fold .card-back+.card-back { --in:-23%; --tilt:-7deg; }
 @keyframes close-pair {
@@ -228,7 +222,7 @@
 /* A short toss out, a simultaneous sweep in, and a slower stream of
    gold chips from the pot. A refund takes the direct route home. */
 .moving-chip,.resting {
-  --near:calc(var(--x) + var(--width) * .098);
+  --near:calc(var(--x) + var(--width) * .129);
   --label:calc(var(--y) + var(--small) * .72);
   --wallet:var(--y);
 }
@@ -236,6 +230,8 @@
   left:var(--near); top:var(--label); margin:-.68em 0 0 -.5em; opacity:1; font-size:var(--small);
   animation:leave-table 48ms ease-in var(--sweep-at) forwards;
 }
+.resting .wager { flex-direction:column; line-height:1.1; }
+.resting { margin-left:0; transform:translateX(-50%); }
 .resting .inbound { animation:arrive 64ms ease-out var(--at) backwards; }
 @keyframes leave-table { to { opacity:0; } }
 .moving-chip {
@@ -244,14 +240,22 @@
   font-size:clamp(13px,min(4vw,2vh),24px);
   animation:transfer var(--duration) cubic-bezier(.24,.37,.34,1) var(--delay) both;
 }
-.motion-layer .slot-5,.motion-layer .slot-6,.motion-layer .slot-7 { --near:calc(var(--x) - var(--width) * .136); }
+.motion-layer .slot-5,.motion-layer .slot-6,.motion-layer .slot-7 { --near:calc(var(--x) - var(--width) * .129); }
 .motion-layer .slot-0 {
   --wallet:calc(var(--y) + var(--hero-h) * .36);
-  --near:calc(var(--width) * .808);
+  --near:calc(var(--width) * .83);
   --label:calc(var(--y) + var(--hero-h) * .71);
 }
 .paying .motion-layer .route-bet.slot-0 { --wallet:calc(var(--y) + var(--hero-h) * .146); }
 .route-bet { --from-x:var(--x); --from-y:var(--wallet); --to-x:var(--near); --to-y:var(--label); }
+.route-ante {
+  --from-x:var(--x); --from-y:var(--wallet); --to-x:var(--middle); --to-y:var(--pool);
+  --duration:var(--ante-at); --lift:-.69em;
+}
+.pot-count { display:grid; text-align:center; }
+.pot-count text { grid-area:1 / 1; }
+.ante-value { animation:leave-table 35ms ease-out calc(var(--ante-at) - 35ms) forwards; }
+.full-value { animation:arrive 50ms ease-out var(--ante-at) backwards; }
 .route-sweep,.route-refund {
   --from-x:var(--near); --from-y:var(--label); --to-x:var(--middle); --to-y:var(--pool);
   --duration:197ms; --gap:26ms; --lift:-.83em;
@@ -344,7 +348,8 @@
   100% { transform:scale(1); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .motion-layer,.board-back,.before-award,.revealing .portrait,.show-card .card-back,.you-win { display:none; }
+  .pot-count .full-value { animation:none; }
+  .pot-count .ante-value,.motion-layer,.board-back,.before-award,.revealing .portrait,.show-card .card-back,.you-win { display:none; }
   .turning .seat-action,.turning .timer,.opening .face,.river-flight .face,.dealing .hero-seat .my-cards .face,.gathering .chip,.matching .wager,.revealing .front,.my-cards.presenting .face,.paying .hero-seat .my-cards,
   .paying .hand-value,.paying .result,.paying .settle-note,.paying .decision,.paying .last.win,.before-award+text,.paying .won .face,.paying .receiving .stack,
   .dealing .hand-value>text:first-child,.turning .hand-value>text:first-child { animation:none; }

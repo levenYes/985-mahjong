@@ -1,4 +1,12 @@
 const {format,units,card,rates}=require('./view')
+const responses={like:'点赞',heart:'♥',clap:'👏',nice:'好牌',gg:'打得漂亮',again:'再来一手'}
+function socialTarget(room,v,seat) {
+  if(!v.social || !Number.isInteger(seat) || seat===room.me)return null
+  const p=v.seats[seat]
+  if(!p || p.departed || p.awayUntil || p.waiting || p.out)return null
+  const {muted,reported,liked,likes}=room.social
+  return {muted:muted.includes(seat),reported:reported.includes(seat),liked:liked.includes(seat),likes:likes[seat]||0}
+}
 
 // These choices only belong to the foreground page and the current deal.
 // Recovery always checks the server before enabling another write.
@@ -8,10 +16,11 @@ function tableActions(api,wx) {
     return page.active && page.owner===api().profile?.id && room && r &&
       room.id===r.id && room.me===r.me && room.number===r.number
   }
-  const clean={prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:''}
+  const clean={prefold:false,contact:null,response:null,awaySeconds:[],nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:''}
   return {
     resetActions() {
       clearTimeout(this.nextTimer)
+      clearTimeout(this.responseTimer)
       this.autoAt=0
       this.nextPaused=false
       this.inspecting=null
@@ -25,7 +34,7 @@ function tableActions(api,wx) {
     },
     armNext() {
       const {room,v,autoNext,sheet,busy,loading,uncertain,peek,peeking}=this.data
-      if(!current(this,room)||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
+      if(!current(this,room)||v.resting||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
         clearTimeout(this.nextTimer)
         this.autoAt=0
         if(this.data.nextSeconds)this.setData({nextSeconds:0})
@@ -48,23 +57,34 @@ function tableActions(api,wx) {
       }
       tick()
     },
-    // Revalidate pre-fold on every poll. Free checks always take priority.
+    // A preselection lives for one street on this foreground page only.
+    // No preselection can call or commit chips, even if the price changes.
     followAction() {
-      const {room,v,prefold,sheet,uncertain}=this.data
-      if(!prefold||v.canPre)return
+      const {room,v,prefold,sheet,uncertain,busy,loading}=this.data
+      if(!prefold)return
+      if(v.canPre) {
+        if(prefold==='check'&&v.price>0)this.setData({prefold:false})
+        return
+      }
       this.setData({prefold:false})
-      if(current(this,room)&&!sheet&&!uncertain&&!this.pending&&room.options?.toCall>0&&room.options.legal.includes('fold'))
-        return this.send('act',{action:'fold'})
+      if(!current(this,room)||sheet||uncertain||busy||loading||this.pending||!room.options||v.resting)return
+      const {toCall,legal}=room.options
+      if(toCall>0 && prefold!=='check' && legal.includes('fold'))return this.send('act',{action:'fold'})
+      if(!toCall && (prefold==='check'||prefold==='checkFold') && legal.includes('check'))return this.send('act',{action:'check'})
     },
     preFold(e) {
       const {v,prefold,sheet,busy,loading,uncertain,room}=this.data
-      if(this.matches(e)&&current(this,room)&&!sheet&&!busy&&!loading&&!uncertain&&v.canPre)
-        this.setData({prefold:!prefold})
+      if(!this.matches(e)||!current(this,room)||sheet||busy||loading||uncertain||!v.canPre)return
+      if(!v.revised)return this.setData({prefold:!prefold})
+      const pick=e.currentTarget.dataset.pick
+      if(v.price>0) {
+        if(pick==='fold')this.setData({prefold:prefold?false:'fold'})
+      } else if(pick==='check'||pick==='checkFold')this.setData({prefold:prefold===pick?false:pick})
     },
     quick(e) {
       const {room,v,sheet,busy,loading,uncertain}=this.data
       if(!this.matchesTurn(e)||!current(this,room)||sheet||busy||loading||uncertain||!v.raising)return
-      const pick=v.quick.find(item=>item.n===Number(e.currentTarget.dataset.n))
+      const pick=v.quick.find(item=>!item.disabled&&item.n===Number(e.currentTarget.dataset.n))
       if(!pick)return
       if(!v.modern||pick.all||pick.n===room.options.maxRaiseTo)return this.open(e)
       return this.send('act',{action:'raise',raiseTo:pick.n})
@@ -73,8 +93,8 @@ function tableActions(api,wx) {
       if(!this.matches(e))return
       const {room,v}=this.data
       const key=e.currentTarget.dataset.key
-      if(key==='straddle'&&room.host===room.me&&(room.phase==='waiting'||v.solo))
-        return this.send(key,{enabled:!room.straddle})
+      if((key==='straddle'||v.revised&&(key==='ante'||key==='postStraddle'&&!v.solo)) &&
+          room.host===room.me&&(room.phase==='waiting'||v.solo))return this.send(key,{enabled:!room[key]})
       if(key==='shareStats'&&this.data.sheet==='stats'&&this.data.focusPlayer?.seat===room.me&&!v.solo)
         return this.send(key,{enabled:!v.self.shareStats})
     },
@@ -85,7 +105,7 @@ function tableActions(api,wx) {
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
       choices.push({n:hi,label:'补满'})
       const amount=Math.min(5000,hi)
-      this.setData({sheet:'topup',menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false})
+      this.setData({sheet:'topup',topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false})
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data
@@ -115,11 +135,11 @@ function tableActions(api,wx) {
       const {room,v,busy,loading,uncertain}=this.data
       const {id,hand,seat}=e.currentTarget.dataset
       const player=v.seats?.[Number(seat)]
-      if(!v.modern||!current(this,room)||id!==room.id||Number(hand)!==room.number||!player||player.departed||busy||loading||uncertain)return
+      if(v.resting||!v.modern||!current(this,room)||id!==room.id||Number(hand)!==room.number||!player||player.out||player.departed||player.awayUntil||player.waiting||busy||loading||uncertain)return
       if(v.done)this.pauseNext()
       const ticket=this.inspecting={}
       const valid=()=>current(this,room)&&ticket===this.inspecting&&this.data.sheet==='stats'
-      this.setData({prefold:false,sheet:'stats',focusPlayer:{seat:player.seat,name:player.name,photo:player.photo},
+      this.setData({prefold:false,sheet:'stats',contact:socialTarget(room,v,player.seat),focusPlayer:{seat:player.seat,name:player.name,photo:player.photo},
         profile:null,statsError:'',historyStats:false,peeking:false})
       try {
         const {profile}=await api().call('poker',{op:'stats',id,number:room.number,seat:player.seat})
@@ -130,10 +150,55 @@ function tableActions(api,wx) {
         if(valid())this.setData({statsError:err.message||'暂时无法读取，请稍后再试'})
       }
     },
+    // Seat indexes are valid only within the same hand. Every social write
+    // also carries the current room version and the selected seat.
+    interact(e) {
+      const {room,v,sheet,focusPlayer}=this.data
+      const {kind,op,seat,hand}=e.currentTarget.dataset
+      if(!current(this,room)||!this.matches(e)||Number(hand)!==room.number||
+         !focusPlayer||Number(seat)!==focusPlayer.seat||!['stats','report'].includes(sheet))return
+      const target=socialTarget(room,v,focusPlayer.seat)
+      if(!target)return
+      const params={number:room.number,seat:focusPlayer.seat}
+      if(sheet==='report') {
+        if(op==='report'&&!target.reported)return this.send('report',params)
+        return
+      }
+      if(op==='report'&&!target.reported)return this.setData({sheet:'report'})
+      if(op==='mute')return this.send('mute',{...params,enabled:!target.muted})
+      if(op==='react'&&v.done&&Object.prototype.hasOwnProperty.call(responses,kind)&&!target.muted&&!(kind==='like'&&target.liked))
+        return this.send('react',{...params,kind})
+    },
+    updateResponse(room,v,serverTime) {
+      const social=room?.social
+      const latest=v.done&&social?.events?.[social.events.length-1]
+      if(!latest||this.data.response?.id===latest.id||latest.at+4000<=serverTime) {
+        if(!latest&&this.data.response)this.setData({response:null})
+        return
+      }
+      const {id,seat,target,kind,at}=latest
+      if(!v.seats[seat]||!v.seats[target])return
+      clearTimeout(this.responseTimer)
+      this.setData({response:{id,from:v.seats[seat].name,to:v.seats[target].name,label:responses[kind]}})
+      this.responseTimer=setTimeout(()=>{
+        if(this.data.response?.id===id)this.setData({response:null})
+      },Math.max(0,at+4000-serverTime))
+    },
+    seatAction(e) {
+      const {room,v,sheet}=this.data
+      if(!this.matches(e)||!current(this,room)||!v.revised||v.solo)return
+      const {op}=e.currentTarget.dataset
+      if(op==='awayNext' && room.canAwayNext && !room.awayNext && sheet==='awayNext')return this.send('awayNext',{enabled:true})
+      if(op==='cancelAway' && room.canAwayNext && room.awayNext && sheet==='menu')return this.send('awayNext',{enabled:false})
+      if(op==='away' && sheet==='away' && room.canAway)return this.send('away',{enabled:true})
+      if(op==='resume' && v.self.awayUntil)return this.send('away',{enabled:false})
+      if(op==='watch' && sheet==='watch' && room.canWatch)return this.send('watch')
+      if(op==='sit' && room.watching && room.canSit)return this.send('sit')
+    },
     statsScope(e) {
       const {sheet,profile}=this.data
       if(sheet==='stats'&&profile?.history)this.setData({historyStats:e.currentTarget.dataset.key==='history'})
     }
   }
 }
-module.exports={tableActions}
+module.exports={tableActions,socialTarget}

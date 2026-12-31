@@ -1,19 +1,27 @@
-const forced=new Set(['sb','bb','straddle','post'])
+const forced=new Set(['ante','sb','bb','straddle','post'])
+const playerActions=new Set(['fold','check','call','raise'])
 
 // Each refresh carries the whole public hand. Keep only a cursor, never a
 // second copy of the cards or balances. Times are relative to this render.
 function cursor(room) {
   if(!room)return null
   const {id,me,number,version,hand:h}=room
+  const player=room.players?.[me]
+  const role=room.watching || !Number.isInteger(me) || me<0?'watching':
+    room.phase==='queued'?'queued':player?.awayUntil?'away':
+    room.waitingSeat || player?.waiting?'waiting':'player'
+  const place=role!=='watching' && Number.isInteger(player?.place) && player.place>=0 && player.place<8
+    ?player.place:undefined
+  const self=role==='player' && h?.holes[me]?.length===2
   let posts=0
   while(h && posts<h.history.length && forced.has(h.history[posts].action))posts++
   const seat=h?.shown
   const shown=Number.isInteger(seat) && h.result && !h.result.showdown &&
     !h.folded[seat] && h.holes[seat]?.length===2 &&
     h.result.pots.some(p=>!p.refund && p.winners.includes(seat))?seat:undefined
-  return {id,me,number,version,posts,shown,queued:room.phase==='queued',dealt:!!h,
+  return {id,me,number,version,posts,shown,role,place,self,dealt:!!h && role!=='queued',
     count:h?.history.length||0,street:h?.street||0,board:h?.board.length||0,
-    turn:!!h && h.actor===me && !h.result,done:!!h?.result}
+    turn:self && h.actor===me && !h.result,done:!!h?.result}
 }
 
 function createTableTimeline() {
@@ -22,22 +30,26 @@ function createTableTimeline() {
     reset(){previous=undefined},
     advance(room) {
       const prev=previous, now=cursor(room)
-      // The queue index may change when a departed seat is reassigned.
-      // Only start a deal for the very next hand, before any player acted.
-      const same=now && prev && now.id===prev.id && (now.me===prev.me || prev.queued)
-      if(same && now.version<=prev.version)return
+      const sameRoom=now && prev && now.id===prev.id
+      const sameView=sameRoom && now.role===prev.role && now.me===prev.me && now.place===prev.place
+      if(sameRoom && (now.version<prev.version || now.number<prev.number ||
+          sameView && now.version===prev.version))return
       previous=now
       const idle={motion:null,sounds:[]}
       if(!now?.dealt)return idle
-      // Cold load, app resume, seat change and a hand already in progress
-      // elsewhere must never replay every action on the device.
-      const opening=now.count===now.posts && !now.done
-      if(prev===undefined || (prev && !same) || (!prev && (now.number>1 || !opening)) ||
-          (prev?.queued && (now.number!==prev.number+1 || !opening))) {
+      // During a hand, a change of role clears any pending private cues.
+      // At the next deal the array can be reordered around the same place.
+      // Older rooms have only an index, except for a newly seated guest.
+      const fresh=!prev?.dealt || now.number!==prev.number
+      const next=sameRoom && now.number===prev.number+1 && (sameView ||
+        (now.place!==undefined && now.place===prev.place) ||
+        (now.role==='player' && prev.place===undefined && (prev.role==='queued' || prev.role==='watching')))
+      const first=prev===null && now.number===1 && now.role==='player' && !now.done
+      const opening=(first || next) && now.count===now.posts
+      if(fresh ? !opening : !sameView) {
         if(now.turn)idle.sounds.push({name:'turn',at:0})
         return idle
       }
-      const fresh=!prev?.dealt || now.number!==prev.number
       if(!fresh && prev.done) {
         if(!now.done || prev.shown!==undefined || now.shown===undefined)return
         return sequence(room.hand,now,prev)
@@ -76,23 +88,42 @@ function sequence(h,now,prev) {
     extend(at+(kind==='payout'?460:300))
   }
   if(!prev) {
-    sound('deal',0)
-    // All mandatory bets land with the opening deal, even a second post
-    // from the small blind. They never select a player-action sound.
+    // This hand's ledger, not the next-deal rule, determines the antes.
+    // Pitch one chip straight to the pool per participant, even for a
+    // short all-in. It must never land on the felt as a live wager.
+    const anted=new Set()
+    let total=0
     for(let i=0;i<now.posts;i++) {
+      const {action,seat,paid}=h.history[i]
+      if(action!=='ante' || !Number.isInteger(seat) || h.folded[seat]!==false ||
+          !Number.isSafeInteger(paid) || paid<=0 || anted.has(seat))continue
+      anted.add(seat)
+      total+=paid
+      send('ante',seat,paid,0,1)
+    }
+    if(total) {
+      sound('sweep',0)
+      motion.anteTotal=total
+      motion.anteUntil=210
+      time=motion.anteUntil
+    }
+    // Leave the full 254 ms sweep clip before the first pair takes off.
+    const firstPair=time+76
+    sound('deal',total?firstPair:0)
+    for(let i=0,live=0;i<now.posts;i++) {
       const a=h.history[i]
-      send('bet',a.seat,a.paid,Math.min(72,i*24),2)
+      if(a.action!=='ante')send('bet',a.seat,a.paid,time+Math.min(72,live++*24),2)
     }
     // The two passes are fanned in pairs, starting left of the dealer.
     for(let i=1;i<=h.stacks.length;i++) {
       const seat=(h.button+i)%h.stacks.length
       if(h.folded[seat])continue
-      const at=76+holes.length*9
+      const at=firstPair+holes.length*9
       holes.push({key:prefix+'d'+seat,seat,at})
-      if(seat===now.me)motion.selfAt=at+204
+      if(now.self && seat===now.me)motion.selfAt=at+204
     }
-    time=440
-    extend(500)
+    time+=440
+    extend(time+60)
   }
 
   // A delayed poll may include several players. Animate at most the latest
@@ -106,7 +137,8 @@ function sequence(h,now,prev) {
   const flop=dealsBoard && now.board===3 && !now.done
   const closed=now.done || dealsBoard
   const before=prev?.street||0
-  const moves=h.history.slice(start)
+  const moves=h.history.slice(start).filter(a=>playerActions.has(a.action))
+  if(prev && !closed && !moves.length && now.turn===prev.turn)return
   function action(a,fast) {
     const paid=a.action==='call' || a.action==='raise'
     const name=paid && a.allIn?'allin':a.action
@@ -132,7 +164,9 @@ function sequence(h,now,prev) {
   const refunds=zeros()
   if(closed) {
     const collected=zeros()
-    for(const a of h.history)if(a.street>=before && (now.done || a.street<now.street))collected[a.seat]+=a.paid
+    for(const a of h.history) {
+      if(a.action!=='ante' && a.street>=before && (now.done || a.street<now.street))collected[a.seat]+=a.paid
+    }
     for(const p of h.result?.pots||[])if(p.refund)refunds[p.winners[0]]+=p.amount
     // Uncalled chips go directly back, never into the contested award.
     for(let i=0;i<collected.length;i++) {
@@ -201,7 +235,7 @@ function sequence(h,now,prev) {
         rewards[seat]=true
       }
     }
-    motion.youWin=rewards[now.me] && h.result.net[now.me]>0
+    motion.youWin=now.self && rewards[now.me] && h.result.net[now.me]>0
     extend(motion.awardAt+445)
   } else if(now.turn)sound('turn',time)
   else if(motion.until)motion.botAfter=time+55

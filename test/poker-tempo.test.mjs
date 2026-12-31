@@ -220,3 +220,31 @@ test('未携带新标记的 v1、v2、v3 旧入口保持原有协议和节奏', 
     assert.equal(old.deadline, x.now()+45_000)
   }
 })
+
+test('仅差一分也不自动跟，按到达时间区分截止前 1 毫秒、正好到点和晚 1 毫秒', async t => {
+  for (const delta of [-1, 0, 1]) {
+    const x = fixture(t)
+    const table = await x.write(0, create('friends'))
+    await x.join(1, table)
+    const opening = await x.start()
+    const max = opening.options.maxRaiseTo
+    const raised = await x.write(0, act(opening, 'raise', max-1))
+    await x.write(1, act(raised, 'raise', max))
+    const short = await x.state(0)
+    assert.deepEqual([short.hand.actor, short.options.toCall, short.hand.stacks[0]], [0, 1, 1])
+    x.at(short.deadline+delta)
+    const request = { ...act(short, 'call'), key:'last-chip' }
+    if (delta < 0) await x.write(0, request)
+    else await assert.rejects(x.write(0, request), { status:409 })
+    const {room, accepted} = await x.send(0, { op:'state', key:request.key, resolve:true })
+    const action = room.hand.history.at(-1)
+    assert.equal(accepted, delta < 0)
+    assert.equal(room.version, short.version+1)
+    assert.equal(room.hand.result.showdown, delta < 0)
+    assert.deepEqual([action.action, action.paid, !!action.timeout],
+      delta < 0 ? ['call', 1, false] : ['fold', 0, true])
+    if (delta >= 0) assert.equal(room.hand.stacks[0], 1)
+    assert.equal(room.hand.stacks[0]+room.hand.stacks[1], 20_000)
+    assert.equal((await x.state(1)).version, room.version)
+  }
+})

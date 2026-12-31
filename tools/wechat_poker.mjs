@@ -116,7 +116,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await finished('turn')
   await still()
   assert.equal((await page.$$('.held-pair')).length,7)
-  assert.equal((await page.$('.fold-action .turn-clock')).length,1)
+  assert.equal((await page.$$('.fold-action .turn-clock')).length,1)
   const opening=(await page.data()).v.quick
   assert.deepEqual(opening.map(q=>q.main),['1/3','1/2','2/3','1','1.2'])
   assert.deepEqual(opening.map(q=>q.n),[184,225,267,350,400])
@@ -333,15 +333,28 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
       await capture('free-fold')
       await tap('close-sheet')
       await see(s=>!s.sheet&&s.v.freeFold,'取消弃牌后可继续')
-      await tap('back')
-      page=await current(root.slice(1))
-      await orientation(false)
-      const resumed=await enter()
+      // Brief WeChat interruption inside a single decision. The full
+      // landscape lobby round trip is separately tested past the deadline.
+      const beforeHide=await page.data()
+      assert.equal(await m.evaluate(()=>{
+        const p=getCurrentPages().slice(-1)[0]
+        p.onHide()
+        return p.active
+      }),false)
+      await wait(1100)
+      assert.equal(await m.evaluate(()=>{
+        const p=getCurrentPages().slice(-1)[0]
+        p.onShow()
+        return p.active
+      }),true)
+      const resumed=await see(s=>s.room.options&&s.v.freeFold,'倒计时内切回可立即行动',3000)
+      assert.equal(resumed.room.deadline,beforeHide.room.deadline)
+      assert.ok(resumed.seconds>0&&resumed.seconds<beforeHide.seconds)
+      console.log('[985Poker] 截止前切回，过牌按钮剩余秒数',beforeHide.seconds,resumed.seconds)
       assert.equal(resumed.room.id,friends.id)
       assert.deepEqual(resumed.room.hand.holes,first.hand.holes)
       assert.equal(resumed.room.hand.pot,502)
-      const fractions=await page.$$('.quick-size')
-      assert.equal(fractions.length,5)
+      await until(async()=>(await page.$$('.quick-size')).length===5,'返回后五档快捷下注',2000)
       const flopBefore=await anchors(page,['.community','.hero-seat .my-cards','.arena .pot','.arena .badge'])
       await tap('show-raise')
       await see(s=>s.sheet==='raise' && s.amount===251 && s.edit==='2.51','翻牌半池')

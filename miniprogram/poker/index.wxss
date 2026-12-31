@@ -297,8 +297,6 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .poker button.quick-size[disabled] { background:transparent !important; color:#c1d6d4; }
 .poker button.locked-size[disabled] { opacity:.83; }
 .poker button.menu-item[disabled] { background:transparent !important; color:#bdd5d2; }
-.shown-away { display:flex; max-width:100%; align-items:center; gap:.25em; }
-.shown-away text:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .shown-away .away-stamp { flex:none; font-size:.95em; color:#ffe2a2; }
 .locked-size .quick-disc { background:#304b53; border-color:#a0cec466; box-shadow:none; color:#c6d7d9; }
 .all-size .quick-disc {
@@ -383,7 +381,8 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .amount-row { display:flex; align-items:center; justify-content:space-between; margin:1.7vh 0; color:var(--soft); }
 .limits { display:flex; flex-direction:column; line-height:1.55; }
 .amount-input { width:47%; text-align:center; border:1px solid #abc9e694; height:clamp(38px,5.6vh,56px); border-radius:8px; color:#fff; font-size:1.5em; font-weight:600; background:#0011249c; padding:0; }
-.topup-slider { margin:2vh 12px; }
+.topup-track { height:44px; margin:1vh 0; }
+.topup-slider { flex:1; min-width:0; margin:0 12px; }
 .sizes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .sizes-5,.sizes-6,.sizes-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .sizes-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -497,6 +496,9 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   background:#c1ebe714; border-radius:9px; font-weight:600;
 }
 .rail .size-max { color:var(--gold); }
+.slide-track { position:relative; display:flex; align-items:center; }
+.raise-track { flex:1; min-width:0; height:100%; }
+.slide-hit { position:absolute; inset:0; z-index:1; }
 .rail .wager-slider { flex:1; min-width:0; margin:0 9px; }
 .dock-actions { height:31%; gap:3%; }
 .dock-actions button { border-radius:10px; height:100%; min-height:30px; font-size:1.04em; font-weight:650; }

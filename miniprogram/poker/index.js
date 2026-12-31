@@ -1,6 +1,7 @@
 const {describe,raiseMenu,format,units,parseAmount}=require('./view')
 const {tableActions,socialTarget}=require('./actions')
 const {createTableSound}=require('./sound')
+const {sliderActions}=require('./slider')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
@@ -14,7 +15,8 @@ const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
 
 Page({
   ...tableActions(api,wx),
-  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',amount:0,seconds:0,
+  ...sliderActions(wx),
+  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,amount:0,seconds:0,
     response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
     quiet:false,bb:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
@@ -43,7 +45,7 @@ Page({
     if(safeTop!==this.data.safeTop || safeRight!==this.data.safeRight || safeBottom!==this.data.safeBottom)
       this.setData({safeTop,safeRight,safeBottom})
   },
-  onResize() {this.measure()},
+  onResize() {this.measure(); this.measureSlider()},
   onReady() {this.measure()},
   preference(e) {
     const {bb,green,sound,room,sheet,autoNext}=this.data
@@ -219,6 +221,7 @@ Page({
         patch.code=''
       }
     }
+    if(patch.sheet!=null)this.clearSlider()
     if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start))
     else this.setData(patch)
     this.countdown(room,serverTime)
@@ -256,12 +259,13 @@ Page({
       if(token!==this.serial)return
       this.syncOwner()
       this.pauseNext()
+      this.cancelSlide()
       this.setData({prefold:false,loading:false,uncertain:true,error:this.pending?'未确认刚才的操作，请核对牌桌':e.message||'暂时连不上牌桌'})
       if(e.status!==409 || api().profile)this.schedule()
     }
   },
   async send(op,params={}) {
-    if(!this.active || this.data.busy || this.data.loading || this.data.uncertain)return
+    if(!this.active || this.data.busy || this.data.loading || this.data.uncertain||this.drag)return
     if(this.owner!==api().profile?.id)return this.refresh()
     const r=this.data.room
     const body={op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
@@ -356,11 +360,16 @@ Page({
       const pick=e.currentTarget.dataset.n
       if(pick!=null && !menu.quick.some(item=>!item.disabled&&item.n===Number(pick)))return
       const amount=pick==null?menu.value:Number(pick)
-      this.setData({sheet,menu,amount,edit:units(amount,bb),summary:format(amount,bb),raiseLeft:format(menu.hi-amount,bb),invalid:false})
-    } else this.setData({sheet})
+      this.clearSlider()
+      this.setData({sheet,menu,amount,edit:units(amount,bb),summary:format(amount,bb),raiseLeft:format(menu.hi-amount,bb),invalid:false,slideId:0},()=>this.measureSlider())
+    } else {
+      this.clearSlider()
+      this.setData({sheet})
+    }
   },
   close(){
     if(this.data.busy)return
+    this.clearSlider()
     if(this.data.sheet==='join' && this.invite)this.invite.dismissed=true
     if(this.data.sheet==='stats')this.inspecting=null
     this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,statsError:'',historyStats:false})
@@ -368,10 +377,13 @@ Page({
   },
   noop(){},
   size(e) {
+    if(this.drag || this.data.loading || this.data.uncertain)return
+    const {n,input}=e.currentTarget.dataset
+    this.changeSize(n??e.detail.value,input)
+  },
+  changeSize(raw,input=false) {
     if(!['raise','topup'].includes(this.data.sheet) || this.data.busy)return
     const {menu:{lo,hi},bb}=this.data
-    const input=e.currentTarget.dataset.input
-    const raw=e.currentTarget.dataset.n ?? e.detail.value
     const amount=input?parseAmount(raw,bb):Number(raw)
     const edit=input?String(raw):units(amount,bb)
     const invalid=!Number.isInteger(amount)||amount<lo||amount>hi

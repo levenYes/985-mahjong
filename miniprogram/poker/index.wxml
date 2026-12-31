@@ -143,10 +143,7 @@
       </view>
       <view wx:for="{{v.others}}" wx:key="seat" class="seat slot-{{item.slot}}{{item.active?' active':''}}{{item.folded||item.departed||item.out?' muted':''}}{{v.done&&item.net>0?' won':''}}{{motion.rewards[item.seat]?' receiving':''}}{{motion.landed[item.seat]?' matching':''}}"
             style="--landed:{{motion.landed[item.seat]||0}}ms">
-        <view wx:if="{{item.awayUntil&&item.cards.length}}" class="name shown-away">
-          <text>{{item.shortName}}</text><text class="away-stamp">暂离 {{awaySeconds[item.seat]||0}}s</text>
-        </view>
-        <text wx:else class="name" aria-label="{{item.name}}">{{item.shortName}}</text>
+        <text class="name" aria-label="{{item.name}}">{{item.shortName}}</text>
         <view class="badge{{motion.reveals[item.seat]?' revealing':''}}{{v.modern&&!v.resting&&!item.out&&!item.departed&&!item.awayUntil&&!item.waiting?' seat-stats':''}}" bindtap="stats" data-seat="{{item.seat}}" data-hand="{{room.number}}" data-id="{{room.id}}" aria-label="{{item.name}}的打法统计" style="--show-at:{{motion.reveals[item.seat]||0}}ms">
           <view wx:if="{{item.cards.length}}" class="shown">
             <view wx:for="{{item.cards}}" wx:for-item="c" wx:key="key" class="show-card">
@@ -175,6 +172,7 @@
           <text class="last win" wx:elif="{{v.done&&item.net>0}}">{{item.gain}}</text>
           <text class="last acting" wx:elif="{{item.active&&!room.deadline}}">思考中</text>
           <text class="last {{item.tone}}" wx:elif="{{!v.done&&(!item.active||item.tone==='post'||item.tone==='straddle')&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded&&!item.awayUntil&&!item.waiting}}">{{item.label}}</text>
+          <view wx:if="{{item.awayUntil&&item.cards.length}}" class="shown-away"><text class="away-stamp">暂离 {{awaySeconds[item.seat]||0}}s</text></view>
           <view class="wager{{item.blindDot?' blind-remains':''}}" wx:if="{{item.bet&&!v.done}}"><view class="chip"></view>{{item.wager}}</view>
         </view>
       </view>
@@ -213,7 +211,10 @@
         </view>
         <view wx:if="{{!v.onlyAllIn}}" class="rail">
           <button class="size-option" bindtap="size" data-n="{{menu.lo}}" disabled="{{busy||loading||uncertain}}">最小</button>
-          <slider class="wager-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动调整金额，松手不会提交"/>
+          <view class="slide-track raise-track">
+            <slider class="wager-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动调整金额，松手不会提交"/>
+            <view wx:if="{{slideId}}" class="slide-hit raise-hit" data-slide="{{slideId}}" aria-hidden="true" bindtouchstart="beginSlide" catchtouchmove="moveSlide" bindtouchend="endSlide" bindtouchcancel="cancelSlide"/>
+          </view>
           <button class="size-option size-max" bindtap="size" data-n="{{menu.hi}}" disabled="{{busy||loading||uncertain}}">全下</button>
         </view>
         <view wx:else class="all-message">投入剩余的 {{v.self.balance}}，本手不再行动</view>
@@ -340,7 +341,10 @@
           <input class="amount-input" aria-label="下手额外补入" type="{{bb?'digit':'number'}}" maxlength="16" value="{{edit}}" data-input="{{true}}" bindinput="size" select-all="{{true}}"/>
         </view>
         <view class="sizes sizes-{{menu.choices.length}}"><button wx:for="{{menu.choices}}" wx:key="n" class="size-option{{amount===item.n?' chosen':''}}" data-n="{{item.n}}" bindtap="size">{{item.label}}</button></view>
-        <slider wx:if="{{menu.hi>menu.lo}}" class="topup-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动选择补入金额"/>
+        <view wx:if="{{menu.hi>menu.lo}}" class="slide-track topup-track">
+          <slider class="topup-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动选择补入金额"/>
+          <view wx:if="{{slideId}}" class="slide-hit topup-hit" data-slide="{{slideId}}" aria-hidden="true" bindtouchstart="beginSlide" catchtouchmove="moveSlide" bindtouchend="endSlide" bindtouchcancel="cancelSlide"/>
+        </view>
         <view class="topup-estimate">{{invalid?'请调整补入金额':'按当前余量补后 '+topupTotal}}</view>
         <view class="guide topup-copy">补入的是桌内娱乐筹码。本手不变，下一手开局前到账，输赢另计。每手可申请一次。</view>
         <button class="gold full confirm-topup" bindtap="topup" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{invalid||busy||loading||uncertain}}">{{invalid?'请在可补范围内输入':'确认补入 '+summary}}</button>

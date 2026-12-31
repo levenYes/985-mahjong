@@ -915,3 +915,96 @@ test('新桌07/14 侧栏可静音，下手暂离可撤销，当前手仍正常�
   assert.equal(host.data.room.awayNext,false)
   assert.equal(host.data.v.self.chips,9900)
 })
+
+// Rendered WXML, real local rooms and fake geometry in CSS pixels. A draft must
+// never outlive the editor, take another finger's position, or send on release.
+function attachRail(p) {
+  const measurements=[]
+  p.page.createSelectorQuery=()=>({
+    select(sel){this.sel=sel;return this},
+    boundingClientRect(cb){this.cb=cb;return this},
+    exec(){measurements.push(this)}
+  })
+  return (sheet,left=40,width=200)=>{
+    const q=measurements.shift()
+    assert.equal(q?.sel,sheet==='raise'?'.wager-slider':'.topup-slider')
+    q.cb({left,width})
+    const hit=ui(p,sheet+'-hit')[0]
+    if(!hit)return
+    const dataset={slide:hit.attr['data-slide']}
+    return (kind,clientX,identifier=35)=>{
+      const changedTouches=[{identifier,clientX}]
+      const touches=kind==='end'||kind==='cancel'?[]:changedTouches
+      p.page[hit.attr['bindtouch'+kind]||hit.attr['catchtouch'+kind]]({currentTarget:{dataset},changedTouches,touches})
+    }
+  }
+}
+test('新桌01/16 扩大滑杆触区，同指跟手，打断恢复原值，确认不抢拖动',{skip:!compile},async t=>{
+  const {host,guest}=await twoNewSeats(t,true)
+  const rail=attachRail(host)
+  await host.tap('show-raise')
+  const {menu:{lo,hi},room,amount}=host.data
+  const slide=rail('raise')
+  slide('start',140)
+  assert.equal(host.data.amount,Math.round((lo+hi)/2))
+  slide('move',-30,42)
+  slide('end',240,42)
+  assert.equal(host.data.amount,Math.round((lo+hi)/2))
+  slide('move',-30)
+  assert.equal(host.data.amount,lo)
+  slide('move',290)
+  assert.equal(host.data.amount,hi)
+  await host.tap('confirm-raise')
+  assert.equal(host.data.room.version,room.version)
+  slide('cancel',125)
+  assert.equal(host.data.amount,amount)
+  slide('start',43)
+  assert.equal(host.data.amount,amount,'按下滑块本身不会跳值')
+  slide('move',120)
+  slide('end',240)
+  assert.equal(host.data.amount,hi)
+  assert.equal(host.data.raiseLeft,'0 BB')
+  assert.equal(host.data.room.version,room.version)
+  await host.tap('close-sheet')
+  const top=attachRail(guest)
+  await guest.tap('show-menu')
+  await guest.tap('show-topup')
+  const move=top('topup')
+  move('start',238)
+  move('move',40)
+  assert.equal(guest.data.amount,1)
+  move('end',140)
+  assert.equal(guest.data.amount,Math.round((guest.data.menu.hi+1)/2))
+  assert.equal(guest.data.topupTotal,(guest.data.amount+guest.data.v.self.chips)/100+' BB')
+  await host.page.refresh()
+  assert.equal(host.data.room.version,room.version)
+})
+
+test('新桌01 旧触点、迟到的几何回调、横竖切换与返回前台不能复用旧滑杆',{skip:!compile},async t=>{
+  const {host}=await twoNewSeats(t,true)
+  const rail=attachRail(host)
+  await host.tap('show-raise')
+  await host.tap('close-sheet')
+  await host.tap('show-raise')
+  assert.equal(rail('raise'),undefined)
+  const old=rail('raise')
+  old('start',155)
+  host.page.onResize()
+  const now=rail('raise',55,180)
+  const saved=host.data.amount
+  old('move',235)
+  old('end',235)
+  assert.equal(host.data.amount,saved)
+  now('start',145)
+  const middle=Math.round((host.data.menu.lo+host.data.menu.hi)/2)
+  assert.equal(host.data.amount,middle)
+  host.page.onHide()
+  await host.page.onShow()
+  await host.tap('show-raise')
+  rail('raise')
+  const fresh=host.data.amount
+  now('start',240)
+  now('end',240)
+  assert.equal(host.data.amount,fresh)
+  assert.notEqual(fresh,middle)
+})

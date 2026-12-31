@@ -19,6 +19,7 @@ function tableActions(api,wx) {
   const clean={prefold:false,contact:null,response:null,awaySeconds:[],nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:''}
   return {
     resetActions() {
+      this.clearSlider()
       clearTimeout(this.nextTimer)
       clearTimeout(this.responseTimer)
       this.autoAt=0
@@ -105,7 +106,8 @@ function tableActions(api,wx) {
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
       choices.push({n:hi,label:'补满'})
       const amount=Math.min(5000,hi)
-      this.setData({sheet:'topup',topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false})
+      this.clearSlider()
+      this.setData({sheet:'topup',slideId:0,topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false},()=>this.measureSlider())
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data

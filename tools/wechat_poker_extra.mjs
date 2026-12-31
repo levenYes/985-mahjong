@@ -37,12 +37,29 @@ export async function unchanged(page,before) {
   console.log('[985Poker] 原位检查 (x,y,w,h)',before)
 }
 
-// Exercise the native slider's two event handlers. A release may only
+// Exercise coordinate input, then the native fallback. A release may only
 // change the draft. Read the other account as well to rule out a hidden bet.
 export async function slide(page,see,asGuest,sheet,first,last) {
   const before=(await page.data()).room
-  const slider=await page.$(sheet==='raise'?'.wager-slider':'.topup-slider')
-  assert.ok(slider)
+  const {menu:{lo,hi}}=await see(s=>s.sheet===sheet&&s.slideId>0,'滑杆热区准备')
+  const selector=sheet==='raise'?'.wager-slider':'.topup-slider'
+  const slider=await page.$(selector)
+  const hit=await page.$('.'+sheet+'-hit')
+  const [left,,width,nativeHeight]=await box(page,selector)
+  const [,top,,height]=await box(page,'.'+sheet+'-hit')
+  assert.ok(height>=30 && height>nativeHeight,'触摸区需大于轨道高度')
+  const moved=[]
+  for(const [event,fraction] of [['touchstart',.23],['touchmove',.75],['touchmove',.53],['touchend',.41]]) {
+    const x=left+width*fraction, y=top+3
+    const changedTouches=[{identifier:7,clientX:x,clientY:y,pageX:x,pageY:y}]
+    await hit[event]({touches:event==='touchend'?[]:changedTouches,changedTouches})
+    const wanted=lo+Math.round((hi-lo)*fraction)
+    const draft=await see(s=>s.sheet===sheet&&!s.invalid&&Math.abs(s.amount-wanted)<=1,'滑杆触摸 '+event+' → '+wanted,2400)
+    moved.push(draft.amount)
+    assert.equal(draft.room.version,before.version)
+  }
+  assert.equal((await asGuest('state')).version,before.version)
+  console.log('[985Poker]',sheet,'扩大触摸区',nativeHeight,'→',height,'按下 / 拖动 / 拖动 / 松手',moved)
   for(const [event,value] of [['changing',first],['change',last]]) {
     await slider.trigger(event,{value})
     const draft=await see(s=>s.sheet===sheet&&s.amount===value&&!s.invalid,'滑杆 '+event+' 更新金额')

@@ -24,6 +24,31 @@ test('985Poker 是麻将馆首屏独立分包，旧大厅、记分和练习留�
 })
 
 const compile=existsSync(compiler)
+
+test('整副牌的点数和四色花色对应中文牌名，未公开的底牌不生成牌面',{skip:!compile},()=>{
+  const {describe}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
+  const ctx={window:{},console}
+  vm.runInNewContext(execFileSync(compiler,[path+'.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
+  const draw=ctx.$gwx(path+'.wxml')
+  const hand=deal([10000,10000],0)
+  const room={players:[{name:'我'},{name:'牌友'}],me:0,phase:'playing',hand:perspective(hand,0)}
+  const flat=n=>n&&typeof n==='object'?[n,...(n.children||[]).flatMap(flat)]:[]
+  const suits={s:['黑桃','♠'],h:['红桃','♥'],c:['梅花','♣'],d:['方块','♦']}
+  for(const [suit,[label,symbol]] of Object.entries(suits)){
+    for(const value of '23456789TJQKA'){
+      const rank=value==='T'?'10':value
+      room.hand.holes[0]=[value+suit,value+(suit==='c'?'d':'c')]
+      const faces=flat(draw({room,v:describe(room)})).filter(n=>n.attr?.class?.split(' ').includes('face'))
+      assert.equal(faces.length,2)
+      const [first]=faces
+      assert.equal(first.attr.ariaLabel,label+rank)
+      assert.ok(first.attr.class.split(' ').includes('suit-'+suit))
+      assert.ok(first.attr.class.split(' ').includes('rank-'+rank),label+rank)
+      assert.deepEqual(Array.from(first.children,n=>n.children.join('')),[rank,symbol])
+    }
+  }
+})
+
 function mounted(t,d) {
   let page
   const file=new URL(path+'.js',mini)

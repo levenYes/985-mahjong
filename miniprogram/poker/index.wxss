@@ -1,4 +1,5 @@
 @import "./motion.wxss";
+@import "./deck.wxss";
 
 page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",sans-serif; }
 .poker {
@@ -183,17 +184,34 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .pot text { color:#fff4ce; font-weight:650; font-size:1.24em; }
 .pot .chip { font-size:1.18em; transform:rotate(-18deg); }
 .community { top:72%; gap:.074em; font-size:var(--card); width:5.296em; justify-content:flex-start; }
-.board-card,.face { box-sizing:border-box; width:1em; height:1.39em; border-radius:.085em; position:relative; flex:none; }
+.board-card,.face { box-sizing:border-box; width:1em; height:1.39em; border-radius:.067em; position:relative; flex:none; }
 .face {
-  display:flex; flex-direction:column; justify-content:space-evenly; overflow:hidden; text-shadow:none;
-  color:#102131; background:linear-gradient(145deg,#fff,#fff 66%,#e5ecf4); line-height:1;
-  box-shadow:0 1.5px 0 #aab7c0,0 3px 5px #030f1b6b,inset 0 0 0 1px #fff;
+  --ink:#151c27; --shade:#050913;
+  overflow:hidden; color:var(--ink); text-shadow:none; line-height:1;
+  background:linear-gradient(165deg,#fffefa 4%,#fcfcfa 54%,#e3e5e4 100%);
+  box-shadow:inset 0 0 0 .019em #ffffffcf,0 .022em 0 #bbc0bc,0 .045em .075em #03192266;
 }
-.face.suit-h { color:#d8243e; }
-.face.suit-c { color:#009858; }
-.face.suit-d { color:#156cce; }
-.pip-rank { font:750 .63em/.95 "Helvetica Neue",Arial,sans-serif; letter-spacing:-.055em; margin-left:.13em; }
-.pip { font:.81em/.8 "Times New Roman",serif; text-align:center; }
+.face.suit-h { --ink:#cd213c; --shade:#99152a; }
+.face.suit-c { --ink:#078747; --shade:#035b34; }
+.face.suit-d { --ink:#126ac0; --shade:#0c468f; }
+.pip-rank,.pip {
+  position:absolute; display:flex; align-items:center; justify-content:center;
+  font:700 .64em/1 "Helvetica Neue",Arial,sans-serif;
+}
+.pip-rank { left:10.5%; top:7.2%; width:37%; height:37.4%; letter-spacing:-.045em; }
+.rank-10 .pip-rank { width:57%; }
+.rank-Q .pip-rank { height:39.5%; }
+.pip { right:7%; bottom:6.4%; width:63%; height:45.32%; font:.83em/1 "Times New Roman",serif; }
+
+/* Keep the text and accessible name even on clients without SVG masking. */
+@supports (-webkit-mask-image:linear-gradient(black,black)) or (mask-image:linear-gradient(black,black)) {
+  .pip-rank,.pip {
+    color:transparent; background:var(--ink);
+    -webkit-mask:var(--cut) center / 100% 100% no-repeat;
+    mask:var(--cut) center / 100% 100% no-repeat;
+  }
+  .pip { background:linear-gradient(167deg,var(--ink) 20%,var(--shade)); }
+}
 .shown,.my-cards,.context-board { display:flex; gap:.065em; align-items:center; justify-content:center; }
 .shown { font-size:calc(.635 * var(--avatar)); }
 /* Thumb area. The cards, current hand and balance don't move when a

@@ -6,8 +6,8 @@ import {act,deal,perspective} from '../server/poker/engine.mjs'
 import {createTableSound} from '../miniprogram/poker/sound.js'
 
 // Exercise the actual public hand format. Nothing in these tests plays audio.
-function table(me=0,stacks=[10000,10000]) {
-  const hand=deal(stacks,0)
+function table(me=0,stacks=[10000,10000],rules) {
+  const hand=deal(stacks,0,rules)
   const room=(extra={})=>({id:'table',me,number:1,version:hand.history.length,
     phase:hand.result?'settled':'playing',hand:perspective(hand,me),...extra})
   const move=(action,raiseTo)=>{
@@ -108,6 +108,20 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   const next=table(1,[50,100]).room({version:21,number:2})
   sound.update(next)
   assert.deepEqual(drain(),['deal','sweep','showdown','board','win'],'盲注直接结算，不补播两次全下')
+})
+
+test('开局第三盲和补盲不当作普通动作点播，只有真实发牌和玩家提示',t=>{
+  const {sound,drain}=speaker(t)
+  const {room,move}=table(4,Array(5).fill(10000),{straddle:true,posts:[1,4]})
+  sound.update(room({number:0,version:1,hand:null}))
+  const m=sound.update(room())
+  assert.deepEqual(drain(),['deal','turn'])
+  assert.deepEqual(m.transfers.map(a=>[a.seat,a.amount]),[[1,50],[2,100],[3,200],[1,50],[4,100]])
+  sound.update(move('call'))
+  assert.deepEqual(drain(),['call'])
+  sound.pause()
+  sound.update(room())
+  assert.deepEqual(drain(),[])
 })
 
 test('加注全下和跟注全下都只响一次，自动跑完公共牌只发一次牌、收一次池',t=>{
@@ -259,11 +273,12 @@ test('上一段音效未解码完或结束过早都不改变收筹、发牌和�
   assert.equal(check.destroyed,true)
   assert.deepEqual(s.names(),['call','check','sweep'])
   s.current.end()
-  const fly=motion.board[0].at
-  s.advance(fly-sweep-1)
+  assert.equal(motion.board[0].at,sweep)
+  const flip=motion.board[0].flip
+  s.advance(flip-sweep-1)
   assert.deepEqual(s.names(),['call','check','sweep'])
   s.advance(1)
-  assert.deepEqual(s.moments,[0,62,62+sweep,62+fly])
+  assert.deepEqual(s.moments,[0,62,62+sweep,62+flip])
   assert.deepEqual(s.drain(),['call','check','sweep','board','turn'])
   assert.ok(s.moments.at(-1)>=motion.board[2].flip+62)
 })
@@ -317,6 +332,31 @@ test('亮牌声和两张牌背同时开始，重复版本不重播，切后台�
   assert.equal(s.timers.size,0)
   assert.equal(s.sound.update(last),null)
   assert.deepEqual(s.drain(),['allin','sweep','showdown'])
+})
+
+test('对手结算后亮牌只响一次翻牌，静音只翻牌，冷回桌和轮询均不追播',t=>{
+  const s=speaker(t)
+  const {room,move}=table()
+  const first=room()
+  const closed=move('fold')
+  const shown={...closed,version:10,hand:{...closed.hand,shown:1,holes:[closed.hand.holes[0],['As','Ks']]}}
+  for(const enabled of [true,false]) {
+    s.sound.pause()
+    s.sound.setEnabled(enabled)
+    s.sound.update(first)
+    assert.deepEqual(s.drain(),enabled?['turn']:[])
+    s.sound.update(closed)
+    assert.deepEqual(s.drain(),enabled?['fold','sweep','win']:[])
+    const m=s.sound.update(shown)
+    assert.ok(m?.reveals[1]>0 && !m.reveals[0])
+    s.sound.update(shown)
+    s.sound.update({...shown,version:11})
+    assert.deepEqual(s.drain(),enabled?['showdown']:[])
+    s.sound.pause()
+    s.sound.setEnabled(true)
+    assert.equal(s.sound.update(shown),null)
+    assert.deepEqual(s.drain(),[])
+  }
 })
 
 test('轻提示和筹码不盖过敲桌，第二下敲击与座位动效同步',t=>{

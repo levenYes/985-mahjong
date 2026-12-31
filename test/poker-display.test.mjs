@@ -36,3 +36,45 @@ test('BB 显示精确到 0.01，快捷档不会小于最小额或越过全下',(
     assert.ok(menu.value>=min && menu.value<=max)
   }
 })
+
+test('P01、03、10 逐街还原已收底池，弃牌仍有投入，53 BB 只剩 59 时补全下档',()=>{
+  const {describe}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
+  const turn={edition:2,me:0,mode:'friends',phase:'playing',
+    players:[{name:'自己',total:0},{name:'甲',total:0},{name:'乙',total:0}],
+    options:{legal:['check','fold','raise'],minRaiseTo:100,maxRaiseTo:5900,toCall:0},
+    hand:{history:[],street:2,pot:5300,button:1,sb:2,bb:0,streetBets:[0,0,0],actor:0,
+      holes:[['8s','4s'],[],[]],board:['5s','9c','Th','Tc'],folded:[false,false,true],
+      stacks:[5900,5400,1600],committed:[2000,2000,1300]}}
+  const menu=raiseMenu(turn,true)
+  assert.deepEqual(menu.quick.map(x=>x.n),[1767,2650,3534,5300,5900])
+  assert.equal(menu.quick.at(-1).all,true)
+  assert.equal(menu.choices.filter(x=>x.n===5900).length,1)
+  assert.equal(describe(turn,true).banked,'53 BB')
+  Object.assign(turn.hand,{pot:9200,streetBets:[0,3800,100]})
+  const v=describe(turn,true)
+  assert.equal(v.banked,'53 BB')
+  assert.equal(v.seats[2].wager,'1')
+  assert.equal(v.seats[2].holding,false)
+  assert.equal(v.seats[1].holding,true)
+  assert.equal(v.pot,'92 BB')
+  assert.equal(describe(turn,false).banked,'5300')
+})
+
+test('P18 满桌退出的人保留本手投入，候补可见，没拿到本手牌的旧座为空',async()=>{
+  const {describe}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
+  const {act,deal,perspective}=await import('../server/poker/engine.mjs')
+  const hand=deal(Array(8).fill(10000),4,{straddle:true,freeFold:true})
+  act(hand,0,{action:'raise',raiseTo:500})
+  for(let i=1;i<6;i++)act(hand,i,{action:'fold'})
+  const room={edition:2,phase:'playing',mode:'friends',me:0,players:hand.stacks.map((_,i)=>({name:'玩家'+i,total:0,departed:i===5})),
+    hand:perspective(hand,0),queue:[{name:'候补朋友',balance:10000}]}
+  const v=describe(room,true)
+  assert.equal(v.slotsLeft,0)
+  assert.equal(v.reserved[0].slot,5)
+  assert.equal(v.seats[5].name,'玩家5')
+  assert.equal(v.seats[5].bet,50)
+  assert.equal(v.seats[5].incoming.name,'候补朋友')
+  room.queue=[]
+  room.hand=perspective(deal([10000,10000,10000,10000,10000,0,10000,10000],4),0)
+  assert.deepEqual(describe(room,true).extra,[{slot:5}])
+})

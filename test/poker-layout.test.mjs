@@ -58,12 +58,13 @@ function tableScreens(){
   vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
   const draw=ctx.$gwx('poker/index.wxml')
   const players=Array.from({length:8},(_,i)=>({name:'牌友长昵称'+i,avatar:'',total:0}))
-  const hand=deal(players.map(()=>10000),5)
-  function screen(sheet='',state=hand){
-    const room={id:'layout',version:1,number:99,code:'123456',mode:'friends',me:0,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
-      phase:state.result?'settled':'playing',hand:perspective(state,0),options:options(state)}
+  const hand=deal(players.map(()=>10000),5,{freeFold:true})
+  function screen(sheet='',state=hand,me=0,extra={}){
+    const room={id:'layout',version:1,edition:2,number:99,code:'123456',mode:'friends',me,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
+      phase:state.result?'settled':'playing',hand:perspective(state,me),options:state.actor===me?options(state):null,
+      canShow:!!state.result&&!state.result.showdown&&!state.folded[me],canPeek:!!state.result&&!state.result.showdown&&state.board.length<5}
     const menu=sheet?raiseMenu(room,true):null
-    return html(draw({room,v:describe(room,true),bb:true,green:false,seconds:45,sheet,menu,amount:menu?.value}))
+    return html(draw({room,v:describe(room,true),bb:true,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
   }
   const pre=screen()
   act(hand,0,{action:'raise',raiseTo:301})
@@ -81,7 +82,14 @@ function tableScreens(){
   act(crowded,crowded.actor,{action:'raise',raiseTo:501})
   while(crowded.actor!==6)act(crowded,crowded.actor,{action:'call'})
   const short=deal([150,19850],0)
-  return {pre,flop,bet,crowded:screen('',crowded),settled:screen(),large:screen('',wide),heads:screen('',short),
+  const third=deal(Array(8).fill(10000),4,{straddle:true,freeFold:true})
+  const folded=deal([10000,10000],0,{freeFold:true})
+  act(folded,0,{action:'fold'})
+  const tight=deal([8500,13000,8500],0,{freeFold:true})
+  for(const move of [{action:'raise',raiseTo:2600},...['call','fold','check','check','check'].map(action=>({action}))])act(tight,tight.actor,move)
+  return {pre,flop,bet,crowded:screen('',crowded,6),waiting:screen('',crowded),third:screen('',third),tight:screen('',tight),
+    peek:screen('',folded,1,{peek:folded.runout.slice(0,3).map(createRequire(import.meta.url)('../miniprogram/poker/view.js').card)}),
+    settled:screen(),large:screen('',wide),heads:screen('',short),
     allIn:screen('raise',short),call:screen('',deal([75,19925],0))}
 }
 function inspectTable({bottom,sheet}) {
@@ -89,13 +97,14 @@ function inspectTable({bottom,sheet}) {
   const box=el=>el.getBoundingClientRect()
   const name=el=>el.className+' '+el.innerText.trim().slice(0,16)
   function separate(a,b) {
+    if(a.contains(b)||b.contains(a))return
     const x=box(a),y=box(b)
     if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1 &&
       Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)
       issues.push(name(a)+' overlaps '+name(b))
   }
   const selectors=sheet?'.bet-context .face,.context-time,.sheet-raise':
-    '.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.imprint,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
+    '.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.banked,.imprint,.peek-note,.aside-btn,.empty-seat,.waiting-seat,.turn-clock text,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
   if(sheet) {
     const visibleCards=all('.face').filter(el=>getComputedStyle(el).visibility!=='hidden'&&box(el).width)
     if(visibleCards.some(el=>!el.closest('.bet-context')))issues.push('duplicate cards behind editor')

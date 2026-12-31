@@ -24,6 +24,7 @@ function simulator({sound,platform='devtools',ignoreMute=false,other=false,cold=
   const seen=[]
   const m={
     async evaluate(fn,...args){return vm.runInNewContext('('+fn+')',{wx,getApp:()=>{if(cold){cold=false;return undefined}return app},getCurrentPages:()=>[]})(...args)},
+    async currentPage(){return {path:lobby}},
     async exposeFunction(){},async screenshot(){},
     async reLaunch(){
       seen.push(['practice-sound','practice-music-volume','practice-effects-volume'].map(k=>wx.getStorageSync(k)))
@@ -184,4 +185,21 @@ test('模拟器端口早于应用就绪时，仍先静音和隔离，应用就�
   await assert.rejects(run,/模拟练习入口失败/)
   assert.deepEqual(seen,[[false,0,0],[false,0,0]])
   assert.equal(store.get('practice-sound'),true)
+})
+
+test('冷启动 App 已注册但首页未绑定时，等到有路径后再导航',async()=>{
+  const {run,m,seen,store}=simulator({sound:true})
+  let reads=0
+  m.currentPage=async()=>{
+    reads++
+    if(reads===1)throw Error("Cannot destructure property 'rawPath' of null")
+    if(reads===2)return null
+    return {path:lobby}
+  }
+  const first=m.reLaunch
+  m.reLaunch=async()=>{assert.ok(reads>=3);return first()}
+  await assert.rejects(run,/模拟练习入口失败/)
+  assert.deepEqual(seen,[[false,0,0],[false,0,0]])
+  assert.equal(store.get('practice-sound'),true)
+  assert.equal(m.closed,true)
 })

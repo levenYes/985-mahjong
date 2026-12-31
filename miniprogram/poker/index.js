@@ -2,6 +2,7 @@ const {describe,raiseMenu,format,units,parseAmount}=require('./view')
 const {tableActions,socialTarget}=require('./actions')
 const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
+const {clockActions,turnSeconds}=require('./clock')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
@@ -16,14 +17,16 @@ const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
 Page({
   ...tableActions(api,wx),
   ...sliderActions(wx),
-  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,amount:0,seconds:0,
+  ...clockActions(),
+  data:{room:null,motion:null,v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
     response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
-    quiet:false,bb:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
+    quiet:false,bb:false,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
     this.serial=0
     try {
+      // Older releases wrote bb:true even on a sound-only change.
       const stored=wx.getStorageSync(prefs)
-      this.setData({quiet:stored?.quiet===true,autoNext:stored?.autoNext!==false,bb:stored?.bb!==false,green:stored?.green!==false,sound:stored?.sound!==false})
+      this.setData({quiet:stored?.quiet===true,autoNext:stored?.autoNext!==false,bb:stored?.unit==='bb',green:stored?.green!==false,sound:stored?.sound!==false})
     } catch(_) {}
     this.cues=createTableSound(getApp().pokerAudio || wx)
     this.cues.setEnabled(this.data.sound)
@@ -49,16 +52,26 @@ Page({
   onReady() {this.measure()},
   preference(e) {
     const {bb,green,sound,room,sheet,autoNext}=this.data
-    if(sheet && sheet!=='menu')return
     const toggle=e.currentTarget.dataset.toggle
+    const editing=sheet==='raise' && toggle==='unit'
+    if(sheet && sheet!=='menu' && !editing)return
+    if(editing && (this.drag||this.data.busy||this.expired()))return
     const next={quiet:toggle==='quiet'?!this.data.quiet:this.data.quiet,autoNext:toggle==='auto'?!autoNext:autoNext,bb:toggle==='unit'?!bb:bb,green:toggle==='felt'?!green:green,sound:toggle==='sound'?!sound:sound}
     if(toggle==='auto')this.nextPaused=!next.autoNext
     if(next.sound!==sound) {
       this.cues.setEnabled(next.sound)
       if(next.sound)this.cues.preview()
     }
-    try {wx.setStorageSync(prefs,next)} catch(_) {}
-    this.setData({...next,...(next.bb!==bb?{v:describe(room,next.bb)}:{})})
+    try {wx.setStorageSync(prefs,{...next,unit:next.bb?'bb':'points'})} catch(_) {}
+    if(next.bb!==bb)next.v=describe(room,next.bb)
+    if(editing) {
+      const {amount,invalid}=this.data
+      const menu=raiseMenu(room,next.bb)
+      // Never reinterpret partial or invalid input in a different unit.
+      Object.assign(next,{menu,edit:invalid?'':units(amount,next.bb),
+        summary:invalid?'':format(amount,next.bb),raiseLeft:invalid?'':format(menu.hi-amount,next.bb)})
+    }
+    this.setData(next)
   },
   onShow() {
     this.measure()
@@ -71,7 +84,7 @@ Page({
     this.active=false
     this.serial++
     clearTimeout(this.timer)
-    clearInterval(this.clock)
+    this.stopClock()
     this.stopMotion()
     this.setData({...this.resetActions(),busy:false,sheet:'',motion:null})
     this.nextPaused=!!this.data.v.done
@@ -100,7 +113,7 @@ Page({
       this.pending=null
       this.invite=null
       wx.hideShareMenu?.()
-      clearInterval(this.clock)
+      this.stopClock()
       this.stopMotion()
       this.setData({...this.resetActions(),room:null,motion:null,v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
     }
@@ -115,58 +128,33 @@ Page({
       else wx.removeStorageSync(ref)
     } catch(_) {}
   },
-  schedule() {
-    clearTimeout(this.timer)
-    const {room,v,error}=this.data
-    if(!this.active || !room && !error)return
-    let delay=error?2700:room?.phase==='playing'?900:1500
-    if(!error && v.botTurn)delay=Math.max(v.self.folded?180:395,(this.revealUntil||0)-Date.now())
-    if(!error && v.solo && !v.botTurn)delay=8000
-    this.timer=setTimeout(()=>this.refresh(),delay)
-  },
   stopMotion() {
     clearTimeout(this.cleanupMotion)
     this.latestMotion=null
-    this.revealUntil=0
   },
   paint(patch,motion,start) {
-    if(motion===undefined)return this.setData(patch)
+    if(motion===undefined) {
+      if(Object.keys(patch).some(k=>this.data[k]!==patch[k]))this.setData(patch)
+      return
+    }
     this.stopMotion()
     this.latestMotion=motion
     patch.motion=motion
-    // Let newly dealt cards turn face up before asking the next bot to act.
-    // Human controls and the server action clock are never held up.
-    if(motion?.botAfter)this.revealUntil=Date.now()+motion.botAfter
+    // Leave the last moving chip / card visible before asking for another bot.
+    // A human can act immediately.
     this.setData(patch,()=>{
       if(!this.active || this.latestMotion!==motion)return
       start()
+      if(motion?.botAfter && this.data.v.botTurn) {
+        this.botUntil=Math.max(this.botUntil,Date.now()+motion.botAfter+600)
+        this.schedule()
+      }
       if(motion)this.cleanupMotion=setTimeout(()=>{
         if(this.latestMotion!==motion)return
         this.stopMotion()
         this.setData({motion:null})
       },motion.until)
     })
-  },
-  countdown(room,serverTime) {
-    clearInterval(this.clock)
-    if(!room)return
-    const away=room.players.some(p=>p.awayUntil)
-    if(!room.deadline&&!away)return
-    const offset=serverTime-Date.now()
-    const tick=()=>{
-      const now=Date.now()+offset
-      const left=deadline=>Math.max(0,Math.ceil((deadline-now)/1000))
-      const seconds=room.deadline?Math.min(45,left(room.deadline)):0
-      const patch={}
-      if(this.data.seconds!==seconds)patch.seconds=seconds
-      if(away){
-        const times=room.players.map(p=>p.awayUntil?left(p.awayUntil):0)
-        if(times.some((value,i)=>this.data.awaySeconds[i]!==value))patch.awaySeconds=times
-      }
-      if('seconds' in patch||patch.awaySeconds)this.setData(patch)
-    }
-    tick()
-    this.clock=setInterval(tick,400)
   },
   display({room,serverTime},message='') {
     const prev=this.data.room
@@ -221,10 +209,13 @@ Page({
         patch.code=''
       }
     }
+    const v=patch.v||this.data.v
+    if(v.done && room.turnSeconds && (v.timeout || this.data.loading))this.nextPaused=true
+    this.pace(room,prev,v)
+    this.countdown(room,serverTime,patch)
     if(patch.sheet!=null)this.clearSlider()
     if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start))
     else this.setData(patch)
-    this.countdown(room,serverTime)
     this.updateResponse(room,this.data.v,serverTime)
     this.armNext()
     this.schedule()
@@ -267,6 +258,7 @@ Page({
   async send(op,params={}) {
     if(!this.active || this.data.busy || this.data.loading || this.data.uncertain||this.drag)return
     if(this.owner!==api().profile?.id)return this.refresh()
+    if(op==='act' && this.expired())return
     const r=this.data.room
     const body={op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
     const token=++this.serial
@@ -301,7 +293,7 @@ Page({
       if(op==='awayNext')wx.showToast({title:params.enabled?'本手照常打，结算后暂离':'已取消下手暂离',icon:'none'})
       if(op==='mute')wx.showToast({title:params.enabled?'已屏蔽这位牌友的回应':'已取消屏蔽',icon:'none'})
       if(op==='report')wx.showToast({title:'举报已记录',icon:'none'})
-      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 0.5 BB':'下一手不收前注',icon:'none'})
+      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 '+format(50,this.data.bb):'下一手不收前注',icon:'none'})
       if(op==='shareStats')wx.showToast({title:params.enabled?'已向本桌展示好友桌历史':'已停止展示好友桌历史',icon:'none'})
       return
     }
@@ -311,13 +303,14 @@ Page({
     } else this.setData({uncertain:true,sheet:'',error:'正在核对刚才的操作…'})
     return this.refresh()
   },
-  create(){return this.send('create',{mode:'friends',edition:3})},
-  solo(){return this.send('create',{mode:'solo',edition:3})},
+  create(){return this.send('create',{mode:'friends',edition:3,turnSeconds})},
+  solo(){return this.send('create',{mode:'solo',edition:3,turnSeconds})},
   matches(e) {
     const {id,version}=e.currentTarget.dataset
     return !!this.data.room && id===this.data.room.id && Number(version)===this.data.room.version
   },
   matchesTurn(e) {
+    if(this.expired())return false
     if(this.matches(e))return true
     const {id,version}=e.currentTarget.dataset
     const r=this.data.room
@@ -378,7 +371,8 @@ Page({
   noop(){},
   size(e) {
     if(this.drag || this.data.loading || this.data.uncertain)return
-    const {n,input}=e.currentTarget.dataset
+    const {n,input,unit}=e.currentTarget.dataset
+    if(input && unit && unit!==(this.data.bb?'bb':'points'))return
     this.changeSize(n??e.detail.value,input)
   },
   changeSize(raw,input=false) {

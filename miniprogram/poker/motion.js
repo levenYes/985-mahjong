@@ -160,6 +160,10 @@ function sequence(h,now,prev) {
   const afterBoard=a=>dealsBoard && !now.done && a.street===now.street
   const early=moves.filter(a=>!afterBoard(a))
   early.forEach((a,i)=>action(a,i+1<early.length))
+  // A bot closing a street used to sweep a call only 120 ms after the
+  // chips landed. Hold the wager through the end of the action sound.
+  // Leave a human's next decision immediate, including its turn cue.
+  if(closed && !now.turn && early[early.length-1]?.model)time+=440
 
   const refunds=zeros()
   if(closed) {

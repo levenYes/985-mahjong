@@ -1,9 +1,10 @@
 import {test} from 'node:test'
+import {existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {score,rankName} from '../server/poker/hands.mjs'
 
-const {madeHand,format,raiseMenu}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
+const {madeHand,format,raiseMenu,describe}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
 test('成牌只取本人和公共牌，覆盖 A 低顺、双三条、公共顺和皇家同花顺',()=>{
   assert.equal(madeHand([]),'')
   assert.equal(madeHand(['Ac','Kd']),'高牌')
@@ -77,4 +78,21 @@ test('P18 满桌退出的人保留本手投入，候补可见，没拿到本手�
   room.queue=[]
   room.hand=perspective(deal([10000,10000,10000,10000,10000,0,10000,10000],4),0)
   assert.deepEqual(describe(room,true).extra,[{slot:5}])
+})
+
+test('扑克专用头像覆盖默认和系统麻雀，固定座位不同动物，好友自己的照片保留',()=>{
+  const {sparrows,avatarUrl}=createRequire(import.meta.url)('../miniprogram/profile-avatar.js')
+  const players=sparrows.map((bird,i)=>({name:'同名',bot:i>0,place:i,avatar:i%2?bird.key:''}))
+  const seats=rows=>describe({players:rows,me:1,edition:3,mode:'friends',phase:'waiting'}).seats.map(p=>p.photo)
+  const photos=seats(players)
+  assert.equal(new Set(photos).size,8)
+  for(const photo of photos) {
+    assert.match(photo,/^\/poker\/animals\/[a-z-]+\.(jpg|png)$/)
+    assert.ok(existsSync(new URL('../miniprogram'+photo,import.meta.url)))
+  }
+  assert.deepEqual(seats(players.map((p,i)=>({...p,bot:false,avatar:sparrows[i].key})).reverse()),photos.slice().reverse())
+  players[0].avatar='a'.repeat(64)
+  assert.equal(seats(players)[0],avatarUrl(players[0].avatar))
+  players[0].avatar='../../image'
+  assert.equal(seats(players)[0],photos[0])
 })

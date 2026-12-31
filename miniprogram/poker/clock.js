@@ -1,0 +1,84 @@
+// Display the server's turn clock. Timers only ask for state. They never
+// send a poker action, including when WeChat resumes after a long pause.
+const turnSeconds=12
+const ordinaryMs=1500, newCardsMs=2400
+const choosing=['raise','freeFold','allCall']
+
+function clockActions() {
+  return {
+    stopClock() {
+      clearTimeout(this.clock)
+      this.clockKey=''
+      this.turnUntil=0
+      this.botUntil=0
+    },
+    expired() {
+      const {room}=this.data
+      return !!(room?.options && room.deadline && this.turnUntil && Date.now()>=this.turnUntil)
+    },
+    schedule() {
+      clearTimeout(this.timer)
+      const {room,v,error}=this.data
+      if(!this.active || !room && !error)return
+      const now=Date.now()
+      let delay=error?2700:room?.phase==='playing'?900:1500
+      if(!error && v.botTurn)delay=Math.max(250,this.botUntil-now)
+      else if(!error && v.solo)delay=8000
+      if(!error && this.turnUntil)delay=Math.min(delay,Math.max(80,this.turnUntil-now+20))
+      this.timer=setTimeout(()=>this.refresh(),delay)
+    },
+    // Start the wait at paint. Round trips and the server minimum overlap.
+    // Background refreshes and changes of units must not restart the wait.
+    pace(room,prev,v) {
+      if(!v.botTurn) {
+        this.botUntil=0
+        return
+      }
+      const h=room.hand, before=prev?.hand
+      const deal=!before || room.id!==prev.id || room.number!==prev.number
+      if(this.botUntil && !deal && h.history.length===before.history.length)return
+      const cards=deal || before.street!==h.street
+      this.botUntil=Date.now()+(cards?newCardsMs:ordinaryMs)
+    },
+    countdown(room,serverTime,patch) {
+      clearTimeout(this.clock)
+      const offset=serverTime-Date.now()
+      const deadline=room?.deadline
+      const key=deadline?room.id+'/'+deadline:''
+      // The same decision may span profile updates and many polls. Never
+      // refund elapsed time because a second response came back more slowly.
+      const local=deadline?deadline-offset:0
+      this.turnUntil=key && this.clockKey===key?Math.min(local,this.turnUntil):local
+      this.clockKey=key
+      const away=room?.players.some(p=>p.awayUntil)
+      const limit=room?.turnSeconds||45
+      const tick=initial=>{
+        const now=Date.now(), delta={}
+        const left=Math.max(0,this.turnUntil-now)
+        const seconds=Math.min(limit,Math.ceil(left/1000))
+        const timeUp=!!(deadline && room.options && !seconds)
+        if(this.data.seconds!==seconds || this.data.limit!==limit) {
+          Object.assign(delta,{seconds,limit,elapsed:Math.round(360*(limit-seconds)/limit),
+            urgent:seconds<=(limit===turnSeconds?3:10)})
+        }
+        if(this.data.timeUp!==timeUp)delta.timeUp=timeUp
+        if(timeUp && choosing.includes(this.data.sheet)) {
+          this.clearSlider()
+          Object.assign(delta,{sheet:'',prefold:false})
+        }
+        if(away) {
+          const times=room.players.map(p=>p.awayUntil?Math.max(0,Math.ceil((p.awayUntil-offset-now)/1000)):0)
+          if(times.some((value,i)=>this.data.awaySeconds[i]!==value))delta.awaySeconds=times
+        }
+        if(initial)Object.assign(patch,delta)
+        else if(Object.keys(delta).length)this.setData(delta)
+        if(this.active && (away||left>0)) {
+          // Align updates to the second boundary even after a delayed frame.
+          this.clock=setTimeout(()=>tick(false),Math.min(away?500:1000,left%1000||1000))
+        }
+      }
+      tick(true)
+    }
+  }
+}
+module.exports={clockActions,turnSeconds}

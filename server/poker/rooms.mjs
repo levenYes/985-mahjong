@@ -5,7 +5,9 @@ import { arrangeSeats, canPause, canPauseNext, canWatch, chips, participated, va
 import { createStats } from './stats.mjs'
 
 const idleMs = 60 * 60_000
-const turnMs = 45_000
+const legacyTurnMs = 45_000
+const turnSeconds = 12
+const botDelayMs = 1500, dealDelayMs = 2400
 const awayMs = 60_000
 const botClaimMs = 10_000
 const buyIn = 10_000
@@ -38,6 +40,11 @@ function command(body) {
       return null
     case 'create':
       if (mode !== 'friends' && mode !== 'solo') fail('请选择好友桌或单人练习')
+      // This is a fixed ruleset marker, not a user-configurable clock.
+      if (body.turnSeconds !== undefined) {
+        if (edition !== 3 || body.turnSeconds !== turnSeconds) fail('请更新后重新进入牌桌')
+        return JSON.stringify([op, mode, edition, turnSeconds])
+      }
       return JSON.stringify(edition ? [op, mode, edition] : [op, mode])
     case 'join':
       if (typeof code !== 'string' || !/^\d{6}$/.test(code)) fail('请输入六位数字房号')
@@ -114,6 +121,7 @@ function view(room, person, stamp, social, seatBlock) {
   const { id, code, mode, version, phase, host, number, hand, deadline, edition, straddle } = room
   const base = { id, code, mode, version, number }
   const v3 = edition === 3
+  if (room.turnSeconds === turnSeconds) base.turnSeconds = turnSeconds
   if (v3) Object.assign(base,{ante:room.ante, postStraddle:room.postStraddle, canAwayNext:false, awayNext:false})
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
   if (queued >= 0) {
@@ -198,7 +206,7 @@ function waitForVotes(room) {
 }
 
 // Called exactly once per deal/action, including a deal settled by the blinds.
-function afterMove(room, stamp) {
+function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
   const { hand, players } = room
   room.deadline = null
   room.botAt = null
@@ -212,8 +220,15 @@ function afterMove(room, stamp) {
       delete p.pauseHand
     })
     waitForVotes(room)
+  } else if (room.turnSeconds === turnSeconds) {
+    if (players[hand.actor].bot) {
+      // Only public deal/street transitions affect pacing. A folded player
+      // still gets time to see every move, including the first after a timeout.
+      const newCards = dealing || hand.history.at(-1).street !== hand.street
+      room.botAt = visibleAt + (newCards ? dealDelayMs : botDelayMs)
+    } else room.deadline = stamp + turnSeconds * 1000
   } else if (room.mode === 'friends') {
-    room.deadline = stamp + turnMs
+    room.deadline = stamp + legacyTurnMs
   } else if (players[hand.actor].bot) {
     room.botAt = stamp + (hand.folded[0] ? 100 : 380)
   }
@@ -269,7 +284,7 @@ function begin(room, stamp) {
     delete player.pauseHand
     if (player.bot) player.model = player.assigned
   }
-  afterMove(room, stamp)
+  afterMove(room, stamp, { dealing:true })
 }
 
 function advanceVotes(room, stamp) {
@@ -294,10 +309,10 @@ function catchUp(room, stamp, persist) {
     act(hand, hand.actor, { action })
     hand.history.at(-1).timeout = true
     room.version++
-    afterMove(room, deadline)
+    afterMove(room, deadline, { visibleAt:stamp })
     // Recording the settlement can deal a new hand to waiting players.
     // Start that clock at the settlement as well and catch up any missed turns.
-    if (hand.result || room.deadline > stamp) persist(room,deadline)
+    if (room.deadline === null || room.deadline > stamp) persist(room,deadline)
   }
 }
 
@@ -500,7 +515,8 @@ export function createPoker({ db, now = Date.now, bots }) {
     }
   }
 
-  function create(me, mode, stamp, edition) {
+  function create(me, body, stamp) {
+    const { mode, edition } = body
     const room = {
       id: randomUUID(), code: '', mode, version: 1, phase: 'waiting', host: 0, number: 0,
       players: [human(me)], hand: null, deadline: null, botAt: null, voteVersion: null
@@ -508,6 +524,7 @@ export function createPoker({ db, now = Date.now, bots }) {
     if (edition >= 2) Object.assign(room, {edition, straddle:mode === 'friends', queue:[]})
     if (edition === 3) {
       Object.assign(room,{ante:mode === 'friends', postStraddle:true, watchers:[]})
+      if (body.turnSeconds === turnSeconds) room.turnSeconds = turnSeconds
       room.players[0].place = 0
     }
     if (mode === 'friends') {
@@ -592,7 +609,7 @@ export function createPoker({ db, now = Date.now, bots }) {
         }
         fail('你已入座，请先退出当前牌桌', 409)
       }
-      if (op === 'create') room = create(me, body.mode, stamp, body.edition)
+      if (op === 'create') room = create(me, body, stamp)
       else {
         const found = invitation.get(code)
         if (!found) fail('房间不存在或已过期', 404)
@@ -662,12 +679,18 @@ export function createPoker({ db, now = Date.now, bots }) {
       const stamp = now()
       expire.run(stamp - idleMs)
       const row = current.get(me.id)
-      let room = row ? refresh(JSON.parse(row.data),stamp,me.id) : null
+      let room = row ? JSON.parse(row.data) : null
+      const late = op === 'act' && room?.id === body.id && room.deadline !== null && room.deadline <= stamp
+      if (room) room = refresh(room,stamp,me.id)
       if (op === 'peek' || op === 'stats') return {reply:inspect(room,me.id,body,stats)}
       const prior = key && receipt.get(me.id, key)
       if (op !== 'state') {
+        // Commit the server's timeout before rejecting a closed key or late
+        // action. A retry of an accepted command still returns current state.
         if (prior) {
-          if (prior.command !== signature) fail('操作编号已使用，请核对牌桌', 409)
+          if (prior.command !== signature) return { conflict:'操作编号已使用，请核对牌桌' }
+        } else if (late) {
+          return { conflict:'行动已超时，请核对牌桌' }
         } else {
           room = write(me, body, room, stamp)
           // Keep acknowledgements even after the last player leaves. No cards
@@ -692,6 +715,7 @@ export function createPoker({ db, now = Date.now, bots }) {
     })
 
     const result = read(true)
+    if (result.conflict) fail(result.conflict, 409)
     if (result.reply) return result.reply
     const { job, token, until } = result
     if (job) {

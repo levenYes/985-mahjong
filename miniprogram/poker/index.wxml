@@ -89,7 +89,7 @@
           </block>
           <block wx:else>
             <view class="flare"></view><view class="sparks"></view>
-            <text class="cue-label">全下</text>
+            <text class="cue-label">All-in</text>
           </block>
         </view>
         <view wx:for="{{motion.collection}}" wx:key="seat" class="resting slot-{{v.seats[item.seat].slot}}">
@@ -138,7 +138,7 @@
           <view wx:if="{{!item.cards.length||motion.reveals[item.seat]}}" class="portrait{{item.tone==='all'&&!item.folded?' committed':''}}">
             <image src="{{item.photo}}" mode="aspectFill"/>
             <view wx:if="{{item.folded||item.departed||item.out}}" class="mask">{{item.departed?'离桌':item.out?'出局':'弃牌'}}</view>
-            <view wx:elif="{{item.tone==='all'}}" class="mask">全下</view>
+            <view wx:elif="{{item.tone==='all'}}" class="mask" aria-label="全下">All-in</view>
             <view wx:elif="{{item.active&&room.deadline}}" class="mask timer">{{seconds}}s</view>
           </view>
           <view wx:if="{{item.holding}}" class="held-pair" aria-label="仍持牌"><view class="card-back"></view><view class="card-back"></view></view>
@@ -153,7 +153,7 @@
           <text class="last ready" wx:if="{{item.ready}}">已准备</text>
           <text class="last win" wx:elif="{{v.done&&item.net>0}}">{{item.gain}}</text>
           <text class="last acting" wx:elif="{{item.active&&!room.deadline}}">思考中</text>
-          <text class="last {{item.tone}}" wx:elif="{{!v.done&&!item.active&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded}}">{{item.label}}</text>
+          <text class="last {{item.tone}}" wx:elif="{{!v.done&&(!item.active||item.tone==='post'||item.tone==='straddle')&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded}}">{{item.label}}</text>
           <view class="wager" wx:if="{{item.bet&&!v.done}}"><view class="chip"></view>{{item.wager}}</view>
         </view>
       </view>
@@ -335,7 +335,7 @@
         <view class="guide">D 是庄家。小盲 50，大盲 100。跟注只补差额，加注显示本轮要投到的总额。全下时，只能赢取自己投入能够覆盖的部分，多出来的另分边池或退回。</view>
         <view class="guide">1 BB 等于 100 筹码。上方蓝色档位点一下就下注，想修改金额用自由下注。All-in 档会先确认。翻牌后按跟注后的底池计算比例。等候时可预选弃牌，再点可撤销。轮到你时若能过牌或已换街，预选自动取消。</view>
         <view class="guide-head">好友桌 · 2–8 人</view>
-        <view class="guide">每人从 10,000 开始。45 秒内未行动，能过则过，否则弃牌。三人起房主可开第三盲，大盲下一位下 200，筹码不足则本手跳过。中途加入下一手发牌，补到 100，已交足盲注不再扣。菜单可申请下一手补筹，按现在的余额最多补到 200 BB。</view>
+        <view class="guide">每人从 10,000 开始。45 秒内未行动，能过则过，否则弃牌。三人起房主可开第三盲，大盲下一位下 200，筹码不足则本手跳过。中途加入下一手发牌，补到 100，已交足盲注不再扣。菜单可申请下一手补筹，按申请时的余量最多补到 200 BB。之后赢得的筹码另计。</view>
         <view class="guide-head">单人练习 · 8 人</view>
         <view class="guide">没有行动时限，每手恢复到 10,000，输赢计入本桌累计。Evo、Zero 和开源陪练 Honest 各自只看自己的牌和公开信息。模型暂不可用时由 Honest 补位。</view>
         <view class="guide-head">结算与隐私</view>

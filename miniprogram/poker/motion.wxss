@@ -144,7 +144,7 @@
 .cue-allin { z-index:1; }
 .cue-allin .cue-label {
   background:radial-gradient(circle,#361504ed 26%,#873105e6 62%,#ffd650 74%);
-  font-size:.32em; color:#fff3ac; text-shadow:0 1px 2px #541306,0 0 .28em #ffb219;
+  font-size:.29em; font-weight:800; white-space:nowrap; color:#fff3ac; text-shadow:0 1px 2px #541306,0 0 .28em #ffb219;
   animation:shove 510ms cubic-bezier(.19,.68,.26,1) var(--at) both;
 }
 /* One flash over the avatar on the first impact. The second impact sends

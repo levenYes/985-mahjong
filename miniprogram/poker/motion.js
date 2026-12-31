@@ -8,7 +8,7 @@ function cursor(room) {
   let posts=0
   while(h && posts<h.history.length && forced.has(h.history[posts].action))posts++
   const seat=h?.shown
-  const shown=Number.isInteger(seat) && seat!==me && h.result && !h.result.showdown &&
+  const shown=Number.isInteger(seat) && h.result && !h.result.showdown &&
     !h.folded[seat] && h.holes[seat]?.length===2 &&
     h.result.pots.some(p=>!p.refund && p.winners.includes(seat))?seat:undefined
   return {id,me,number,version,posts,shown,queued:room.phase==='queued',dealt:!!h,
@@ -59,7 +59,7 @@ function sequence(h,now,prev) {
   if(prev?.done) {
     const at=1
     motion.reveals=h.holes.map((_,seat)=>seat===now.shown?at:0)
-    motion.until=at+320
+    motion.until=at+360
     sound('showdown',at)
     return {motion,sounds}
   }
@@ -185,7 +185,9 @@ function sequence(h,now,prev) {
     const late=moves.filter(afterBoard)
     late.forEach((a,i)=>action(a,i+1<late.length))
   }
-  if(showdown && !runout)show()
+  // A player can choose to show before the next observer poll arrives.
+  // In that case this snapshot contains the last fold and the reveal.
+  if(showdown && !runout || now.shown!==undefined)show()
   if(now.done) {
     // payouts includes the server's side-pot shares and odd chips. Net
     // profit alone misses a player who won one pot but lost overall.

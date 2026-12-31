@@ -66,8 +66,11 @@ function describe(room,bb=false) {
   const photos=avatarList(players.map((p,i)=>({name:p.name,avatar:p.avatar,tie:i})))
   const solo=mode==='solo', done=!!h?.result, ready=players[me].ready
   const firstPaid=h?.history.find(a=>a.street===h.street && a.paid)
-  const lastBySeat=[]
-  if(h)for(const a of h.history)if(a.street===h.street)lastBySeat[a.seat]=a
+  const lastBySeat=[],blindBySeat=[]
+  if(h)for(const a of h.history){
+    if(a.street===h.street)lastBySeat[a.seat]=a
+    if(['sb','bb','straddle','post'].includes(a.action))blindBySeat[a.seat]=actionNames[a.action]
+  }
   const seats=players.map((p,i)=>{
     const last=lastBySeat[i]
     const sub=p.bot && p.model==='honest' && !p.name.startsWith('Honest')
@@ -93,7 +96,7 @@ function describe(room,bb=false) {
       beforeAward:done?units(chips-h.result.payouts[i],bb):'',
       stack:units(chips,bb),wager:units(bet,bb),gain:(net>0?'+':'')+units(net,bb),
       balance:format(chips,bb),betText:format(bet,bb),investment:format(h?.committed[i]||0,bb),
-      cards:show.map(card),dealer:h?.button===i,blind:h?.sb===i?'小盲':h?.bb===i?'大盲':'',
+      cards:show.map(card),dealer:h?.button===i,blind:blindBySeat[i]||'',
       bet,slot:i===me?0:positions[players.length][(i-me+players.length)%players.length-1]}
   })
   const self=seats[me]

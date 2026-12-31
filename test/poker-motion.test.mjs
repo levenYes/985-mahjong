@@ -246,13 +246,38 @@ test('结算后只有刚公开的对手翻牌一次，零号座位也有效，�
   assert.deepEqual(timeline.advance(shown),{motion:null,sounds:[]})
 })
 
-test('未结算、自己的亮牌、弃牌者、缺底牌或普通摊牌均不补播自愿亮牌',()=>{
+test('本人确认亮牌抬起底牌并响一次；同一轮询带回弃牌和亮牌时也只摊牌和派奖各一次',()=>{
+  const {room,move,hand}=play()
+  const started=room()
+  const raised=move('raise',500)
+  const closed=move('fold')
+  const shown={...closed,version:10,hand:{...closed.hand,shown:0}}
+  const self=createTableTimeline()
+  self.advance(started)
+  self.advance(raised)
+  self.advance(closed)
+  const voluntary=self.advance(shown)
+  assert.deepEqual(cues(voluntary),['showdown'])
+  assert.ok(voluntary.motion.reveals[0]>0)
+  assert.equal(voluntary.motion.rewards.some(Boolean),false)
+  assert.equal(voluntary.motion.youWin,undefined)
+  assert.equal(self.advance({...shown,version:11}),undefined)
+  const observer=createTableTimeline()
+  observer.advance({...raised,me:1})
+  const both=observer.advance({...shown,me:1,hand:{...shown.hand,holes:hand.holes}})
+  assert.deepEqual(cues(both),['fold','sweep','showdown','win'])
+  assert.equal(both.motion.reveals[1],0)
+  assert.ok(both.motion.reveals[0]>0)
+  assert.equal(both.motion.youWin,false)
+})
+
+test('未结算、弃牌者、缺底牌或普通摊牌均不补播自愿亮牌',()=>{
   const {room,move,hand}=play()
   const start=room()
   move('raise',500)
   const closed=move('fold')
   for(const [r,me,shown,holes] of [
-    [start,1,0,hand.holes],[closed,0,0,hand.holes],[closed,0,1,hand.holes],
+    [start,1,0,hand.holes],[closed,0,1,hand.holes],
     [closed,1,0,[[],hand.holes[1]]],
     [{...closed,hand:{...closed.hand,result:{...closed.hand.result,showdown:true}}},1,0,hand.holes]
   ]) {

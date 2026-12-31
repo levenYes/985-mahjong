@@ -63,14 +63,17 @@ function tableScreens(){
     const room={id:'layout',version:1,edition:3,number:99,code:'123456',mode:'friends',me,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
       phase:state.result?'settled':'playing',hand:perspective(state,me),options:state.actor===me?options(state):null,
       canShow:!!state.result&&!state.result.showdown&&!state.folded[me],canPeek:!!state.result&&!state.result.showdown&&state.board.length<5}
-    const menu=sheet?raiseMenu(room,true):null
-    return html(draw({room,v:describe(room,true),bb:true,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
+    const bb=extra.bb??true
+    const menu=sheet?raiseMenu(room,bb):null
+    return html(draw({room,v:describe(room,bb),bb,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
   }
-  const pre=screen()
+  const points={bb:false,seconds:12,elapsed:0}
+  const pre=screen(), first=screen('',hand,0,points)
   act(hand,0,{action:'raise',raiseTo:301})
   while(hand.street===0)act(hand,hand.actor,{action:'call'})
   while(hand.actor!==0)act(hand,hand.actor,{action:'check'})
   const flop=screen(), bet=screen('raise')
+  const live=screen('raise',hand,0,{...points,seconds:2,urgent:true,elapsed:300})
   while(!hand.result)act(hand,hand.actor,{action:'check'})
   // Force a single long winner label and a dealer at the edge of the table.
   hand.result.ranks[5]='皇家同花顺'
@@ -87,7 +90,8 @@ function tableScreens(){
   act(folded,0,{action:'fold'})
   const tight=deal([8500,13000,8500],0,{freeFold:true})
   for(const move of [{action:'raise',raiseTo:2600},...['call','fold','check','check','check'].map(action=>({action}))])act(tight,tight.actor,move)
-  return {pre,flop,bet,crowded:screen('',crowded,6),waiting:screen('',crowded),third:screen('',third),tight:screen('',tight),
+  return {first,live,widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
+    full:screen('',crowded,6,points),pre,flop,bet,crowded:screen('',crowded,6),waiting:screen('',crowded),third:screen('',third),tight:screen('',tight),
     peek:screen('',folded,1,{peek:folded.runout.slice(0,3).map(createRequire(import.meta.url)('../miniprogram/poker/view.js').card)}),
     settled:screen(),large:screen('',wide),heads:screen('',short),
     allIn:screen('raise',short),call:screen('',deal([75,19925],0))}
@@ -149,6 +153,11 @@ function inspectTable({bottom,sheet}) {
     if(r.width && (r.top<0 || r.bottom>innerHeight-bottom+1 || r.left<0 || r.right>innerWidth+1))issues.push('offscreen '+name(el))
     for(const other of visible.slice(i+1))separate(el,other)
   }
+  for(const el of all('.desk-unit,.rival-stack,.my-stack,.seat-action .wager,.my-info .wager,.center .pot,.center .banked,.made-hand')){
+    const r=box(el)
+    if(r.width && r.height && !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+      issues.push('covered '+name(el))
+  }
   for(const el of all('.poker button')){
     const r=box(el)
     if(r.width<30 || r.height<30 || document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==el)
@@ -170,7 +179,7 @@ for(const engine of ['chromium','webkit']){
       for(const [key,screen] of Object.entries(screens)){
         const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'
         await page.setContent('<!doctype html><style>'+css+tableCss+'</style>'+screen)
-        const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'})
+        const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'||key==='live'})
         if(['flop','bet','settled'].includes(key)){
           const cards=await page.locator('.hero-seat .my-cards').boundingBox()
           if(!cards || anchor&&Math.abs(anchor.y-cards.y)>0.5)issues.push('hole cards shifted during decision or settlement')

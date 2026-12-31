@@ -411,3 +411,23 @@ test('即使快照夹有多余底牌，显示层也不画弃牌者和未摊牌�
   assert.deepEqual(visible(unsafe(r)),[2,0,2])
   assert.deepEqual(visible(unsafe({...r,hand:{...r.hand,result:{...r.hand.result,showdown:false}}})),[2,0,0])
 })
+
+test('机器人最后的跟注可看清后才收筹，声音同步。好友动作不增加额外停顿',()=>{
+  for(const bot of [true,false]){
+    const {move,timeline,room}=play()
+    timeline.advance(room())
+    timeline.advance(move('raise',600))
+    const flop=move('call')
+    if(bot)flop.hand.history.at(-1).model='evo'
+    const plan=timeline.advance(flop)
+    const {motion:m}=plan
+    assert.deepEqual(cues(plan),['call','sweep','board'])
+    assert.equal(m.sweepAt,at(plan,'sweep'))
+    assert.equal(m.board[0].at,m.sweepAt)
+    assert.equal(m.board[0].flip,at(plan,'board'))
+    if(bot) {
+      assert.ok(m.sweepAt-m.landed[1]>=500)
+      assert.ok(m.botAfter<=1800,'留给下一家至少 600 ms 看清翻牌')
+    } else assert.equal(m.sweepAt,270)
+  }
+})

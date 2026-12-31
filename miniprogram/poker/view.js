@@ -1,4 +1,14 @@
-const {avatarList}=require('../profile-avatar')
+const {avatarUrl,sparrows}=require('../profile-avatar')
+// A poker seat has the same animal on every phone, even after a button
+// rotation or a model substitution. User-uploaded portraits take priority.
+const animals=['fox','panda','shark','bear','lion','cat','otter','tiger']
+const builtIn=new Set(sparrows.map(p=>p.key))
+function portrait(player,i) {
+  const {avatar,place}=player
+  if(!player.bot && typeof avatar==='string' && /^[a-f0-9]{64}$/.test(avatar) && !builtIn.has(avatar))return avatarUrl(avatar)
+  const index=Number.isInteger(place) && animals[place]?place:i%animals.length
+  return '/poker/animals/'+animals[index]+'.jpg'
+}
 const streets=['翻牌前','翻牌','转牌','河牌']
 const suits={s:'♠',h:'♥',c:'♣',d:'♦'}
 const suitNames={s:'黑桃',h:'红桃',c:'梅花',d:'方块'}
@@ -63,7 +73,7 @@ function actionText(a,history,bb) {
 function describe(room,bb=false) {
   if(!room)return {}
   const {players,hand:h,me,phase,mode,options:opt}=room
-  const photos=avatarList(players.map((p,i)=>({name:p.name,avatar:p.avatar,tie:i})))
+  const photos=players.map(portrait)
   const modern=room.edition===2||room.edition===3, revised=room.edition===3
   const watching=room.watching===true, solo=mode==='solo', done=!!h?.result, ready=!!players[me]?.ready
   const origin=watching?0:players[me]?.place
@@ -73,7 +83,9 @@ function describe(room,bb=false) {
   const forced=m=>m && ['sb','bb','straddle','post'].includes(m.action)
   const firstPaid=h?.history.find(a=>a.street===h.street && a.paid)
   const lastBySeat=[],blindBySeat=[]
+  let timeout=''
   if(h)for(const a of h.history){
+    if(a.seat===me)timeout=a.timeout?'超时'+actionNames[a.action]:''
     if(a.street===h.street && a.action!=='ante')lastBySeat[a.seat]=a
     if(!acted && forced(a))blindBySeat[a.seat]=actionNames[a.action]
   }
@@ -140,7 +152,7 @@ function describe(room,bb=false) {
   const resting=watching||!!self.awayUntil||!!room.waitingSeat
   const canPre=modern&&!resting&&!done&&!opt&&!self.folded&&!self.out&&self.chips>0
   const price=canPre&&revised?Math.min(room.price||0,self.chips):0
-  const myLast=!done&&!opt&&!self.folded&&self.blind!==self.label&&self.chips>0&&self.label
+  const myLast=!done&&(timeout || !opt&&!self.folded&&self.blind!==self.label&&self.chips>0&&self.label)
   const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo||self.chips||self.pending))
   const result=h.result
   const board=h.board.map(card)
@@ -159,7 +171,7 @@ function describe(room,bb=false) {
     seat:a.seat+1,move:actionText(a,h.history,bb)}))
   return {solo,done,ready,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
     modern,revised,resting,watching,price,priceText:units(price,bb),priceAll:!!price&&price===self.chips,
-    social:!!room.social&&!resting,stakes,banked,reserved,extra,canPre,myLast,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
+    social:!!room.social&&!resting,stakes,banked,reserved,extra,canPre,myLast,timeout,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
     maxText:format(room.topUpMax||0,bb),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
     pot:format(h.pot,bb),made:resting?'':madeHand([...(h.holes[me]||[]),...h.board]),
     quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb),

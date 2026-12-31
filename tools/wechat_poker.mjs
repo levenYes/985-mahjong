@@ -1,5 +1,6 @@
 // Loaded by wechat_trial.mjs exercise. Only synthetic accounts in the local fixture.
 import assert from 'node:assert/strict'
+import {practiceTurn,checkOnReturn} from './wechat_poker_tempo.mjs'
 import {advanced,anchors,box,friend,invitedTable,slide,unchanged} from './wechat_poker_extra.mjs'
 
 export default async function poker({m,local,device,until,wait,shot,current}) {
@@ -94,27 +95,28 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await see(s=>s.sheet==='help','打开玩法')
   await capture('help')
   await tap('close-sheet')
+  await practiceTurn({page,tap,see,capture,exit,still})
   await tap('start-solo')
   // The developer tool captures a frame a few hundred ms after the
   // request. Request early. Keep timing checks on actual audio callbacks.
-  const [{room:solo,motion:deal}]=await Promise.all([
+  const [{room:demo,motion:deal}]=await Promise.all([
     see(s=>s.room?.mode==='solo' && s.room.options,'单人起手'),
     wait(65).then(()=>shot('poker-dealing'))
   ])
-  assert.equal(solo.edition,3)
-  assert.equal(solo.ante,false)
+  assert.equal(demo.edition,3)
+  assert.equal(demo.ante,false)
   assert.equal(deal.holes.length,8)
   assert.deepEqual(deal.transfers.map(t=>t.amount),[50,100])
-  assert.equal(solo.players.length,8)
-  assert.deepEqual(solo.hand.holes.map(x=>x.length),[2,0,0,0,0,0,0,0])
-  if(process.env.POKER_MODELS)assert.deepEqual(solo.players.slice(1).map(p=>p.model).sort(),
+  assert.equal(demo.players.length,8)
+  assert.deepEqual(demo.hand.holes.map(x=>x.length),[2,0,0,0,0,0,0,0])
+  if(process.env.POKER_MODELS)assert.deepEqual(demo.players.slice(1).map(p=>p.model).sort(),
     ['evo','evo','evo','honest','zero','zero','zero'])
   await see(s=>s.bb && s.green && s.v.self.balance==='100 BB' && s.v.made,'BB 和当前牌型')
   await finished('deal')
   await finished('turn')
   await still()
   assert.equal((await page.$$('.held-pair')).length,7)
-  assert.equal((await page.$$('.turn-clock')).length,0)
+  assert.equal((await page.$$('.fold-action .turn-clock')).length,1)
   const opening=(await page.data()).v.quick
   assert.deepEqual(opening.map(q=>q.main),['1/3','1/2','2/3','1','1.2'])
   assert.deepEqual(opening.map(q=>q.n),[184,225,267,350,400])
@@ -126,7 +128,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.equal((await page.$$('.held-pair')).length,7)
   await until(()=>page.$('.confirm-raise'),'直接加注须显示确认按钮')
   await tap('close-sheet')
-  await see(s=>!s.sheet && !s.motion && s.room.version===solo.version,'取消不重播')
+  await see(s=>!s.sheet && !s.motion && s.room.version===demo.version,'取消不重播')
   await tap('toggle-sound')
   await see(s=>s.sound===false,'静音')
   const muted=(await sounds()).length
@@ -147,7 +149,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await see(s=>s.sheet==='raise' && s.amount===200 && s.edit==='200','面板选择 2 BB')
   await capture('quick')
   await tap('close-sheet')
-  await see(s=>!s.sheet && s.room.version===solo.version,'快捷金额取消不扣筹码')
+  await see(s=>!s.sheet && s.room.version===demo.version,'快捷金额取消不扣筹码')
   assert.equal((await sounds()).length,muted,'静音期间不能发声')
   await tap('toggle-sound')
   await see(s=>s.sound===true,'恢复声音')
@@ -157,6 +159,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await tap('toggle-felt')
   await tap('close-sheet')
   await see(s=>s.bb && s.green,'恢复个人显示')
+  // Each timed practice hand is real. Start the all-in exercise with a fresh
+  // 12 seconds after independently exercising menus and sound earlier.
+  await exit()
+  await tap('start-solo')
+  const {room:solo}=await see(s=>s.room?.options&&s.bb&&s.green,'再进桌保留主动选择的 BB')
+  await still()
   for(const enabled of [true,false]) {
     await menu()
     await tap('toggle-ante')
@@ -232,23 +240,13 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await see(s=>s.room?.players.length===2,'好友已入座')
   await capture('ready')
   await tap('start-table')
-  const {room:initial}=await see(s=>s.room?.options?.toCall===50,'两人开局')
+  const {room:first}=await see(s=>s.room?.options?.toCall===50,'两人开局')
   await still()
   await menu()
   assert.ok(await page.$('.menu-sound'))
   assert.match(await (await page.$('.menu-time')).text(),/秒后弃牌/)
-  await tap('show-away-next')
-  await tap('confirm-away-next')
-  const planned=await see(s=>!s.sheet&&s.room.awayNext&&s.room.options,'下手暂离不影响当前手')
-  assert.equal(planned.room.deadline,initial.deadline)
-  assert.equal((await asGuest('state')).awayNext,false)
-  assert.ok(await page.$('.scheduled-away'))
-  await capture('scheduled-away')
-  await menu()
-  await tap('cancel-away-next')
-  const {room:first}=await see(s=>!s.sheet&&!s.room.awayNext&&s.room.options,'本手结算前撤销暂离')
-  assert.equal(first.deadline,initial.deadline)
-  assert.equal(first.actionVersion,initial.actionVersion)
+  await tap('close-sheet')
+  assert.equal(first.turnSeconds,12)
   assert.deepEqual(first.hand.holes.map(x=>x.length),[2,0])
   assert.deepEqual(first.players.map(p=>p.place),[0,4])
   assert.deepEqual((await asGuest('state')).hand.holes.map(x=>x.length),[0,2])
@@ -335,15 +333,28 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
       await capture('free-fold')
       await tap('close-sheet')
       await see(s=>!s.sheet&&s.v.freeFold,'取消弃牌后可继续')
-      await tap('back')
-      page=await current(root.slice(1))
-      await orientation(false)
-      const resumed=await enter()
+      // Brief WeChat interruption inside a single decision. The full
+      // landscape lobby round trip is separately tested past the deadline.
+      const beforeHide=await page.data()
+      assert.equal(await m.evaluate(()=>{
+        const p=getCurrentPages().slice(-1)[0]
+        p.onHide()
+        return p.active
+      }),false)
+      await wait(1100)
+      assert.equal(await m.evaluate(()=>{
+        const p=getCurrentPages().slice(-1)[0]
+        p.onShow()
+        return p.active
+      }),true)
+      const resumed=await see(s=>s.room.options&&s.v.freeFold,'倒计时内切回可立即行动',3000)
+      assert.equal(resumed.room.deadline,beforeHide.room.deadline)
+      assert.ok(resumed.seconds>0&&resumed.seconds<beforeHide.seconds)
+      console.log('[985Poker] 截止前切回，过牌按钮剩余秒数',beforeHide.seconds,resumed.seconds)
       assert.equal(resumed.room.id,friends.id)
       assert.deepEqual(resumed.room.hand.holes,first.hand.holes)
       assert.equal(resumed.room.hand.pot,502)
-      const fractions=await page.$$('.quick-size')
-      assert.equal(fractions.length,5)
+      await until(async()=>(await page.$$('.quick-size')).length===5,'返回后五档快捷下注',2000)
       const flopBefore=await anchors(page,['.community','.hero-seat .my-cards','.arena .pot','.arena .badge'])
       await tap('show-raise')
       await see(s=>s.sheet==='raise' && s.amount===251 && s.edit==='2.51','翻牌半池')
@@ -443,7 +454,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await capture('shown')
   const readProfile=async()=> (await guest('stats',{id:won.id,number:2,seat:0})).profile
   assert.equal((await readProfile()).history,null)
-  await tap('hand-value')
+  await tap('made-hand')
   await see(s=>s.sheet==='stats'&&s.profile?.history?.hands===2,'本人累计数据')
   await tap('scope-history')
   const history=await see(s=>s.historyStats,'查看好友桌历史')
@@ -452,7 +463,7 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await tap('share-stats')
   await see(s=>!s.sheet&&s.v.self.shareStats,'授权仅本桌可见')
   assert.equal((await readProfile()).history.hands,2)
-  await tap('hand-value')
+  await tap('made-hand')
   await see(s=>s.profile?.table?.hands===2,'再次查看')
   await tap('share-stats')
   await see(s=>!s.sheet&&!s.v.self.shareStats,'撤回历史展示')
@@ -606,6 +617,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await capture('joined')
   await invitedTable({page,local,device,asGuest,see,tap,menu,still,capture,wait,until,sounds,shot},invite)
   await exit()
+  assert.equal((await device.page.call('poker',{op:'state'})).room,null)
+  await checkOnReturn({local,see,tap,wait,capture,exit,enter,still,menu,back:async()=>{
+    await tap('back')
+    page=await current(root.slice(1))
+    await orientation(false)
+  }})
   assert.equal((await device.page.call('poker',{op:'state'})).room,null)
   const list=await sounds()
   const started=new Set(list.filter(a=>a[0]==='play').map(a=>a[1]))

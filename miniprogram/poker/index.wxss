@@ -201,6 +201,11 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 @keyframes blind-dim { from { transform:translate(-.6em,-.36em) scale(2); } to { transform:none; } }
 .scheduled-away { font-size:.96em; color:var(--gold); }
 .center { position:absolute; inset:0; pointer-events:none; }
+.center .pot,.center .banked { pointer-events:auto; }
+.desk-unit,.stack,.pot,.banked,.my-info .wager,.seat-action .wager { font-variant-numeric:tabular-nums; }
+.desk-unit,.stack { position:relative; }
+.desk-unit::after,.stack::after { content:""; position:absolute; inset:-2px -3px -6px; }
+.hand-value .stack::after { inset:-1px -8px -8px; }
 .imprint,.pot,.banked,.peek-note,.community { position:absolute; left:50%; transform:translate(-50%,-50%); display:flex; justify-content:center; align-items:center; white-space:nowrap; }
 .imprint { font-size:min(5.6vw,2.78vh,32px); top:53%; opacity:.19; text-shadow:none; }
 .jade-felt .imprint,.jade-felt .imprint text { color:#063a33; }
@@ -364,6 +369,8 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 }
 .jade-felt .sheet { background:linear-gradient(150deg,#0d534e,#072b2a); border-color:#76cfa775; }
 .sheet-head { display:flex; align-items:center; justify-content:space-between; font-weight:680; font-size:1.24em; color:var(--gold); min-height:34px; }
+.sheet-clock { margin-left:auto; padding-left:.5em; font-size:.78em; color:#e4fff3; white-space:nowrap; }
+.sheet-clock.hurry { color:#ffb274; }
 .sheet-head button.close-sheet { font-size:1.5em; width:44px; height:42px; margin:-4px -10px -4px 0; font-weight:400; }
 .poker button.full { width:100%; margin-top:2.2vh; font-size:1.18em; min-height:clamp(44px,6vh,60px); }
 .sheet-join { width:min(88vw,420px); }

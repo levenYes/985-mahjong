@@ -54,6 +54,14 @@
 .board-back { position:absolute; inset:0; opacity:0; animation:spread 174ms ease-out var(--at) both; }
 .board-back .card-back { animation:edge-on 65ms ease-in calc(var(--flip) - 65ms) both; }
 .opening .face { animation:face-up 126ms ease-out var(--flip) backwards; }
+.river-flight .face { animation:river 245ms ease-out var(--at) backwards; }
+@keyframes river {
+  0% { opacity:0; transform:translate3d(-2.148em,calc(var(--arena-h) * -.31),0) rotate(-112deg) scale(.64); }
+  10% { opacity:1; }
+  66% { transform:translate3d(-.12em,calc(var(--arena-h) * -.083),0) rotate(-18deg) scale(1.04); }
+  90% { transform:translateY(.025em) rotate(2deg); }
+  100% { transform:translateY(0) rotate(0deg); }
+}
 @keyframes spread {
   0% { opacity:0; transform:translate3d(calc((2 - var(--col)) * 1.074em),calc(var(--arena-h) * -.31),0) rotate(-54deg) scale(.58); }
   16% { opacity:1; }
@@ -135,21 +143,46 @@
 
 .cue-allin { z-index:1; }
 .cue-allin .cue-label {
-  background:radial-gradient(circle,#3a190de8 36%,#86370fdb 71%);
-  color:#fff3ac; text-shadow:0 1px 2px #541306,0 0 .28em #ffb219;
+  background:radial-gradient(circle,#361504ed 26%,#873105e6 62%,#ffd650 74%);
+  font-size:.29em; font-weight:800; white-space:nowrap; color:#fff3ac; text-shadow:0 1px 2px #541306,0 0 .28em #ffb219;
   animation:shove 510ms cubic-bezier(.19,.68,.26,1) var(--at) both;
+}
+/* One flash over the avatar on the first impact. The second impact sends
+   the sparks past the rim while leaving the all-in label legible. */
+.cue-allin::after {
+  content:""; position:absolute; inset:-.46em; border-radius:50%;
+  background:radial-gradient(circle,#fffefa 4%,#fff49b 23%,#ffd032ef 34%,#ff9a12a6 43%,#ff871200 69%);
+  animation:impact 310ms ease-out var(--at) both;
 }
 .flare {
   position:absolute; inset:-.035em; border:2px solid #ffed94; border-radius:50%;
-  box-shadow:inset 0 0 .13em #ffc830,0 0 .12em #ffdc43,0 0 .27em #ffa525a6;
+  box-shadow:inset 0 0 .19em #ffc830,0 0 .09em #fff7b2,0 0 .23em #ffca21,0 0 .44em #ff9b0cc4;
   animation:flare 510ms ease-out var(--at) both;
 }
-.sparks,.sparks::before {
-  position:absolute; width:.046em; height:.046em; border-radius:50%; color:#fff6b3;
-  box-shadow:.57em .18em,.45em -.37em,.11em -.62em,-.45em -.42em,-.58em .02em,-.36em .46em,.26em .53em;
+.flare::before {
+  content:""; position:absolute; inset:-.68em; border-radius:50%;
+  background:repeating-conic-gradient(transparent 0deg 18deg,#ffcb24 20deg,#fff6a9 21deg,transparent 24deg);
+  -webkit-mask-image:radial-gradient(circle,transparent 24%,black 34%,transparent 70%);
+  mask-image:radial-gradient(circle,transparent 24%,black 34%,transparent 70%);
+  animation:rays 372ms ease-out var(--at) both;
 }
-.sparks { left:48%; top:48%; animation:sparks 358ms ease-out calc(var(--at) + 75ms) both; }
-.sparks::before { content:""; color:#ffc632; transform:rotate(22deg) scale(1.12); }
+.sparks,.sparks::before,.sparks::after {
+  position:absolute; width:.058em; height:.058em; border-radius:50%; color:#fff9c0;
+  box-shadow:.57em .18em,.44em -.34em,.11em -.63em,-.45em -.42em,-.58em .02em,-.36em .46em,.26em .55em;
+}
+.sparks { left:47%; top:47%; animation:sparks 410ms ease-out calc(var(--at) + 75ms) both; }
+.sparks::before { content:""; color:#ffc632; transform:rotate(22deg) scale(1.27); }
+.sparks::after { content:""; color:#fff3a6; transform:rotate(-14deg) scale(.79); }
+@keyframes impact {
+  0%,12% { opacity:0; transform:scale(.32); }
+  41% { opacity:1; transform:scale(1); }
+  100% { opacity:0; transform:scale(1.11); }
+}
+@keyframes rays {
+  0%,15% { opacity:0; transform:scale(.45); }
+  36% { opacity:.95; transform:scale(.91); }
+  100% { opacity:0; transform:rotate(12deg) scale(1.22); }
+}
 @keyframes shove {
   0% { opacity:0; transform:scale(1.33); }
   15% { opacity:1; transform:scale(.91); }
@@ -164,8 +197,9 @@
 }
 @keyframes sparks {
   0% { opacity:0; transform:scale(.72); }
-  23% { opacity:1; }
-  100% { opacity:0; transform:scale(1.45) rotate(16deg); }
+  28% { opacity:1; transform:scale(1.17) rotate(5deg); }
+  55% { opacity:.96; }
+  100% { opacity:0; transform:scale(1.68) rotate(19deg); }
 }
 
 /* Keep the avatar visible during the preceding action and sweep. The
@@ -278,6 +312,24 @@
 }
 .paying .won .face { animation:highlight 250ms ease-out var(--award-at) backwards; }
 @keyframes highlight { from { box-shadow:0 1px 3px #00132196; } }
+.you-win {
+  position:absolute; z-index:3; top:88.5%; left:50%; white-space:nowrap; pointer-events:none;
+  color:#ffda62; font:italic 900 min(7.8vw,3.9vh,46px)/1 "Helvetica Neue",Arial,sans-serif;
+  letter-spacing:.028em; text-shadow:0 -.035em #fff6c8,0 .045em #bc640d,0 .09em #662904,0 .11em .16em #412104,0 0 .55em #ffb319ac;
+  animation:victory 640ms ease-out calc(var(--award-at) - 200ms) both;
+}
+.you-win::before,.you-win::after {
+  content:""; position:absolute; top:52%; height:.066em; width:.88em;
+  background:linear-gradient(90deg,transparent,#ffd046 68%,#fff9c3);
+}
+.you-win::before { right:105%; }
+.you-win::after { left:105%; transform:rotate(180deg); }
+@keyframes victory {
+  0% { opacity:0; transform:translate(-50%,-30%) scale(.7); }
+  23% { opacity:1; transform:translate(-50%,-50%) scale(1.09); }
+  40%,77% { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  100% { opacity:0; transform:translate(-50%,-60%) scale(1); }
+}
 .dealing .hand-value>text:first-child { animation:arrive 105ms ease-out var(--self-at) backwards; }
 .turning .hand-value>text:first-child { animation:arrive 105ms ease-out var(--face-at) backwards; }
 @keyframes land {
@@ -292,8 +344,8 @@
   100% { transform:scale(1); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .motion-layer,.board-back,.before-award,.revealing .portrait,.show-card .card-back { display:none; }
-  .turning .seat-action,.turning .timer,.opening .face,.dealing .hero-seat .my-cards .face,.gathering .chip,.matching .wager,.revealing .front,.my-cards.presenting .face,.paying .hero-seat .my-cards,
+  .motion-layer,.board-back,.before-award,.revealing .portrait,.show-card .card-back,.you-win { display:none; }
+  .turning .seat-action,.turning .timer,.opening .face,.river-flight .face,.dealing .hero-seat .my-cards .face,.gathering .chip,.matching .wager,.revealing .front,.my-cards.presenting .face,.paying .hero-seat .my-cards,
   .paying .hand-value,.paying .result,.paying .settle-note,.paying .decision,.paying .last.win,.before-award+text,.paying .won .face,.paying .receiving .stack,
   .dealing .hand-value>text:first-child,.turning .hand-value>text:first-child { animation:none; }
 }

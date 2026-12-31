@@ -96,6 +96,9 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .invite .room-code { font-size:min(13vw,7vh,72px); letter-spacing:.06em; line-height:1.12; color:#fff; font-weight:700; gap:3vw; }
 .copy-icon { position:relative; border:1.7px solid; border-radius:3px; color:#ffdf9d; width:.25em; height:.3em; }
 .copy-icon::before { content:""; position:absolute; inset:-.11em .06em .06em -.11em; border-top:1.6px solid; border-left:1.6px solid; border-radius:3px 0 0; }
+.invite button.blind-option { min-height:36px; gap:10px; font-size:.98em; }
+.blind-option .switch { padding:.25em .8em; border-radius:2em; background:#c1d2db25; color:#c9d1dc; }
+.blind-option .switch.on { background:#5cffbe33; color:#90ffcf; }
 .facts,.roster-title text+text { color:var(--soft); }
 .waiting .invite-button,.waiting .start-table,.guest-note { width:100%; margin-top:1.7vh; min-height:clamp(45px,6.9vh,72px); border-radius:12px; font-size:1.18em; font-weight:650; }
 .guest-note { display:flex; align-items:center; justify-content:center; color:var(--gold); }
@@ -132,6 +135,19 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .slot-1,.slot-7 { --sy:.9; }
 .seat .name { font-size:.92em; font-weight:480; color:#e9fff8e0; text-align:center; }
 .badge { height:var(--avatar); position:relative; display:flex; align-items:center; justify-content:center; }
+.held-pair { display:flex; position:absolute; left:-22%; top:0; font-size:calc(.27 * var(--avatar)); pointer-events:none; }
+.held-pair .card-back { transform:rotate(-14deg); }
+.held-pair .card-back+.card-back { margin-left:-.52em; transform:rotate(9deg); }
+.slot-5 .held-pair,.slot-6 .held-pair,.slot-7 .held-pair { left:auto; right:-22%; }
+.dealing .held-pair { animation:hold-up 115ms ease-out var(--self-at) backwards; }
+@media (prefers-reduced-motion:reduce) { .dealing .held-pair { animation:none; } }
+@keyframes hold-up { from { opacity:0; } to { opacity:1; } }
+.empty-seat,.waiting-seat {
+  display:flex; align-items:center; justify-content:center; border-radius:50%; box-sizing:border-box;
+  color:#dcfdf299; border:1px dashed #cbffeb5e; width:calc(var(--avatar) * .86); height:calc(var(--avatar) * .86); text-shadow:none;
+}
+.pending-seat { width:100%; line-height:1.46; color:#ffdf9d; background:#0a274b91; text-align:center; border-radius:1em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.waiting-seat { background:#103b49a1; color:var(--gold); border:1px solid #efcc8399; }
 .seat .portrait { width:var(--avatar); height:var(--avatar); }
 .portrait .mask { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#030d1bb8; border-radius:50%; font-weight:600; color:white; }
 .portrait .timer { background:#06122698; font-size:1.2em; }
@@ -168,7 +184,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .last.call { background:linear-gradient(#349cff,#145bcc); }
 .last.acting,.last.win { color:#372200; background:linear-gradient(#ffeb94,#f7b549); text-shadow:none; }
 .last.check,.last.ready { background:linear-gradient(#27b8a3,#047766); }
-.last.bb,.last.sb { background:linear-gradient(#9b7af0,#5b42b3); }
+.last.bb,.last.sb,.last.straddle,.last.post { background:linear-gradient(#9b7af0,#5b42b3); }
 .wager { display:flex; gap:.23em; align-items:center; justify-content:center; font-weight:650; color:#ffe787; font-size:1.03em; white-space:nowrap; }
 .chip {
   flex:none; width:1em; height:1em; position:relative; border-radius:50%; box-sizing:border-box;
@@ -177,10 +193,15 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 }
 .chip::after { content:""; position:absolute; inset:16%; border-radius:50%; background:#12a37c; border:1px solid #fcedb0; }
 .center { position:absolute; inset:0; pointer-events:none; }
-.imprint,.pot,.community { position:absolute; left:50%; transform:translate(-50%,-50%); display:flex; justify-content:center; align-items:center; white-space:nowrap; }
+.imprint,.pot,.banked,.peek-note,.community { position:absolute; left:50%; transform:translate(-50%,-50%); display:flex; justify-content:center; align-items:center; white-space:nowrap; }
 .imprint { font-size:min(5.6vw,2.78vh,32px); top:53%; opacity:.19; text-shadow:none; }
 .jade-felt .imprint,.jade-felt .imprint text { color:#063a33; }
-.pot { top:34%; gap:.42em; padding:.25em .88em; border-radius:1em; font-size:.93em; background:#00182557; color:#edfcf1da; }
+.pot { top:33.5%; gap:.42em; padding:.25em .88em; border-radius:1em; font-size:.93em; background:#00182557; color:#edfcf1da; }
+.banked { top:40.4%; gap:.3em; font-weight:550; font-size:var(--small); color:#e0f4ec; }
+.banked .chip { opacity:.85; transform:rotate(8deg); }
+.imprint .stakes { position:absolute; top:110%; left:50%; transform:translateX(-50%); font:650 var(--small)/1.1 Arial,sans-serif; letter-spacing:.06em; }
+.private-card { opacity:.62; }
+.peek-note { top:52%; font-size:var(--small); font-weight:550; color:#fff4cd; background:#051e33a8; padding:.27em .8em; border-radius:1em; }
 .pot text { color:#fff4ce; font-weight:650; font-size:1.24em; }
 .pot .chip { font-size:1.18em; transform:rotate(-18deg); }
 .community { top:72%; gap:.074em; font-size:var(--card); width:5.296em; justify-content:flex-start; }
@@ -238,7 +259,8 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .quick-size:first-child,.quick-size:last-child { transform:translateY(3.3vh); }
 .quick-arc.count-1,.quick-arc.count-2,.quick-arc.count-3,.quick-arc.count-4 { justify-content:center; gap:2%; }
 .quick-arc.count-1 .quick-size,.quick-arc.count-2 .quick-size { transform:none; }
-.moves { position:absolute; inset:0; }
+.moves { position:absolute; inset:0; pointer-events:none; }
+.moves button { pointer-events:auto; }
 .moves .orb {
   position:absolute; width:var(--orb); height:var(--orb); font-weight:660; line-height:1.23; color:white;
   top:47%; transform:translate(-50%,-50%); font-size:1.02em; text-shadow:0 1px 2px #003770a1; flex-direction:column;
@@ -252,6 +274,26 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   position:absolute; left:50%; top:36%; transform:translate(-50%,-50%); width:calc(1.09 * var(--orb)); height:calc(1.09 * var(--orb)); font-size:.91em;
 }
 .moves .call-action,.moves .check-action { left:75%; }
+.poker .check-action.orb { background:linear-gradient(165deg,#42cf9a,#059a69 55%,#03714b); border-color:#147157; }
+.poker .pre-fold.orb { left:25%; background:linear-gradient(155deg,#72848d,#465565); border-color:#38404b; color:#f6fbff; }
+.poker .pre-fold.chosen { background:linear-gradient(155deg,#ff7073,#c9193c); border-color:#9a1633; }
+.all-size .quick-disc {
+  background:linear-gradient(160deg,#ffdc90,#ffa43a 42%,#cd4a0e); color:#441d00; font-size:.83em;
+  border-color:#ab4013; text-shadow:0 1px 0 #ffeb9e88; box-shadow:inset 0 1px 1px #fff4c5,0 2px 3px #00163166;
+}
+.turn-clock { position:absolute; inset:-5px; pointer-events:none; --ring:#ffe373; }
+.turn-clock::before {
+  content:""; position:absolute; inset:0; border-radius:50%;
+  background:conic-gradient(var(--ring) var(--remain),#061c3763 0);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));
+  mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));
+}
+.turn-clock text {
+  position:absolute; right:80%; top:13%; border-radius:10px; padding:.1em .44em; line-height:1.22;
+  color:#112b2a; background:var(--ring); text-shadow:none; font-size:var(--small); font-weight:700;
+}
+.check-action .turn-clock text { right:auto; left:80%; }
+.turn-clock.urgent text { color:#691007; background:#ffcb59; }
 .moves .call-action { font-size:.92em; gap:.12em; }
 .call-number { font-size:.92em; font-weight:700; }
 .hero-seat .my-cards { position:absolute; left:50%; bottom:17.5%; transform:translateX(-50%); font-size:var(--hole); }
@@ -270,6 +312,12 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .decision { color:#fff4c7; }
 .decision.urgent { color:#fff; border-radius:14px; padding:.22em .56em; background:#93283f; }
 .plus { color:#6effb3; font-weight:700; }
+.my-last { font-size:1.05em; padding:.18em .82em; }
+.settled button.aside-btn {
+  border:1px solid #ffe5a491; background:#04253080; min-height:clamp(34px,4.9vh,52px);
+  min-width:70%; padding:0 .65em; border-radius:1.7em; color:#fff1bb; font-weight:580; font-size:1.02em;
+}
+.result .pause-next { font-size:.98em; color:#ffe09a; }
 .my-position { display:flex; align-items:center; gap:.45em; color:var(--soft); }
 .my-info .sub { color:#ffdf90; }
 .activity,.settle-note {
@@ -346,6 +394,19 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .scores text,.row-title text { text-align:right; min-width:0; overflow-wrap:anywhere; }
 .scores text:first-child,.row-title text:first-child { text-align:left; }
 .guide { font-size:1.02em; line-height:1.7; color:#e2ecf3; }
+.sheet-menu button.menu-item { min-height:clamp(39px,6.2vh,58px); }
+.profile-name { display:flex; align-items:center; gap:.7em; margin:.6em 0 1em; }
+.profile-name image { width:2.8em; height:2.8em; border-radius:50%; }
+.profile-name .name { font-weight:600; flex:1; }
+.stat-tabs { display:flex; gap:4px; background:#00142755; padding:4px; border-radius:12px; margin-bottom:.55em; }
+.stat-tabs button { flex:1; border-radius:9px; min-height:38px; color:#dbf3edda; font-size:.96em; }
+.stat-tabs .current { color:#fff4c7; background:#e9cf8b32; font-weight:630; }
+.stats-row text:first-child { width:45%; }
+.stats-row text+text { color:var(--soft); }
+.stats-row text:last-child { color:var(--gold); font-weight:660; width:20%; }
+.profile-help,.topup-copy { line-height:1.6; color:var(--soft); font-size:.94em; margin:.76em 0; }
+.profile-help { font-size:.9em; }
+.sheet .share-stats { font-size:.93em; }
 .guide-head:first-child { margin-top:0; }
 @media (max-height:690px) {
   .poker { --header:41px; }

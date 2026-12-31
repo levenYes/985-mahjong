@@ -38,7 +38,9 @@ function singleSeat(model, view, options) {
   const live = model === 'zero' ? active.reduce((mask, i) => mask | (1 << i), 0) : active
   const {toCall, minRaiseTo, maxRaiseTo} = options
   requireValid(amount(toCall) && Array.isArray(options.legal))
-  const legal = [...options.legal]
+  // A person may deliberately fold for free. The sealed policies always check
+  // rather than surrendering a free card, and use the original action space.
+  const legal = options.legal.filter(a => toCall || a !== 'fold')
   const expected = toCall ? ['fold', 'call'] : ['check']
   if (legal.includes('raise')) expected.push('raise')
   requireValid(legal.length === expected.length && expected.every(a => legal.includes(a)))
@@ -48,7 +50,7 @@ function singleSeat(model, view, options) {
   const history = []
   for (const item of view.history) {
     const {action, to, allIn, paid, potBefore} = item
-    if (action === 'sb' || action === 'bb') continue
+    if (['sb','bb','straddle','post'].includes(action)) continue
     requireValid(seatIndex(item.seat) && Number.isInteger(item.street) && item.street >= 0 && item.street <= street)
     requireValid(actions.includes(action) && amount(to) && typeof allIn === 'boolean')
     const row = {seat: item.seat, street: item.street, action, to, allIn}

@@ -24,11 +24,15 @@ function clockwise(hand, after) {
   return Array.from({length:n}, (_, i) => (after + 1 + i) % n)
 }
 
-export function deal(stacks, button) {
+export function deal(stacks, button, rules = {}) {
   if (!Array.isArray(stacks) || stacks.length < 2 || stacks.length > 8 ||
       Array.from(stacks).some(n => !Number.isSafeInteger(n) || n < 0) ||
       !Number.isSafeInteger(stacks.reduce((a, b) => a + b, 0))) fail('座位数量或筹码有误')
   if (!Number.isInteger(button) || !stacks[button]) fail('庄位无效')
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) fail('牌局规则有误')
+  const { straddle = false, posts = [], freeFold = false } = rules
+  if (typeof straddle !== 'boolean' || typeof freeFold !== 'boolean' || !Array.isArray(posts) ||
+      Array.from(posts).some(i => !Number.isInteger(i) || i < 0 || i >= stacks.length)) fail('牌局规则有误')
 
   const hand = {
     button, actor:null, street:0, board:[], pot:0, stacks:stacks.slice(),
@@ -38,6 +42,7 @@ export function deal(stacks, button) {
   }
   const seats = clockwise(hand, button).filter(i => stacks[i] > 0)
   if (seats.length < 2) fail('至少两位玩家有筹码才能开局')
+  if (freeFold) hand.freeFold = true
   hand.sb = seats.length === 2 ? button : seats[0]
   hand.bb = seats.length === 2 ? seats[0] : seats[1]
 
@@ -55,7 +60,19 @@ export function deal(stacks, button) {
 
   record(hand, hand.sb, 'sb', Math.min(smallBlind, stacks[hand.sb]))
   record(hand, hand.bb, 'bb', Math.min(bigBlind, stacks[hand.bb]))
-  advance(hand, hand.bb)
+  // 第三盲只收大盲后一席的足额活盲。补盲不改变起手位置，也不消耗行动权。
+  let lastBlind = hand.bb
+  if (straddle && seats.length >= 3 && stacks[seats[2]] >= 2 * bigBlind) {
+    lastBlind = seats[2]
+    hand.lastRaise = 2 * bigBlind
+    record(hand, lastBlind, 'straddle', hand.lastRaise)
+  }
+  for (const seat of seats) {
+    if (!posts.includes(seat)) continue
+    const due = Math.min(hand.stacks[seat], bigBlind - hand.streetBets[seat])
+    if (due > 0) record(hand, seat, 'post', due)
+  }
+  advance(hand, lastBlind)
   return hand
 }
 
@@ -76,7 +93,7 @@ function betting(hand, after) {
   const alive = clockwise(hand, after).filter(i => !hand.folded[i])
   const active = alive.filter(i => hand.stacks[i] > 0)
   const canBet = active.length > 1
-  const target = Math.max(...hand.streetBets, hand.street === 0 && canBet ? bigBlind : 0)
+  const target = Math.max(...alive.map(i => hand.streetBets[i]), hand.street === 0 && canBet ? bigBlind : 0)
   return { alive, active, canBet, target }
 }
 
@@ -86,6 +103,7 @@ export function options(hand) {
   const { canBet, target } = betting(hand, seat)
   const toCall = Math.min(hand.stacks[seat], target - hand.streetBets[seat])
   const legal = toCall ? ['fold', 'call'] : ['check']
+  if (!toCall && hand.freeFold) legal.push('fold')
   const limit = hand.streetBets[seat] + hand.stacks[seat]
   // 加注权按每席上次行动时的金额判断。数次短全下可能只重开一部分人的加注权。
   const previous = hand.actedAt[seat]
@@ -117,6 +135,7 @@ export function act(hand, seat, input) {
     if (action === 'call') paid = toCall
   }
   record(hand, seat, action, paid)
+  hand.history.at(-1).canRaise = legal.includes('raise')
   hand.actedAt[seat] = hand.streetBets[seat]
   advance(hand, seat)
 }
@@ -151,11 +170,16 @@ function settle(hand, showdown) {
     const contributors = order.filter(i => hand.committed[i] >= level)
     const amount = (level - previous) * contributors.length
     previous = level
+    const eligible = contributors.filter(i => !hand.folded[i])
+    // 多名补盲者都弃牌时，超过所有存活投入的死钱归最后一个可争夺的池。
+    if (!eligible.length) {
+      pots.at(-1).amount += amount
+      continue
+    }
     if (contributors.length === 1) {
       pots.push({ amount, winners:contributors, refund:true })
       continue
     }
-    const eligible = contributors.filter(i => !hand.folded[i])
     // 只有弃牌者的投入到顶时，争夺资格不变。先合并，再分零头。
     if (eligible.length === eligibleCount) {
       pots.at(-1).amount += amount

@@ -12,6 +12,10 @@ let engines
 try {engines=createRequire(import.meta.url)('playwright-core')} catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e}
 
 const styles=file=>readFileSync(new URL(file,mini),'utf8').replace(/@import "[^"]+";/g,'')
+function pokerStyles(){
+  const url=new URL('poker/index.wxss',mini)
+  return readFileSync(url,'utf8').replace(/@import "([^"]+)";/g,(_,path)=>readFileSync(new URL(path,url),'utf8'))
+}
 function find(node) {
   if(node?.attr?.class==='contest-links')return node
   for(const child of node?.children||[]){const found=find(child);if(found)return found}
@@ -109,6 +113,25 @@ function inspectTable({bottom,sheet}) {
     const upper=all('.slot-3 .badge,.slot-5 .badge'),middle=all('.slot-4 .badge')[0]
     if(middle && upper.some(side=>box(side).top-box(middle).top<innerHeight*.047))issues.push('seats form a dense row')
   }
+  // Card indices must remain legible even on the other seven seats. Check
+  // the ink boxes as well as the table layout, including the two-digit 10.
+  for(const face of all('.face')) {
+    if(getComputedStyle(face).visibility==='hidden')continue
+    const index=face.querySelector('.pip-rank'),suit=face.querySelector('.pip')
+    const f=box(face),rank=box(index),pip=box(suit)
+    for(const part of [index,suit]){
+      const style=getComputedStyle(part)
+      const mask=style.maskImage||style.webkitMaskImage||''
+      if(!mask.includes('data:image/svg+xml'))issues.push('missing glyph '+name(face))
+    }
+    const pad=f.width*.045
+    if(rank.left<f.left+pad || rank.top<f.top+pad || rank.right>f.right-pad ||
+       pip.bottom>f.bottom-pad || pip.right>f.right-pad || rank.bottom>pip.top ||
+       pip.width<f.width*.56 || rank.height<f.width*.44 || pip.left<rank.left+pad){
+      issues.push('card ink '+name(face))
+      break
+    }
+  }
   const visible=all(selectors)
   for(const [i,el] of visible.entries()){
     const r=box(el)
@@ -128,13 +151,13 @@ for(const engine of ['chromium','webkit']){
     const browser=await engines[engine].launch({headless:true})
     t.after(()=>browser.close())
     const page=await browser.newPage()
-    const screens=tableScreens()
+    const screens=tableScreens(),tableCss=pokerStyles()
     const failures=[]
     for(const [width,height,top,bottom] of [[320,568,20,0],[375,667,20,0],[360,720,32,20],[360,800,30,20],[375,812,44,34],[390,844,47,34],[402,874,59,34],[430,932,59,34],[768,1024,24,20]]){
       await page.setViewportSize({width,height})
       for(const [key,screen] of Object.entries(screens)){
         const css='body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider{display:block}*{animation:none!important}button{border:none} .poker{--status:'+top+'px!important;--capsule:100px!important;--bottom:'+bottom+'px!important}'
-        await page.setContent('<!doctype html><style>'+css+styles('poker/motion.wxss')+styles('poker/index.wxss')+'</style>'+screen)
+        await page.setContent('<!doctype html><style>'+css+tableCss+'</style>'+screen)
         const issues=await page.evaluate(inspectTable,{bottom,sheet:key==='bet'||key==='allIn'})
         if(issues.length)failures.push([width,key,issues])
       }
@@ -197,7 +220,7 @@ for(const engine of ['chromium','webkit']){
     const page=await browser.newPage({reducedMotion:'no-preference'})
     const {opening,bet,flop,checked,settled}=movingTable()
     const {discard,shove,runout}=movingTable(true)
-    const css=styles('poker/motion.wxss')+styles('poker/index.wxss')
+    const css=pokerStyles()
     async function draw({screen},top,bottom){
       await page.setContent('<!doctype html><style>body{margin:0}view,image{display:block}'+css+
         '.poker{--status:'+top+'px!important;--bottom:'+bottom+'px!important}</style>'+screen)

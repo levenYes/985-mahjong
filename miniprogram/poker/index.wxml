@@ -1,5 +1,5 @@
 <template name="face">
-  <view class="face suit-{{c.suit}}" aria-label="{{c.label}}">
+  <view class="face suit-{{c.suit}} rank-{{c.rank}}" aria-label="{{c.label}}">
     <text class="pip-rank">{{c.rank}}</text><text class="pip">{{c.symbol}}</text>
   </view>
 </template>

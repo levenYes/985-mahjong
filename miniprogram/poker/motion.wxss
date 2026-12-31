@@ -12,17 +12,23 @@
 
 /* Two backs leave the deck together. Only our own pair opens face up. */
 .card-back {
-  flex:none; box-sizing:border-box; position:relative; width:1em; height:1.39em;
-  border-radius:.09em; border:.045em solid #fff6dd; background-color:#b31c38;
-  background-image:repeating-linear-gradient(45deg,transparent 0,transparent .085em,#ffd7b43d .09em,#ffd7b43d .11em),
-    repeating-linear-gradient(-45deg,transparent 0,transparent .085em,#ffdfb932 .09em,#ffdfb932 .11em),
-    linear-gradient(150deg,#dc3343,#88112d);
-  box-shadow:inset 0 0 0 .035em #8b1b31,inset 0 0 0 .055em #f4cd9f,0 .05em .1em #00162377;
+  flex:none; position:relative; box-sizing:border-box; width:1em; height:1.39em;
+  overflow:hidden; border-radius:.067em; border:.045em solid #fffaf0;
+  background-color:#a01634;
+  background-image:repeating-linear-gradient(45deg,transparent 0,transparent .074em,#ffe1af45 .079em,#ffe1af45 .09em,transparent .094em),
+    repeating-linear-gradient(-45deg,transparent 0,transparent .074em,#ffe1af45 .079em,#ffe1af45 .09em,transparent .094em),
+    linear-gradient(155deg,#cc2949,#94102d);
+  box-shadow:inset 0 0 0 .028em #970d27,inset 0 0 0 .044em #ffe4c4b3,0 .04em .085em #00162377;
+}
+.card-back::before {
+  content:""; position:absolute; left:-15%; width:130%; top:50%; height:.41em;
+  background:linear-gradient(#99112c,#b4233d); transform:translateY(-50%) rotate(-10deg);
+  box-shadow:0 -.018em #ffdeb3,0 .018em #ffdeb3,0 -.063em #ad1734,0 .063em #ad1734,0 -.074em #ffdeb3,0 .074em #ffdeb3;
 }
 .card-back::after {
-  content:""; position:absolute; top:50%; left:50%; width:.24em; height:.24em;
-  transform:translate(-50%,-50%) rotate(45deg); border:.025em solid #fff4cb;
-  box-shadow:0 0 0 .04em #a51633,0 0 0 .055em #ffc685; background:#edb16f;
+  content:"985"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-10deg);
+  font:italic 800 .37em/1 "Helvetica Neue",Arial,sans-serif; letter-spacing:-.03em;
+  color:#fffbeb; text-shadow:0 .045em .06em #5d0c28;
 }
 .deal-pair {
   display:flex; gap:.065em; margin:-.695em 0 0 -1.0325em; font-size:var(--hole);

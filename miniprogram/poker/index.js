@@ -328,7 +328,15 @@ Page({
       Number.isSafeInteger(Number(version)) && Number(version)>=r.actionVersion && Number(version)<=r.version
   },
   start(e){if(this.matches(e))return this.send('start')},
-  leave(e){if(this.matches(e))return this.send('leave')},
+  leave(e) {
+    const {room,sheet}=this.data
+    if(!this.active || sheet!=='leave' || !room?.canLeave || room.id!==e.currentTarget.dataset.id)return
+    if(!this.matches(e)) {
+      wx.showToast({title:'牌桌已更新，请重新确认',icon:'none'})
+      return
+    }
+    return this.send('leave')
+  },
   next(e){
     if(this.data.sheet||this.data.controlsPending||!this.matches(e))return
     const {op}=e.currentTarget.dataset

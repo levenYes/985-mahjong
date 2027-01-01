@@ -1324,6 +1324,37 @@ function fromButton(p,name) {
   return {currentTarget:{dataset}}
 }
 
+test('练习超时弃牌后，陪练先走一步时旧离桌点击须有提示，取消后无效，重新确认才结束',{skip:!compile},async t=>{
+  const table=await localTable(t),device=table.device()
+  await device.boot()
+  const p=mounted(t,device),{show,page,data,tap}=p
+  await show()
+  await tap('start-solo')
+  table.advance(12200)
+  await page.refresh()
+  assert.equal(data.room.hand.history.at(-1).action,'fold')
+  await tap('show-menu')
+  await tap('show-leave')
+  const previous=fromButton(p,'confirm-leave')
+  table.advance(3000)
+  await page.refresh()
+  const active=data.room
+  assert.ok(active.version>Number(previous.currentTarget.dataset.version))
+  await page.leave(previous)
+  assert.equal(device.toast,'牌桌已更新，请重新确认')
+  assert.equal(data.sheet,'leave')
+  assert.equal(data.room,active)
+  const cancelled=fromButton(p,'confirm-leave')
+  await tap('close-sheet')
+  await page.leave(cancelled)
+  assert.equal(data.room,active)
+  await tap('show-menu')
+  await tap('show-leave')
+  await tap('confirm-leave')
+  assert.equal(data.room,null)
+  assert.equal((await device.page.call('poker',{op:'state'})).room,null)
+})
+
 test('确认按钮按所见报价执行，换成全下、换单位或重开补入后，旧点击均无效',{skip:!compile},async t=>{
   const {host,guest}=await twoNewSeats(t,true)
   const {page,tap,data:d}=host

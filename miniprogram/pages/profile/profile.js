@@ -1,5 +1,6 @@
 const {usage}=require('../../usage')
 const {nameLimit}=require('../../account')
+const contestEntries=require('../../contest-entries')
 const {avatarUrl,sparrows}=require('../../profile-avatar')
 const genders=[{id:'private',name:'不公开'},{id:'female',name:'女'},{id:'male',name:'男'}]
 function thumbnail(page,path) {
@@ -36,7 +37,7 @@ Page({
     this.setData({error:''})
     try {
       const {name,gender,avatar,king}=await this.account.call('myprofile')
-      if(king?.games)this.setData({king,kingRate:Math.round(100*(king.crowns+king.silver+king.bronze)/king.games)})
+      if(contestEntries.king && king?.games)this.setData({king,kingRate:Math.round(100*(king.crowns+king.silver+king.bronze)/king.games)})
       this.originalName=name
       this.setData({name,gender,avatar,people:/^p[0-3]$/.test(avatar),automatic:!avatar,preview:avatarUrl(avatar,null,name),loaded:true,...nameLimit(name,name)})
     } catch(e) {this.setData({error:e.message || '无法读取资料'})}

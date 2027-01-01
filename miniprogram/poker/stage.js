@@ -6,7 +6,7 @@ function streetAt(room,count) {
   const {board,holes}=room.hand
   const pocket=holes[room.me]||[]
   const runout={count,street:count===0?'翻牌前':count===3?'翻牌':count===4?'转牌':'河牌'}
-  return {runout,previousMade:count<5 && pocket.length?madeHand([...pocket,...board.slice(0,count)]):''}
+  return {runout,previousMade:pocket.length?madeHand([...pocket,...board.slice(0,count)]):''}
 }
 
 // Only the visible layers wait for a card or a chip. Do not delay a request,

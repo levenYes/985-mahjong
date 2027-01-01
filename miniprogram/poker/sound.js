@@ -5,7 +5,7 @@ const {createTableTimeline}=require('./motion')
 function createTableSound(wx) {
   const timeline=createTableTimeline()
   let enabled=true, paused=false, destroyed=false
-  let generation=0, current=null, timer
+  let generation=0, current=null, timer, running=false
 
   function release() {
     const clip=current
@@ -17,6 +17,7 @@ function createTableSound(wx) {
   }
   function clear() {
     generation++
+    running=false
     clearTimeout(timer)
     release()
   }
@@ -42,10 +43,12 @@ function createTableSound(wx) {
       const origin=Date.now()
       let i=0
       function beat() {
-        if(id!==generation || !enabled || destroyed || paused || i>=sounds.length)return
+        if(id!==generation || !enabled&&!running || destroyed || paused || i>=sounds.length)return
         const elapsed=Date.now()-origin
         while(i+1<sounds.length && sounds[i+1].at<=elapsed)i++
-        play(sounds[i++].name)
+        const cue=sounds[i++]
+        if(enabled)play(cue.name)
+        if(i===sounds.length)running=false
         if(i<sounds.length && id===generation)
           timer=setTimeout(beat,Math.max(0,origin+sounds[i].at-Date.now()))
       }
@@ -61,6 +64,7 @@ function createTableSound(wx) {
       return
     }
     clear()
+    running=!!plan.motion?.runout
     const start=score(plan.sounds)
     if(render)render(plan.motion,start)
     else start()
@@ -69,7 +73,12 @@ function createTableSound(wx) {
   return {
     setEnabled(value) {
       enabled=value===true
-      if(!enabled)clear()
+      // A long runout may span a mute and unmute. Keep its clock advancing
+      // silently, with no audio contexts and no replay of a missed street.
+      if(!enabled) {
+        if(running)release()
+        else clear()
+      }
     },
     update,
     preview() {

@@ -19,7 +19,7 @@ function cursor(room) {
   const shown=Number.isInteger(seat) && h.result && !h.result.showdown &&
     !h.folded[seat] && h.holes[seat]?.length===2 &&
     h.result.pots.some(p=>!p.refund && p.winners.includes(seat))?seat:undefined
-  return {id,me,number,version,posts,shown,role,place,self,dealt:!!h && role!=='queued',
+  return {id,me,number,version,posts,shown,role,place,self,awayNext:!!room.awayNext,dealt:!!h && role!=='queued',
     count:h?.history.length||0,street:h?.street||0,board:h?.board.length||0,
     turn:self && h.actor===me && !h.result,done:!!h?.result}
 }
@@ -46,6 +46,13 @@ function createTableTimeline() {
         (now.role==='player' && prev.place===undefined && (prev.role==='queued' || prev.role==='watching')))
       const first=prev===null && now.number===1 && now.role==='player' && !now.done
       const opening=(first || next) && now.count===now.posts
+      // A scheduled break takes effect in the settlement snapshot. Finish
+      // this same seat's public all-in before switching to the away panel.
+      if(!fresh && sameRoom && !prev.done && prev.self && prev.awayNext &&
+          now.role==='away' && now.me===prev.me && now.place===prev.place &&
+          now.board>prev.board && room.hand.result?.showdown && room.hand.holes[now.me]?.length===2) {
+        return sequence(room.hand,{...now,self:true},prev)
+      }
       if(fresh ? !opening : !sameView) {
         if(now.turn)idle.sounds.push({name:'turn',at:0})
         return idle
@@ -218,6 +225,7 @@ function sequence(h,now,prev) {
   const runout=showdown && dealsBoard && h.history[h.history.length-1].street<3
   if(runout) {
     motion.runout=true
+    if(now.self && now.role==='away')motion.pauseAfter=true
     show()
     // Leave about one second to read the exposed hands after the flip.
     time+=940

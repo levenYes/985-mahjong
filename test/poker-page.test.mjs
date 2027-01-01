@@ -347,6 +347,9 @@ test('竖屏玩家可以切换桌布和单位，自定义面板档位只预填�
     assert.ok(confirm.attr.disabled)
     assert.match(confirm.children.join(''),/0\.5 BB/)
   }
+  page.size({currentTarget:{dataset:{input:true}},detail:{value:'0.5'}})
+  assert.ok(data.invalid)
+  assert.match(select('confirm-raise')[0].children.join(''),/范围内的金额/)
   page.size({currentTarget:{dataset:{input:true}},detail:{value:'3.5'}})
   assert.equal(data.amount,350)
   assert.equal(data.invalid,false)
@@ -1483,4 +1486,43 @@ test('转牌后离屏取消旧结果。恢复同手不重发，已换手能直�
     }
     page.onHide()
   }
+})
+
+test('预约下手暂离的赢家也先看全下跑牌，好友端不提前显示谁进入保座',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const device={page:{profile:{id:'player'},call:async()=>({room:null,serverTime:Date.now()})},storage:new Map()}
+  const winner=mounted(t,device),other=mounted(t,device)
+  const h=deal([10000,10000],0,{wholePoints:true})
+  h.holes=[['As','Kc'],['Qh','Qs']]
+  h.runout=['Ah','3s','2c','Kh','Ad']
+  const paint=(p,me,version)=>{
+    const done=!!h.result
+    const room={id:'pause',mode:'friends',number:1,edition:3,me,wholePoints:true,version,
+      players:[{name:'庄家',place:0,total:0,awayUntil:done?61000:0},{name:'好友',place:1,total:0}],
+      awayNext:!done,hand:perspective(h,me),phase:done?'finished':'playing',deadline:null}
+    p.page.display({serverTime:Date.now(),room})
+  }
+  act(h,0,{action:'raise',raiseTo:10000})
+  for(const [me,p] of [winner,other].entries()){
+    await p.show()
+    p.page.schedule=()=>{}
+    paint(p,me,2)
+  }
+  act(h,1,{action:'call'})
+  paint(winner,0,3)
+  paint(other,1,3)
+  const m=winner.data.motion
+  assert.ok(m?.runout && m.youWin)
+  assert.deepEqual(m.board,other.data.motion.board)
+  assert.equal(ui(winner,'resume-seat').length,0)
+  assert.equal(ui(winner,'my-cards').length,1)
+  assert.equal(ui(other,'shown-away').length,0)
+  t.mock.timers.tick(m.board[4].at+246)
+  assert.equal(ui(winner,'made-hand')[0].children.join(''),'葫芦')
+  assert.equal(ui(winner,'resume-seat').length,0)
+  t.mock.timers.tick(m.until)
+  assert.equal(ui(winner,'resume-seat').length,1)
+  assert.ok(winner.data.awaySeconds[0]>0 && winner.data.awaySeconds[0]<55)
+  assert.equal(ui(other,'shown-away').length,1)
+  assert.equal(winner.data.nextSeconds,0)
 })

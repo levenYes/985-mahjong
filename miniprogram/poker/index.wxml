@@ -190,7 +190,7 @@
           <text class="last win" wx:elif="{{v.done&&item.net>0}}" aria-hidden="{{!!runout}}">{{item.gain}}</text>
           <text class="last acting" wx:elif="{{item.active&&!room.deadline}}">思考中</text>
           <text class="last {{item.tone}}" wx:elif="{{!v.done&&(!item.active||item.label===item.blind)&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded&&!item.awayUntil&&!item.waiting}}">{{item.label}}</text>
-          <view wx:if="{{item.awayUntil&&item.cards.length}}" class="shown-away"><text class="away-stamp">暂离 {{awaySeconds[item.seat]||0}}s</text></view>
+          <view wx:if="{{!runout&&item.awayUntil&&item.cards.length}}" class="shown-away"><text class="away-stamp">暂离 {{awaySeconds[item.seat]||0}}s</text></view>
           <view wx:if="{{item.bet&&!v.done}}" class="wager-anchor">
             <view catchtap="preference" data-toggle="unit" aria-role="button" aria-label="{{item.name}}已投 {{item.betText}}，切换单位" class="wager"><view class="chip"></view>{{item.wager}}</view>
           </view>
@@ -198,7 +198,7 @@
       </view>
     </view>
 
-    <view wx:if="{{v.resting}}" class="hero-seat resting-area">
+    <view wx:if="{{v.resting&&!(runout&&motion.pauseAfter)}}" class="hero-seat resting-area">
       <view wx:if="{{room.watching}}" class="watch-seat">
         <text class="role-title">正在围观</text>
         <text class="hint">{{room.canSit?'重新入座，从下一手开始':room.sitBlocked||'本手结束或有空位后可以入座'}}</text>
@@ -240,7 +240,7 @@
         <view wx:else class="all-message">投入剩余的 {{v.self.balance}}，本手不再行动</view>
         <view class="dock-actions">
           <button class="secondary close-sheet" bindtap="close" disabled="{{busy||loading||uncertain}}">取消</button>
-          <button class="gold confirm-raise{{amount===menu.hi?' commit-all':''}}" bindtap="play" data-id="{{room.id}}" data-version="{{room.version}}" data-action="raise" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" disabled="{{invalid||busy||loading||uncertain||timeUp}}">{{busy?'正在提交…':invalid?(bb?'请按 0.5 BB 一档输入':'请输入范围内的整数'):'确认'+(amount===menu.hi?'全下至 ':v.opening?'下注 ':'加注到 ')+summary}}</button>
+          <button class="gold confirm-raise{{amount===menu.hi?' commit-all':''}}" bindtap="play" data-id="{{room.id}}" data-version="{{room.version}}" data-action="raise" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" disabled="{{invalid||busy||loading||uncertain||timeUp}}">{{busy?'正在提交…':invalid?(bb?(amount==null?'请按 0.5 BB 一档输入':'请输入范围内的金额'):'请输入范围内的整数'):'确认'+(amount===menu.hi?'全下至 ':v.opening?'下注 ':'加注到 ')+summary}}</button>
         </view>
       </view>
       <view wx:elif="{{!controlsPending&&room.options&&v.quick.length}}" class="quick-arc count-{{v.quick.length}}">
@@ -400,7 +400,7 @@
           <slider class="topup-slider" min="{{menu.lo}}" max="{{menu.railMax}}" step="{{menu.step}}" value="{{invalid?menu.lo:amount===menu.hi?menu.railMax:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" data-draft="{{draft}}" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动选择补入金额"/>
           <view wx:if="{{slideId}}" class="slide-hit topup-hit" data-slide="{{slideId}}" aria-hidden="true" bindtouchstart="beginSlide" catchtouchmove="moveSlide" bindtouchend="endSlide" bindtouchcancel="cancelSlide"/>
         </view>
-        <view class="topup-estimate">{{invalid?(bb?'按 0.5 BB 一档补入，不能超上限':'请输入可补范围内的整数积分'):'按当前余量补后 '+topupTotal}}</view>
+        <view class="topup-estimate">{{invalid?(bb?(amount==null?'按 0.5 BB 一档补入':'请输入可补范围内的金额'):'请输入可补范围内的整数积分'):'按当前余量补后 '+topupTotal}}</view>
         <view class="guide topup-copy">补入的是桌内娱乐筹码。本手不变，下一手开局前到账，输赢另计。每手可申请一次。</view>
         <button class="gold full confirm-topup" bindtap="topup" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{invalid||busy||loading||uncertain}}">{{invalid?'请在可补范围内输入':'确认补入 '+summary}}</button>
       </block>
@@ -507,7 +507,7 @@
         <view class="guide">每手恢复到 200 积分，输赢计入本桌累计。弃牌后可以继续看完本手。Evo、Zero 和开源陪练 Honest 各自只看自己的牌和公开信息。模型暂不可用时由 Honest 补位。</view>
         <view class="guide-head">结算与隐私</view>
         <view class="guide">未被跟注的赢家可以选择亮牌。提前结束后，发发看只给本人看原牌堆下一轮的公共牌，不计入结果。点头像查看本桌统计，个人长期统计默认仅自己可见。</view>
-        <view class="guide">结算后可暂停倒计时，或在菜单关闭自动下一手。好友桌仍需每位有筹码的玩家准备。退到后台不会代你准备。旧版房间沿用开桌时的规则。</view>
+        <view class="guide">结算后可暂停倒计时，或在菜单关闭自动下一手。好友桌仍需每位有筹码的玩家准备。退到后台不会代你准备。旧版房间沿用开桌规则，跟注、全下和分池时可能保留小数。</view>
         <view class="guide-head">回来继续</view>
         <view class="guide">回麻将馆后再进 985Poker 就能回桌。全桌无人访问满 60 分钟后牌桌关闭。筹码仅限本桌使用，不能兑换。</view>
       </scroll-view>

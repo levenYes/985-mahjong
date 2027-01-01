@@ -103,7 +103,8 @@ export async function invalidEntry(page,see,sheet,text,version) {
   assert.equal(d.room.version,version)
   assert.equal(d.summary,'')
   assert.equal(sheet==='raise'?d.raiseLeft:d.topupTotal,'')
-  assert.equal(await (await page.$('.confirm-'+sheet)).property('disabled'),true)
+  const disabled=await (await page.$('.confirm-'+sheet)).property('disabled')
+  assert.ok(disabled===true || disabled==='true','无效金额必须禁用确认')
 }
 
 export async function friend(local,name) {

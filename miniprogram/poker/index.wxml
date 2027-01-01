@@ -12,7 +12,7 @@
     <button class="nav show-menu" bindtap="open" data-sheet="menu" aria-label="打开牌桌菜单"><view class="menu-lines"></view></button>
     <view wx:if="{{isYear}}" class="desk-title year-desk">
       <view class="year-counter" bindtap="open" data-sheet="help" aria-role="button" aria-label="挑战规则和进度">
-        <text>元旦赛 {{room.number}}/64</text><text wx:if="{{controlsPending&&v.done}}">结算中…</text><text wx:else><text class="year-prefix">净赢 </text>{{year.net}} BB</text>
+        <text>第{{year.set}}场 · {{year.index}}/8</text><text wx:if="{{controlsPending&&v.done}}">结算中…</text><text wx:else><text class="year-prefix">净赢 </text>{{year.net}} BB</text>
       </view>
       <text class="desk-unit" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="切换显示单位">{{bb?'BB':'积分'}}</text>
     </view>
@@ -40,7 +40,7 @@
       <view class="year-finals">
         <text class="year-kicker">2027 · 元旦挑战赛</text>
         <view class="year-place">{{year.mine.tied?'并列':''}}第 <text>{{year.mine.rank}}</text> 名</view>
-        <text class="year-net">64 手净赢 {{year.net}} BB</text>
+        <text class="year-net">{{year.hands}} 手净赢 {{year.net}} BB</text>
         <text class="year-cut">{{year.mine.share==='—'?'本场未获模拟奖励':'模拟奖励份额 '+year.mine.share}}</text>
       </view>
       <view class="year-grid year-head"><text>名次</text><text>选手</text><text>净赢 BB</text><text>模拟份额</text></view>
@@ -52,6 +52,7 @@
           <text>{{item.share}}</text>
         </view>
       </scroll-view>
+      <button wx:if="{{year.legacy}}" class="gold year-extend" bindtap="extendYear" data-version="{{year.version}}" disabled="{{busy||loading||uncertain}}">保留成绩，续打到 {{year.totalHands}} 手</button>
       <view class="year-foot">个人试玩 · 其余 19 位均为模拟选手 · 不发实奖</view>
     </block>
     <block wx:else>
@@ -61,12 +62,12 @@
         <image class="year-cup" src="/poker/cup.svg" mode="aspectFit" aria-hidden="true"/>
       </view>
       <view class="year-description">
-        <view>和 7 位陪练打 64 手</view>
-        <text>每手 100 BB · 每次行动 12 秒</text>
-        <text>按累计净赢，和 19 名模拟选手比排名</text>
+        <view>{{year.legacy?'原赛程已完成':'每场 8 手 · 共 '+year.sets+' 场'}}</view>
+        <text>{{year.legacy?'揭榜后可选择保留成绩续打':'每场 200 积分起 · 场内自动发牌'}}</text>
+        <text>和 19 名模拟选手比累计净赢</text>
       </view>
       <view class="year-progress" wx:if="{{year.phase!=='ready'}}">
-        <view><text>已完成 {{year.completed}} / 64 手</text><text>净赢 {{year.net}} BB</text></view>
+        <view><text>已完成 {{year.completed}} / {{year.hands}} 手</text><text>净赢 {{year.net}} BB</text></view>
         <view class="year-track"><view style="width:{{year.progress}}%"></view></view>
       </view>
       <view class="year-rewards">
@@ -80,7 +81,7 @@
       </view>
       <view class="year-go">
         <button class="gold year-play" bindtap="yearPlay" data-version="{{year.version}}" disabled="{{busy||loading||uncertain}}" hover-class="pressed">{{busy||loading?'正在核对赛程…':year.action}}<view class="arrow"></view></button>
-        <text>{{year.phase==='complete'?'64 手已完成，随时可查看本场排名':year.paused?'已暂停 · 继续时保留剩余时间':'每人一次 · 可暂停续打 · 完赛即揭榜'}}</text>
+        <text>{{year.phase==='complete'?'已完成 '+year.hands+' 手，随时可查看排名':year.paused?'已暂停 · 继续时保留剩余时间':year.setEnd?'本场已保存 · 下一场重新发 200 积分':'每次行动 12 秒 · 8 手后可休息'}}</text>
       </view>
     </block>
   </view>
@@ -95,7 +96,7 @@
       <block wx:else>
         <button wx:if="{{yearAllowed}}" class="choice year-entry" bindtap="openYear" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
           <image class="choice-art" src="/poker/cup.svg" mode="aspectFit"/>
-          <view><text>元旦挑战赛</text><text class="explain">个人试玩 · 64 手打完揭榜</text></view><view class="arrow"></view>
+          <view><text>元旦挑战赛</text><text class="explain">个人试玩 · 8 手一场</text></view><view class="arrow"></view>
         </button>
         <button class="choice gold create-friends" bindtap="create" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
           <image class="choice-art" src="/poker/friends.svg" mode="aspectFit"/>
@@ -280,6 +281,26 @@
         <button wx:if="{{v.done&&!controlsPending&&!v.ready&&(v.mayNext||room.canRestart)}}" class="gold next-hand" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="next" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{busy||loading||uncertain}}">{{room.phase==='finished'?'再开一场':'准备下一手'}}</button>
       </view>
     </view>
+    <view wx:elif="{{isYear&&v.done&&!controlsPending&&year.setEnd}}" class="hero-seat year-intermission">
+      <view class="year-break">
+        <view class="year-finished">
+          <view><text>第 {{year.set}} 场完成</text><text>已保存 {{year.completed}} / {{year.hands}} 手</text></view>
+          <view class="year-last">
+            <template wx:for="{{v.self.cards}}" wx:key="key" is="face" data="{{c:item}}"/>
+            <button class="result-detail" bindtap="open" data-sheet="record">本手明细<view class="arrow"></view></button>
+          </view>
+        </view>
+        <view class="year-totals">
+          <view><text>{{year.setNet===''?'本手净赢':'本场净赢'}}</text><text>{{year.setNet===''?v.self.change:year.setNet+' BB'}}</text></view>
+          <view><text>累计净赢</text><text>{{year.net}} BB</text></view>
+        </view>
+        <view class="year-decide">
+          <button class="secondary year-exit" bindtap="exitYear" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">回 985Poker</button>
+          <button wx:if="{{year.phase==='complete'}}" class="gold year-reveal" bindtap="next" data-op="reveal" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">揭晓排名</button>
+          <button wx:else class="gold next-set" bindtap="next" data-op="nextSet" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">再打 8 手</button>
+        </view>
+      </view>
+    </view>
     <view wx:else class="hero-seat{{v.self.active?' active':''}}{{v.done?' settled':''}}{{motion.rewards[room.me]?' receiving':''}}{{motion.landed[room.me]?' matching':''}}"
           style="--landed:{{motion.landed[room.me]||0}}ms">
       <view wx:if="{{sheet==='raise'&&room.options}}" class="raise-dock" aria-label="在原桌选择下注金额">
@@ -315,8 +336,8 @@
         </button>
       </view>
       <view wx:elif="{{v.done&&!controlsPending}}" class="settle-note">
-        <text class="verdict">{{v.verdict}}</text>
-        <text wx:if="{{isYear}}" class="hint">{{year.phase==='complete'?'64 手已完成':'已完成 '+year.completed+' / 64 手'}}</text>
+        <text class="verdict">{{isYear&&v.self.folded?(v.timeout?'超时弃牌':'已弃牌')+' · 本手 '+v.self.change:v.verdict}}</text>
+        <text wx:if="{{isYear}}" class="hint">{{v.self.chips?'':'补 200 积分，亏损照计 · '}}{{nextSeconds?nextSeconds+' 秒后发下一手':'进度已保存'}}</text>
         <text wx:else class="hint">{{v.self.pending?'下一手补入 '+v.self.pendingText+(nextSeconds?' · '+nextSeconds+' 秒后准备':''):nextSeconds?nextSeconds+(v.solo?' 秒后发下一手':' 秒后自动准备'):v.solo?(bb?'下一手恢复 100 BB':'下一手恢复 200 积分'):room.canRestart===false&&room.phase==='finished'?'等朋友回桌或邀请朋友加入':room.phase==='finished'?'本场已结束':v.self.chips?v.waitNote:v.modern?'可补充筹码继续':'筹码已用完，可等本场结束或离桌'}}</text>
       </view>
       <view wx:elif="{{room.options&&!controlsPending}}" class="activity">{{v.guide}}</view>
@@ -389,8 +410,7 @@
         <button class="secondary result-detail{{nextSeconds?' beside-pause':''}}" aria-label="结算明细" bindtap="open" data-sheet="record">{{nextSeconds?'明细':'结算明细'}}</button>
         <button wx:if="{{nextSeconds}}" class="secondary pause-next" bindtap="pauseNext" aria-label="暂停自动下一手，剩余 {{nextSeconds}} 秒">暂停</button>
         <button wx:if="{{v.modern&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.ready}}" class="gold show-topup" bindtap="open" data-sheet="topup">补入筹码</button>
-        <button wx:if="{{isYear&&year.phase==='complete'}}" class="gold year-reveal" bindtap="next" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">揭晓排名</button>
-        <button wx:elif="{{room.phase==='finished'&&room.canRestart!==false&&v.eligible<2||room.phase==='settled'&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.modern}}" class="gold" bindtap="open" data-sheet="leave">离开牌桌</button>
+        <button wx:if="{{room.phase==='finished'&&room.canRestart!==false&&v.eligible<2||room.phase==='settled'&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.modern}}" class="gold" bindtap="open" data-sheet="leave">离开牌桌</button>
         <button wx:elif="{{room.phase==='finished'?room.canRestart!==false:v.solo||v.self.chips||v.self.pending}}" class="gold next-hand" bindtap="next" data-id="{{room.id}}" data-version="{{room.version}}" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{v.ready||busy||loading||uncertain}}">{{v.ready?'已准备':room.phase==='finished'?'再开一场':'下一手'}}</button>
       </view>
     </view>
@@ -559,11 +579,13 @@
         </block>
       </scroll-view>
       <scroll-view wx:elif="{{sheet==='help'&&isYear}}" class="scroll year-rules" scroll-y>
-        <view class="guide-head">打完 64 手，看你排第几</view>
-        <view class="guide">每个账号可以挑战一次。你和 7 位陪练打八人桌，庄位逐手顺移，每个位置各打 8 次。</view>
-        <view class="guide">另有 19 名模拟选手各打各的 64 手，陪练阵容和盲注相同，各桌独立发牌。完赛后点「揭晓排名」，就能看 20 人的结果。</view>
-        <view class="guide-head">每手重新拿到 100 个大盲</view>
-        <view class="guide">小盲 0.5 BB，大盲 1 BB。1 BB 等于 2 积分。没有前注、第三盲和抽水。按每手净赢相加排名，和麻将、好友桌、单人练习分开计算。</view>
+        <view class="guide-head">8 手一圈，打完 25 场揭榜</view>
+        <view class="guide">每个账号可以挑战一次。你和 7 位陪练轮流坐庄，8 手后停下来结算。可以退出，下次接着打，也可以点「再打 8 手」。</view>
+        <view class="guide">场内每手结束 2 秒后自动发牌。点「明细」可以慢慢看，关闭后重新倒数。你弃牌后，陪练在后台打完这一手，结果和行动都能在明细里看。</view>
+        <view class="guide-head">每场 200 积分起，场内筹码接着用</view>
+        <view class="guide">只有输光才在下一手补 200 积分，已输的照计。每场结束后只带走净输赢。比如补过一次，最后剩 320 积分，本场净输 80 积分。</view>
+        <view class="guide">小盲 0.5 BB，大盲 1 BB。1 BB 等于 2 积分。没有前注、第三盲和抽水。成绩和麻将、好友桌、单人练习分开计算。</view>
+        <view class="guide">另有 19 名模拟选手各打 200 手，陪练阵容和盲注相同，各桌独立发牌。按累计净赢排名。完赛后点「揭晓排名」看 20 人的结果。</view>
         <view class="guide-head">前三名分享一份模拟奖励</view>
         <view class="guide">前三名依次占 50%、30%、20%。同分选手平分所占名次的份额。比如两人并列第二，各得 25%，下一位是第四名。个人试玩不发实奖，筹码不可兑换。</view>
         <view class="guide-head">轮到你时有 12 秒</view>

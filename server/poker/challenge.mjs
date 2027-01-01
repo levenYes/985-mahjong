@@ -1,17 +1,26 @@
-import { act, callPrice, deal, options, perspective } from './engine.mjs'
+import { act, callPrice, deal, options, perspective, point } from './engine.mjs'
 import { chooseStyle, STYLES } from './styles.mjs'
 import { botDelay, timeout, turnSeconds } from './turn.mjs'
 
-const hands = 64
 const seats = 8
+const setSize = seats
+const hands = 25 * setSize
+const legacyHands = 64
+const buyIn = 200 * point
 const entrants = 20
 const awards = [5, 3, 2]
 const pool = awards.reduce((a,b) => a+b, 0)
 
-function verifyScores({ score, references }) {
+function verifyScores({ score, references, setScore, referenceStacks, phase, hands:limit }) {
   if (!Array.isArray(references) || references.length !== entrants - 1 ||
-      ![score, ...references].every(Number.isSafeInteger)) {
+      ![score, ...references].every(Number.isSafeInteger) || (setScore != null && !Number.isSafeInteger(setScore))) {
     throw new Error('比赛成绩不完整')
+  }
+  if (limit === hands && (phase === 'playing' || phase === 'settled') &&
+      (!Array.isArray(referenceStacks) || referenceStacks.length !== entrants - 1 ||
+       !referenceStacks.every(row => Array.isArray(row) && row.length === seats &&
+         row.every(n => Number.isSafeInteger(n) && n >= 0 && n % point === 0)))) {
+    throw new Error('模拟牌桌筹码不完整')
   }
 }
 
@@ -19,8 +28,40 @@ function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
 }
 
-function newHand(button) {
-  return deal(Array(seats).fill(10000), button, { freeFold:true, wholePoints:true })
+const newStacks = () => Array(seats).fill(buyIn)
+const newTables = () => Array.from({ length:entrants - 1 }, newStacks)
+
+function newHand(button, prior) {
+  // 只补输光的座位，不足大盲的正余额仍可全下。结算净赢按每手实际投入累计。
+  const stacks = prior ? prior.map(n => n === 0 ? buyIn : n) : newStacks()
+  return deal(stacks, button, { freeFold:true, wholePoints:true })
+}
+
+function legacyFinal(state) {
+  return state?.hands !== hands && state?.completed === legacyHands &&
+    (state.phase === 'complete' || state.phase === 'revealed')
+}
+
+function currentScore({ setScore, score, completed, phase, hand }) {
+  if (setScore !== undefined) return setScore
+  // 旧档只存总分和当前手。能还原首场、场首及刚结算的首手，其他情况等下场再计。
+  if (completed < setSize || (completed === setSize && phase !== 'playing')) return score
+  if (phase === 'playing') return completed % setSize === 0 ? 0 : null
+  return completed % setSize === 1 ? hand?.result?.net[0] ?? null : null
+}
+
+// 只转换本次请求解析出的副本。读赛程、核对回执和无行动的轮询不迁移原档。
+export function restore(state, protocol) {
+  if (state.hands !== undefined && ![legacyHands, hands].includes(state.hands)) throw new Error('赛程手数无效')
+  if (state.hands === hands) {
+    if (protocol === 2) fail('请更新体验版后继续元旦挑战赛', 409)
+    return state
+  }
+  state.setScore = currentScore(state)
+  state.hands = protocol === 2 || legacyFinal(state) ? legacyHands : hands
+  // 旧模拟桌各手独立，未保存余额。迁入后的首次模拟从原本的每人 200 积分起算。
+  if (state.hands === hands) state.referenceStacks = newTables()
+  return state
 }
 
 // 旧存档在本人轮次停下，没有时钟。和主动暂停一样，等本人恢复才开始计时。
@@ -37,10 +78,10 @@ function schedule(state, stamp, dealing = false) {
   delete state.remainingMs
 }
 
-export function start(stamp = Date.now()) {
+export function start(stamp = Date.now(), protocol = 3) {
   // 首手按钮在 5，盲注在 6、7，本人首先行动。
-  const state = { completed:0, score:0, totals:Array(seats).fill(0), references:Array(entrants - 1).fill(0),
-    hand:newHand(5), phase:'playing' }
+  const state = restore({ completed:0, score:0, totals:Array(seats).fill(0), references:Array(entrants - 1).fill(0),
+    hand:newHand(5), phase:'playing' }, protocol)
   schedule(state, stamp, true)
   return state
 }
@@ -51,7 +92,7 @@ function botMove(hand, style) {
   act(hand, seat, chooseStyle(index, perspective(hand, seat), options(hand)), { bot:true })
 }
 
-// 主桌一次只展示一个动作。迟到也从本次落子起算下一轮，不追赶后续轮次。
+// 本人未弃牌时每次只展示一个动作。迟到也从本次落子起算下一轮。
 export function tick(state, stamp = Date.now()) {
   if (state?.phase !== 'playing') return false
   const at = turnAt(state)
@@ -68,17 +109,29 @@ export function advance(state, body, stamp = Date.now()) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail('请求格式无效')
   verifyScores(state)
   const { step, action, raiseTo } = body
+  const limit = state.hands ?? (legacyFinal(state) ? legacyHands : hands)
   if (step !== 'act' && (action !== undefined || raiseTo !== undefined)) fail('此操作不能指定下注')
   switch (step) {
     case 'reveal':
-      if (state.phase !== 'complete' || state.completed !== hands) fail('当前不能揭榜', 409)
+      if (state.phase !== 'complete' || state.completed !== limit) fail('当前不能揭榜', 409)
       state.phase = 'revealed'
       return
     case 'next':
-      if (state.phase !== 'settled' || state.completed >= hands) fail('当前不能发下一手', 409)
-      state.hand = newHand((5 + state.completed) % seats)
+    case 'nextSet': {
+      const boundary = state.completed % setSize === 0
+      const settled = state.phase === 'settled' && state.completed > 0 && state.completed < limit
+      if (step === 'nextSet') {
+        if (body.protocol === 2 || !(legacyFinal(state) || (settled && limit === hands && boundary))) {
+          fail('当前不能开始下一场', 409)
+        }
+        state.hands = hands
+        state.referenceStacks = newTables()
+      } else if (!settled || (limit === hands && boundary)) fail('当前不能发下一手', 409)
+      if (boundary) state.setScore = 0
+      state.hand = newHand((5 + state.completed) % seats, !boundary && limit === hands ? state.hand.stacks : null)
       state.phase = 'playing'
       return schedule(state, stamp, true)
+    }
     case 'pause': {
       if (state.phase !== 'playing') fail('当前不能暂停', 409)
       const at = turnAt(state)
@@ -93,7 +146,7 @@ export function advance(state, body, stamp = Date.now()) {
       if (state.phase !== 'playing' || turnAt(state) !== null) fail('当前不能恢复', 409)
       return schedule(state, stamp)
     case 'act':
-      if (state.phase !== 'playing' || state.completed >= hands ||
+      if (state.phase !== 'playing' || state.completed >= limit ||
           state.hand.actor !== 0 || turnAt(state) === null) fail('当前不能行动', 409)
       if (stamp >= state.deadline) fail('行动已超时，请核对赛程', 409)
       act(state.hand, 0, { action, raiseTo })
@@ -105,18 +158,25 @@ export function advance(state, body, stamp = Date.now()) {
 
 function afterAction(state, stamp) {
   const { hand } = state
+  const referenceStacks = state.hands === hands ? state.referenceStacks : null
+  // 仅在本人已弃牌时即时走完真实策略和下注，保留同一份行动明细。全下仍逐席展示。
+  if (state.hands === hands && hand.folded[0]) {
+    while (!hand.result) botMove(hand)
+  }
   if (!hand.result) return schedule(state, stamp)
   state.deadline = state.botAt = null
-  // 包括全桌弃到本人大盲的情形。每张模拟桌独立洗牌，只保留参赛席的累计净赢。
+  // 每位模拟参赛者各用一张独立洗牌、场内续筹的桌子。
   state.references = state.references.map((total, i) => {
-    const other = newHand(hand.button)
+    const other = newHand(hand.button, referenceStacks?.[i])
     while (!other.result) botMove(other, i % STYLES.length)
+    if (referenceStacks) referenceStacks[i] = other.stacks
     return total + other.result.net[0]
   })
+  if (state.setScore != null) state.setScore += hand.result.net[0]
   state.totals = state.totals.map((total, i) => total + hand.result.net[i])
   state.score = state.totals[0]
   state.completed++
-  state.phase = state.completed === hands ? 'complete' : 'settled'
+  state.phase = state.completed === state.hands ? 'complete' : 'settled'
 }
 
 function fraction(n, d) {
@@ -161,12 +221,15 @@ function roomView(state) {
   }
 }
 
-export function snapshot(state) {
-  if (!state) return { id:'', version:0, completed:0, score:0, hands, phase:'ready', room:null, standings:null }
+export function snapshot(state, protocol = 3) {
+  const contest = protocol === 2 ? { hands:legacyHands } : {
+    hands:legacyFinal(state) ? legacyHands : hands, setSize, setScore:state ? currentScore(state) : 0,
+  }
+  if (!state) return { id:'', version:0, completed:0, score:0, ...contest, phase:'ready', room:null, standings:null }
   const { id, version, completed, score, phase } = state
   const revealed = phase === 'revealed'
   verifyScores(state)
-  return { id, version, completed, score, hands, phase,
+  return { id, version, completed, score, ...contest, phase,
     ...(phase === 'playing' ? { paused:turnAt(state) === null } : {}),
     room:revealed ? null : roomView(state), standings:revealed ? standings(state) : null }
 }

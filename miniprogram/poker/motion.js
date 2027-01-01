@@ -28,7 +28,7 @@ function createTableTimeline() {
   let previous
   return {
     reset(){previous=undefined},
-    advance(room,dealt) {
+    advance(room,dealt,fastFold=false) {
       const prev=previous, now=cursor(room)
       const sameRoom=now && prev && now.id===prev.id
       const sameView=sameRoom && now.role===prev.role && now.me===prev.me && now.place===prev.place
@@ -65,12 +65,12 @@ function createTableTimeline() {
       }
       if(!fresh && now.count===prev.count && now.board===prev.board &&
           now.done===prev.done && now.turn===prev.turn)return
-      return sequence(room.hand,now,fresh?null:prev)
+      return sequence(room.hand,now,fresh?null:prev,fastFold)
     }
   }
 }
 
-function sequence(h,now,prev) {
+function sequence(h,now,prev,fastFold) {
   const sounds=[], transfers=[], holes=[], board=[], actions=[]
   const landed=h.stacks.map(()=>0), rewards=h.stacks.map(()=>false)
   const motion={transfers,holes,board,actions,landed,rewards,controlsAt:0,until:0}
@@ -169,6 +169,15 @@ function sequence(h,now,prev) {
     // the impact of a shove before starting another player's sound.
     time+=fast?({check:290,allin:310,fold:215}[name]||158)
       :({call:270,raise:345,allin:570,check:380,fold:340}[name]||240)
+  }
+  // The event settles the rest of a folded hand in one response. Leave
+  // that history in the record without playing back the other seats.
+  if(fastFold&&prev&&now.done&&h.folded[now.me]) {
+    const fold=h.history.slice(seen).find(a=>a.seat===now.me&&a.action==='fold')
+    if(!fold)return {motion:null,sounds:[]}
+    action(fold,false)
+    motion.controlsAt=motion.until
+    return {motion,sounds}
   }
   // If multiple streets passed between polls, an already closed bet
   // belongs to the sweep. Only current, open bets follow the board.

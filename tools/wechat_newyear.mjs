@@ -2,14 +2,14 @@
 // Only the temporary server and synthetic identity created by wechat_smoke.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {grantTrial,read,poll} from '../test/newyear-fixture.mjs'
+import {grantTrial,read,poll,hands,setSize} from '../test/newyear-fixture.mjs'
 
 export default async function newYear({m,device,local,until,wait,shot,current}) {
   assert.equal(await m.evaluate(()=>{
     const app=getApp(), f=app.trialFixture
     if(!f?.pending || app.pokerAudio || wx.getStorageSync('practice-sound')!==false ||
        wx.getSystemInfoSync().platform!=='devtools'||app.account.profile.token||app.account.call===f.call)return false
-    wx.setStorageSync('985-poker-view-v1',{sound:false,unit:'points',green:true,autoNext:true})
+    wx.setStorageSync('985-poker-view-v1',{sound:false,unit:'points',green:true,autoNext:false})
     const key='985-poker-ny2027:'+app.account.profile.id
     f.keys.push(key)
     f.storage.push(wx.getStorageSync(key))
@@ -62,7 +62,7 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
     await tap('back')
     page=await pokerPage(false,'未返回 985Poker')
     await see(s=>!s.room,'保留比赛，返回扑克首页')
-    await wait(510)
+    await wait(950)
     await until(()=>page.$('.year-entry'),'返回后未显示挑战赛入口')
   }
   await tap('poker-link')
@@ -86,6 +86,9 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   await capture('01-home')
   const ready=await chooseYear()
   assert.equal(ready.year.phase,'ready')
+  assert.equal(ready.year.setSize,setSize)
+  assert.equal(ready.year.hands,hands)
+  assert.equal(ready.autoNext,false)
   assert.deepEqual(ready.year.rows,[])
   await capture('02-ready')
   await tap('show-help')
@@ -152,7 +155,7 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   assert.match(pending.error,/核对赛程/)
   await verify.tap()
   // Read the real UI, without tapping refresh or advancing the clock. Observe
-  // the visible seat before every decision, including after the human folds.
+  // the visible seat before every decision while the human is still in.
   async function watchBots(state,name) {
     const beats=[]
     let previous=Date.now()
@@ -179,14 +182,16 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
     assert.ok(beats.slice(1).every(x=>x.ms>=1200),'相邻两位陪练不应瞬间行动')
     return state
   }
-  const recovered=await until(async()=>{
-    const x=await page.data()
-    return !x.error&&!x.uncertain&&x.room?.hand.actor===1&&x
-  },'同一笔操作尚未核对成功',5000)
-  assert.equal(recovered.year.completed,0)
-  assert.equal(recovered.room.hand.history.length,3)
-  await watchBots(recovered,'07c')
-  const settled=await see(s=>s.year.completed===1&&s.room?.phase==='settled','确认第一手')
+  // Tapping Verify starts a request. Until the reply arrives the prior
+  // error and its retry button are still present in the current frame.
+  const settled=await until(async()=>{
+    const s=await page.data()
+    return !s.uncertain&&!s.error&&!s.busy&&!s.loading&&!s.controlsPending&&!s.motion&&
+      s.year?.completed===1&&s.room?.phase==='settled'&&s
+  },'确认第一手',6500)
+  assert.ok(settled.room.hand.history.length>3)
+  assert.equal(settled.room.hand.history[2].action,'fold')
+  assert.equal(settled.room.hand.folded[0],true)
   assert.equal(settled.year.mine,null)
   assert.equal(settled.year.net,'0')
   assert.equal(settled.nextSeconds,0)
@@ -198,7 +203,10 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   await tap('close-sheet')
   await see(s=>!s.sheet,'收起本手')
   await tap('next-hand')
-  await see(s=>s.room?.number===2,'第二手')
+  const initialStacks=hand=>hand.stacks.map((n,i)=>n+hand.committed[i])
+  const carry=hand=>hand.stacks.map(n=>n||10000)
+  const second=await see(s=>s.room?.number===2,'第二手')
+  assert.deepEqual(initialStacks(second.room.hand),carry(settled.room.hand))
   await tap('year-stop')
   await see(s=>!s.room&&s.year.paused,'回到赛程')
   await goBack()
@@ -213,7 +221,8 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
         local.advance(2500)
         s=await call(poll(s))
       } else {
-        const step=s.paused?{step:'resume'}:s.phase==='playing'?{step:'act',action:'fold'}:{step:'next'}
+        const step=s.paused?{step:'resume'}:s.phase==='playing'?{step:'act',action:'fold'}:
+          {step:s.completed%setSize?'next':'nextSet'}
         s=await call({id:s.id,version:s.version,key:randomUUID(),...step})
       }
       assert.equal(s.standings,null)
@@ -224,7 +233,7 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   await through(4)
   const four=await chooseYear()
   assert.equal(four.year.completed,4)
-  assert.equal(four.year.action,'继续第 5 手')
+  assert.equal(four.year.action,'继续第 1 场 · 第 5 手')
   await capture('09a-four')
   await tap('year-play')
   const fifth=await until(async()=>{
@@ -232,7 +241,7 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
     return x.room?.number===5&&x.v.botTurn&&x
   },'第五手由陪练先动')
   assert.equal(fifth.room.hand.actor,4)
-  const human=await watchBots(fifth)
+  const human=await watchBots(fifth,'09a')
   assert.equal(human.room.hand.actor,0)
   assert.equal(human.seconds,12)
   assert.ok(human.room.options.toCall>0)
@@ -246,47 +255,99 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   await capture('09c-urgent')
   const timed=await until(async()=>{
     const x=await page.data()
-    return x.room?.hand.history.at(-1).timeout&&x
+    return x.room?.hand.history.some(a=>a.seat===0&&a.timeout)&&x
   },'自动弃牌',6500)
   const ms=Date.now()-decision
   assert.ok(ms>=11000&&ms<=15000,String(ms))
-  assert.equal(timed.room.hand.history.at(-1).seat,0)
-  assert.equal(timed.room.hand.history.at(-1).action,'fold')
+  assert.equal(timed.room.hand.history.find(a=>a.seat===0&&a.timeout).action,'fold')
   assert.equal(timed.seconds,0)
-  await capture('09d-timeout')
+  assert.equal(timed.year.phase,'settled')
+  const settled5=await see(s=>s.year.completed===5&&s.nextSeconds>0,'场内自动发牌倒数')
+  assert.equal(settled5.autoNext,false)
+  await shot('year-09d-timeout')
   console.log('第 5 手从 4 手进度续打，陪练先行动，本人 12 秒、最后 3 秒和超时弃牌 PASS',ms)
+  await tap('result-detail')
+  await see(s=>s.sheet==='record'&&!s.nextSeconds,'查看明细时暂停自动发牌')
+  await wait(2300)
+  assert.equal((await page.data()).room.number,5)
+  const closing=Date.now()
+  await tap('close-sheet')
+  const sixth=await until(async()=>{
+    const x=await page.data()
+    return x.room?.number===6&&x
+  },'关闭明细后自动发第 6 手',6000)
+  assert.ok(Date.now()-closing>=1900)
+  assert.equal(sixth.year.index,6)
+  assert.deepEqual(initialStacks(sixth.room.hand),carry(timed.room.hand))
+  console.log('未开普通自动发牌，明细停留，关闭后场内自动发牌并续筹 PASS',Date.now()-closing)
   await tap('year-stop')
-  await see(s=>!s.room&&(s.year.paused||s.year.completed===5),'超时后暂停')
+  await see(s=>!s.room&&s.year.paused,'自动开牌后暂停')
   await goBack()
-  await through(63)
+  async function endSet(end,label) {
+    await through(end-1)
+    const prior=await chooseYear()
+    assert.equal(prior.year.completed,end-1)
+    assert.equal(prior.year.mine,null)
+    if(end===hands)await capture('10-before-final')
+    await tap('year-play')
+    const last=await until(async()=>{
+      const x=await page.data()
+      return x.room?.number===end&&x
+    },'本场最后一手')
+    const final=await watchBots(last)
+    if(final.room.options) {
+      await see(x=>x.room.options,'本场最后一次本人选择')
+      if(end===hands)await capture('11-last-hand')
+      await tap('fold-action')
+      if(!final.room.options.toCall)await tap('confirm-fold')
+    }
+    const done=await see(x=>x.year.completed===end&&x.year.setEnd,'整圈结算')
+    assert.equal(done.year.mine,null)
+    assert.equal(done.nextSeconds,0)
+    assert.equal(await page.$('.next-hand'),null)
+    assert.ok(await page.$('.year-break'))
+    assert.equal(!!(await page.$('.next-set')),end<hands)
+    assert.equal(!!(await page.$('.year-reveal')),end===hands)
+    await capture(label)
+    await wait(2150)
+    assert.equal((await page.data()).year.version,done.year.version)
+    return done
+  }
+  const eight=await endSet(8,'09e-break')
+  assert.equal(eight.year.net,eight.year.setNet)
+  await tap('result-detail')
+  await see(s=>s.sheet==='record'&&s.room.number===8,'本场最后一手的明细')
+  await tap('close-sheet')
+  await tap('year-exit')
+  page=await pokerPage(false,'场间返回大厅')
+  await see(s=>!s.room,'保留已完成场次')
+  await wait(950)
+  const reenter=await chooseYear()
+  assert.equal(reenter.year.action,'开始第 2 场')
+  assert.equal(reenter.year.net,eight.year.net)
+  await capture('09f-resume')
+  async function startSet(button,done) {
+    await tap(button)
+    const next=await see(s=>s.room?.number===done.year.completed+1&&s.room.options,'开新一场')
+    assert.equal(next.year.set,done.year.set+1)
+    assert.equal(next.year.index,1)
+    assert.equal(next.year.net,done.year.net)
+    assert.equal(next.year.setNet,'0')
+    assert.deepEqual(initialStacks(next.room.hand),Array(8).fill(10000))
+    assert.equal(next.seconds>0,true)
+    await tap('year-stop')
+    await see(s=>!s.room&&s.year.paused,'暂停本场首手')
+    await goBack()
+  }
+  await startSet('year-play',eight)
+  const sixteen=await endSet(16,'09g-break')
+  await startSet('next-set',sixteen)
+  console.log('第 8 手停场、退出再进，第 16 手直接再打，开场重置筹码并保留总分 PASS')
+  const done=await endSet(hands,'12-complete')
   elapsed.sort((a,b)=>a-b)
   console.log('中间各手 HTTP，次数',elapsed.length,'p95 毫秒',elapsed[Math.floor(.95*elapsed.length)])
-  const late=await chooseYear()
-  assert.equal(late.year.completed,63)
-  assert.equal(late.year.mine,null)
-  await capture('10-before-final')
-  await tap('year-play')
-  const last=await until(async()=>{
-    const x=await page.data()
-    return x.room?.number===64&&x
-  },'第 64 手')
-  const final=await watchBots(last)
-  if(final.room.options) {
-    await see(x=>x.room.options,'最后一次本人选择')
-    await capture('11-last-hand')
-    await tap('fold-action')
-    if(!final.room.options.toCall)await tap('confirm-fold')
-    const result=await until(async()=>{
-      const x=await page.data()
-      return x.room?.version>final.room.version&&x
-    },'最后一手弃牌后仍轮流做决策')
-    await watchBots(result)
-  }
-  const done=await see(x=>x.year.phase==='complete','第 64 手结算')
-  assert.equal(done.year.mine,null)
-  assert.equal(done.nextSeconds,0)
-  assert.equal((await page.$$('.next-hand')).length,0)
-  await capture('12-complete')
+  assert.equal(done.year.phase,'complete')
+  assert.equal(done.year.set,25)
   await tap('year-reveal')
   const ranked=await see(x=>x.year.mine&&!x.room,'揭榜')
   assert.equal(ranked.year.rows.length,20)
@@ -310,7 +371,7 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
     await goBack()
   }
   console.log('重进四次，名次、分数、份额和存档版本一致 PASS')
-  console.log('NY2027 native: play, pause, resume, second, 64th, hidden scores, reveal, 20 rows, re-entry PASS')
+  console.log('NY2027 native: play, pause, resume, eighth, 200th, hidden scores, reveal, 20 rows, re-entry PASS')
   await tap('start-solo')
   const normal=await see(x=>x.room?.mode==='solo'&&x.room?.options,'原练习桌仍能开局')
   assert.ok(!normal.isYear&&normal.room.turnSeconds===12)

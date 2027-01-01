@@ -1,11 +1,13 @@
-const {format,units,card,rates}=require('./view')
-const responses={like:'点赞',heart:'♥',clap:'👏',nice:'好牌',gg:'打得漂亮',again:'再来一手'}
+const {format,units,scaleOf,card,rates}=require('./view')
+const {reactionPicks,reactionLabel}=require('./reactions')
 function socialTarget(room,v,seat) {
   if(!v.social || !Number.isInteger(seat) || seat===room.me)return null
   const p=v.seats[seat]
   if(!p || p.departed || p.awayUntil || p.waiting || p.out)return null
   const {muted,reported,liked,likes}=room.social
-  return {muted:muted.includes(seat),reported:reported.includes(seat),liked:liked.includes(seat),likes:likes[seat]||0}
+  const hidden=muted.includes(seat)
+  return {muted:hidden,reported:reported.includes(seat),liked:liked.includes(seat),likes:likes[seat]||0,
+    picks:v.done&&!hidden?reactionPicks(room.social):[]}
 }
 
 // These choices only belong to the foreground page and the current deal.
@@ -35,14 +37,14 @@ function tableActions(api,wx) {
     },
     armNext() {
       const {room,v,autoNext,sheet,busy,loading,uncertain,peek,peeking}=this.data
-      if(!current(this,room)||v.resting||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
+      if(!current(this,room)||this.data.controlsPending||v.resting||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
         clearTimeout(this.nextTimer)
         this.autoAt=0
         if(this.data.nextSeconds)this.setData({nextSeconds:0})
         return
       }
       if(this.autoAt)return
-      const at=this.autoAt=Date.now()+Math.max(4000,(this.data.motion?.until||0)+1700)
+      const at=this.autoAt=Date.now()+4000
       const tick=()=>{
         if(this.autoAt!==at||!current(this,room))return
         const d=this.data
@@ -75,7 +77,7 @@ function tableActions(api,wx) {
     },
     preFold(e) {
       const {v,prefold,sheet,busy,loading,uncertain,room}=this.data
-      if(!this.matches(e)||!current(this,room)||sheet||busy||loading||uncertain||!v.canPre)return
+      if(this.data.controlsPending||!this.matches(e)||!current(this,room)||sheet||busy||loading||uncertain||!v.canPre)return
       if(!v.revised)return this.setData({prefold:!prefold})
       const pick=e.currentTarget.dataset.pick
       if(v.price>0) {
@@ -85,7 +87,8 @@ function tableActions(api,wx) {
     quick(e) {
       const {room,v,sheet,busy,loading,uncertain}=this.data
       if(!this.matchesTurn(e)||!current(this,room)||sheet||busy||loading||uncertain||!v.raising)return
-      const pick=v.quick.find(item=>!item.disabled&&item.n===Number(e.currentTarget.dataset.n))
+      const {n,main}=e.currentTarget.dataset
+      const pick=v.quick.find(item=>!item.disabled&&item.n===Number(n)&&(!main||item.main===main))
       if(!pick)return
       if(!v.modern||pick.all||pick.n===room.options.maxRaiseTo)return this.open(e)
       return this.send('act',{action:'raise',raiseTo:pick.n})
@@ -100,18 +103,18 @@ function tableActions(api,wx) {
         return this.send(key,{enabled:!v.self.shareStats})
     },
     openTopup() {
-      const {room,bb}=this.data
+      const {room}=this.data, bb=scaleOf(this.data)
       const hi=room?.topUpMax
       if(!hi)return
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
       choices.push({n:hi,label:'补满'})
       const amount=Math.min(5000,hi)
       this.clearSlider()
-      this.setData({sheet:'topup',slideId:0,topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false},()=>this.measureSlider())
+      this.setData({sheet:'topup',draft:this.data.draft+1,slideId:0,topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false},()=>this.measureSlider())
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data
-      if(this.matches(e)&&sheet==='topup'&&!invalid&&Number.isInteger(amount)&&amount>0&&amount<=room.topUpMax)
+      if(this.matches(e)&&sheet==='topup'&&this.matchesDraft(e)&&!invalid&&Number.isInteger(amount)&&amount>0&&amount<=room.topUpMax)
         return this.send('topup',{amount})
     },
     reveal(e) {
@@ -119,7 +122,7 @@ function tableActions(api,wx) {
     },
     async peek(e) {
       const {room,v,sheet,peek,peeking,uncertain,busy,loading}=this.data
-      if(!this.matches(e)||!current(this,room)||!room.canPeek||v.ready||sheet||peeking||uncertain||busy||loading)return
+      if(this.data.controlsPending||!this.matches(e)||!current(this,room)||!room.canPeek||v.ready||sheet||peeking||uncertain||busy||loading)return
       this.pauseNext()
       if(peek.length)return this.setData({peek:[]})
       const ticket=this.inspecting={}
@@ -168,7 +171,7 @@ function tableActions(api,wx) {
       }
       if(op==='report'&&!target.reported)return this.setData({sheet:'report'})
       if(op==='mute')return this.send('mute',{...params,enabled:!target.muted})
-      if(op==='react'&&v.done&&Object.prototype.hasOwnProperty.call(responses,kind)&&!target.muted&&!(kind==='like'&&target.liked))
+      if(op==='react'&&target.picks.some(p=>p.kind===kind)&&!(kind==='like'&&target.liked))
         return this.send('react',{...params,kind})
     },
     updateResponse(room,v,serverTime) {
@@ -178,10 +181,11 @@ function tableActions(api,wx) {
         if(!latest&&this.data.response)this.setData({response:null})
         return
       }
-      const {id,seat,target,kind,at}=latest
-      if(!v.seats[seat]||!v.seats[target])return
+      const {id,seat,target,at}=latest
+      const label=reactionLabel(latest)
+      if(!label||!v.seats[seat]||!v.seats[target])return
       clearTimeout(this.responseTimer)
-      this.setData({response:{id,from:v.seats[seat].name,to:v.seats[target].name,label:responses[kind]}})
+      this.setData({response:{id,from:v.seats[seat].name,to:v.seats[target].name,label}})
       this.responseTimer=setTimeout(()=>{
         if(this.data.response?.id===id)this.setData({response:null})
       },Math.max(0,at+4000-serverTime))

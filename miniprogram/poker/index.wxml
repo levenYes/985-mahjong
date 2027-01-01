@@ -4,17 +4,17 @@
   </view>
 </template>
 <view class="poker {{room.hand?'live':'foyer'}} {{room.hand&&green?'jade-felt':'ocean'}}{{sheet==='raise'?' tuning':''}}{{room.watching?' spectator':''}}{{motion.awardAt?' paying':''}}{{motion.selfAt?' dealing':''}}{{motion.faceAt?' turning':''}}"
-      style="--status:{{safeTop}}px;--capsule:{{safeRight}}px;--bottom:{{safeBottom}}px;--self-at:{{motion.selfAt||0}}ms;--face-at:{{motion.faceAt||0}}ms;--award-at:{{motion.awardAt||0}}ms;--ante-at:{{motion.anteUntil||0}}ms">
+      style="--elapsed:{{elapsed}}deg;--victory-at:{{motion.victoryAt||0}}ms;--status:{{safeTop}}px;--capsule:{{safeRight}}px;--bottom:{{safeBottom}}px;--self-at:{{motion.selfAt||0}}ms;--face-at:{{motion.faceAt||0}}ms;--award-at:{{motion.awardAt||0}}ms;--ante-at:{{motion.anteUntil||0}}ms">
   <image wx:if="{{!room.hand||!green}}" class="water" src="/poker/deep.jpg" mode="scaleToFill" aria-hidden="true"/>
   <image wx:else class="grain" src="/assets/mahjong-felt.jpg" mode="scaleToFill" aria-hidden="true"/>
   <view class="veil"></view>
   <view wx:if="{{room.hand}}" class="topbar table-nav">
-    <button class="nav back" bindtap="back" aria-label="回麻将馆，保留牌桌"><view class="arrow"></view></button>
-    <view class="desk-title">{{v.solo?'单人练习':room.code}}<text class="desk-unit" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="切换为{{bb?'积分':'大盲数'}}">{{bb?'BB':'积分'}}</text></view>
+    <button class="nav show-menu" bindtap="open" data-sheet="menu" aria-label="打开牌桌菜单"><view class="menu-lines"></view></button>
+    <view class="desk-title">{{v.solo?'单人练习':room.code}}<text class="desk-unit" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="切换为{{bb?(compact?'桌分':'积分'):'大盲数'}}">{{bb?'BB':compact?'桌分':'积分'}}</text></view>
     <button class="nav toggle-sound" aria-label="{{sound?'关闭牌桌音效':'开启牌桌音效'}}" bindtap="preference" data-toggle="sound">
       <image class="speaker" src="{{sound?'/poker/sound-on.svg':'/poker/sound-off.svg'}}"/>
     </button>
-    <button class="nav show-menu" bindtap="open" data-sheet="menu" aria-label="打开牌桌菜单"><view class="menu-lines"></view></button>
+    <button class="nav back" bindtap="back" aria-label="回麻将馆，保留牌桌"><view class="arrow"></view></button>
   </view>
   <view wx:else class="topbar">
     <button class="nav back" bindtap="back" aria-label="回麻将馆，保留牌桌"><view class="arrow"></view>麻将馆</button>
@@ -44,7 +44,7 @@
         <button class="join-open" bindtap="open" data-sheet="join" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
           <view class="keypad-icon" aria-hidden="true"><view wx:for="{{9}}" wx:key="*this"></view></view>输入房号加入
         </button>
-        <text class="caption">{{busy?'正在准备牌桌…':'桌内积分仅供娱乐，不影响麻将积分'}}</text>
+        <text class="caption">{{busy?'正在准备牌桌…':'1 桌分 = 50 积分 · 仅供娱乐，独立于麻将积分'}}</text>
       </block>
     </view>
   </view>
@@ -52,14 +52,14 @@
     <view class="invite">
       <text class="room-label">好友桌房号</text>
       <button class="room-code" bindtap="copyCode" aria-label="复制房号 {{room.code}}">{{room.code}}<view class="copy-icon"></view></button>
-      <text class="facts">{{room.phase==='queued'?'入座 '+v.self.balance:'初始 10,000 积分'}} · 小盲 50 / 大盲 100</text>
+      <text class="facts">{{room.phase==='queued'?'入座 '+v.self.balance:bb?'初始 100 BB':compact?'初始 200 桌分':'初始 10,000 积分'}} · 小盲 {{bb?'0.5':compact?'1':'50'}} / 大盲 {{bb?'1':compact?'2':'100'}}</text>
       <view wx:if="{{v.modern&&room.host===room.me&&room.phase==='waiting'}}" class="table-options">
-        <button class="blind-option" bindtap="rule" data-id="{{room.id}}" data-version="{{room.version}}" data-key="straddle" disabled="{{busy||loading||uncertain}}">三人起第三盲 200 <text class="switch {{room.straddle?'on':''}}">{{room.straddle?'开':'关'}}</text></button>
-        <button wx:if="{{v.revised}}" class="blind-option ante-option" bindtap="rule" data-id="{{room.id}}" data-version="{{room.version}}" data-key="ante" disabled="{{busy||loading||uncertain}}">每人前注 50 <text class="switch {{room.ante?'on':''}}">{{room.ante?'开':'关'}}</text></button>
+        <button class="blind-option" bindtap="rule" data-id="{{room.id}}" data-version="{{room.version}}" data-key="straddle" disabled="{{busy||loading||uncertain}}">三人起第三盲 {{bb?2:compact?4:200}} <text class="switch {{room.straddle?'on':''}}">{{room.straddle?'开':'关'}}</text></button>
+        <button wx:if="{{v.revised}}" class="blind-option ante-option" bindtap="rule" data-id="{{room.id}}" data-version="{{room.version}}" data-key="ante" disabled="{{busy||loading||uncertain}}">每人前注 {{bb?0.5:compact?1:50}} <text class="switch {{room.ante?'on':''}}">{{room.ante?'开':'关'}}</text></button>
         <button wx:if="{{v.revised&&room.straddle}}" class="blind-option post-option" bindtap="rule" data-id="{{room.id}}" data-version="{{room.version}}" data-key="postStraddle" disabled="{{busy||loading||uncertain}}">中途入座补到第三盲 <text class="switch {{room.postStraddle?'on':''}}">{{room.postStraddle?'开':'关'}}</text></button>
       </view>
       <block wx:elif="{{v.modern}}">
-        <text class="facts">{{room.straddle?'三人起第三盲 200':'仅大小盲'}}{{room.ante?' · 每人前注 50':''}}{{room.turnSeconds?' · 12 秒':''}}</text>
+        <text class="facts">{{room.straddle?'三人起第三盲 '+(bb?2:compact?4:200):'仅大小盲'}}{{room.ante?' · 每人前注 '+(bb?0.5:compact?1:50):''}}{{room.turnSeconds?' · 12 秒':''}}</text>
         <text wx:if="{{v.revised}}" class="facts">{{room.postStraddle&&room.straddle?'中途入座补到当手最高盲':'中途入座补到大盲'}}</text>
       </block>
       <button wx:if="{{room.phase!=='queued'&&!room.watching}}" class="gold invite-button" open-type="share" disabled="{{room.players.length>=8}}">{{room.players.length>=8?'已坐满':'邀请微信好友'}}</button>
@@ -68,7 +68,7 @@
       <view class="roster-title"><text>已入座 {{room.players.length}} / 8</text><text>{{v.modern?(room.phase==='queued'?(v.revised?'下一手入座':'下一手入座 · 补足大盲'):'开局后可等下一手'):'开局后不能再加入'}}</text></view>
       <view class="waiting-grid">
         <view class="guest" wx:for="{{v.seats}}" wx:key="seat">
-          <view class="portrait"><image src="{{item.photo}}" mode="aspectFill"/><text wx:if="{{item.waiting}}">等待中</text><text wx:elif="{{item.seat===room.host}}">房主</text></view>
+          <view class="portrait"><image wx:if="{{item.fallback}}" class="portrait-fallback" src="{{item.fallback}}" mode="aspectFill"/><image class="portrait-photo" src="{{item.photo}}" mode="aspectFill"/><text wx:if="{{item.waiting}}">等待中</text><text wx:elif="{{item.seat===room.host}}">房主</text></view>
           <text class="name">{{item.name}}</text>
         </view>
         <view class="guest empty" wx:for="{{v.empty}}" wx:key="*this" aria-label="空位"><view class="portrait">+</view></view>
@@ -102,7 +102,7 @@
         </view>
         <view wx:for="{{motion.collection}}" wx:key="seat" class="resting slot-{{v.seats[item.seat].slot}}">
           <view class="wager{{item.at?' inbound':''}}" style="--at:{{item.at}}ms">
-            <view class="chip"></view>{{bb?item.amount/100:item.amount}}
+            <view class="chip"></view>{{bb?item.amount/100:compact?item.amount/50:item.amount}}
           </view>
         </view>
         <block wx:for="{{motion.transfers}}" wx:for-item="flight" wx:key="key">
@@ -112,16 +112,18 @@
         </block>
       </view>
       <view class="center">
-        <view wx:if="{{v.imprint}}" class="brand imprint">985<text>Poker</text><text wx:if="{{v.modern}}" class="stakes">{{v.stakes}}</text></view>
-        <view catchtap="preference" data-toggle="unit" aria-role="button" aria-label="底池 {{v.pot}}，切换单位" class="pot{{motion.poolAt?' gathering':''}}" style="--pool-at:{{motion.poolAt||0}}ms">
-          <view class="chip"></view>底池
+        <view wx:if="{{v.imprint}}" class="brand imprint"><text class="felt-mark" aria-hidden="true">♠</text>985<text>Poker</text></view>
+        <text wx:if="{{v.modern&&!motion.youWin}}" class="stakes" aria-label="本手盲注与前注 {{v.stakes}}">{{v.stakes}}</text>
+        <view catchtap="preference" data-toggle="unit" aria-role="button" aria-label="底池 {{v.pot}}，切换单位" class="pot">
           <view wx:if="{{motion.anteUntil}}" class="pot-count">
-            <text class="ante-value" aria-hidden="true">{{bb?motion.anteTotal/100+' BB':motion.anteTotal}}</text>
-            <text class="full-value">{{v.pot}}</text>
+            <text class="ante-value" aria-hidden="true">{{bb?motion.anteTotal/100:compact?motion.anteTotal/50:motion.anteTotal}}</text>
+            <text class="full-value">{{v.poolValue}}</text>
           </view>
-          <text wx:else>{{v.pot}}</text>
+          <text wx:else>{{v.poolValue}}</text>
         </view>
-        <view class="banked" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已收底池 {{v.banked}}，切换单位"><view class="chip"></view>已收 {{v.banked}}</view>
+        <view wx:if="{{!v.done||controlsPending}}" class="banked{{motion.poolAt?' gathering':''}}" style="--pool-at:{{motion.poolAt||0}}ms" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已收底池 {{banking?(bb?motion.bankedBefore/100:compact?motion.bankedBefore/50:motion.bankedBefore):v.bankedValue}}，切换单位">
+          <view class="chip"></view>{{banking?(bb?motion.bankedBefore/100:compact?motion.bankedBefore/50:motion.bankedBefore):v.bankedValue}}
+        </view>
         <view class="community" wx:if="{{v.board.length||peek.length}}" aria-label="{{v.street}}">
           <view wx:for="{{v.board}}" wx:key="key" class="board-card{{motion.board[index]?' opening':''}}{{motion.board[index].faceUp?' river-flight':''}}"
                 style="--col:{{index}};--at:{{motion.board[index].at||0}}ms;--flip:{{motion.board[index].flip||0}}ms">
@@ -132,16 +134,21 @@
         </view>
         <view wx:if="{{peek.length}}" class="peek-note">发发看 · 仅自己可见</view>
         <view wx:if="{{response&&!quiet&&!peek.length}}" class="reactions" aria-live="polite"><text>{{response.from}}</text><text>@{{response.to}}</text><text>{{response.label}}</text></view>
-        <view wx:if="{{motion.youWin}}" class="you-win" aria-hidden="true">YOU WIN</view>
+        <view wx:if="{{motion.youWin}}" class="you-win" aria-hidden="true"><text>YOU</text><text>WIN</text></view>
       </view>
       <view wx:for="{{v.extra}}" wx:key="slot" class="seat vacant slot-{{item.slot}}">
         <block wx:if="{{item.name}}">
-          <text class="name">{{item.name}}</text><view class="waiting-seat">等候</view>
-          <text class="stack" catchtap="preference" data-toggle="unit" aria-role="button">{{item.stack}}</text>
+          <text class="name">{{item.name}}</text>
+          <view class="portrait waiting-seat">
+            <image wx:if="{{item.fallback}}" class="portrait-fallback" src="{{item.fallback}}" mode="aspectFill" aria-hidden="true"/>
+            <image src="{{item.photo}}" class="portrait-photo animal-{{item.animal}}" mode="aspectFill"/>
+            <view class="mask">等待中</view>
+          </view>
+          <text class="stack" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="{{item.name}}余量 {{item.stack}}{{bb?' BB':compact?' 桌分':' 积分'}}，切换单位">{{item.stack}}</text>
         </block>
         <view wx:else class="empty-seat" aria-label="空位">空</view>
       </view>
-      <view wx:for="{{v.others}}" wx:key="seat" class="seat slot-{{item.slot}}{{item.active?' active':''}}{{item.folded||item.departed||item.out?' muted':''}}{{v.done&&item.net>0?' won':''}}{{motion.rewards[item.seat]?' receiving':''}}{{motion.landed[item.seat]?' matching':''}}"
+      <view wx:for="{{v.others}}" wx:key="seat" class="seat slot-{{item.slot}}{{item.slot>4&&item.slot<8?' east':''}}{{item.active?' active':''}}{{item.folded||item.departed||item.out?' muted':''}}{{v.done&&item.net>0?' won':''}}{{motion.rewards[item.seat]?' receiving':''}}{{motion.landed[item.seat]?' matching':''}}"
             style="--landed:{{motion.landed[item.seat]||0}}ms">
         <text class="name" aria-label="{{item.name}}">{{item.shortName}}</text>
         <view class="badge{{motion.reveals[item.seat]?' revealing':''}}{{v.modern&&!v.resting&&!item.out&&!item.departed&&!item.awayUntil&&!item.waiting?' seat-stats':''}}" bindtap="stats" data-seat="{{item.seat}}" data-hand="{{room.number}}" data-id="{{room.id}}" aria-label="{{item.name}}的打法统计" style="--show-at:{{motion.reveals[item.seat]||0}}ms">
@@ -152,28 +159,41 @@
             </view>
           </view>
           <view wx:if="{{!item.cards.length||motion.reveals[item.seat]}}" class="portrait{{item.tone==='all'&&!item.folded?' committed':''}}">
-            <image src="{{item.photo}}" mode="aspectFill"/>
+            <view class="portrait-frame">
+              <image wx:if="{{item.fallback}}" class="portrait-fallback" src="{{item.fallback}}" mode="aspectFill" aria-hidden="true"/>
+              <image src="{{item.photo}}" class="portrait-photo animal-{{item.animal}}" mode="aspectFill"/>
+            </view>
             <view wx:if="{{item.awayUntil&&!item.cards.length}}" class="mask away-clock">暂离<text>{{awaySeconds[item.seat]||0}}s</text></view>
-            <view wx:elif="{{item.waiting}}" class="mask">等候</view>
+            <view wx:elif="{{item.waiting}}" class="mask">等待中</view>
             <view wx:elif="{{item.folded||item.departed||item.out}}" class="mask">{{item.departed?'离桌':item.out?'出局':'弃牌'}}</view>
             <view wx:elif="{{item.tone==='all'}}" class="mask" aria-label="全下">All-in</view>
-            <view wx:elif="{{item.active&&room.deadline}}" class="mask timer">{{seconds}}s</view>
+            <view wx:elif="{{item.active&&room.deadline}}" class="mask timer">{{seconds}}s<view class="turn-marker" aria-hidden="true"></view></view>
           </view>
           <view wx:if="{{item.holding}}" class="held-pair" aria-label="仍持牌"><view class="card-back"></view><view class="card-back"></view></view>
-          <view wx:if="{{item.dealer&&!v.done}}" class="dealer" aria-label="庄家">D</view>
         </view>
-        <view wx:if="{{item.incoming}}" class="pending-seat" aria-label="候补 {{item.incoming.name}}">候补 · {{item.incoming.name}}</view>
-        <view wx:else class="stack rival-stack" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="{{item.name}}余量 {{item.balance}}，切换单位">
-          <text wx:if="{{motion.rewards[item.seat]}}" class="before-award" aria-hidden="true">{{item.beforeAward}}</text>
-          <text>{{item.stack}}</text>
+        <view class="seat-funds">
+          <view wx:if="{{item.incoming}}" class="pending-seat" aria-label="候补 {{item.incoming.name}}，等待下一手">
+            <view class="portrait-frame">
+              <image wx:if="{{item.incoming.fallback}}" class="portrait-fallback" src="{{item.incoming.fallback}}" mode="aspectFill" aria-hidden="true"/>
+              <image class="portrait-photo animal-{{item.incoming.animal}}" src="{{item.incoming.photo}}" mode="aspectFill"/>
+            </view>
+            <text>候补·{{item.incoming.name}}</text>
+          </view>
+          <view wx:else class="stack rival-stack" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="{{item.name}}余量 {{item.balance}}，切换单位">
+            <text wx:if="{{motion.rewards[item.seat]}}" class="before-award" aria-hidden="true">{{item.beforeAward}}</text>
+            <text>{{item.stack}}</text>
+          </view>
+          <view wx:if="{{item.dealer&&!v.done}}" class="dealer" aria-label="庄家">D</view>
         </view>
         <view class="seat-action{{item.cards.length?' beside':''}}">
           <text class="last ready" wx:if="{{item.ready&&!item.awayUntil}}">已准备</text>
           <text class="last win" wx:elif="{{v.done&&item.net>0}}">{{item.gain}}</text>
           <text class="last acting" wx:elif="{{item.active&&!room.deadline}}">思考中</text>
-          <text class="last {{item.tone}}" wx:elif="{{!v.done&&(!item.active||item.tone==='post'||item.tone==='straddle')&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded&&!item.awayUntil&&!item.waiting}}">{{item.label}}</text>
+          <text class="last {{item.tone}}" wx:elif="{{!v.done&&(!item.active||item.label===item.blind)&&item.label&&item.tone!=='all'&&!item.departed&&!item.out&&!item.folded&&!item.awayUntil&&!item.waiting}}">{{item.label}}</text>
           <view wx:if="{{item.awayUntil&&item.cards.length}}" class="shown-away"><text class="away-stamp">暂离 {{awaySeconds[item.seat]||0}}s</text></view>
-          <view catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已投 {{item.betText}}，切换单位" class="wager{{item.blindDot?' blind-remains':''}}" wx:if="{{item.bet&&!v.done}}"><view class="chip"></view>{{item.wager}}</view>
+          <view wx:if="{{item.bet&&!v.done}}" class="wager-anchor">
+            <view catchtap="preference" data-toggle="unit" aria-role="button" aria-label="{{item.name}}已投 {{item.betText}}，切换单位" class="wager"><view class="chip"></view>{{item.wager}}</view>
+          </view>
         </view>
       </view>
     </view>
@@ -193,7 +213,7 @@
         <text class="role-title">{{v.ready?'已准备':'等候下一手'}}</text>
         <text class="hint">{{v.self.balance}} · {{v.ready?'等朋友准备':!v.done?'本手不参与':room.phase==='finished'&&!room.canRestart?'等朋友回桌或邀请朋友加入':v.self.pending?'下手补入 '+v.self.pendingText:'本手已结束'}}</text>
         <button wx:if="{{v.done&&!v.self.chips&&room.topUpMax}}" class="gold show-topup" bindtap="open" data-sheet="topup">补入筹码</button>
-        <button wx:if="{{v.done&&!v.ready&&(v.mayNext||room.canRestart)}}" class="gold next-hand" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="next" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{busy||loading||uncertain}}">{{room.phase==='finished'?'再开一场':'准备下一手'}}</button>
+        <button wx:if="{{v.done&&!controlsPending&&!v.ready&&(v.mayNext||room.canRestart)}}" class="gold next-hand" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="next" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{busy||loading||uncertain}}">{{room.phase==='finished'?'再开一场':'准备下一手'}}</button>
       </view>
     </view>
     <view wx:else class="hero-seat{{v.self.active?' active':''}}{{v.done?' settled':''}}{{motion.rewards[room.me]?' receiving':''}}{{motion.landed[room.me]?' matching':''}}"
@@ -202,89 +222,107 @@
         <view class="raise-head">
           <view class="raise-value">
             <text>{{v.opening?'下注':'加到'}}</text>
-            <input wx:if="{{!v.onlyAllIn}}" class="amount-input" type="{{bb?'digit':'number'}}" maxlength="16" value="{{edit}}" data-input="{{true}}" data-unit="{{bb?'bb':'points'}}" bindinput="size" select-all="{{true}}" aria-label="本街投入总额"/>
+            <input wx:if="{{!v.onlyAllIn}}" class="amount-input" type="{{bb||compact?'digit':'number'}}" maxlength="16" value="{{edit}}" data-draft="{{draft}}" data-input="{{true}}" data-unit="{{bb?'bb':compact?'desk':'points'}}" bindinput="size" select-all="{{true}}" aria-label="本街投入总额"/>
             <text wx:else class="all-amount">{{edit}}</text>
-            <text>{{bb?'BB':'积分'}}</text>
+            <text>{{bb?'BB':compact?'桌分':'积分'}}</text>
           </view>
           <text class="raise-rest">{{invalid?menu.low+' – '+menu.high:'余 '+raiseLeft}}</text>
           <text wx:if="{{room.deadline}}" class="context-time{{urgent?' hurry':''}}" aria-label="{{seconds}} 秒后{{v.call?'弃牌':'过牌'}}">{{seconds}}s {{v.call?'弃':'过'}}</text>
         </view>
         <view wx:if="{{!v.onlyAllIn}}" class="rail">
-          <button class="size-option" bindtap="size" data-n="{{menu.lo}}" disabled="{{busy||loading||uncertain}}">最小</button>
+          <button class="size-option" data-draft="{{draft}}" bindtap="size" data-n="{{menu.lo}}" disabled="{{busy||loading||uncertain}}">最小</button>
           <view class="slide-track raise-track">
-            <slider class="wager-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动调整金额，松手不会提交"/>
+            <slider class="wager-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" data-draft="{{draft}}" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动调整金额，松手不会提交"/>
             <view wx:if="{{slideId}}" class="slide-hit raise-hit" data-slide="{{slideId}}" aria-hidden="true" bindtouchstart="beginSlide" catchtouchmove="moveSlide" bindtouchend="endSlide" bindtouchcancel="cancelSlide"/>
           </view>
-          <button class="size-option size-max" bindtap="size" data-n="{{menu.hi}}" disabled="{{busy||loading||uncertain}}">全下</button>
+          <button class="size-option size-max" data-draft="{{draft}}" bindtap="size" data-n="{{menu.hi}}" disabled="{{busy||loading||uncertain}}">全下</button>
         </view>
         <view wx:else class="all-message">投入剩余的 {{v.self.balance}}，本手不再行动</view>
         <view class="dock-actions">
           <button class="secondary close-sheet" bindtap="close" disabled="{{busy||loading||uncertain}}">取消</button>
-          <button class="gold confirm-raise{{amount===menu.hi?' commit-all':''}}" bindtap="play" data-id="{{room.id}}" data-version="{{room.version}}" data-action="raise" disabled="{{invalid||busy||loading||uncertain||timeUp}}">{{busy?'正在提交…':invalid?(bb?'范围内最多两位小数':'请输入范围内的整数'):'确认'+(amount===menu.hi?'全下至 ':v.opening?'下注 ':'加注到 ')+summary}}</button>
+          <button class="gold confirm-raise{{amount===menu.hi?' commit-all':''}}" bindtap="play" data-id="{{room.id}}" data-version="{{room.version}}" data-action="raise" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':compact?'desk':'points'}}" disabled="{{invalid||busy||loading||uncertain||timeUp}}">{{busy?'正在提交…':invalid?(bb?'范围内最多两位小数':compact?'请按 0.02 桌分的倍数输入':'请输入范围内的整数'):'确认'+(amount===menu.hi?'全下至 ':v.opening?'下注 ':'加注到 ')+summary}}</button>
         </view>
       </view>
-      <view wx:elif="{{room.options&&v.quick.length}}" class="quick-arc count-{{v.quick.length}}">
-        <button wx:for="{{v.quick}}" wx:key="main" class="quick-size{{item.disabled?' locked-size':''}}{{item.all?' all-size':''}}" data-sheet="raise" data-n="{{item.n}}" data-version="{{room.version}}" data-id="{{room.id}}" bindtap="quick"
-          disabled="{{item.disabled||busy||loading||uncertain||timeUp}}" aria-label="{{item.disabled?'不可选':item.all?'确认全下至':v.opening?'下注':'加注到'}} {{item.n}} 筹码">
+      <view wx:elif="{{!controlsPending&&room.options&&v.quick.length}}" class="quick-arc count-{{v.quick.length}}">
+        <button wx:for="{{v.quick}}" wx:key="main" class="quick-size{{item.disabled?' locked-size':''}}{{item.all||item.confirmAll?' all-size':''}}" data-sheet="raise" data-n="{{item.n}}" data-main="{{item.main}}" data-version="{{room.version}}" data-id="{{room.id}}" bindtap="quick"
+          disabled="{{item.disabled||busy||loading||uncertain||timeUp}}" aria-label="{{item.disabled?'不可选':item.all||item.confirmAll?'确认全下至':v.opening?'下注':'加注到'}} {{item.text||item.main}} {{bb?'BB':compact?'桌分':'积分'}}">
           <text class="quick-disc">{{item.main}}</text>
           <text wx:if="{{item.text}}" class="quick-caption">{{item.text}}</text>
         </button>
       </view>
-      <view wx:elif="{{v.done}}" class="settle-note">
+      <view wx:elif="{{v.done&&!controlsPending}}" class="settle-note">
         <text class="verdict">{{v.verdict}}</text>
-        <text class="hint">{{v.self.pending?'下一手补入 '+v.self.pendingText:nextSeconds?nextSeconds+(v.solo?' 秒后发下一手':' 秒后自动准备'):v.solo?(bb?'下一手恢复 100 BB':'下一手恢复 10,000 积分'):room.canRestart===false&&room.phase==='finished'?'等朋友回桌或邀请朋友加入':room.phase==='finished'?'本场已结束':v.self.chips?v.waitNote:v.modern?'可补充筹码继续':'筹码已用完，可等本场结束或离桌'}}</text>
+        <text class="hint">{{v.self.pending?'下一手补入 '+v.self.pendingText+(nextSeconds?' · '+nextSeconds+' 秒后准备':''):nextSeconds?nextSeconds+(v.solo?' 秒后发下一手':' 秒后自动准备'):v.solo?(bb?'下一手恢复 100 BB':compact?'下一手恢复 200 桌分':'下一手恢复 10,000 积分'):room.canRestart===false&&room.phase==='finished'?'等朋友回桌或邀请朋友加入':room.phase==='finished'?'本场已结束':v.self.chips?v.waitNote:v.modern?'可补充筹码继续':'筹码已用完，可等本场结束或离桌'}}</text>
       </view>
-      <view wx:elif="{{room.options}}" class="activity">{{v.guide}}</view>
+      <view wx:elif="{{room.options&&!controlsPending}}" class="activity">{{v.guide}}</view>
 
-      <view class="moves" wx:if="{{room.options&&sheet!=='raise'}}">
-        <button wx:if="{{v.call||v.freeFold}}" class="orb fold-action" bindtap="play" data-id="{{room.id}}" data-action="fold" data-version="{{room.version}}" disabled="{{busy||loading||uncertain||timeUp}}"><view class="turn-clock{{urgent?' urgent':''}}" wx:if="{{room.deadline&&v.call}}" style="--elapsed:{{elapsed}}deg" aria-label="{{seconds}} 秒后弃牌"><text>{{seconds}}s</text></view><text class="orb-caption">弃牌</text></button>
+      <view class="moves" wx:if="{{room.options&&!controlsPending&&sheet!=='raise'}}">
+        <button wx:if="{{v.call||v.freeFold}}" class="orb fold-action" bindtap="play" data-id="{{room.id}}" data-action="fold" data-version="{{room.version}}" disabled="{{busy||loading||uncertain||timeUp}}"><view class="turn-clock{{urgent?' urgent':''}}" wx:if="{{room.deadline&&v.call}}" style="--elapsed:{{elapsed}}deg" aria-label="{{seconds}} 秒后弃牌"><view class="dial-half" aria-hidden="true"></view><view class="dial-half second" aria-hidden="true"></view><view class="turn-marker" aria-hidden="true"></view><text>{{seconds}}s</text></view><text class="orb-caption">弃牌</text></button>
         <button wx:if="{{v.raising}}" class="orb show-raise" bindtap="open" data-id="{{room.id}}" data-version="{{room.version}}" data-sheet="raise" disabled="{{busy||loading||uncertain||timeUp}}">{{v.onlyAllIn?'全下':v.opening?'自由下注':'自由加注'}}</button>
-        <button wx:if="{{v.call}}" class="orb call-action" bindtap="play" data-id="{{room.id}}" data-action="call" data-version="{{room.version}}" disabled="{{busy||loading||uncertain||timeUp}}">
-          <text>{{v.callAll?'全下跟注':'跟注'}}</text><text class="call-number">{{v.callText}}</text>
+        <button wx:if="{{v.call}}" class="orb call-action{{v.callAll?' all-call':''}}" aria-label="{{v.callAll?'全下跟注':'跟注'}} {{v.callText}} {{bb?'BB':compact?'桌分':'积分'}}" bindtap="play" data-id="{{room.id}}" data-action="call" data-version="{{room.version}}" disabled="{{busy||loading||uncertain||timeUp}}">
+          <text class="call-number{{v.callText.length>5?' long-number':''}}">{{v.callText}}</text><text class="call-verb">{{v.callAll?'全下跟注':'跟注'}}</text>
         </button>
-        <button wx:else class="orb check-action" bindtap="play" data-id="{{room.id}}" data-action="check" data-version="{{room.version}}" disabled="{{busy||loading||uncertain||timeUp}}"><view class="turn-clock{{urgent?' urgent':''}}" wx:if="{{room.deadline}}" style="--elapsed:{{elapsed}}deg" aria-label="{{seconds}} 秒后过牌"><text>{{seconds}}s</text></view><text class="orb-caption">过牌</text></button>
+        <button wx:else class="orb check-action" bindtap="play" data-id="{{room.id}}" data-action="check" data-version="{{room.version}}" disabled="{{busy||loading||uncertain||timeUp}}"><view class="turn-clock{{urgent?' urgent':''}}" wx:if="{{room.deadline}}" style="--elapsed:{{elapsed}}deg" aria-label="{{seconds}} 秒后过牌"><view class="dial-half" aria-hidden="true"></view><view class="dial-half second" aria-hidden="true"></view><view class="turn-marker" aria-hidden="true"></view><text>{{seconds}}s</text></view><text class="orb-caption">过牌</text></button>
       </view>
-      <view class="moves waiting-moves" wx:elif="{{v.canPre}}">
+      <view class="moves waiting-moves" wx:elif="{{v.canPre&&!controlsPending}}">
         <block wx:if="{{v.revised&&!v.price}}">
-          <button class="orb pre-checkfold{{prefold==='checkFold'?' chosen':''}}" data-pick="checkFold" bindtap="preFold" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">{{prefold==='checkFold'?'撤销':'过或弃'}}</button>
-          <button class="orb pre-check{{prefold==='check'?' chosen':''}}" data-pick="check" bindtap="preFold" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">{{prefold==='check'?'撤销':'过牌'}}</button>
+          <button class="orb pre-checkfold{{prefold==='checkFold'?' chosen':''}}" aria-pressed="{{prefold==='checkFold'}}" aria-label="{{prefold==='checkFold'?'撤销':'预选'}}过或弃" data-pick="checkFold" bindtap="preFold" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">过或弃<text wx:if="{{prefold==='checkFold'}}" class="chosen-mark" aria-hidden="true">✓</text></button>
+          <button class="orb pre-check{{prefold==='check'?' chosen':''}}" aria-pressed="{{prefold==='check'}}" aria-label="{{prefold==='check'?'撤销':'预选'}}过牌" data-pick="check" bindtap="preFold" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">过牌<text wx:if="{{prefold==='check'}}" class="chosen-mark" aria-hidden="true">✓</text></button>
         </block>
         <block wx:else>
-          <button class="orb pre-fold{{prefold?' chosen':''}}" data-pick="fold" bindtap="preFold" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">{{prefold?'撤销':'预弃牌'}}</button>
+          <button class="orb pre-fold{{prefold?' chosen':''}}" aria-pressed="{{prefold}}" aria-label="{{prefold?'撤销':'预选'}}弃牌" data-pick="fold" bindtap="preFold" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">弃牌<text wx:if="{{prefold}}" class="chosen-mark" aria-hidden="true">✓</text></button>
           <view wx:if="{{v.price}}" class="wait-price" aria-label="还需跟注 {{v.priceText}}"><text>{{v.priceAll?'全下跟':'还需'}}</text><text>{{v.priceText}}</text></view>
         </block>
       </view>
-      <view class="me-portrait portrait{{v.self.tone==='all'?' committed':''}}" wx:if="{{!room.options||!v.raising}}" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}" aria-label="我的打法统计">
-        <image src="{{v.self.photo}}" mode="aspectFill"/>
+      <view class="me-portrait portrait{{v.self.tone==='all'?' committed':''}}" wx:if="{{controlsPending||!room.options||!v.raising}}" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}" aria-label="我的打法统计">
+        <image wx:if="{{v.self.fallback}}" class="portrait-fallback" src="{{v.self.fallback}}" mode="aspectFill"/>
+        <image class="portrait-photo animal-{{v.self.animal}}" src="{{v.self.photo}}" mode="aspectFill"/>
         <view wx:if="{{v.self.folded}}" class="mask">弃牌</view>
         <view wx:elif="{{!v.self.chips&&!v.done}}" class="mask">全下</view>
       </view>
+      <view wx:if="{{!v.done}}" class="personal-bet{{room.options&&v.raising?' beside-raise':''}}">
+        <text wx:if="{{v.myLast&&!busy&&!loading&&!timeUp}}" class="my-last last {{v.self.tone}}">{{v.myLast}}</text>
+        <view wx:if="{{v.self.bet}}" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已投 {{v.self.betText}}，切换单位" class="wager"><view class="chip"></view>{{v.self.wager}}</view>
+      </view>
       <view class="turn-info" aria-live="polite">
         <text class="scheduled-away" wx:if="{{room.awayNext}}">下手暂离</text>
-        <text class="decision" wx:elif="{{v.done}}">{{v.timeout||'本手'}} <text class="{{v.self.net>0?'plus':''}}">{{v.self.change}}</text></text>
+        <text class="decision" wx:elif="{{v.done&&!controlsPending}}">{{v.timeout||'本手'}} <text class="{{v.self.net>0?'plus':''}}">{{v.self.change}}</text></text>
         <text class="decision" wx:elif="{{busy||loading||timeUp}}">{{busy?'正在提交…':'正在核对…'}}</text>
-        <text wx:elif="{{v.myLast}}" class="my-last last {{v.self.tone}}">{{v.myLast}}</text>
-        <button wx:if="{{v.done&&room.canShow&&!v.ready}}" class="aside-btn offer-show" data-sheet="show" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="open">亮牌给全桌</button>
+        <button wx:if="{{v.done&&!controlsPending&&room.canShow&&!v.ready}}" class="aside-btn offer-show" data-sheet="show" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="open">亮牌给全桌</button>
         <text wx:elif="{{v.done&&room.hand.shown===room.me}}" class="plus">已亮牌</text>
-        <view wx:if="{{!v.done&&(v.self.dealer||v.self.blind)}}" class="my-position"><text class="dealer" wx:if="{{v.self.dealer}}">D</text>{{v.self.blind}}</view>
+        <view wx:if="{{!v.done&&(v.self.blind||v.self.dealer&&sheet==='raise')}}" class="my-position"><text class="dealer" wx:if="{{v.self.dealer&&sheet==='raise'}}">D</text>{{v.self.blind}}</view>
       </view>
+      <text class="dealer my-button" wx:if="{{!v.done&&v.self.dealer&&sheet!=='raise'}}" aria-label="庄家">D</text>
       <view class="my-cards{{v.self.folded?' folded':''}}{{motion.reveals[room.me]?' presenting':''}}" style="--show-at:{{motion.reveals[room.me]||0}}ms">
         <template wx:for="{{v.self.cards}}" wx:key="key" is="face" data="{{c:item}}"/>
       </view>
       <view class="my-info">
-        <view wx:if="{{!v.done&&v.self.bet}}" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已投 {{v.self.betText}}，切换单位" class="wager{{v.self.blindDot?' blind-remains':''}}"><view class="chip"></view>{{v.self.wager}}</view>
-        <button wx:if="{{v.done&&room.canPeek&&!v.ready}}" class="aside-btn peek" bindtap="peek" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{peeking}}">{{peek.length?'收起':peeking?'发牌中':'发发看'}}</button>
-        <text wx:elif="{{v.fallback}}" class="sub">Honest 补位</text>
+        <button wx:if="{{v.done&&!controlsPending&&room.canPeek&&!v.ready}}" class="aside-btn peek" bindtap="peek" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{peeking}}">{{peek.length?'收起':peeking?'发牌中':'发发看'}}</button>
+        <text wx:elif="{{v.fallback&&!(sheet==='raise'&&v.self.bet)}}" class="sub">Honest 补位</text>
       </view>
-      <view class="hand-value" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}" aria-label="我的打法统计"><text class="made-hand">{{v.made}}</text>
+      <view class="hand-value" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}" aria-label="我的打法统计"><text class="made-hand{{v.self.folded?' dim-hand':''}}">{{previousMade||v.made}}</text>
         <view class="stack my-stack" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="我的余量 {{v.self.balance}}，切换单位">
           <text wx:if="{{motion.rewards[room.me]}}" class="before-award" aria-hidden="true">{{v.self.beforeAward}}</text>
           <text>{{v.self.stack}}</text>
         </view>
       </view>
-      <view wx:if="{{v.done}}" class="result">
-        <button class="secondary result-detail" bindtap="open" data-sheet="record">结算明细</button>
-        <button wx:if="{{nextSeconds}}" class="secondary pause-next" bindtap="pauseNext">{{v.self.pending?'暂停 '+nextSeconds+'s':'暂停'}}</button>
+      <view wx:if="{{v.modern&&sheet!=='raise'&&(!v.done||!controlsPending)}}" class="corner-tools">
+        <button wx:if="{{!v.self.out}}" class="corner stats-link" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}" aria-label="我的打法统计">
+          <view class="chart-icon"><view></view><view></view><view></view></view>
+        </button>
+        <button wx:if="{{!controlsPending&&room.options&&room.deadline}}" bindtap="explainClock" class="corner alarm{{urgent?' hurry':''}}" aria-label="查看超时规则，{{seconds}} 秒后{{v.call?'弃牌':'过牌'}}">
+          <view class="alarm-icon"><view></view></view>
+        </button>
+        <button wx:if="{{v.social}}" class="corner friends-link" bindtap="open" data-sheet="people" aria-label="牌友和桌内回应">
+          <view class="bubble-icon"><view></view></view>
+        </button>
+        <button wx:else class="corner history-link" bindtap="open" data-sheet="record" aria-label="牌桌记录">
+          <view class="history-icon"><view></view></view>
+        </button>
+      </view>
+      <view wx:if="{{v.done&&!controlsPending}}" class="result">
+        <button class="secondary result-detail{{nextSeconds?' beside-pause':''}}" aria-label="结算明细" bindtap="open" data-sheet="record">{{nextSeconds?'明细':'结算明细'}}</button>
+        <button wx:if="{{nextSeconds}}" class="secondary pause-next" bindtap="pauseNext" aria-label="暂停自动下一手，剩余 {{nextSeconds}} 秒">暂停</button>
         <button wx:if="{{v.modern&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.ready}}" class="gold show-topup" bindtap="open" data-sheet="topup">补入筹码</button>
         <button wx:if="{{room.phase==='finished'&&room.canRestart!==false&&v.eligible<2||room.phase==='settled'&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.modern}}" class="gold" bindtap="open" data-sheet="leave">离开牌桌</button>
         <button wx:elif="{{room.phase==='finished'?room.canRestart!==false:v.solo||v.self.chips||v.self.pending}}" class="gold next-hand" bindtap="next" data-id="{{room.id}}" data-version="{{room.version}}" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{v.ready||busy||loading||uncertain}}">{{v.ready?'已准备':room.phase==='finished'?'再开一场':'下一手'}}</button>
@@ -295,12 +333,17 @@
   <view wx:if="{{sheet&&sheet!=='raise'}}" class="shade {{sheet==='menu'?'menu-shade':''}}" bindtap="close">
     <view class="sheet sheet-{{sheet}}" catchtap="noop" aria-role="dialog">
       <view class="sheet-head">
-        <text>{{sheet==='menu'?'牌桌菜单':sheet==='join'?'加入好友桌':sheet==='awayNext'?'下手暂离':sheet==='away'?'暂离保座':sheet==='watch'?'站起围观':sheet==='report'?'举报这位牌友':sheet==='leave'?'离开牌桌':sheet==='freeFold'?'可以过牌':sheet==='allCall'?'确认全下跟注':sheet==='show'?'向同桌亮牌':sheet==='stats'?'打法统计':sheet==='topup'?'下一手补入筹码':sheet==='record'?'第 '+room.number+' 手 · 牌桌记录':'无限注德州扑克'}}</text>
+        <text>{{sheet==='menu'?'牌桌菜单':sheet==='join'?'加入好友桌':sheet==='awayNext'?'下手暂离':sheet==='away'?'暂离保座':sheet==='watch'?'站起围观':sheet==='report'?'举报这位牌友':sheet==='leave'?'离开牌桌':sheet==='freeFold'?'可以过牌':sheet==='allCall'?'确认全下跟注':sheet==='show'?'向同桌亮牌':sheet==='stats'?'打法统计':sheet==='people'?'同桌牌友':sheet==='topup'?'下一手补入筹码':sheet==='record'?'第 '+room.number+' 手 · 牌桌记录':'无限注德州扑克'}}</text>
         <text wx:if="{{room.options&&room.deadline&&sheet!=='menu'}}" class="sheet-clock{{urgent?' hurry':''}}">{{seconds}}s {{v.call?'弃牌':'过牌'}}</text>
         <button class="close-sheet" aria-label="关闭" bindtap="close">×</button>
       </view>
       <block wx:if="{{sheet==='menu'}}">
-        <view class="menu-about"><text wx:if="{{room.deadline&&room.options}}" class="menu-time">{{seconds}} 秒后{{v.call?'弃牌':'过牌'}}</text><text>{{v.solo?'单人练习':'第 '+room.number+' 手'}}</text><text>{{v.stakes}}{{bb?' BB':''}}</text><text wx:if="{{room.ante}}">前注 {{bb?'0.5 BB':'50'}}</text></view>
+        <view class="menu-about"><text wx:if="{{room.deadline&&room.options}}" class="menu-time">{{seconds}} 秒后{{v.call?'弃牌':'过牌'}}</text><text wx:else>{{v.solo?'单人练习 · ':''}}第 {{room.number}} 手</text></view>
+        <button class="menu-item show-leave" bindtap="open" data-sheet="leave">{{room.watching?'退出围观':'离开牌桌'}}<view class="arrow"></view></button>
+        <button wx:if="{{v.revised&&!v.solo&&!room.watching&&!v.self.awayUntil}}" class="menu-item show-watch" disabled="{{!room.canWatch}}" bindtap="open" data-sheet="watch">站起围观<view class="arrow"></view></button>
+        <button wx:if="{{room.awayNext}}" class="menu-item cancel-away-next" bindtap="seatAction" data-op="cancelAway" data-id="{{room.id}}" data-version="{{room.version}}">取消下手暂离</button>
+        <button wx:elif="{{room.canAwayNext&&!room.canAway}}" class="menu-item show-away-next" bindtap="open" data-sheet="awayNext">下手暂离<text class="menu-setting">60s</text></button>
+        <button wx:elif="{{v.revised&&!v.solo&&!v.resting}}" class="menu-item show-away" disabled="{{!room.canAway}}" bindtap="open" data-sheet="away">暂离保座<text class="menu-setting">60s</text></button>
         <button wx:if="{{v.modern&&!v.solo&&!room.watching&&v.slotsLeft>0}}" class="menu-item invite-live" open-type="share">邀请朋友<view class="arrow"></view></button>
         <button class="menu-item show-record" bindtap="open" data-sheet="record">牌桌记录<view class="arrow"></view></button>
         <button wx:if="{{v.modern&&!v.resting&&!v.self.out}}" class="menu-item my-stats" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}">我的统计<view class="arrow"></view></button>
@@ -309,15 +352,20 @@
         <button wx:if="{{v.revised&&v.solo}}" class="menu-item toggle-ante" bindtap="rule" data-key="ante" data-id="{{room.id}}" data-version="{{room.version}}">下手前注<text class="menu-setting">{{room.ante?'开':'关'}}</text></button>
         <button wx:if="{{v.modern&&!v.resting}}" class="menu-item toggle-auto" bindtap="preference" data-toggle="auto">自动下手<text class="menu-setting">{{autoNext?'开':'关'}}</text></button>
         <button wx:if="{{v.revised&&!v.solo&&!v.resting}}" class="menu-item toggle-responses" bindtap="preference" data-toggle="quiet">桌内回应<text class="menu-setting">{{quiet?'关':'开'}}</text></button>
-        <button class="menu-item menu-sound" bindtap="preference" data-toggle="sound">音效<text class="menu-setting">{{sound?'开':'关'}}</text></button>
-        <button class="menu-item toggle-unit" bindtap="preference" data-toggle="unit">单位<text class="menu-setting">{{bb?'BB':'积分'}}</text></button>
-        <button class="menu-item toggle-felt" bindtap="preference" data-toggle="felt">桌布<text class="menu-setting">{{green?'绿桌':'深海'}}</text></button>
+        <view class="menu-options" aria-label="桌面设置">
+          <button class="menu-sound" bindtap="preference" data-toggle="sound" aria-label="切换音效"><text>音效</text>{{sound?'开':'关'}}</button>
+          <button class="toggle-unit" bindtap="preference" data-toggle="unit" aria-label="切换显示单位"><text>单位</text>{{bb?'BB':compact?'桌分':'积分'}}</button>
+          <button class="toggle-felt" bindtap="preference" data-toggle="felt" aria-label="切换桌布"><text>桌布</text>{{green?'绿桌':'深海'}}</button>
+        </view>
+        <button class="menu-item toggle-scale" bindtap="preference" data-toggle="scale" aria-label="切换到{{compact?'原始积分':'桌分'}}">改用{{compact?'原始积分':'桌分'}}<view class="arrow"></view></button>
+        <view class="menu-about"><text>{{v.stakes}} {{bb?'BB':compact?'桌分':'积分'}}</text><text>1 桌分 = 50 积分</text></view>
         <button class="menu-item show-help" bindtap="open" data-sheet="help">玩法说明<view class="arrow"></view></button>
-        <button wx:if="{{room.awayNext}}" class="menu-item cancel-away-next" bindtap="seatAction" data-op="cancelAway" data-id="{{room.id}}" data-version="{{room.version}}">取消下手暂离</button>
-        <button wx:elif="{{room.canAwayNext&&!room.canAway}}" class="menu-item show-away-next" bindtap="open" data-sheet="awayNext">下手暂离<text class="menu-setting">60s</text></button>
-        <button wx:elif="{{v.revised&&!v.solo&&!v.resting}}" class="menu-item show-away" disabled="{{!room.canAway}}" bindtap="open" data-sheet="away">暂离保座<text class="menu-setting">60s</text></button>
-        <button wx:if="{{v.revised&&!v.solo&&!room.watching&&!v.self.awayUntil}}" class="menu-item show-watch" disabled="{{!room.canWatch}}" bindtap="open" data-sheet="watch">站起围观<view class="arrow"></view></button>
-        <button class="menu-item show-leave" bindtap="open" data-sheet="leave">{{room.watching?'退出围观':'离开牌桌'}}<view class="arrow"></view></button>
+      </block>
+      <block wx:elif="{{sheet==='people'}}">
+        <view class="hint">{{!v.contacts.length?'还没有可互动的牌友':v.done?'选一位牌友查看统计或发送桌内回应':'可查看打法统计，结算后可在桌内回应'}}</view>
+        <button wx:for="{{v.contacts}}" wx:key="*this" class="person-link" bindtap="stats" data-id="{{room.id}}" data-seat="{{item}}" data-hand="{{room.number}}">
+          <image src="{{v.seats[item].photo}}" mode="aspectFill"/><text class="name">{{v.seats[item].name}}</text><view class="arrow"></view>
+        </button>
       </block>
       <block wx:elif="{{sheet==='join'}}">
         <view class="code-entry">{{code||'输入 6 位房号'}}</view>
@@ -338,28 +386,30 @@
       <block wx:elif="{{sheet==='topup'}}">
         <view class="menu-about">当前 {{v.self.balance}} · 最多再补 {{v.maxText}}</view>
         <view class="amount-row">
-          <view class="limits">{{bb?'补入大盲数 (BB)':'补入积分数'}}</view>
-          <input class="amount-input" aria-label="下手额外补入" type="{{bb?'digit':'number'}}" maxlength="16" value="{{edit}}" data-input="{{true}}" bindinput="size" select-all="{{true}}"/>
+          <view class="limits">{{bb?'补入大盲数 (BB)':compact?'补入桌分 · 1 桌分 = 50 积分':'补入积分数'}}</view>
+          <input class="amount-input" aria-label="下手额外补入" type="{{bb||compact?'digit':'number'}}" maxlength="16" value="{{edit}}" data-draft="{{draft}}" data-input="{{true}}" data-unit="{{bb?'bb':compact?'desk':'points'}}" bindinput="size" select-all="{{true}}"/>
         </view>
-        <view class="sizes sizes-{{menu.choices.length}}"><button wx:for="{{menu.choices}}" wx:key="n" class="size-option{{amount===item.n?' chosen':''}}" data-n="{{item.n}}" bindtap="size">{{item.label}}</button></view>
+        <view class="sizes sizes-{{menu.choices.length}}"><button wx:for="{{menu.choices}}" wx:key="n" class="size-option{{amount===item.n?' chosen':''}}" data-n="{{item.n}}" data-draft="{{draft}}" bindtap="size">{{item.label}}</button></view>
         <view wx:if="{{menu.hi>menu.lo}}" class="slide-track topup-track">
-          <slider class="topup-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动选择补入金额"/>
+          <slider class="topup-slider" min="{{menu.lo}}" max="{{menu.hi}}" step="1" value="{{invalid?menu.lo:amount}}" activeColor="#ffd783" backgroundColor="#61857d" block-color="#fff3cf" block-size="24" data-draft="{{draft}}" bindchanging="size" bindchange="size" disabled="{{busy||loading||uncertain}}" aria-label="滑动选择补入金额"/>
           <view wx:if="{{slideId}}" class="slide-hit topup-hit" data-slide="{{slideId}}" aria-hidden="true" bindtouchstart="beginSlide" catchtouchmove="moveSlide" bindtouchend="endSlide" bindtouchcancel="cancelSlide"/>
         </view>
-        <view class="topup-estimate">{{invalid?'请调整补入金额':'按当前余量补后 '+topupTotal}}</view>
+        <view class="topup-estimate">{{invalid?(compact&&!bb?'按 0.02 桌分的倍数输入，不能超上限':'请调整补入金额'):'按当前余量补后 '+topupTotal}}</view>
         <view class="guide topup-copy">补入的是桌内娱乐筹码。本手不变，下一手开局前到账，输赢另计。每手可申请一次。</view>
-        <button class="gold full confirm-topup" bindtap="topup" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{invalid||busy||loading||uncertain}}">{{invalid?'请在可补范围内输入':'确认补入 '+summary}}</button>
+        <button class="gold full confirm-topup" bindtap="topup" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':compact?'desk':'points'}}" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{invalid||busy||loading||uncertain}}">{{invalid?'请在可补范围内输入':'确认补入 '+summary}}</button>
       </block>
       <block wx:elif="{{sheet==='stats'}}">
         <view class="profile-name"><image src="{{focusPlayer.photo}}" mode="aspectFill"/><text class="name">{{focusPlayer.name}}</text></view>
         <view wx:if="{{contact}}" class="contact">
           <view wx:if="{{v.done&&!contact.muted}}" class="reaction-picks">
-            <button class="react-like" data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}" bindtap="interact" data-op="react" data-kind="like" disabled="{{busy||loading||uncertain||contact.liked}}">{{contact.liked?'已赞':'赞'}} {{contact.likes||''}}</button>
-            <button class="react-heart" data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}" bindtap="interact" data-op="react" data-kind="heart" disabled="{{busy||loading||uncertain}}">♥</button>
-            <button class="react-clap" data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}" bindtap="interact" data-op="react" data-kind="clap" disabled="{{busy||loading||uncertain}}">👏</button>
-            <button class="react-nice" data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}" bindtap="interact" data-op="react" data-kind="nice" disabled="{{busy||loading||uncertain}}">好牌</button>
-            <button class="react-gg" data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}" bindtap="interact" data-op="react" data-kind="gg" disabled="{{busy||loading||uncertain}}">打得漂亮</button>
-            <button class="react-again" data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}" bindtap="interact" data-op="react" data-kind="again" disabled="{{busy||loading||uncertain}}">再来一手</button>
+            <button wx:for="{{contact.picks}}" wx:key="kind" class="react-{{item.kind}}" hover-class="reply-pressed"
+              data-id="{{room.id}}" data-version="{{room.version}}" data-hand="{{room.number}}" data-seat="{{focusPlayer.seat}}"
+              bindtap="interact" data-op="react" data-kind="{{item.kind}}" disabled="{{busy||loading||uncertain||(item.kind==='like'&&contact.liked)}}"
+              aria-label="{{item.kind==='like'&&contact.liked?'已赞':'回应'+item.title}}">
+              <text class="reaction-icon" aria-hidden="true">{{item.icon}}</text>
+              <text wx:if="{{item.kind==='like'}}">{{contact.liked?'已赞':'赞'}}{{contact.likes?' '+contact.likes:''}}</text>
+              <text wx:else>{{item.title}}</text>
+            </button>
           </view>
           <view class="interact-controls">
             <text>{{contact.muted?'已屏蔽回应':v.done?'回应全桌可见':'结算后可回应'}}</text>
@@ -421,8 +471,8 @@
       <scroll-view wx:elif="{{sheet==='record'}}" class="scroll" scroll-y>
         <view class="line summary"><text>底池 {{v.pot}}</text><text>{{v.done?v.verdict:v.street}}</text></view>
         <view class="line" wx:for="{{v.pots}}" wx:key="index"><text>{{item.label}} {{item.amount}}</text><text>{{item.winners}}</text></view>
-        <view wx:for="{{v.reserved}}" wx:key="slot" class="line"><text>{{item.name}} · 候补</text><text>{{item.stack}}{{bb?' BB':''}}</text></view>
-        <view class="row-title line"><text>座位{{bb?' · BB':''}}</text><text>投入</text><text>{{v.done?'本手净值':'余量'}}</text><text>累计</text></view>
+        <view wx:for="{{v.reserved}}" wx:key="slot" class="line"><text>{{item.name}} · 候补</text><text>{{item.stack}}{{bb?' BB':compact?' 桌分':''}}</text></view>
+        <view class="row-title line"><text>座位{{bb?' · BB':compact?' · 桌分':''}}</text><text>投入</text><text>{{v.done?'本手净值':'余量'}}</text><text>累计</text></view>
         <view class="line scores" wx:for="{{v.seats}}" wx:key="seat">
           <text>{{item.seat+1}} · {{item.name}}{{item.rank?' · '+item.rank:''}}</text><text>{{item.investment}}</text><text class="{{v.done&&item.net>0?'plus':''}}">{{v.done?item.change:item.balance}}</text><text>{{item.total}}</text>
         </view>
@@ -441,7 +491,7 @@
         <view class="guide">同花顺、四条、葫芦、同花、顺子、三条、两对、一对、高牌。A 可以接 2 组成最小顺子。花色不分大小，完全相同平分底池。</view>
         <view class="guide-head">行动与筹码</view>
         <view class="guide">D 是庄家。小盲 50，大盲 100。跟注只补差额，加注显示本轮要投到的总额。全下时，只能赢取自己投入能够覆盖的部分，多出来的另分边池或退回。</view>
-        <view class="guide">点筹码数字切换积分和大盲数，1 BB 等于 100 积分。蓝色档点一下就下注，灰色不可用。新版按跟齐后的底池算比例。点「自由加注」在桌上滑动或输入金额，再点确认。全下也要确认。</view>
+        <view class="guide">1 桌分等于 50 积分，1 BB 等于 2 桌分。点金额切换到大盲数，菜单里可改回原始积分。盲注后括号内是前注。上排为总底池，下排为已收筹码。按跟齐后的底池算比例，加到的总额按桌分取整，以按钮报价为准。蓝档点一下就下注，橙档全下要确认，灰档不可用。点「自由加注」在桌上滑动或输入金额，再点确认。全下也要确认。</view>
         <view class="guide">{{room&&!room.turnSeconds?(room.mode==='solo'?'这张旧练习桌不限时。':'这张旧好友桌每次行动 45 秒。'):'新开的单人练习和好友桌，每次行动 12 秒。'}}{{!room||room.turnSeconds||room.mode==='friends'?'切到后台也计时。超时能过牌就过牌，否则弃牌。可在菜单的「牌桌记录」查看。':''}}</view>
         <view class="guide">等别人时，「还需」表示跟注差额。预选「过牌」遇到下注自动取消，「过或弃」遇到下注会弃牌。「预弃牌」只在需要跟注时生效。再点可撤销，换街或退到后台会取消。</view>
         <view class="guide-head">好友桌 · 2–8 人</view>

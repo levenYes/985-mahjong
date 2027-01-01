@@ -4,6 +4,14 @@ const turnSeconds=12
 const ordinaryMs=1500, newCardsMs=2400
 const choosing=['raise','freeFold','allCall']
 
+// The short dial sweeps roughly 150 degrees over its first six seconds.
+// Ease continuously from 0 to 360 without jumping into the warning zone.
+// Only the painted angle is eased. Timeout decisions use the server clock.
+function sweepAngle(limit,seconds) {
+  const t=1-seconds/limit
+  return Math.round(360*(limit===turnSeconds?t*(2+t)/3:t))
+}
+
 function clockActions() {
   return {
     stopClock() {
@@ -38,7 +46,11 @@ function clockActions() {
       const deal=!before || room.id!==prev.id || room.number!==prev.number
       if(this.botUntil && !deal && h.history.length===before.history.length)return
       const cards=deal || before.street!==h.street
-      this.botUntil=Date.now()+(cards?newCardsMs:ordinaryMs)
+      // Vary the reading time by the last PUBLIC action, never by a bot's
+      // cards or its pending move. Retain the room's ordinary minimum.
+      const last=h.history[h.history.length-1]
+      const pause=last?.allIn?2100:last?.action==='raise'?1900:last?.action==='call'?1720:ordinaryMs
+      this.botUntil=Date.now()+(cards?newCardsMs:pause)
     },
     countdown(room,serverTime,patch) {
       clearTimeout(this.clock)
@@ -58,7 +70,7 @@ function clockActions() {
         const seconds=Math.min(limit,Math.ceil(left/1000))
         const timeUp=!!(deadline && room.options && !seconds)
         if(this.data.seconds!==seconds || this.data.limit!==limit) {
-          Object.assign(delta,{seconds,limit,elapsed:Math.round(360*(limit-seconds)/limit),
+          Object.assign(delta,{seconds,limit,elapsed:sweepAngle(limit,seconds),
             urgent:seconds<=(limit===turnSeconds?3:10)})
         }
         if(this.data.timeUp!==timeUp)delta.timeUp=timeUp
@@ -81,4 +93,4 @@ function clockActions() {
     }
   }
 }
-module.exports={clockActions,turnSeconds}
+module.exports={clockActions,turnSeconds,sweepAngle}

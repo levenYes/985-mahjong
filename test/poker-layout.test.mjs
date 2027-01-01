@@ -63,12 +63,13 @@ function tableScreens(){
     const room={id:'layout',version:1,edition:3,number:99,code:'123456',mode:'friends',me,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
       phase:state.result?'settled':'playing',hand:perspective(state,me),options:state.actor===me?options(state):null,
       canShow:!!state.result&&!state.result.showdown&&!state.folded[me],canPeek:!!state.result&&!state.result.showdown&&state.board.length<5}
-    const bb=extra.bb??true
-    const menu=sheet?raiseMenu(room,bb):null
-    return html(draw({room,v:describe(room,bb),bb,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
+    const bb=extra.bb??true,scale=extra.compact?'desk':bb
+    const menu=sheet?raiseMenu(room,scale):null
+    return html(draw({room,v:describe(room,scale),bb,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
   }
   const points={bb:false,seconds:12,elapsed:0}
-  const pre=screen(), first=screen('',hand,0,points)
+  const compact={...points,compact:true,green:true}
+  const pre=screen(), first=screen('',hand,0,points),desk=screen('',hand,0,compact)
   act(hand,0,{action:'raise',raiseTo:301})
   while(hand.street===0)act(hand,hand.actor,{action:'call'})
   while(hand.actor!==0)act(hand,hand.actor,{action:'check'})
@@ -90,7 +91,7 @@ function tableScreens(){
   act(folded,0,{action:'fold'})
   const tight=deal([8500,13000,8500],0,{freeFold:true})
   for(const move of [{action:'raise',raiseTo:2600},...['call','fold','check','check','check'].map(action=>({action}))])act(tight,tight.actor,move)
-  return {first,live,widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
+  return {first,desk,live,deskSettle:screen('',hand,0,compact),deskHold:screen('',crowded,6,compact),widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
     full:screen('',crowded,6,points),pre,flop,bet,crowded:screen('',crowded,6),waiting:screen('',crowded),third:screen('',third),tight:screen('',tight),
     peek:screen('',folded,1,{peek:folded.runout.slice(0,3).map(createRequire(import.meta.url)('../miniprogram/poker/view.js').card)}),
     settled:screen(),large:screen('',wide),heads:screen('',short),
@@ -107,7 +108,7 @@ function inspectTable({bottom,sheet}) {
       Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)
       issues.push(name(a)+' overlaps '+name(b))
   }
-  const selectors='.raise-dock,.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.banked,.imprint,.peek-note,.aside-btn,.empty-seat,.waiting-seat,.turn-clock text,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.desk-title,.topbar button'
+  const selectors='.raise-dock,.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.banked,.imprint,.peek-note,.aside-btn,.empty-seat,.waiting-seat,.turn-clock text,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.my-button,.desk-title,.topbar button,.corner-tools button,.wait-price,.center .stakes,.felt-mark'
   if(sheet) {
     const visibleCards=all('.face').filter(el=>getComputedStyle(el).visibility!=='hidden'&&box(el).width)
     if(visibleCards.length!==2+all('.board-card').length || !all('.raise-dock').length ||
@@ -153,7 +154,7 @@ function inspectTable({bottom,sheet}) {
     if(r.width && (r.top<0 || r.bottom>innerHeight-bottom+1 || r.left<0 || r.right>innerWidth+1))issues.push('offscreen '+name(el))
     for(const other of visible.slice(i+1))separate(el,other)
   }
-  for(const el of all('.desk-unit,.rival-stack,.my-stack,.seat-action .wager,.my-info .wager,.center .pot,.center .banked,.made-hand')){
+  for(const el of all('.desk-unit,.rival-stack,.my-stack,.seat-action .wager,.personal-bet .wager,.center .pot,.center .banked,.made-hand')){
     const r=box(el)
     if(r.width && r.height && !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
       issues.push('covered '+name(el))
@@ -203,8 +204,8 @@ function movingTable(locked=false){
     const room={id:'motion',mode:'friends',me:0,number:1,code:'100001',players,version:hand.history.length,
       phase:hand.result?'settled':'playing',hand:perspective(hand,0),options:hand.actor===0?options(hand):null}
     const {motion}=timeline.advance(room)
-    const screen=html(draw({v:describe(room,true),bb:true,green:true,sound:true,room,motion,seconds:45}))
-    return {motion,screen}
+    const data={v:describe(room,true),bb:true,green:true,sound:true,room,motion,seconds:45}
+    return {motion,screen:html(draw({...data,controlsPending:!!motion?.controlsAt})),ready:html(draw(data))}
   }
   const opening=render()
   if(locked) {
@@ -270,7 +271,10 @@ for(const engine of ['chromium','webkit']){
       const left=opening.motion.holes.find(d=>d.seat===1)
       const [pitch,badge]=await at(left.at+186,'.deal-pair.slot-1,.seat.slot-1 .badge')
       assert.ok(pitch.alpha>.8 && Math.abs(pitch.x-badge.x)<3 && Math.abs(pitch.y-badge.y)<5,'对手收到牌背')
-      assert.ok((await at(175,'.poker button')).every(b=>b.hit),'飞牌过程中按钮可操作')
+      assert.equal((await at(175,'.quick-size,.moves .orb')).length,0,'发牌时不要提前出现下注入口')
+      assert.ok((await at(175,'.poker button')).every(b=>b.hit),'飞牌过程中工具栏可操作')
+      await draw({screen:opening.ready},top,bottom)
+      assert.ok((await at(own+30,'.moves .orb')).filter(b=>b.hit).length>=2)
       await draw(bet,top,bottom)
       const [chip]=await at(75,'.route-bet')
       assert.ok(chip.alpha>.95 && chip.x>width/2 && chip.y>height*.65)
@@ -307,10 +311,18 @@ for(const engine of ['chromium','webkit']){
       assert.ok((await at(reveal+224,'.show-card .front')).every(c=>c.alpha>.9 && c.width>10))
       assert.ok((await at(reveal+324,'.show-card .card-back,.board-card .face')).every(c=>c.alpha===0))
       assert.ok((await at(runout.motion.awardAt-10,'.settle-note,.decision,.last.win')).every(c=>c.alpha===0))
-      assert.ok((await at(runout.motion.awardAt+200,'.settle-note,.decision,.last.win')).every(c=>c.alpha===1))
+      assert.equal((await at(runout.motion.awardAt-10,'.settle-note,.decision,.result button')).length,0)
+      await draw({screen:runout.ready},top,bottom)
+      const notices=await at(runout.motion.awardAt+200,'.settle-note,.decision,.last.win')
+      assert.ok(notices.length>=2 && notices.every(c=>c.alpha===1))
       await draw(settled,top,bottom)
       assert.equal((await at(settled.motion.awardAt-165,'.route-payout')).filter(c=>c.alpha>.9).length,4)
-      assert.ok((await at(160,'.result button')).every(b=>b.hit))
+      assert.equal((await at(settled.motion.awardAt-10,'.result button')).length,0)
+      await draw({screen:settled.ready},top,bottom)
+      assert.equal(await page.locator('.banked').count(),0)
+      assert.equal(await page.locator('.me-portrait').count(),1)
+      const buttons=await at(settled.motion.awardAt+15,'.result button')
+      assert.ok(buttons.length>=2 && buttons.every(b=>b.hit))
     }
     await page.emulateMedia({reducedMotion:'reduce'})
     await draw(flop,47,34)

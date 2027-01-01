@@ -64,7 +64,7 @@ function createTableTimeline() {
 function sequence(h,now,prev) {
   const sounds=[], transfers=[], holes=[], board=[], actions=[]
   const landed=h.stacks.map(()=>0), rewards=h.stacks.map(()=>false)
-  const motion={transfers,holes,board,actions,landed,rewards,until:0}
+  const motion={transfers,holes,board,actions,landed,rewards,controlsAt:0,until:0}
   const sound=(name,at)=>sounds.push({name,at})
   // A voluntary reveal follows a completed hand. Zero in the reveals array
   // means leave this seat alone. Never run collection or payouts again.
@@ -84,7 +84,8 @@ function sequence(h,now,prev) {
     if(!amount)return
     const pieces=Array.from({length:count},(_,i)=>i)
     transfers.push({key:prefix+transfers.length,kind,seat,amount,at,pieces})
-    if(kind==='bet')landed[seat]=at+150
+    // Show the amount with the decision. The chips are still in flight.
+    if(kind==='bet')landed[seat]=at
     extend(at+(kind==='payout'?460:300))
   }
   if(!prev) {
@@ -108,8 +109,8 @@ function sequence(h,now,prev) {
       time=motion.anteUntil
     }
     // Leave the full 254 ms sweep clip before the first pair takes off.
-    const firstPair=time+76
-    sound('deal',total?firstPair:0)
+    const firstPair=time+76, dealAt=total?firstPair:0
+    sound('deal',dealAt)
     for(let i=0,live=0;i<now.posts;i++) {
       const a=h.history[i]
       if(a.action!=='ante')send('bet',a.seat,a.paid,time+Math.min(72,live++*24),2)
@@ -118,12 +119,17 @@ function sequence(h,now,prev) {
     for(let i=1;i<=h.stacks.length;i++) {
       const seat=(h.button+i)%h.stacks.length
       if(h.folded[seat])continue
-      const at=firstPair+holes.length*9
+      const at=firstPair+holes.length*18
       holes.push({key:prefix+'d'+seat,seat,at})
       if(now.self && seat===now.me)motion.selfAt=at+204
     }
-    time+=440
-    extend(time+60)
+    // The face is readable about 27 ms into its 136 ms turn. Leave the
+    // centre lane clear until the backs have travelled past the buttons.
+    if(motion.selfAt)motion.controlsAt=motion.selfAt-40
+    // The ante shifts the 387 ms deal clip too. Let it finish before
+    // playing the turn prompt, even for a player dealt to first.
+    time=Math.max(time+440,dealAt+387)
+    extend(Math.max(time+60,(motion.selfAt||0)+136))
   }
 
   // A delayed poll may include several players. Animate at most the latest
@@ -171,8 +177,14 @@ function sequence(h,now,prev) {
     for(const a of h.history) {
       if(a.action!=='ante' && a.street>=before && (now.done || a.street<now.street))collected[a.seat]+=a.paid
     }
-    for(const p of h.result?.pots||[])if(p.refund)refunds[p.winners[0]]+=p.amount
-    // Uncalled chips go directly back, never into the contested award.
+    const pots=h.result?.pots||[]
+    const sole=h.folded.indexOf(false)
+    // With all opponents folded, sweep the last wager and send the whole
+    // stack back together. Keep the actual pots and net profit untouched.
+    // A lone winner at showdown can still have a separate side-pot return.
+    const together=h.result?.showdown===false && sole>=0 && h.folded.lastIndexOf(false)===sole &&
+      pots.some(p=>!p.refund && p.amount>0) && pots.every(p=>p.winners.length===1 && p.winners[0]===sole)
+    if(!together)for(const p of pots)if(p.refund)refunds[p.winners[0]]+=p.amount
     for(let i=0;i<collected.length;i++) {
       send('refund',i,refunds[i],time,2)
       send('sweep',i,Math.max(0,collected[i]-refunds[i]),time,3)
@@ -181,7 +193,12 @@ function sequence(h,now,prev) {
       sound('sweep',time)
       motion.collection=collected.map((amount,seat)=>({amount,seat,at:landed[seat]})).filter(m=>m.amount)
       motion.sweepAt=time
-      motion.poolAt=time+194
+      if(collected.some((amount,i)=>amount>refunds[i])) {
+        motion.poolAt=time+197+2*26
+        // Deduct new street bets too if several actions arrived in one poll.
+        const open=now.done?0:h.streetBets.reduce((n,b)=>n+b,0)
+        motion.bankedBefore=h.pot-open-collected.reduce((n,b)=>n+b,0)
+      }
       // On the flop toss three backs while the last bets are being swept.
       // Keep a locked all-in's separate showdown before its runout.
       if(!flop)time+=287
@@ -191,7 +208,7 @@ function sequence(h,now,prev) {
     // Use only seats whose cards are public. Our own cards are always
     // present in the view, including after folding, so filter them too.
     motion.reveals=h.holes.map((pair,i)=>!h.folded[i] && pair.length===2?time:0)
-    sound('showdown',time)
+    if(now.shown!==undefined)sound('showdown',time)
     time+=360
   }
   // In a locked all-in the engine sends the remaining board and result
@@ -210,9 +227,11 @@ function sequence(h,now,prev) {
       } else {
         const offset=i-first
         // Fan the backs tightly, then give each face its own beat.
-        board.push({at:time+offset*(i<3?12:54),flip:time+273+offset*(i<3?60:54)})
+        board.push({at:time+offset*(i<3?12:54),flip:time+273+offset*125})
       }
     }
+    if(now.self && !h.folded[now.me] && h.stacks[now.me]>0)
+      motion.controlsAt=board[first].flip||board[first].at+25
     // Only one clip plays at a time. Let the sweep play as the backs land
     // and sync the board clip to the first flip instead of cutting it off.
     sound('board',flop && motion.sweepAt!==undefined?board[0].flip:time)
@@ -227,19 +246,27 @@ function sequence(h,now,prev) {
   // In that case this snapshot contains the last fold and the reveal.
   if(showdown && !runout || now.shown!==undefined)show()
   if(now.done) {
-    // payouts includes the server's side-pot shares and odd chips. Net
+    // Payouts include the server's side-pot shares and odd chips. Net
     // profit alone misses a player who won one pot but lost overall.
-    time+=95
-    sound('win',time)
-    motion.awardAt=time+315
-    for(const [seat,paid] of h.result.payouts.entries()) {
-      const award=paid-refunds[seat]
-      if(award>0) {
+    const awards=h.result.payouts.map((paid,seat)=>paid-refunds[seat])
+    motion.youWin=now.self && awards[now.me]>0 && h.result.net[now.me]>0
+    if(awards.some(a=>a>0)) {
+      time+=95
+      if(motion.youWin) {
+        motion.victoryAt=time
+        time+=390
+      }
+      sound('win',time)
+      // The last of the four chips lands three gaps after the first.
+      motion.awardAt=time+309+3*36
+      for(const [seat,award] of awards.entries())if(award>0) {
         send('payout',seat,award,time,4)
         rewards[seat]=true
       }
+    } else {
+      motion.awardAt=time
     }
-    motion.youWin=now.self && rewards[now.me] && h.result.net[now.me]>0
+    motion.controlsAt=motion.awardAt
     extend(motion.awardAt+445)
   } else if(now.turn)sound('turn',time)
   else if(motion.until)motion.botAfter=time+55

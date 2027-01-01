@@ -4,17 +4,25 @@ import crypto from 'node:crypto'
 import { createRequire, syncBuiltinESMExports } from 'node:module'
 import { act, deal, options, perspective } from '../server/poker/engine.mjs'
 import { chooseStyle, STYLES } from '../server/poker/styles.mjs'
-import { start, advance, snapshot } from '../server/poker/challenge.mjs'
+import * as challenge from '../server/poker/challenge.mjs'
 
 const { describe } = createRequire(import.meta.url)('../miniprogram/poker/view.js')
-const open = () => ({ ...start(), id:'my-game', version:1 })
+const { start, advance, snapshot, tick } = challenge
+const open = (stamp = 1000) => ({ ...start(stamp), id:'my-game', version:1 })
 const copy = value => JSON.parse(JSON.stringify(value))
 const sum = values => values.reduce((a, b) => a + b, 0)
 
-function rejected(state, body) {
+function rejected(state, body, stamp = 1000, status) {
   const before = structuredClone(state)
-  assert.throws(() => advance(state, body), e => e.status >= 400 && e.status < 500)
+  assert.throws(() => advance(state, body, stamp), e => status ? e.status === status : e.status >= 400 && e.status < 500)
   assert.deepEqual(state, before)
+}
+
+function finishHand(state) {
+  while (state.phase === 'playing') {
+    if (state.hand.actor === 0) advance(state, { step:'act', action:'fold' }, state.deadline - 1)
+    else assert.equal(tick(state, state.botAt), true)
+  }
 }
 
 test('空态与首手沿用单人牌桌，视图仅含本人可见信息且脱离存档', () => {
@@ -29,14 +37,15 @@ test('空态与首手沿用单人牌桌，视图仅含本人可见信息且脱�
   state.references[0] = 1234567
   const snap = snapshot(state), { room } = snap
   assert.deepEqual({ ...snap, room:null }, { id:'my-game', version:1, completed:0, score:0, hands:64,
-    phase:'playing', room:null, standings:null })
-  assert.doesNotMatch(JSON.stringify(snap), /private-account|1234567|references|runout|actedAt/)
+    phase:'playing', paused:false, room:null, standings:null })
+  assert.doesNotMatch(JSON.stringify(snap), /private-account|1234567|references|runout|actedAt|botAt|remainingMs/)
   assert.equal(room.id, state.id)
   assert.equal(room.version, room.actionVersion)
   assert.equal(room.actionVersion, state.version)
   assert.equal(room.me, 0)
-  assert.equal(room.deadline, null)
-  assert.equal(room.turnSeconds, undefined)
+  assert.equal(room.deadline, 13000)
+  assert.equal(room.turnSeconds, 12)
+  assert.equal(state.botAt, null)
   assert.equal(room.edition, 3)
   assert.equal(room.mode, 'solo')
   assert.deepEqual(room.players.map(p => p.name), ['我', ...STYLES])
@@ -66,22 +75,139 @@ test('非法行动、越界加注与跨阶段命令不改局面，最小合法�
   for (const body of [null, {}, [], { step:'next' }, { step:'reveal' }, { step:'other' },
     { step:'act', action:'check' }, { step:'act', action:'call', raiseTo:100 },
     ...[undefined, 199, 201, 200.5, '200', 10001].map(raiseTo => ({ ...move, raiseTo }))]) rejected(state, body)
-  advance(state, { ...move, raiseTo:200 })
+  advance(state, { ...move, raiseTo:200 }, 12999)
   assert.equal(state.hand.history[2].to, 200)
   assert.equal(state.hand.history[2].action, 'raise')
-  if (state.phase === 'playing') advance(state, { step:'act', action:'fold' })
+  assert.equal(state.hand.history.length, 3)
+  assert.equal(state.hand.actor, 1)
+  assert.equal(state.botAt, 14499)
+  assert.equal(snapshot(state).room.price, 0)
+  rejected(state, { step:'act', action:'fold' }, 13000, 409)
+  finishHand(state)
   assert.equal(state.phase, 'settled')
   assert.equal(state.completed, 1)
   assert.equal(state.version, 1)
   rejected(state, { step:'act', action:'fold' })
   rejected(state, { step:'reveal' })
+  for (const step of ['pause', 'resume']) rejected(state, { step }, 50000, 409)
   rejected(state, { step:'next', action:'fold' })
   assert.equal(snapshot(state).standings, null)
 })
 
-test('七家弃到大盲，开牌即结算一次，19 桌各自洗牌并按同一按钮和指定风格计分', t => {
+test('到点不补收下注或暂停，晚到只超时弃牌一次，后续每个机器人独立等待', () => {
   const state = open()
-  advance(state, { step:'act', action:'fold' })
+  for (const stamp of [13000, 13001]) {
+    rejected(state, { step:'act', action:'call' }, stamp, 409)
+    rejected(state, { step:'pause' }, stamp, 409)
+  }
+  assert.equal(tick(state, 12999), false)
+  assert.equal(tick(state, 65000), true)
+  const { room } = snapshot(state)
+  assert.deepEqual([room.hand.history.length, room.hand.actor, room.deadline, room.options], [3, 1, null, null])
+  assert.deepEqual([room.hand.history[2].action, room.hand.history[2].timeout, room.hand.history[2].paid], ['fold', true, 0])
+  assert.equal(state.botAt, 66500)
+  assert.doesNotMatch(JSON.stringify(snapshot(state)), /botAt|remainingMs|runout|references/)
+  assert.equal(tick(state, 66499), false)
+  assert.equal(tick(state, 95000), true)
+  assert.equal(tick(state, 95000), false)
+  assert.equal(state.hand.history.length, 4)
+  assert.equal(state.botAt, 96500)
+  assert.equal(state.version, 1)
+})
+
+test('大盲过牌后本人先动，超时自动过且从当前时刻重开 12 秒，机器人先动则留翻牌时间', () => {
+  function bigBlind(caller) {
+    const state = open()
+    state.completed = 1
+    state.hand = deal(Array(8).fill(10000), 6, { freeFold:true, wholePoints:true })
+    for (let seat = 1; seat <= 7; seat++) act(state.hand, seat, { action:seat === caller ? 'call' : 'fold' })
+    return state
+  }
+  const state = bigBlind(1)
+  assert.equal(tick(state, 55000), true)
+  const { room } = snapshot(state)
+  assert.deepEqual([room.hand.actor, room.hand.street, room.deadline, state.botAt], [0, 1, 67000, null])
+  assert.deepEqual([room.hand.history.at(-1).action, room.hand.history.at(-1).timeout], ['check', true])
+  assert.ok(room.options.legal.includes('check'))
+  assert.equal(tick(state, 55000), false)
+  advance(state, { step:'act', action:'check' }, 56000)
+  assert.equal(state.botAt, 57500)
+  const other = bigBlind(7)
+  advance(other, { step:'act', action:'check' }, 3000)
+  assert.deepEqual([other.hand.street, other.hand.actor, other.botAt], [1, 7, 5400])
+})
+
+test('本人暂停后只恢复剩余毫秒，重复操作、暂停中下注和非法参数均不改存档', () => {
+  const state = open()
+  rejected(state, { step:'resume' }, 1200, 409)
+  rejected(state, { step:'pause', action:'fold' }, 1200, 400)
+  advance(state, { step:'pause' }, 12999)
+  const { paused, room } = snapshot(state)
+  assert.equal(paused, true)
+  assert.deepEqual([state.deadline, state.botAt, room.deadline, room.options, room.price], [null, null, null, null, 100])
+  assert.doesNotMatch(JSON.stringify(snapshot(state)), /remainingMs|botAt/)
+  rejected(state, { step:'pause' }, 13000, 409)
+  rejected(state, { step:'act', action:'fold' }, 13000, 409)
+  assert.equal(tick(state, 20000), false)
+  const saved = copy(state)
+  advance(saved, { step:'resume' }, 40000)
+  assert.equal(saved.deadline, 40001)
+  assert.equal(snapshot(saved).paused, false)
+  assert.equal(tick(saved, 40001), true)
+  assert.equal(saved.hand.history.at(-1).timeout, true)
+})
+
+test('机器人暂停保留等待时长，到点后仍可暂停，待跟金额始终属于本人', () => {
+  const state = open()
+  advance(state, { step:'act', action:'call' }, 1800)
+  assert.equal(state.botAt, 3300)
+  advance(state, { step:'pause' }, 3025)
+  assert.deepEqual([state.deadline, state.botAt, snapshot(state).paused], [null, null, true])
+  assert.equal(tick(state, 50000), false)
+  advance(state, { step:'resume' }, 52000)
+  assert.equal(state.botAt, 52275)
+  assert.equal(tick(state, 52274), false)
+  advance(state, { step:'pause' }, 53000)
+  advance(state, { step:'resume' }, 54000)
+  assert.equal(state.botAt, 54000)
+  assert.equal(tick(state, 54000), true)
+  assert.equal(state.hand.history.length, 4)
+
+  state.completed = 1
+  state.hand = deal(Array(8).fill(10000), 6, { freeFold:true, wholePoints:true })
+  act(state.hand, 1, { action:'raise', raiseTo:300 })
+  const { room } = snapshot(state)
+  assert.equal(options(state.hand).toCall, 300)
+  assert.deepEqual([room.options, room.price], [null, 200])
+})
+
+test('无时钟的旧存档只读时默认暂停，恢复后保留牌和进度并首次给足 12 秒', () => {
+  const state = open()
+  delete state.deadline
+  delete state.botAt
+  const before = copy(state)
+  const { room, paused } = snapshot(state)
+  assert.deepEqual([paused, room.deadline, room.options], [true, null, null])
+  assert.equal(tick(state, 50000), false)
+  rejected(state, { step:'act', action:'call' }, 60000, 409)
+  assert.deepEqual(state, before)
+  advance(state, { step:'resume' }, 70000)
+  assert.deepEqual([state.deadline, state.botAt, snapshot(state).paused], [82000, null, false])
+  assert.deepEqual(state.hand, before.hand)
+  assert.equal(state.completed, 0)
+  finishHand(state)
+  delete state.deadline
+  delete state.botAt
+  assert.equal(snapshot(state).room.deadline, null)
+  advance(state, { step:'next' }, 500000)
+  assert.equal(state.botAt, 502400)
+})
+
+test('七家逐个弃到大盲，仅最后一家触发结算，19 桌各自洗牌并按同一按钮和指定风格计分', t => {
+  const state = open()
+  advance(state, { step:'act', action:'fold' }, 1100)
+  assert.deepEqual([state.phase, state.hand.actor, state.botAt], ['playing', 1, 2600])
+  finishHand(state)
   const previous = state.references.slice()
   // 只在本例替换洗牌源。用同一序列独立发 20 副牌，复算各模拟席的真实净赢。
   let seed = 18, draws = 0
@@ -92,7 +218,18 @@ test('七家弃到大盲，开牌即结算一次，19 桌各自洗牌并按同�
   })
   syncBuiltinESMExports()
   try {
-    advance(state, { step:'next' })
+    advance(state, { step:'next' }, 100000)
+    for (let i = 1; i <= 7; i++) {
+      assert.equal(draws, 51)
+      assert.equal(state.completed, 1)
+      assert.deepEqual(state.references, previous)
+      assert.equal(state.hand.actor, i)
+      assert.equal(state.botAt, 102400 + (i - 1) * 1500)
+      assert.equal(tick(state, state.botAt - 1), false)
+      assert.equal(tick(state, state.botAt), true)
+      assert.equal(state.hand.history.length, 2 + i)
+    }
+    assert.equal(tick(state, 999999), false)
     assert.equal(draws, 20 * 51)
     assert.equal(state.completed, 2)
     assert.equal(state.phase, 'settled')
@@ -131,16 +268,22 @@ test('七家弃到大盲，开牌即结算一次，19 桌各自洗牌并按同�
     random.mock.restore()
     syncBuiltinESMExports()
   }
-  advance(state, { step:'next' })
+  advance(state, { step:'next' }, 1000000)
   assert.equal(snapshot(state).room.number, 3)
 })
 
 test('64 手逐步存取，位置各八次，筹码重置且累计净赢守恒，末手手动揭榜', t => {
-  let state = open()
+  let stamp = 1000, state = open(stamp)
   const totals = Array(8).fill(0), positions = Array(8).fill(0), times = []
   function send(body) {
     const begin = performance.now()
-    advance(state, body)
+    if (body) advance(state, body, ++stamp)
+    else {
+      stamp = state.botAt
+      const count = state.hand.history.length
+      assert.equal(tick(state, stamp), true)
+      assert.equal(state.hand.history.length, count + 1)
+    }
     times.push(performance.now() - begin)
     state.version++
     const stored = copy(state)
@@ -159,10 +302,17 @@ test('64 手逐步存取，位置各八次，筹码重置且累计净赢守恒�
       const { room, standings } = snapshot(state)
       assert.equal(standings, null)
       assert.equal(room.number, i + 1)
-      assert.equal(room.hand.actor, 0)
       assert.equal(room.actionVersion, state.version)
       assert.deepEqual(room.hand.holes.slice(1), Array(7).fill([]))
       assert.deepEqual(room.hand.stacks.map((n, j) => n + room.hand.committed[j]), Array(8).fill(10000))
+      assert.equal(room.turnSeconds, 12)
+      if (room.hand.actor !== 0) {
+        const dealing = room.hand.history.length === 2 || room.hand.history.at(-1).street !== room.hand.street
+        assert.deepEqual([state.botAt, room.deadline, room.options], [stamp + (dealing ? 2400 : 1500), null, null])
+        send()
+        continue
+      }
+      assert.deepEqual([room.deadline, state.botAt], [stamp + 12000, null])
       const { legal, maxRaiseTo, toCall } = room.options
       if (!toCall) assert.ok(legal.includes('fold'))
       if (i % 4 === 0 && legal.includes('raise')) send({ step:'act', action:'raise', raiseTo:maxRaiseTo })
@@ -174,6 +324,8 @@ test('64 手逐步存取，位置各八次，筹码重置且累计净赢守恒�
     assert.equal(room.phase, 'settled')
     assert.equal(room.number, i + 1)
     assert.equal(room.options, null)
+    assert.deepEqual([state.deadline, state.botAt, room.deadline], [null, null, null])
+    assert.equal(tick(state, stamp + 999999), false)
     assert.equal(state.completed, i + 1)
     assert.equal(sum(room.hand.stacks), 80000)
     assert.ok(room.hand.stacks.every(n => n%50===0))
@@ -205,7 +357,7 @@ test('64 手逐步存取，位置各八次，筹码重置且累计净赢守恒�
     state.references.map((_, i) => '模拟 ' + String(i + 1).padStart(2, '0')))
   board.standings[0].prize.n = 999
   assert.notEqual(snapshot(state).standings[0].prize.n, 999)
-  for (const step of ['next','act','reveal']) rejected(state, { step })
+  for (const step of ['next','act','reveal','pause','resume']) rejected(state, { step })
   times.sort((a, b) => a - b)
   t.diagnostic(JSON.stringify({ hands:64, referenceHands:64*19, commands:times.length,
     totalMs:Math.round(sum(times)), p95Ms:times[Math.floor(times.length * 0.95)], maxMs:times.at(-1) }))

@@ -27,7 +27,8 @@ function request(action, body, token) {
       if(res.statusCode===200) return resolve(res.data)
       if (res.statusCode>=500 || [408,429].includes(res.statusCode) || (res.statusCode===403 && !res.data?.error))
         module.exports.lastFailure=sample(action,start,res,'HTTP '+res.statusCode)
-      reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode}))
+      const code=typeof res.data?.code==='string'?{code:res.data.code}:{}
+      reject(Object.assign(new Error((res.data && res.data.error) || '请求失败'),{status:res.statusCode,...code}))
     },
     fail(error) {
       const failure=connectionError(action,start,error,'暂时连不上服务，请检查网络后重试。')

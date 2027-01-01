@@ -20,13 +20,13 @@
     <button class="nav toggle-sound" aria-label="{{sound?'关闭牌桌音效':'开启牌桌音效'}}" bindtap="preference" data-toggle="sound">
       <image class="speaker" src="{{sound?'/poker/sound-on.svg':'/poker/sound-off.svg'}}"/>
     </button>
-    <button wx:if="{{isYear}}" class="nav year-stop" bindtap="back">{{uncertain?'返回':'暂停'}}</button>
+    <button wx:if="{{isYear}}" class="nav year-stop" bindtap="back" disabled="{{busy||loading}}">{{uncertain||v.done?'返回':'暂停'}}</button>
     <button wx:else class="nav back" bindtap="back" aria-label="回麻将馆，保留牌桌"><view class="arrow"></view></button>
   </view>
   <view wx:else class="topbar">
     <button class="nav back" bindtap="back" aria-label="{{isYear?'返回 985Poker':'回麻将馆，保留牌桌'}}"><view class="arrow"></view>{{isYear?'985Poker':'麻将馆'}}</button>
-    <button class="nav show-help" bindtap="open" data-sheet="help">{{isYear?'比赛规则':'玩法'}}</button>
-    <button wx:if="{{room&&!isYear}}" class="nav year-wait" bindtap="openYear">元旦赛</button>
+    <button wx:if="{{!isYear||year}}" class="nav show-help" bindtap="open" data-sheet="help">{{isYear?'比赛规则':'玩法'}}</button>
+    <button wx:if="{{room&&!isYear&&yearAllowed}}" class="nav year-wait" bindtap="openYear">元旦赛</button>
     <button wx:if="{{room}}" class="nav show-leave" bindtap="open" data-sheet="leave">离桌</button>
   </view>
   <view wx:if="{{error}}" class="reconnect" aria-live="polite">
@@ -34,6 +34,7 @@
   </view>
   <view wx:if="{{isYear&&!room}}" class="year-home{{year.mine?' ranked':''}}">
     <view wx:if="{{loading&&!year}}" class="loading"><view class="loader"></view>正在找回赛程…</view>
+    <view wx:elif="{{yearDenied}}" class="year-empty">此账号暂时不能参加挑战赛，请返回 985Poker。</view>
     <view wx:elif="{{!year}}" class="year-empty">暂时无法读取进度，请核对赛程。</view>
     <block wx:elif="{{year.mine}}">
       <view class="year-finals">
@@ -61,7 +62,7 @@
       </view>
       <view class="year-description">
         <view>和 7 位陪练打 64 手</view>
-        <text>每手重置 100 BB，不限时</text>
+        <text>每手 100 BB · 每次行动 12 秒</text>
         <text>按累计净赢，和 19 名模拟选手比排名</text>
       </view>
       <view class="year-progress" wx:if="{{year.phase!=='ready'}}">
@@ -79,7 +80,7 @@
       </view>
       <view class="year-go">
         <button class="gold year-play" bindtap="yearPlay" data-version="{{year.version}}" disabled="{{busy||loading||uncertain}}" hover-class="pressed">{{busy||loading?'正在核对赛程…':year.action}}<view class="arrow"></view></button>
-        <text>{{year.phase==='complete'?'64 手已完成，随时可查看本场排名':'每人一次 · 可随时续打 · 完赛即揭榜'}}</text>
+        <text>{{year.phase==='complete'?'64 手已完成，随时可查看本场排名':year.paused?'已暂停 · 继续时保留剩余时间':'每人一次 · 可暂停续打 · 完赛即揭榜'}}</text>
       </view>
     </block>
   </view>
@@ -92,7 +93,7 @@
     <view class="home-actions">
       <view wx:if="{{loading}}" class="loading"><view class="loader"></view>正在找回牌桌…</view>
       <block wx:else>
-        <button class="choice year-entry" bindtap="openYear" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
+        <button wx:if="{{yearAllowed}}" class="choice year-entry" bindtap="openYear" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
           <image class="choice-art" src="/poker/cup.svg" mode="aspectFit"/>
           <view><text>元旦挑战赛</text><text class="explain">个人试玩 · 64 手打完揭榜</text></view><view class="arrow"></view>
         </button>
@@ -406,11 +407,11 @@
       <block wx:elif="{{sheet==='menu'}}">
         <view class="menu-about"><text wx:if="{{room.deadline&&room.options}}" class="menu-time">{{seconds}} 秒后{{v.call?'弃牌':'过牌'}}</text><text wx:elif="{{isYear}}">元旦赛 · 第 {{room.number}} 手</text><text wx:else>{{v.solo?'单人练习 · ':''}}第 {{room.number}} 手</text></view>
         <block wx:if="{{runout}}">
-          <button class="menu-item" bindtap="back">{{isYear?'暂停并返回':'回麻将馆，保留牌桌'}}<view class="arrow"></view></button>
+          <button class="menu-item" bindtap="back">{{isYear?'返回赛程':'回麻将馆，保留牌桌'}}<view class="arrow"></view></button>
           <view class="hint">正在摊牌，派彩后可查看记录</view>
         </block>
         <block wx:else>
-        <button wx:if="{{isYear}}" class="menu-item year-pause" bindtap="pauseYear" disabled="{{busy||loading||uncertain}}">暂停并返回<view class="arrow"></view></button>
+        <button wx:if="{{isYear}}" class="menu-item year-pause" bindtap="pauseYear" disabled="{{busy||loading||uncertain}}">{{v.done?'返回赛程':'暂停并返回'}}<view class="arrow"></view></button>
         <button wx:else class="menu-item show-leave" bindtap="open" data-sheet="leave">{{room.watching?'退出围观':'离开牌桌'}}<view class="arrow"></view></button>
         <button wx:if="{{v.revised&&!v.solo&&!room.watching&&!v.self.awayUntil}}" class="menu-item show-watch" disabled="{{!room.canWatch}}" bindtap="open" data-sheet="watch">站起围观<view class="arrow"></view></button>
         <button wx:if="{{room.awayNext}}" class="menu-item cancel-away-next" bindtap="seatAction" data-op="cancelAway" data-id="{{room.id}}" data-version="{{room.version}}">取消下手暂离</button>
@@ -432,7 +433,7 @@
         </view>
         <view class="menu-about"><text>{{v.stakes}} {{bb?'BB':'积分'}}</text><text>1 BB = 2 积分</text></view>
         <button class="menu-item show-help" bindtap="open" data-sheet="help">{{isYear?'比赛规则':'玩法说明'}}<view class="arrow"></view></button>
-        <button wx:if="{{!isYear}}" class="menu-item year-link" bindtap="openYear">元旦挑战赛<view class="arrow"></view></button>
+        <button wx:if="{{!isYear&&yearAllowed}}" class="menu-item year-link" bindtap="openYear">元旦挑战赛<view class="arrow"></view></button>
       </block>
       <block wx:elif="{{sheet==='people'}}">
         <view class="hint">{{!v.contacts.length?'还没有可互动的牌友':v.done?'选一位牌友查看统计或发送桌内回应':'可查看打法统计，结算后可在桌内回应'}}</view>
@@ -565,8 +566,10 @@
         <view class="guide">小盲 0.5 BB，大盲 1 BB。1 BB 等于 2 积分。没有前注、第三盲和抽水。按每手净赢相加排名，和麻将、好友桌、单人练习分开计算。</view>
         <view class="guide-head">前三名分享一份模拟奖励</view>
         <view class="guide">前三名依次占 50%、30%、20%。同分选手平分所占名次的份额。比如两人并列第二，各得 25%，下一位是第四名。个人试玩不发实奖，筹码不可兑换。</view>
+        <view class="guide-head">轮到你时有 12 秒</view>
+        <view class="guide">陪练轮流行动，轮到你才开始计时。超时能过就过，否则弃牌。切到后台也计时。</view>
         <view class="guide-head">想歇一会儿，点「暂停」</view>
-        <view class="guide">没有行动倒计时。退出后，用同一微信账号再进元旦挑战赛即可续打。若操作没收到回复，先点「核对赛程」。显示已生效就继续，显示未生效再按当前牌面操作。</view>
+        <view class="guide">看到「已暂停」再离开。用同一账号回来，接着剩余时间打。未暂停就退出，轮到你时重进会直接回到牌桌。若没收到回复，点「核对赛程」。显示已生效就继续，显示未生效再按当前牌面操作。</view>
       </scroll-view>
       <scroll-view wx:elif="{{sheet==='help'}}" class="scroll" scroll-y>
         <view class="guide-head">怎样赢一手</view>

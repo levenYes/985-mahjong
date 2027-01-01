@@ -3,11 +3,10 @@ import { act, callPrice, deal, options, perspective, point, spectator } from './
 import { createSocial, socialSignature } from './social.mjs'
 import { arrangeSeats, canPause, canPauseNext, canWatch, chips, participated, vacantPlace, waitingForCards } from './seating.mjs'
 import { createStats } from './stats.mjs'
+import { botDelay, timeout, turnSeconds } from './turn.mjs'
 
 const idleMs = 60 * 60_000
 const legacyTurnMs = 45_000
-const turnSeconds = 12
-const botDelayMs = 1500, dealDelayMs = 2400
 const awayMs = 60_000
 const botClaimMs = 10_000
 const buyIn = 200 * point
@@ -223,10 +222,7 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
     waitForVotes(room)
   } else if (room.turnSeconds === turnSeconds) {
     if (players[hand.actor].bot) {
-      // Only public deal/street transitions affect pacing. A folded player
-      // still gets time to see every move, including the first after a timeout.
-      const newCards = dealing || hand.history.at(-1).street !== hand.street
-      room.botAt = visibleAt + (newCards ? dealDelayMs : botDelayMs)
+      room.botAt = visibleAt + botDelay(hand, dealing)
     } else room.deadline = stamp + turnSeconds * 1000
   } else if (room.mode === 'friends') {
     room.deadline = stamp + legacyTurnMs
@@ -306,9 +302,7 @@ function catchUp(room, stamp, persist) {
   // app cannot reset a deadline or suspend an entire table for the next poll.
   while (room.deadline !== null && room.deadline <= stamp) {
     const { hand, deadline } = room
-    const action = options(hand).legal.includes('check') ? 'check' : 'fold'
-    act(hand, hand.actor, { action })
-    hand.history.at(-1).timeout = true
+    timeout(hand)
     room.version++
     afterMove(room, deadline, { visibleAt:stamp })
     // Recording the settlement can deal a new hand to waiting players.

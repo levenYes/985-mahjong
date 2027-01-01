@@ -216,16 +216,27 @@ function sequence(h,now,prev) {
   // last action (and any sweep) precedes the reveal.
   const showdown=h.result?.showdown
   const runout=showdown && dealsBoard && h.history[h.history.length-1].street<3
-  if(runout)show()
+  if(runout) {
+    motion.runout=true
+    show()
+    // Leave about one second to read the exposed hands after the flip.
+    time+=940
+  }
   if(dealsBoard) {
     const first=prev?.board||0
     for(let i=0;i<first;i++)board.push(null)
     for(let i=first;i<now.board;i++) {
+      // A locked hand has no pending decision. Keep the whole flop visible
+      // for 1.25s and the turn for 1.65s after each 126ms flip finishes.
+      if(runout && (i===first || i>=3)) {
+        if(i>first)time=board[i-1].flip+126+(i===3?1250:1650)
+        sound('board',time)
+      }
       if(i===4) {
-        // A batched river must not give away the card before the turn opens.
-        board.push({at:board[3]?board[3].flip+130:time,faceUp:true})
+        // Ordinary catch-up can have several streets in a single update.
+        board.push({at:!runout && board[3]?board[3].flip+130:time,faceUp:true})
       } else {
-        const offset=i-first
+        const offset=runout && i===3?0:i-first
         // Fan the backs tightly, then give each face its own beat.
         board.push({at:time+offset*(i<3?12:54),flip:time+273+offset*125})
       }
@@ -234,10 +245,12 @@ function sequence(h,now,prev) {
       motion.controlsAt=board[first].flip||board[first].at+25
     // Only one clip plays at a time. Let the sweep play as the backs land
     // and sync the board clip to the first flip instead of cutting it off.
-    sound('board',flop && motion.sweepAt!==undefined?board[0].flip:time)
+    if(!runout)sound('board',flop && motion.sweepAt!==undefined?board[0].flip:time)
     const last=board[board.length-1]
     time=last.faceUp?last.at+245:last.flip+155
     motion.faceAt=time-54
+    // Let everyone read the river before declaring or paying the winner.
+    if(runout)time+=705
     extend(time+55)
     const late=moves.filter(afterBoard)
     late.forEach((a,i)=>action(a,i+1<late.length))

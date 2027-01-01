@@ -456,7 +456,7 @@ test('下手暂离只向本人显示，预订不交出行动权，弃牌仍可�
   assert.deepEqual((await x.send(i,body)).room,booked)
   await assert.rejects(x.send(i,{...body,enabled:false}),denied)
   await assert.rejects(x.send(i,{...body,number:2}),denied)
-  await assert.rejects(x.move(i,'topup',{amount:1}),denied)
+  await assert.rejects(x.move(i,'topup',{amount:50}),{status:409})
   const other=await x.state(i===0?1:0)
   assert.equal(other.awayNext,false)
   assert.ok(other.players.every(p=>!('awayNext' in p) && !('pauseHand' in p) && !p.awayUntil))
@@ -511,11 +511,14 @@ test('下手暂离按实际超时结算时刻起算 60 秒，跨过结算和保�
 })
 
 test('预约和补入互斥，转围观与离开取消预订，重新入座不继承，候补与围观者不能误订',async t=>{
-  for(const op of ['watch','leave']) {
+  for(const amount of [20,50]) for(const op of ['watch','leave']) {
     const x=table(t)
     const a=await x.start(3)
+    // 旧版已在打的桌仍能按原精度补入，整分桌用一分验证同样的互斥和归属。
+    if(amount===20) x.db.exec("UPDATE poker_rooms SET data=json_remove(data,'$.wholePoints','$.hand.wholePoints')")
     const i=actor(a), others=[0,1,2].filter(n=>n!==i)
-    const paid=await x.move(others[0],'topup',{amount:20})
+    const paid=await x.move(others[0],'topup',{amount})
+    assert.equal(paid.wholePoints,amount===50 ? true : undefined)
     assert.equal(paid.canAwayNext,false)
     await assert.rejects(x.move(others[0],'awayNext',{enabled:true}),denied)
     await x.move(i,'awayNext',{enabled:true})

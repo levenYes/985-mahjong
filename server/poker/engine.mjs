@@ -1,7 +1,9 @@
 import { randomInt } from 'node:crypto'
 import { rankName, score } from './hands.mjs'
 
-const anteAmount = 50, smallBlind = 50, bigBlind = 100
+// 协议沿用既有编码。整分桌的筹码、下注和派彩都以 1 积分为最小单位。
+export const point = 50
+const anteAmount = point, smallBlind = point, bigBlind = 2 * point
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -30,9 +32,10 @@ export function deal(stacks, button, rules = {}) {
       !Number.isSafeInteger(stacks.reduce((a, b) => a + b, 0))) fail('座位数量或筹码有误')
   if (!Number.isInteger(button) || !stacks[button]) fail('庄位无效')
   if (!rules || typeof rules !== 'object' || Array.isArray(rules)) fail('牌局规则有误')
-  const { straddle = false, posts = [], freeFold = false, ante = false, postStraddle = false } = rules
-  if ([straddle, freeFold, ante, postStraddle].some(value => typeof value !== 'boolean') || !Array.isArray(posts) ||
+  const { straddle = false, posts = [], freeFold = false, ante = false, postStraddle = false, wholePoints = false } = rules
+  if ([straddle, freeFold, ante, postStraddle, wholePoints].some(value => typeof value !== 'boolean') || !Array.isArray(posts) ||
       Array.from(posts).some(i => !Number.isInteger(i) || i < 0 || i >= stacks.length)) fail('牌局规则有误')
+  if (wholePoints && stacks.some(n => n % point)) fail('开局积分必须是整数')
 
   const hand = {
     button, actor:null, street:0, board:[], pot:0, stacks:stacks.slice(),
@@ -43,6 +46,7 @@ export function deal(stacks, button, rules = {}) {
   const seats = clockwise(hand, button).filter(i => stacks[i] > 0)
   if (seats.length < 2) fail('至少两位玩家有筹码才能开局')
   if (freeFold) hand.freeFold = true
+  if (wholePoints) hand.wholePoints = true
   hand.sb = seats.length === 2 ? button : seats[0]
   hand.bb = seats.length === 2 ? seats[0] : seats[1]
 
@@ -129,16 +133,21 @@ export function options(hand) {
   return { legal, toCall, minRaiseTo:Math.min(limit, target + hand.lastRaise), maxRaiseTo:limit }
 }
 
-export function act(hand, seat, input) {
+export function act(hand, seat, input, { bot = false } = {}) {
   if (hand.result) fail('本手已结束', 409)
   if (seat !== hand.actor) fail('还没轮到你行动', 409)
-  const { action, raiseTo } = input ?? {}
+  let { action, raiseTo } = input ?? {}
   const { legal, toCall, minRaiseTo, maxRaiseTo } = options(hand)
   if (!legal.includes(action)) fail('当前不能这样操作')
   let paid = 0
   if (action === 'raise') {
     if (!Number.isSafeInteger(raiseTo) || raiseTo < minRaiseTo || raiseTo > maxRaiseTo) {
       fail('加注金额不在可选范围内')
+    }
+    if (hand.wholePoints && raiseTo % point) {
+      if (!bot) fail('下注积分必须是整数')
+      // 仅适配通过原规则校验的陪练加注。上下限均为整分，明确全下无需调整。
+      raiseTo = Math.min(Math.round(raiseTo / point) * point, maxRaiseTo - point)
     }
     const increase = raiseTo - (hand.streetBets[seat] + toCall)
     hand.lastRaise = Math.max(hand.lastRaise, increase)
@@ -204,10 +213,12 @@ function settle(hand, showdown) {
     const winners = eligible.filter(i => scores[i] === high)
     pots.push({ amount, winners, refund:false })
   }
+  const unit = hand.wholePoints ? point : 1
   for (const {amount, winners} of pots) {
-    const share = Math.floor(amount / winners.length), extra = amount % winners.length
+    const units = amount / unit
+    const share = Math.floor(units / winners.length), extra = units % winners.length
     // winners 已按庄家左手起顺时针排列。
-    winners.forEach((seat, i) => { payouts[seat] += share + Number(i < extra) })
+    winners.forEach((seat, i) => { payouts[seat] += (share + Number(i < extra)) * unit })
   }
   const net = payouts.map((value, i) => value - hand.committed[i])
   hand.stacks = hand.stacks.map((value, i) => value + payouts[i])

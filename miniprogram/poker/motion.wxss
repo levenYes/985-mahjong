@@ -352,4 +352,11 @@
   .turning .seat-action,.turning .timer,.opening .face,.river-flight .face,.dealing .hero-seat .my-cards .face,.gathering .chip,.matching .wager,.revealing .front,.my-cards.presenting .face,.paying .hero-seat .my-cards,
   .paying .last.win,.before-award+text,.paying .won .face,.paying .receiving .stack,
   .dealing .hand-value>text:first-child { animation:none; }
+  /* Keep the reading intervals, without flights, flips or an early result. */
+  .running .opening .face { animation:arrive 1ms steps(1,end) var(--flip) backwards; }
+  .running .river-flight .face { animation-delay:var(--at); }
+  .running .revealing .front { animation:arrive 1ms steps(1,end) var(--show-at) backwards; }
+  .running .last.win,.running .before-award+text { visibility:hidden; }
+  .running .before-award { display:block; animation:none; }
+  .running .won .face { box-shadow:0 1px 3px #00132196; }
 }

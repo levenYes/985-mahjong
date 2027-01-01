@@ -1,4 +1,5 @@
-const {format,units,scaleOf,card,rates}=require('./view')
+const {format,units,card,rates}=require('./view')
+const {point,validRaise}=require('./presets')
 const {reactionPicks,reactionLabel}=require('./reactions')
 function socialTarget(room,v,seat) {
   if(!v.social || !Number.isInteger(seat) || seat===room.me)return null
@@ -89,7 +90,7 @@ function tableActions(api,wx) {
       if(!this.matchesTurn(e)||!current(this,room)||sheet||busy||loading||uncertain||!v.raising)return
       const {n,main}=e.currentTarget.dataset
       const pick=v.quick.find(item=>!item.disabled&&item.n===Number(n)&&(!main||item.main===main))
-      if(!pick)return
+      if(!pick||!validRaise(room,pick.n))return
       if(!v.modern||pick.all||pick.n===room.options.maxRaiseTo)return this.open(e)
       return this.send('act',{action:'raise',raiseTo:pick.n})
     },
@@ -103,18 +104,17 @@ function tableActions(api,wx) {
         return this.send(key,{enabled:!v.self.shareStats})
     },
     openTopup() {
-      const {room}=this.data, bb=scaleOf(this.data)
-      const hi=room?.topUpMax
+      const {bb,v:{topUpMax:hi}}=this.data
       if(!hi)return
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
       choices.push({n:hi,label:'补满'})
       const amount=Math.min(5000,hi)
       this.clearSlider()
-      this.setData({sheet:'topup',draft:this.data.draft+1,slideId:0,topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:1,hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false},()=>this.measureSlider())
+      this.setData({sheet:'topup',draft:this.data.draft+1,slideId:0,topupTotal:format(this.data.v.self.chips+amount,bb),menu:{lo:point,hi,step:point,railMax:hi,choices},amount,edit:units(amount,bb),summary:format(amount,bb),invalid:false},()=>this.measureSlider())
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data
-      if(this.matches(e)&&sheet==='topup'&&this.matchesDraft(e)&&!invalid&&Number.isInteger(amount)&&amount>0&&amount<=room.topUpMax)
+      if(this.matches(e)&&sheet==='topup'&&this.matchesDraft(e)&&!invalid&&Number.isSafeInteger(amount)&&amount>0&&amount%point===0&&amount<=room.topUpMax)
         return this.send('topup',{amount})
     },
     reveal(e) {
@@ -140,7 +140,7 @@ function tableActions(api,wx) {
       const {room,v,busy,loading,uncertain}=this.data
       const {id,hand,seat}=e.currentTarget.dataset
       const player=v.seats?.[Number(seat)]
-      if(v.resting||!v.modern||!current(this,room)||id!==room.id||Number(hand)!==room.number||!player||player.out||player.departed||player.awayUntil||player.waiting||busy||loading||uncertain)return
+      if(this.data.runout||v.resting||!v.modern||!current(this,room)||id!==room.id||Number(hand)!==room.number||!player||player.out||player.departed||player.awayUntil||player.waiting||busy||loading||uncertain)return
       if(v.done)this.pauseNext()
       const ticket=this.inspecting={}
       const valid=()=>current(this,room)&&ticket===this.inspecting&&this.data.sheet==='stats'
@@ -177,7 +177,7 @@ function tableActions(api,wx) {
     updateResponse(room,v,serverTime) {
       const social=room?.social
       const latest=v.done&&social?.events?.[social.events.length-1]
-      if(!latest||this.data.response?.id===latest.id||latest.at+4000<=serverTime) {
+      if(this.data.runout||!latest||this.data.response?.id===latest.id||latest.at+4000<=serverTime) {
         if(!latest&&this.data.response)this.setData({response:null})
         return
       }

@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { act, callPrice, deal, options, perspective, spectator } from './engine.mjs'
+import { act, callPrice, deal, options, perspective, point, spectator } from './engine.mjs'
 import { createSocial, socialSignature } from './social.mjs'
 import { arrangeSeats, canPause, canPauseNext, canWatch, chips, participated, vacantPlace, waitingForCards } from './seating.mjs'
 import { createStats } from './stats.mjs'
@@ -10,8 +10,8 @@ const turnSeconds = 12
 const botDelayMs = 1500, dealDelayMs = 2400
 const awayMs = 60_000
 const botClaimMs = 10_000
-const buyIn = 10_000
-const topUpLimit = 20_000
+const buyIn = 200 * point
+const topUpLimit = 400 * point
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -121,6 +121,7 @@ function view(room, person, stamp, social, seatBlock) {
   const { id, code, mode, version, phase, host, number, hand, deadline, edition, straddle } = room
   const base = { id, code, mode, version, number }
   const v3 = edition === 3
+  if (room.wholePoints === true) base.wholePoints = true
   if (room.turnSeconds === turnSeconds) base.turnSeconds = turnSeconds
   if (v3) Object.assign(base,{ante:room.ante, postStraddle:room.postStraddle, canAwayNext:false, awayNext:false})
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
@@ -274,7 +275,7 @@ function begin(room, stamp) {
   const button = live[((next < 0 ? 0 : next) + live.length - offset) % live.length]
   room.hand = deal(stacks, button, {
     straddle:room.straddle === true, posts, freeFold:room.edition >= 2,
-    ante:v3 && room.ante, postStraddle:v3 && room.postStraddle
+    ante:v3 && room.ante, postStraddle:v3 && room.postStraddle, wholePoints:room.wholePoints === true
   })
   room.number++
   room.phase = 'playing'
@@ -523,7 +524,8 @@ export function createPoker({ db, now = Date.now, bots }) {
     }
     if (edition >= 2) Object.assign(room, {edition, straddle:mode === 'friends', queue:[]})
     if (edition === 3) {
-      Object.assign(room,{ante:mode === 'friends', postStraddle:true, watchers:[]})
+      // 仅在创建时锁定规则。已存三版桌仍按建桌时的精度完成本手和后续牌局。
+      Object.assign(room,{ante:mode === 'friends', postStraddle:true, watchers:[], wholePoints:true})
       if (body.turnSeconds === turnSeconds) room.turnSeconds = turnSeconds
       room.players[0].place = 0
     }
@@ -658,7 +660,7 @@ export function createPoker({ db, now = Date.now, bots }) {
         const fresh = JSON.parse(row.data)
         if (fresh.version !== version || fresh.hand.actor !== seat) return
         if (!move || (move.model !== model && move.model !== 'honest')) fail('陪练暂时不可用', 503)
-        act(fresh.hand, seat, { action: move.action, raiseTo: move.raiseTo })
+        act(fresh.hand, seat, { action: move.action, raiseTo: move.raiseTo }, { bot:true })
         fresh.hand.history.at(-1).model = move.model
         fresh.players[seat].model = move.model
         fresh.version++
@@ -680,6 +682,11 @@ export function createPoker({ db, now = Date.now, bots }) {
       expire.run(stamp - idleMs)
       const row = current.get(me.id)
       let room = row ? JSON.parse(row.data) : null
+      // 和非整数编码一样，非法金额不触发刷新或推进。跨桌旧回执仍按原签名核对。
+      if (room?.wholePoints === true && room.id === body.id) {
+        if (op === 'topup' && body.amount % point) fail('补入积分必须是整数')
+        if (op === 'act' && body.action === 'raise' && body.raiseTo % point) fail('下注积分必须是整数')
+      }
       const late = op === 'act' && room?.id === body.id && room.deadline !== null && room.deadline <= stamp
       if (room) room = refresh(room,stamp,me.id)
       if (op === 'peek' || op === 'stats') return {reply:inspect(room,me.id,body,stats)}

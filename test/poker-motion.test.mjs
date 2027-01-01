@@ -181,7 +181,7 @@ test('跨多街直接结算时，先收齐筹码和翻公共牌，再按服务�
   const r=move('fold')
   assert.ok(hand.result && hand.result.pots.length>=3)
   const end=timeline.advance(r)
-  assert.deepEqual(cues(end),['fold','sweep','board','win'])
+  assert.deepEqual(cues(end),['fold','sweep','board','board','board','win'])
   assert.equal(end.motion.reveals[2],0,'弃牌座位不亮')
   assert.equal(end.motion.reveals.filter(Boolean).length,3)
   assert.ok(Math.min(...end.motion.reveals.filter(Boolean))>end.motion.poolAt)
@@ -192,10 +192,9 @@ test('跨多街直接结算时，先收齐筹码和翻公共牌，再按服务�
   const incoming=hand.stacks.map(()=>0)
   for(const t of end.motion.transfers)if(t.kind==='payout'||t.kind==='refund')incoming[t.seat]+=t.amount
   assert.deepEqual(incoming,r.hand.result.payouts)
-  // The turn now flips 3 × (125 - 54) ms later in a batched runout.
-  // Wait for the trailing chips (+102 ms) and the winner's entrance only.
-  assert.ok(end.motion.until<2700+213+102+(end.motion.youWin?390:0))
-  assert.ok(end.motion.controlsAt<3000)
+  assert.ok(end.motion.runout && end.motion.board[3].at>end.motion.board[2].flip+1200)
+  assert.ok(end.motion.board[4].at>end.motion.board[3].flip+1500)
+  assert.ok(end.motion.until<8500 && end.motion.controlsAt<8000)
   const split=play()
   split.timeline.advance(split.room())
   split.move('raise',10000)
@@ -384,15 +383,16 @@ test('同次刷新收到连续全下先分别落筹，只有一次亮牌和一�
   timeline.advance(room())
   move('raise',10000)
   const p=timeline.advance(move('call'))
-  assert.deepEqual(cues(p),['allin','allin','sweep','board','win'])
+  assert.deepEqual(cues(p),['allin','allin','sweep','board','board','board','win'])
   assert.deepEqual(p.motion.reveals,[p.motion.sweepAt+287,p.motion.sweepAt+287])
   assert.deepEqual(p.motion.actions.map(a=>a.at),p.sounds.slice(0,2).map(s=>s.at))
   assert.equal(new Set(p.motion.actions.map(a=>a.key)).size,2)
   assert.ok(p.sounds[1].at>=275)
   assert.ok(p.motion.sweepAt>=p.sounds[1].at+500)
   assert.ok(p.motion.awardAt>p.motion.board.at(-1).at+240+400)
-  assert.ok(p.motion.until<3250+213+102+(p.motion.youWin?390:0))
-  assert.ok(p.motion.controlsAt<3500)
+  assert.ok(p.motion.board[0].at-p.motion.reveals[0]>=1200)
+  assert.ok(p.motion.board[4].at-p.motion.board[0].flip>=3500)
+  assert.ok(p.motion.until<9100 && p.motion.controlsAt<8600)
 })
 
 test('同次刷新多人过牌的第二次敲击留在相应声段，换街后不重播',()=>{

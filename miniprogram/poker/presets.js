@@ -1,12 +1,20 @@
-// Quote the final street total in small blinds. The engine and free entry
-// still use individual chips, regardless of the player's display unit.
-const smallBlind=50
+// One integral point (the small blind) is the smallest wager. Preserve the
+// wire scale so a current client can still finish an older hand exactly.
+const point=50
+const floorPoints=n=>Math.floor(n/point)*point
+const ceilPoints=n=>Math.ceil(n/point)*point
+const minimum=({minRaiseTo,maxRaiseTo})=>Math.min(ceilPoints(minRaiseTo),maxRaiseTo)
+function validRaise(room,n) {
+  const opt=room.options
+  return Number.isSafeInteger(n) && n>=opt.minRaiseTo && n<=opt.maxRaiseTo &&
+    (n%point===0 || !room.wholePoints && n===opt.maxRaiseTo)
+}
+
 const ratios=[[1,3,'1/3'],[1,2,'1/2'],[2,3,'2/3'],[1,1,'1'],[6,5,'1.2']]
 
 function roundedTotal(raw) {
-  if(raw<smallBlind)return Math.ceil(raw)
-  if(raw<10*smallBlind)return Math.floor(raw/smallBlind)*smallBlind
-  let step=smallBlind
+  if(raw<10*point)return Math.max(point,floorPoints(raw))
+  let step=point
   while(raw>=100*step)step*=10
   return Math.round(raw/step)*step
 }
@@ -33,4 +41,4 @@ function quickSizes(input) {
   })
 }
 
-module.exports={quickSizes}
+module.exports={quickSizes,point,floorPoints,ceilPoints,minimum,validRaise}

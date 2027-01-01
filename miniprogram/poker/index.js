@@ -1,4 +1,5 @@
-const {scaleOf,describe,raiseMenu,format,units,parseAmount}=require('./view')
+const {validRaise,point}=require('./presets')
+const {describe,raiseMenu,format,units,parseAmount}=require('./view')
 const {tableActions,socialTarget}=require('./actions')
 const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
@@ -22,13 +23,13 @@ Page({
   ...stageActions(),
   data:{room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
     response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
-    quiet:false,bb:false,compact:true,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
+    quiet:false,bb:false,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
     this.serial=0
     try {
       // Older releases wrote bb:true even on a sound-only change.
       const stored=wx.getStorageSync(prefs)
-      this.setData({quiet:stored?.quiet===true,autoNext:stored?.autoNext!==false,bb:stored?.unit==='bb',compact:stored?.compact!==false&&stored?.unit!=='points',green:stored?.green!==false,sound:stored?.sound!==false})
+      this.setData({quiet:stored?.quiet===true,autoNext:stored?.autoNext!==false,bb:stored?.unit==='bb',green:stored?.green!==false,sound:stored?.sound!==false})
     } catch(_) {}
     this.cues=createTableSound(getApp().pokerAudio || wx)
     this.cues.setEnabled(this.data.sound)
@@ -53,21 +54,21 @@ Page({
   onResize() {this.measure(); this.measureSlider()},
   onReady() {this.measure()},
   preference(e) {
-    const {bb,compact,green,sound,room,sheet,autoNext}=this.data
+    const {bb,green,sound,room,sheet,autoNext}=this.data
     const toggle=e.currentTarget.dataset.toggle
     const editing=sheet==='raise' && toggle==='unit'
     if(sheet && sheet!=='menu' && !editing)return
     if(editing && (this.drag||this.data.busy||this.expired()))return
-    const next={quiet:toggle==='quiet'?!this.data.quiet:this.data.quiet,autoNext:toggle==='auto'?!autoNext:autoNext,bb:toggle==='unit'?!bb:toggle==='scale'?false:bb,
-      compact:toggle==='scale'?!compact:compact,green:toggle==='felt'?!green:green,sound:toggle==='sound'?!sound:sound}
+    const next={quiet:toggle==='quiet'?!this.data.quiet:this.data.quiet,autoNext:toggle==='auto'?!autoNext:autoNext,bb:toggle==='unit'?!bb:bb,
+      green:toggle==='felt'?!green:green,sound:toggle==='sound'?!sound:sound}
     if(toggle==='auto')this.nextPaused=!next.autoNext
     if(next.sound!==sound) {
       this.cues.setEnabled(next.sound)
       if(next.sound)this.cues.preview()
     }
-    const mode=scaleOf(next)
-    try {wx.setStorageSync(prefs,{...next,unit:next.bb?'bb':next.compact?'desk':'points'})} catch(_) {}
-    if(next.bb!==bb||next.compact!==compact)next.v=describe(room,mode)
+    const mode=next.bb
+    try {wx.setStorageSync(prefs,{...next,unit:next.bb?'bb':'points'})} catch(_) {}
+    if(next.bb!==bb)next.v=describe(room,mode)
     if(editing) {
       const {amount,invalid}=this.data
       const menu=raiseMenu(room,mode)
@@ -146,7 +147,7 @@ Page({
     const patch={loading:false,busy:false,error:message,uncertain:false}
     if(changed) {
       patch.room=room
-      patch.v=describe(room,scaleOf(this.data))
+      patch.v=describe(room,this.data.bb)
       if(shareable(room)&&!shareable(prev))wx.showShareMenu?.({menus:['shareAppMessage']})
       if(shareable(prev)&&!shareable(room))wx.hideShareMenu?.()
       if(roleChanged||!room||!prev||room.id!==prev.id||room.me!==prev.me||room.number!==prev.number) {
@@ -171,7 +172,7 @@ Page({
       if(room) {
         const added=patch.v.self.added-(this.data.v.self?.added||0)
         if(prev?.id===room.id&&prev.number+1===room.number&&added>0)
-          wx.showToast({title:'已补入 '+format(added,scaleOf(this.data)),icon:'none'})
+          wx.showToast({title:'已补入 '+format(added,this.data.bb),icon:'none'})
         if(invite && (invite.id?room.id===invite.id:room.code===invite.code))this.invite=null
         else if(invite && !invite.dismissed && !invite.warned) {
           invite.warned=true
@@ -271,12 +272,12 @@ Page({
       this.remember(null)
       this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,historyStats:false})
       this.display(state)
-      if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,scaleOf(this.data))+'，下一手到账',icon:'none'})
+      if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb)+'，下一手到账',icon:'none'})
       if(op==='straddle'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手启用第三盲':'下一手仅收大小盲',icon:'none'})
       if(op==='awayNext')wx.showToast({title:params.enabled?'本手照常打，结算后暂离':'已取消下手暂离',icon:'none'})
       if(op==='mute')wx.showToast({title:params.enabled?'已屏蔽这位牌友的回应':'已取消屏蔽',icon:'none'})
       if(op==='report')wx.showToast({title:'举报已记录',icon:'none'})
-      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 '+format(50,scaleOf(this.data)):'下一手不收前注',icon:'none'})
+      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 '+format(50,this.data.bb):'下一手不收前注',icon:'none'})
       if(op==='shareStats')wx.showToast({title:params.enabled?'已向本桌展示好友桌历史':'已停止展示好友桌历史',icon:'none'})
       return
     }
@@ -321,6 +322,7 @@ Page({
   },
   open(e) {
     const sheet=e.currentTarget.dataset.sheet
+    if(this.data.runout && sheet!=='menu' && sheet!=='help')return
     if(sheet==='people'&&!this.data.v.social)return
     if(this.data.controlsPending && ['raise','show'].includes(sheet))return
     if(this.data.busy)return
@@ -333,7 +335,7 @@ Page({
     if(sheet==='raise') {
       const r=this.data.room
       if(this.data.sheet||!this.matchesTurn(e) || !r.options?.legal.includes('raise') || this.data.busy || this.data.loading || this.data.uncertain)return
-      const bb=scaleOf(this.data)
+      const bb=this.data.bb
       const menu=raiseMenu(r,bb)
       const pick=e.currentTarget.dataset.n
       if(pick!=null && !menu.quick.some(item=>!item.disabled&&item.n===Number(pick)))return
@@ -360,21 +362,25 @@ Page({
     const {draft,amount,unit}=e.currentTarget.dataset
     const d=this.data
     return Number(draft)===d.draft && Number(amount)===d.amount &&
-      unit===(d.bb?'bb':d.compact?'desk':'points')
+      unit===(d.bb?'bb':'points')
   },
   size(e) {
     if(this.drag || this.data.loading || this.data.uncertain)return
     const {n,input,unit,draft}=e.currentTarget.dataset
     if(draft!=null && Number(draft)!==this.data.draft)return
-    if(input && unit && unit!==(this.data.bb?'bb':this.data.compact?'desk':'points'))return
-    this.changeSize(n??e.detail.value,input)
+    if(input && unit && unit!==(this.data.bb?'bb':'points'))return
+    // A legacy all-in can be a partial final tick on the native slider.
+    const raw=n??e.detail.value, menu=this.data.menu
+    const end=!input && n==null && menu && Number(raw)===menu.railMax
+    this.changeSize(end?menu.hi:raw,input)
   },
   changeSize(raw,input=false) {
     if(!['raise','topup'].includes(this.data.sheet) || this.data.busy)return
-    const {menu:{lo,hi}}=this.data, bb=scaleOf(this.data)
+    const {menu:{lo,hi}}=this.data, bb=this.data.bb
     const amount=input?parseAmount(raw,bb):Number(raw)
     const edit=input?String(raw):units(amount,bb)
-    const invalid=!Number.isInteger(amount)||amount<lo||amount>hi
+    const invalid=!Number.isSafeInteger(amount)||amount<lo||amount>hi||
+      (this.data.sheet==='raise'?!validRaise(this.data.room,amount):amount%point!==0)
     const patch={amount,edit,invalid,summary:invalid?'':format(amount,bb)}
     if(this.data.sheet==='topup')patch.topupTotal=invalid?'':format(this.data.v.self.chips+amount,bb)
     else patch.raiseLeft=invalid?'':format(hi-amount,bb)
@@ -394,7 +400,7 @@ Page({
       }
       if(this.data.sheet!==confirm||e.currentTarget.dataset.confirm!==confirm)return
     }
-    if(action==='raise' && (this.data.sheet!=='raise'||!this.matchesDraft(e)||this.data.invalid||!Number.isInteger(amount)||amount<room.options.minRaiseTo||amount>room.options.maxRaiseTo))return
+    if(action==='raise' && (this.data.sheet!=='raise'||!this.matchesDraft(e)||this.data.invalid||!validRaise(room,amount)))return
     return this.send('act',{action,...(action==='raise'?{raiseTo:amount}:{})})
   }
 })

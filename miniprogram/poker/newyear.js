@@ -75,6 +75,20 @@ function yearWrite(year,step,key,params) {
   return {...event,step,key,version:year.version,...(year.id?{id:year.id}:{}),...params}
 }
 
+function yearReceipt(pending,status) {
+  // A receipt proves an earlier write. It cannot guarantee that another
+  // device has not already resumed this turn or paused it again.
+  if(status.accepted) {
+    if(pending.step==='pause'&&!status.paused) {
+      if(status.phase!=='playing')return '本手已结束，请按当前赛程继续'
+      return status.room.options?'已恢复，轮到你了，正在计时':'已恢复，陪练正在行动'
+    }
+    if(pending.step==='resume'&&status.paused)return '本手已再次暂停'
+    return pending.title+'已生效'
+  }
+  return status.phase==='ready'?'开赛未生效，可重新点「开始挑战」':'这次'+pending.title+'未生效，请按当前进度继续'
+}
+
 function yearActions(wx,api) {
   return {
     dismissYearNotice() {
@@ -134,4 +148,4 @@ function yearActions(wx,api) {
   }
 }
 
-module.exports={yearView,yearRead,yearWrite,verifyYear,yearActions}
+module.exports={yearView,yearRead,yearWrite,verifyYear,yearActions,yearReceipt}

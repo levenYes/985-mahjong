@@ -46,7 +46,7 @@ function createTableTimeline() {
         (now.role==='player' && prev.place===undefined && (prev.role==='queued' || prev.role==='watching')))
       // From the challenge lobby even hand 5 can be a fresh deal, while
       // resuming a paused first hand must not replay the opening animation.
-      const first=prev===null && (dealt??now.number===1) && now.role==='player' && !now.done
+      const first=prev==null && (dealt??(prev===null && now.number===1)) && now.role==='player' && !now.done
       const opening=(first || next) && now.count===now.posts
       // A scheduled break takes effect in the settlement snapshot. Finish
       // this same seat's public all-in before switching to the away panel.

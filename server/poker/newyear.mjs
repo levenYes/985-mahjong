@@ -106,7 +106,7 @@ export function createNewYear({db,now=Date.now}) {
     try {
       // Check the session-derived identity on every path, including replay
       // and negative acknowledgements. Never opt in by name or request body.
-      if(!allowed(me))fail('元旦挑战赛暂未向此账号开放',403)
+      if(!allowed(me))throw Object.assign(new Error('元旦挑战赛暂未向此账号开放'),{status:403,code:'NY_PRIVATE'})
       result=apply(me.id,body,command(body))
       db.exec('COMMIT')
     } catch(e) {

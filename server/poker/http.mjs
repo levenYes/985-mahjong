@@ -49,6 +49,7 @@ export function pokerHandler({identity, filename, now=Date.now, directory}) {
       reply(200,result)
     } catch(error) {
       if(res.destroyed || res.headersSent) return
+      if(error.status===403&&error.code==='NY_PRIVATE')return reply(403,{error:error.message,code:error.code})
       if(error.status>=400 && error.status<500) return reply(error.status,{error:error.message})
       // No request payloads, hole cards, session identifiers or subprocess output in logs.
       console.error('Poker 请求未完成',error.code || 'internal')

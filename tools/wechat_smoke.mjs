@@ -24,7 +24,7 @@ async function isolate(m,device,local) {
     last=now
     let result,error
     try {result=await device.page.call(action,body)}
-    catch(e){error={message:e.message,status:e.status,connection:e.connection}}
+    catch(e){error={message:e.message,status:e.status,code:e.code,connection:e.connection}}
     if(!active)return // A long poll can finish after the simulator has disconnected.
     await m.evaluate((n,r,e)=>{
       const pending=getApp().trialFixture?.pending

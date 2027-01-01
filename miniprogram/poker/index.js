@@ -5,7 +5,7 @@ const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
 const {clockActions,turnSeconds}=require('./clock')
 const {stageActions,clearStage}=require('./stage')
-const {yearView,yearActions,yearRead,yearWrite,verifyYear}=require('./newyear')
+const {yearView,yearActions,yearRead,yearWrite,verifyYear,yearReceipt}=require('./newyear')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
@@ -255,21 +255,22 @@ Page({
       if(this.data.isYear) {
         this.backgroundTurn=null
         if(!status.room||status.paused)this.yearAtTable=false
-        else if(pending)this.yearAtTable=true
+        // A live decision keeps its deadline even after closing the page.
+        // Bring it straight back into view, never behind a Continue button.
+        else if(pending||status.room.options)this.yearAtTable=true
       }
-      this.display(status,'',!!(pending?.deal&&status.accepted))
+      this.display(status,'',!!(status.accepted&&['next','start'].includes(pending?.step)))
       if(pending) {
         this.remember(null)
-        const title=status.accepted?pending.title+'已生效':
-          !this.data.isYear?'这次'+pending.title+'未生效，请按当前牌桌操作':
-          status.phase==='ready'?'开赛未生效，可重新点「开始挑战」':'这次'+pending.title+'未生效，请按当前进度继续'
+        const title=this.data.isYear?yearReceipt(pending,status):
+          status.accepted?pending.title+'已生效':'这次'+pending.title+'未生效，请按当前牌桌操作'
         if(this.data.isYear)this.yearNoticeUntil=Date.now()+2600
         wx.showToast({title,icon:'none',duration:2600})
       } else if(prior && !status.room && !this.data.isYear)wx.showToast({title:'当前已不在桌上',icon:'none'})
       if(!pending)return this.followAction()
     } catch(e) {
       if(token!==this.serial)return
-      if(this.data.isYear&&e.status===403&&this.owner===api().profile?.id)return this.denyYear()
+      if(this.data.isYear&&e.status===403&&e.code==='NY_PRIVATE'&&this.owner===api().profile?.id)return this.denyYear()
       this.syncOwner()
       this.pauseNext()
       this.cancelSlide()
@@ -289,7 +290,7 @@ Page({
     const body=isYear?yearWrite(year,op,newKey(),params):{op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
     const token=++this.serial
     clearTimeout(this.timer)
-    this.remember({key:body.key,title:op==='reveal'?'揭榜':titles[op],...(isYear?{version:body.version,deal:op==='next'||op==='start'}:{})})
+    this.remember({key:body.key,title:op==='reveal'?'揭榜':titles[op],...(isYear?{version:body.version,step:op}:{})})
     if(this.data.v.done)this.pauseNext()
     this.inspecting=null
     this.setData({busy:true,error:'',prefold:false,peeking:false})
@@ -327,8 +328,8 @@ Page({
       if(op==='shareStats')wx.showToast({title:params.enabled?'已向本桌展示好友桌历史':'已停止展示好友桌历史',icon:'none'})
       return
     }
-    if(isYear&&error.status===403)return this.denyYear()
-    if(error.status>=400 && error.status<500 && error.status!==408) {
+    if(isYear&&error.status===403&&error.code==='NY_PRIVATE')return this.denyYear()
+    if(error.status>=400 && error.status<500 && error.status!==408 && !(isYear&&error.status===403)) {
       this.remember(null)
       wx.showToast({title:error.message,icon:'none',duration:2500})
     } else this.setData({uncertain:true,sheet:'',error:'正在核对刚才的操作…'})

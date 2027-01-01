@@ -569,7 +569,7 @@
         <view class="guide-head">轮到你时有 12 秒</view>
         <view class="guide">陪练轮流行动，轮到你才开始计时。超时能过就过，否则弃牌。切到后台也计时。</view>
         <view class="guide-head">想歇一会儿，点「暂停」</view>
-        <view class="guide">看到「已暂停」再离开。用同一账号回来，接着剩余时间打。若没收到回复，点「核对赛程」。显示已生效就继续，显示未生效再按当前牌面操作。</view>
+        <view class="guide">看到「已暂停」再离开。用同一账号回来，接着剩余时间打。未暂停就退出，轮到你时重进会直接回到牌桌。若没收到回复，点「核对赛程」。显示已生效就继续，显示未生效再按当前牌面操作。</view>
       </scroll-view>
       <scroll-view wx:elif="{{sheet==='help'}}" class="scroll" scroll-y>
         <view class="guide-head">怎样赢一手</view>

@@ -64,7 +64,8 @@ test('仅服务器指定的账号可参赛，同名、旧链接、伪造字段�
       {...read,person:a.page.profile.id,newYearAvailable:true},turn(first,'act',{action:'fold'}),
       ...['pause','resume','next','reveal'].map(step=>turn(first,step))]) {
     const result=await call(body,403,b)
-    assert.deepEqual(Object.keys(result),['error'])
+    assert.deepEqual(Object.keys(result).sort(),['code','error'])
+    assert.equal(result.code,'NY_PRIVATE')
     assert.match(result.error,/暂未向此账号开放/)
   }
   const db=new DatabaseSync(table.file+'.poker')

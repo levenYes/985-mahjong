@@ -1,6 +1,7 @@
 const {usage}=require('../../../usage')
 const api = require('../../room')
 const {showInLobby}=require('../../../weekend-notice')
+const contestEntries=require('../../../contest-entries')
 const {roomGone,resolveExit}=require('../../../room-state')
 const {avatarUrl}=require('../../../profile-avatar')
 const {bloodCaps,practiceRoundLimits}=require('../../match')
@@ -16,13 +17,13 @@ const selectable=table=>typeof table?.state==='string' && !!roomStates[table.sta
   typeof table.key==='string' && !!table.key.trim()
 Page({
   ...require('../choice/cards'),
-  data:{room:null, weekendLeft:0, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, vacant:false, loaded:false, busy:false, error:''},
+  data:{room:null, contestEntries, weekendLeft:0, roomStates, numbers:Array.from('123456789'), number:'', tables:{}, tablesUnavailable:false, vacant:false, loaded:false, busy:false, error:''},
   onShow() {
     usage.feature('lobby')
     this.showProfile()
     this.showDiagnostic()
     this.active=true
-    this.contestRead={}
+    this.contestRead=this.data.contestEntries.weekend ? {} : null
     this.showWeekend(null)
     // The table can end, be dissolved or move to a rematch while we are away.
     if (this.verifyOnShow) {
@@ -129,7 +130,7 @@ Page({
     if (!this.active || this.reading || this.data.busy) return
     clearTimeout(this.timer)
     this.timer=null
-    const announceWeekend=showInLobby(Date.now())
+    const announceWeekend=this.data.contestEntries.weekend && showInLobby(Date.now())
     if (this.data.announceWeekend!==announceWeekend) this.setData({announceWeekend})
     const read=this.reading={}
     let fastRetry=false

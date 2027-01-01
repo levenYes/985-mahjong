@@ -37,7 +37,7 @@
   color:#fffaeb; line-height:1.25; font-size:clamp(10px,1.55vw,18px); font-weight:650; white-space:nowrap;
 }
 .contest-links .poker-link { --glow:#197975; --base:#0a3540; }
-.contest-links .peak-link { --glow:#487fa0; --base:#113659; flex:.88; }
+.contest-links .peak-link { --glow:#487fa0; --base:#113659; }
 .contest-links .weekend-link { --glow:#8c46c6; --base:#372065; flex:1.2; }
 .contest-links .king-link { --glow:#a45141; --base:#591628; flex:1.1; }
 .contest-emblem { width:86%; height:clamp(23px,7.8vh,42px); }

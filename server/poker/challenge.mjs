@@ -19,7 +19,7 @@ function fail(message, status = 400) {
 }
 
 function newHand(button) {
-  return deal(Array(seats).fill(10000), button, { freeFold:true })
+  return deal(Array(seats).fill(10000), button, { freeFold:true, wholePoints:true })
 }
 
 export function start() {
@@ -34,7 +34,7 @@ function play(hand, style) {
     const seat = hand.actor
     if (seat === 0 && style === undefined) return
     const index = seat === 0 ? style : seat - 1
-    act(hand, seat, chooseStyle(index, perspective(hand, seat), options(hand)))
+    act(hand, seat, chooseStyle(index, perspective(hand, seat), options(hand)), { bot:true })
   }
 }
 
@@ -107,7 +107,7 @@ function roomView({ id, version, completed, hand, totals }) {
   return {
     id, version, actionVersion:version, edition:3, code:'', mode:'solo', me:0, host:0,
     number:hand.result ? completed : completed + 1, phase:hand.result ? 'settled' : 'playing',
-    deadline:null, ante:false, straddle:false, postStraddle:false,
+    deadline:null, wholePoints:true, ante:false, straddle:false, postStraddle:false,
     players:['我', ...STYLES].map((name, place) => ({
       name, place, bot:place !== 0, avatar:'', model:'', total:totals[place],
       departed:false, ready:false, added:0, pending:0, shareStats:false, awayUntil:0, waiting:false,

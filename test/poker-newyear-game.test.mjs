@@ -44,7 +44,9 @@ test('空态与首手沿用单人牌桌，视图仅含本人可见信息且脱�
   assert.deepEqual(room.hand.holes, [state.hand.holes[0], ...Array(7).fill([])])
   assert.deepEqual(room.options, { legal:['fold','call','raise'], toCall:100, minRaiseTo:200, maxRaiseTo:10000 })
   const view = describe(room)
-  assert.equal(view.stakes, '50/100')
+  assert.equal(view.stakes, '1/2')
+  assert.equal(describe(room,true).stakes, '0.5/1')
+  assert.equal(room.wholePoints, true)
   assert.equal(view.self.name, '我')
   assert.deepEqual(view.others.map(p => p.slot), [1,2,3,4,5,6,7])
   assert.equal(view.fallback, false)
@@ -63,7 +65,7 @@ test('非法行动、越界加注与跨阶段命令不改局面，最小合法�
   rejected(null, move)
   for (const body of [null, {}, [], { step:'next' }, { step:'reveal' }, { step:'other' },
     { step:'act', action:'check' }, { step:'act', action:'call', raiseTo:100 },
-    ...[undefined, 199, 200.5, '200', 10001].map(raiseTo => ({ ...move, raiseTo }))]) rejected(state, body)
+    ...[undefined, 199, 201, 200.5, '200', 10001].map(raiseTo => ({ ...move, raiseTo }))]) rejected(state, body)
   advance(state, { ...move, raiseTo:200 })
   assert.equal(state.hand.history[2].to, 200)
   assert.equal(state.hand.history[2].action, 'raise')
@@ -104,12 +106,12 @@ test('七家弃到大盲，开牌即结算一次，19 桌各自洗牌并按同�
     assert.equal(room.canPeek, false)
     assert.equal(describe(room).mayNext, true)
     seed = 18
-    const redeal = () => deal(Array(8).fill(10000), 6, { freeFold:true })
+    const redeal = () => deal(Array(8).fill(10000), 6, { freeFold:true, wholePoints:true })
     assert.deepEqual(redeal().holes, state.hand.holes)
     const net = (h, style) => {
       while (!h.result) {
         const seat = h.actor
-        act(h, seat, chooseStyle(seat ? seat - 1 : style, perspective(h, seat), options(h)))
+        act(h, seat, chooseStyle(seat ? seat - 1 : style, perspective(h, seat), options(h)), { bot:true })
       }
       assert.equal(sum(h.result.net), 0)
       return h.result.net[0]
@@ -150,6 +152,7 @@ test('64 手逐步存取，位置各八次，筹码重置且累计净赢守恒�
     assert.equal(state.hand.button, (5 + i) % 8)
     positions[state.hand.button]++
     assert.equal(state.hand.freeFold, true)
+    assert.equal(state.hand.wholePoints, true)
     assert.deepEqual(state.hand.history.slice(0, 2).map(m => [m.action, m.paid]), [['sb',50],['bb',100]])
     assert.ok(!state.hand.history.some(m => ['ante','post','straddle'].includes(m.action)))
     while (state.phase === 'playing') {
@@ -173,6 +176,8 @@ test('64 手逐步存取，位置各八次，筹码重置且累计净赢守恒�
     assert.equal(room.options, null)
     assert.equal(state.completed, i + 1)
     assert.equal(sum(room.hand.stacks), 80000)
+    assert.ok(room.hand.stacks.every(n => n%50===0))
+    assert.ok(state.references.every(n => n%50===0))
     const { net, showdown } = room.hand.result
     assert.equal(sum(net), 0)
     net.forEach((n, j) => {

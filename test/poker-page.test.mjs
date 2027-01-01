@@ -66,7 +66,7 @@ function mounted(t,d) {
   const flat=node=>typeof node!=='object'||node==null?[]:[node,...(node.children||[]).flatMap(flat)]
   const nodes=()=>flat(render(page.data))
   async function controls(){
-    const limit=Date.now()+5000
+    const limit=Date.now()+(page.data.motion?.runout?10000:5000)
     while(page.data.controlsPending && Date.now()<limit)await new Promise(next=>setTimeout(next,8))
     assert.equal(page.data.controlsPending,false,'动作结束后必须恢复操作')
   }
@@ -299,7 +299,7 @@ test('竖屏玩家可以切换桌布和单位，自定义面板档位只预填�
   await tap('start-solo')
   const {id,version}=data.room
   assert.equal(data.bb,false)
-  assert.equal(data.v.self.balance,'200 桌分')
+  assert.equal(data.v.self.balance,'200 积分')
   await tap('my-stack')
   assert.equal(data.bb,true)
   assert.equal(data.green,true)
@@ -324,7 +324,7 @@ test('竖屏玩家可以切换桌布和单位，自定义面板档位只预填�
   await tap('toggle-felt')
   await tap('close-sheet')
   assert.equal(data.green,false)
-  assert.equal(data.v.self.balance,'200 桌分')
+  assert.equal(data.v.self.balance,'200 积分')
   assert.equal(data.room.version,version)
   await tap('show-raise')
   await tap('size-option')
@@ -340,26 +340,29 @@ test('竖屏玩家可以切换桌布和单位，自定义面板档位只预填�
   assert.equal(data.amount,200)
   assert.equal(data.edit,'2')
   assert.ok(Number(select('amount-input')[0].attr.maxlength)>='100.001'.length,'错误小数不能被控件截成可提交金额')
-  for(const raw of ['100.001','2.555','-1','1.99','100.01','','2e2']) {
+  for(const raw of ['100.001','2.51','3.01','2.555','-1','1.99','100.01','','2e2']) {
     page.size({currentTarget:{dataset:{input:true}},detail:{value:raw}})
     assert.equal(data.invalid,true,raw)
     const confirm=select('confirm-raise')[0]
     assert.ok(confirm.attr.disabled)
-    assert.match(confirm.children.join(''),/两位小数/)
+    assert.match(confirm.children.join(''),/0\.5 BB/)
   }
-  page.size({currentTarget:{dataset:{input:true}},detail:{value:'3.01'}})
-  assert.equal(data.amount,301)
+  page.size({currentTarget:{dataset:{input:true}},detail:{value:'0.5'}})
+  assert.ok(data.invalid)
+  assert.match(select('confirm-raise')[0].children.join(''),/范围内的金额/)
+  page.size({currentTarget:{dataset:{input:true}},detail:{value:'3.5'}})
+  assert.equal(data.amount,350)
   assert.equal(data.invalid,false)
   await tap('confirm-raise')
-  assert.equal(data.room.hand.history.at(-1).to,301)
+  assert.equal(data.room.hand.history.at(-1).to,350)
   page.onHide()
   const reopened=mounted(t,device)
   await reopened.show()
   assert.equal(reopened.data.green,false)
   assert.equal(reopened.data.bb,true)
   assert.equal(reopened.data.room.id,id)
-  assert.equal(reopened.data.room.hand.stacks[0],9699)
-  assert.equal(reopened.data.v.self.balance,'96.99 BB')
+  assert.equal(reopened.data.room.hand.stacks[0],9650)
+  assert.equal(reopened.data.v.self.balance,'96.5 BB')
 })
 
 test('短码仍可加注时先确认全下，仅够跟注时不显示加注入口',{skip:!compile},async t=>{
@@ -441,7 +444,7 @@ test('上一版已选深海和筹码，升级后沿用原选择且默认开启�
   await p.show()
   await p.tap('start-solo')
   assert.equal(p.data.green,false)
-  assert.equal(p.data.v.self.balance,'200 桌分')
+  assert.equal(p.data.v.self.balance,'200 积分')
   assert.equal(p.data.sound,true)
   await p.tap('toggle-sound')
   assert.equal(d.storage.get('985-poker-view-v1').bb,false)
@@ -771,16 +774,16 @@ test('P09 输入加注时同桌修改资料和补筹不关闭金额面板，旧�
   const {host,guest}=await twoNewSeats(t)
   const {id,version}=host.data.room
   await host.tap('show-raise')
-  host.page.size({currentTarget:{dataset:{input:true}},detail:{value:'3.45'}})
+  host.page.size({currentTarget:{dataset:{input:true}},detail:{value:'3.5'}})
   const confirm=fromButton(host,'confirm-raise')
   assert.deepEqual([confirm.currentTarget.dataset.id,confirm.currentTarget.dataset.version],[id,version])
   await guest.tap('hand-value')
   await guest.tap('share-stats')
   await host.page.refresh()
   assert.equal(host.data.sheet,'raise')
-  assert.equal(host.data.amount,345)
+  assert.equal(host.data.amount,350)
   await host.page.play(confirm)
-  assert.equal(host.data.v.self.bet,345)
+  assert.equal(host.data.v.self.bet,350)
   await guest.page.refresh()
   await guest.tap('call-action')
   await guest.tap('check-action')
@@ -804,19 +807,26 @@ test('新桌01/16 加注滑动留在原桌，松手和取消不扣款，补筹�
   assert.equal(ui(host,'shade').length,0)
   assert.deepEqual(['pot','my-cards','wager','stack','seat'].map(cls=>ui(host,cls).length),ids)
   const slider=ui(host,'wager-slider')[0]
-  for(const event of ['bindchanging','bindchange'])host.page[slider.attr[event]]({currentTarget:{dataset:{}},detail:{value:844}})
-  assert.equal(host.data.amount,844)
+  assert.equal(Number(slider.attr.step),50)
+  host.page.size({currentTarget:{dataset:{}},detail:{value:844}})
+  assert.ok(host.data.invalid)
+  assert.ok(ui(host,'confirm-raise')[0].attr.disabled)
+  for(const event of ['bindchanging','bindchange'])host.page[slider.attr[event]]({currentTarget:{dataset:{}},detail:{value:850}})
+  assert.equal(host.data.amount,850)
   assert.equal(host.data.room.version,r.version)
-  assert.equal(host.data.raiseLeft,'91.06 BB')
+  assert.equal(host.data.raiseLeft,'91 BB')
   await guest.tap('show-menu')
   await guest.tap('show-topup')
   const top=ui(guest,'topup-slider')[0]
+  assert.equal(Number(top.attr.step),50)
+  guest.page.size({currentTarget:{dataset:{input:true}},detail:{value:'30.51'}})
+  assert.ok(guest.data.invalid && ui(guest,'confirm-topup')[0].attr.disabled)
   guest.page[top.attr.bindchange]({currentTarget:{dataset:{}},detail:{value:3050}})
   assert.equal(guest.data.topupTotal,'129 BB')
   await guest.tap('confirm-topup')
   await host.page.refresh()
   assert.equal(host.data.sheet,'raise')
-  assert.equal(host.data.amount,844)
+  assert.equal(host.data.amount,850)
   await host.tap('close-sheet')
   assert.equal(host.data.room.hand.pot,r.hand.pot)
   await host.tap('show-raise')
@@ -969,10 +979,10 @@ test('新桌01/16 扩大滑杆触区，同指跟手，打断恢复原值，确�
   const {menu:{lo,hi},room,amount}=host.data
   const slide=rail('raise')
   slide('start',140)
-  assert.equal(host.data.amount,Math.round((lo+hi)/2))
+  assert.equal(host.data.amount,50*Math.round((lo+hi)/100))
   slide('move',-30,42)
   slide('end',240,42)
-  assert.equal(host.data.amount,Math.round((lo+hi)/2))
+  assert.equal(host.data.amount,50*Math.round((lo+hi)/100))
   slide('move',-30)
   assert.equal(host.data.amount,lo)
   slide('move',290)
@@ -995,9 +1005,9 @@ test('新桌01/16 扩大滑杆触区，同指跟手，打断恢复原值，确�
   const move=top('topup')
   move('start',238)
   move('move',40)
-  assert.equal(guest.data.amount,1)
+  assert.equal(guest.data.amount,50)
   move('end',140)
-  assert.equal(guest.data.amount,Math.round((guest.data.menu.hi+1)/2))
+  assert.equal(guest.data.amount,50*Math.round((guest.data.menu.hi+50)/100))
   assert.equal(guest.data.topupTotal,(guest.data.amount+guest.data.v.self.chips)/100+' BB')
   await host.page.refresh()
   assert.equal(host.data.room.version,room.version)
@@ -1019,7 +1029,7 @@ test('新桌01 旧触点、迟到的几何回调、横竖切换与返回前台�
   old('end',235)
   assert.equal(host.data.amount,saved)
   now('start',145)
-  const middle=Math.round((host.data.menu.lo+host.data.menu.hi)/2)
+  const middle=50*Math.round((host.data.menu.lo+host.data.menu.hi)/100)
   assert.equal(host.data.amount,middle)
   host.page.onHide()
   await host.page.onShow()
@@ -1032,14 +1042,14 @@ test('新桌01 旧触点、迟到的几何回调、横竖切换与返回前台�
   assert.notEqual(fresh,middle)
 })
 
-test('桌分为初始单位，旧版开过音效也不默认成 BB。点余额和底池即时等值切换，头像仍打开统计',{skip:!compile},async t=>{
+test('积分为初始单位，旧版开过音效也不默认成 BB。点余额和底池即时等值切换，头像仍打开统计',{skip:!compile},async t=>{
   const table=await localTable(t), device=table.device()
   device.storage.set('985-poker-view-v1',{green:false,bb:true,sound:false,autoNext:false,quiet:true})
   await device.boot()
   const p=mounted(t,device), {data:d,tap,page}=p
   await p.show()
   await tap('start-solo')
-  assert.deepEqual([d.bb,d.v.self.stack,d.v.pot,d.v.callText],[false,'200','3 桌分','2'])
+  assert.deepEqual([d.bb,d.v.self.stack,d.v.pot,d.v.callText],[false,'200','3 积分','2'])
   assert.deepEqual([d.green,d.sound,d.autoNext,d.quiet],[false,false,false,true])
   const {room,motion}=d, count=device.requests.length
   assert.equal(ui(p,'my-stack')[0].attr.catchtap,'preference')
@@ -1048,7 +1058,7 @@ test('桌分为初始单位，旧版开过音效也不默认成 BB。点余额�
     const before=d.bb
     await tap(target)
     assert.equal(d.bb,!before)
-    assert.equal(d.v.pot,d.bb?'1.5 BB':'3 桌分')
+    assert.equal(d.v.pot,d.bb?'1.5 BB':'3 积分')
     assert.equal(d.v.self.stack,d.bb?'100':'200')
     assert.equal(d.v.seats[6].wager,d.bb?'0.5':'1')
     assert.equal(d.sheet,'')
@@ -1077,18 +1087,20 @@ test('桌分为初始单位，旧版开过音效也不默认成 BB。点余额�
   assert.equal(latest.data.bb,false)
 })
 
-test('旧版明确选择的原始积分不缩小，菜单换为桌分后重新进桌记住新刻度',{skip:!compile},async t=>{
+test('旧版两种非 BB 偏好汇合为积分，菜单只有一个单位开关',{skip:!compile},async t=>{
   const table=await localTable(t), device=table.device()
   device.storage.set('985-poker-view-v1',{unit:'points',bb:false})
   await device.boot()
   const p=mounted(t,device)
   await p.show()
   await p.tap('start-solo')
-  assert.equal(p.data.v.self.stack,'10000')
+  assert.equal(p.data.v.self.stack,'200')
   const hand=p.data.room.hand
   await p.tap('show-menu')
-  await p.tap('toggle-scale')
-  assert.equal(p.data.v.self.balance,'200 桌分')
+  assert.equal(ui(p,'toggle-scale').length,0)
+  assert.equal(ui(p,'toggle-unit').length,1)
+  assert.equal(p.data.room.wholePoints,true)
+  assert.equal(p.data.v.self.balance,'200 积分')
   assert.equal(p.data.room.hand,hand)
   await p.tap('close-sheet')
   await p.tap('my-stack')
@@ -1096,9 +1108,11 @@ test('旧版明确选择的原始积分不缩小，菜单换为桌分后重新�
   await p.tap('pot')
   assert.equal(p.data.v.self.stack,'200')
   p.page.onHide()
+  assert.equal(device.storage.get('985-poker-view-v1').unit,'points')
+  device.storage.set('985-poker-view-v1',{unit:'desk',compact:true})
   const q=mounted(t,device)
   await q.show()
-  assert.equal(q.data.v.self.balance,'200 桌分')
+  assert.equal(q.data.v.self.balance,'200 积分')
   assert.equal(q.data.room.hand.pot,150)
 })
 
@@ -1110,12 +1124,18 @@ test('点桌上的金额时，加注只转换单位。错误输入不能因换�
   await tap('start-solo')
   await tap('show-raise')
   const initial=d.room.deadline
-  const type=value=>page.size({currentTarget:{dataset:{input:true,unit:d.bb?'bb':'desk'}},detail:{value}})
-  type('5.02')
-  assert.equal(d.amount,251)
+  const type=value=>page.size({currentTarget:{dataset:{input:true,unit:d.bb?'bb':'points'}},detail:{value}})
+  assert.equal(ui(p,'amount-input')[0].attr.type,'number')
+  for(const input of ['5.02','5.5','5.0']){
+    type(input)
+    assert.ok(d.invalid && ui(p,'confirm-raise')[0].attr.disabled)
+  }
+  type('5')
+  assert.equal(d.amount,250)
   await tap('my-stack')
-  assert.deepEqual([d.edit,d.amount,d.summary,d.raiseLeft,d.sheet],['2.51',251,'2.51 BB','97.49 BB','raise'])
-  type('2.511')
+  assert.deepEqual([d.edit,d.amount,d.summary,d.raiseLeft,d.sheet],['2.5',250,'2.5 BB','97.5 BB','raise'])
+  assert.equal(ui(p,'amount-input')[0].attr.type,'digit')
+  type('2.51')
   assert.ok(d.invalid)
   await tap('pot')
   assert.equal(d.bb,false)
@@ -1123,15 +1143,15 @@ test('点桌上的金额时，加注只转换单位。错误输入不能因换�
   assert.ok(ui(p,'confirm-raise')[0].attr.disabled)
   type('5.01')
   assert.ok(d.invalid)
-  type('5.02')
+  type('5')
   await tap('rival-stack')
-  assert.equal(d.summary,'2.51 BB')
-  page.size({currentTarget:{dataset:{input:true,unit:'desk'}},detail:{value:'5.00'}})
-  assert.equal(d.amount,251,'切换之前的输入回调不能重算新单位')
+  assert.equal(d.summary,'2.5 BB')
+  page.size({currentTarget:{dataset:{input:true,unit:'points'}},detail:{value:'8'}})
+  assert.equal(d.amount,250,'切换之前的输入回调不能重算新单位')
   assert.equal(d.room.deadline,initial)
   await tap('confirm-raise')
-  assert.equal(d.room.hand.history.at(-1).to,251)
-  assert.equal(d.room.hand.stacks[0],9749)
+  assert.equal(d.room.hand.history.at(-1).to,250)
+  assert.equal(d.room.hand.stacks[0],9750)
 })
 
 test('单人每次 12 秒，最后三秒提醒，离屏过期先看弃牌再看机器人，不提交旧滑杆',{skip:!compile},async t=>{
@@ -1213,8 +1233,8 @@ test('最后一秒加注丢包，离屏再进先核对，未送达只弃一次�
     await p.show()
     await tap('start-solo')
     await tap('show-raise')
-    page.size({currentTarget:{dataset:{input:true}},detail:{value:'5.02'}})
-    assert.equal(d.amount,251)
+    page.size({currentTarget:{dataset:{input:true}},detail:{value:'5'}})
+    assert.equal(d.amount,250)
     table.advance(11500)
     await page.refresh()
     assert.equal(d.seconds,1)
@@ -1236,7 +1256,7 @@ test('最后一秒加注丢包，离屏再进先核对，未送达只弃一次�
       assert.equal(moves.length,1)
       assert.equal(moves[0].action,gotIt?'raise':'fold')
       assert.equal(!!moves[0].timeout,!gotIt)
-      assert.equal(d.room.hand.stacks[0],gotIt?9749:10000)
+      assert.equal(d.room.hand.stacks[0],gotIt?9750:10000)
       await page.refresh()
     }
     page.onHide()
@@ -1368,6 +1388,143 @@ test('菜单、好友、加注和明细打开时，背后的旧跟注和下一�
   }
   await tap('next-hand')
   assert.equal(d.v.ready,true)
+})
+
+test('跑牌中记录不抢先报结果，同手刷新和单位切换不中断，派彩后任意时刻才可看明细',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const device={page:{profile:{id:'one'},call:async()=>({room:null,serverTime:Date.now()})},storage:new Map()}
+  const p=mounted(t,device), {page,tap,data:d}=p
+  await p.show()
+  page.schedule=()=>{}
+  const h=deal([10000,10000],0,{wholePoints:true})
+  h.holes=[['As','Kc'],['Qh','Qs']]
+  h.runout=['Ah','3s','2c','Kh','Ad']
+  const render=version=>page.display({serverTime:Date.now(),room:{id:'test',mode:'friends',number:1,edition:3,
+    me:0,players:[{name:'我',place:0,total:0},{name:'友',place:1,total:0}],wholePoints:true,version,
+    hand:perspective(h,0),phase:h.result?'settled':'playing',deadline:null}})
+  act(h,0,{action:'raise',raiseTo:10000})
+  render(2)
+  await tap('show-menu')
+  await tap('show-record')
+  assert.equal(ui(p,'summary').length,1)
+  act(h,1,{action:'call'})
+  render(3)
+  const m=d.motion
+  assert.equal(d.runout.count,0)
+  assert.equal(ui(p,'summary').length,0,'已打开的记录不能露出赢家')
+  await tap('close-sheet')
+  t.mock.timers.tick(m.board[3].flip+150)
+  await tap('pot')
+  assert.equal(d.bb,true)
+  assert.equal(ui(p,'made-hand')[0].children.join(''),'两对')
+  render(4)
+  assert.equal(d.motion,m)
+  assert.equal(d.runout.count,4)
+  await tap('show-menu')
+  assert.equal(ui(p,'show-record').length,0)
+  assert.equal(ui(p,'show-topup').length,0)
+  await tap('close-sheet')
+  await tap('seat-stats')
+  assert.equal(d.sheet,'')
+  assert.equal(ui(p,'result').length,0)
+  t.mock.timers.tick(m.awardAt-(m.board[3].flip+150))
+  await tap('result-detail')
+  assert.ok(ui(p,'summary').length)
+  assert.equal(ui(p,'made-hand')[0].children.join(''),'葫芦')
+  assert.equal(d.runout,null)
+})
+
+test('转牌后离屏取消旧结果。恢复同手不重发，已换手能直接进行第一次操作',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  for(const advanced of [false,true]){
+    let number=1,version=1
+    let h=deal([10000,10000],0,{wholePoints:true})
+    const acts=[]
+    const state=()=>({serverTime:Date.now(),room:{id:'restart',number,
+      me:0,mode:'solo',edition:3,wholePoints:true,version,turnSeconds:12,
+      players:[{place:0,name:'我',total:0},{place:1,name:'对手',total:0}],
+      hand:perspective(h,0),options:h.actor===0?options(h):null,phase:h.result?'settled':'playing'}})
+    const device={page:{profile:{id:'one'},call:async(_,body)=>{
+      if(body.op!=='state'){
+        acts.push(body.op)
+        assert.equal(body.version,version)
+        act(h,0,body)
+        version++
+      }
+      return state()
+    }},storage:new Map()}
+    act(h,0,{action:'raise',raiseTo:10000})
+    const p=mounted(t,device), {tap,page,data:d}=p
+    page.schedule=()=>{}
+    await p.show()
+    act(h,1,{action:'call'})
+    version++
+    page.display(state())
+    assert.ok(d.motion?.runout)
+    t.mock.timers.tick(d.motion.board[3].flip+150)
+    assert.equal(d.runout.count,4)
+    page.onHide()
+    if(advanced){
+      h=deal([10000,10000],0,{wholePoints:true})
+      number++
+      version++
+    }
+    t.mock.timers.tick(15000)
+    await page.onShow()
+    assert.equal(d.runout,null)
+    assert.equal(d.motion,null)
+    assert.equal(d.nextSeconds,0)
+    assert.deepEqual(acts,[])
+    if(advanced){
+      await tap('call-action')
+      assert.deepEqual(acts,['act'])
+      assert.equal(d.room.hand.history.at(-1).action,'call')
+    }else{
+      await tap('result-detail')
+      assert.equal(d.sheet,'record')
+      assert.equal(d.v.board.length,5)
+    }
+    page.onHide()
+  }
+})
+
+test('预约下手暂离的赢家也先看全下跑牌，好友端不提前显示谁进入保座',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const device={page:{profile:{id:'player'},call:async()=>({room:null,serverTime:Date.now()})},storage:new Map()}
+  const winner=mounted(t,device),other=mounted(t,device)
+  const h=deal([10000,10000],0,{wholePoints:true})
+  h.holes=[['As','Kc'],['Qh','Qs']]
+  h.runout=['Ah','3s','2c','Kh','Ad']
+  const paint=(p,me,version)=>{
+    const done=!!h.result
+    const room={id:'pause',mode:'friends',number:1,edition:3,me,wholePoints:true,version,
+      players:[{name:'庄家',place:0,total:0,awayUntil:done?61000:0},{name:'好友',place:1,total:0}],
+      awayNext:!done,hand:perspective(h,me),phase:done?'finished':'playing',deadline:null}
+    p.page.display({serverTime:Date.now(),room})
+  }
+  act(h,0,{action:'raise',raiseTo:10000})
+  for(const [me,p] of [winner,other].entries()){
+    await p.show()
+    p.page.schedule=()=>{}
+    paint(p,me,2)
+  }
+  act(h,1,{action:'call'})
+  paint(winner,0,3)
+  paint(other,1,3)
+  const m=winner.data.motion
+  assert.ok(m?.runout && m.youWin)
+  assert.deepEqual(m.board,other.data.motion.board)
+  assert.equal(ui(winner,'resume-seat').length,0)
+  assert.equal(ui(winner,'my-cards').length,1)
+  assert.equal(ui(other,'shown-away').length,0)
+  t.mock.timers.tick(m.board[4].at+246)
+  assert.equal(ui(winner,'made-hand')[0].children.join(''),'葫芦')
+  assert.equal(ui(winner,'resume-seat').length,0)
+  t.mock.timers.tick(m.until)
+  assert.equal(ui(winner,'resume-seat').length,1)
+  assert.ok(winner.data.awaySeconds[0]>0 && winner.data.awaySeconds[0]<55)
+  assert.equal(ui(other,'shown-away').length,1)
+  assert.equal(winner.data.nextSeconds,0)
 })
 
 test('元旦入口先看规则，休息不弃牌，回来仍是同一手，手动发下一手',{skip:!compile},async t=>{

@@ -12,25 +12,24 @@ function example(ante=true) {
     players:h.stacks.map((_,place)=>({name:'玩家'+place,place,total:0})),hand:perspective(h,0),options:options(h)}
 }
 
-test('桌分、积分和 BB 严格可逆，输入半个积分不代为抬价',()=>{
-  assert.equal(format(50,'desk'),'1 桌分')
-  for(const mode of ['desk',false,true]) {
-    for(const n of [0,1,2,49,50,51,99,100,228,4999,65535,100001,9999999]){
+test('积分与 BB 可逆。旧桌非整分余额显示精确值，不能手输为新下注',()=>{
+  assert.equal(format(50,false),'1 积分')
+  for(const mode of [false,true]) {
+    for(const n of [0,50,100,250,5000,65500,100000,9999950])
       assert.equal(parseAmount(units(n,mode),mode),n)
-    }
+    for(const n of [1,2,49,51,99,228,4999,65535,100001,9999999])
+      assert.equal(parseAmount(units(n,mode),mode),null)
   }
-  for(const invalid of ['0.01','1.999','-2','10.',' 2','1e2'])assert.equal(parseAmount(invalid,'desk'),null)
-  assert.equal(parseAmount('0.02','desk'),1)
-  assert.equal(parseAmount('0.01',true),1)
+  assert.equal(units(251,false),'5.02')
+  assert.equal(units(251,true),'2.51')
 })
 
 test('同牌 14、7、4、90 分别为总池、已收、跟注和余额，前注取自本手',()=>{
-  const room=example(),v=describe(room,'desk')
+  const room=example(),v=describe(room,false)
   assert.deepEqual([v.poolValue,v.bankedValue,v.callText,v.self.stack],['14','7','4','90'])
   assert.equal(v.stakes,'1/2/4(1)')
-  assert.equal(describe(example(false),'desk').stakes,'1/2/4')
+  assert.equal(describe(example(false),false).stakes,'1/2/4')
   assert.equal(describe(room,true).stakes,'0.5/1/2(0.5)')
-  assert.equal(describe(room,false).stakes,'50/100/200(50)')
   assert.equal(room.hand.pot,700)
   assert.equal(room.options.toCall,200)
   for(const unit of [true,false])assert.deepEqual(describe(room,unit).quick.map(q=>q.n),v.quick.map(q=>q.n))
@@ -115,16 +114,16 @@ test('派彩最后一枚落地后才开始下一手倒数，中途切后台清�
 
 test('灰档与邻档同价也不可提交，所有封顶路径都先弹出确认',()=>{
   const account={profile:{id:'local'}}
-  const room=example(),v=describe(room,'desk')
+  const room=example(),v=describe(room,false)
   room.options.maxRaiseTo=6500
-  v.quick=[{main:'1/2',n:200},{main:'2/3',n:200,disabled:true},
+  v.quick=[{main:'1/2',n:400},{main:'2/3',n:400,disabled:true},
     {main:'1',n:6500,confirmAll:true},{main:'All-in',n:6500,all:true}]
   const calls=[]
   const page={...tableActions(()=>account,{}),data:{room,v},owner:'local',active:true,
     matchesTurn:()=>true,open:e=>calls.push(['confirm',e.currentTarget.dataset.n]),
     send:(op,a)=>calls.push([op,a.raiseTo])}
   for(const {main,n} of v.quick)page.quick({currentTarget:{dataset:{main,n}}})
-  assert.deepEqual(calls,[['act',200],['confirm',6500],['confirm',6500]])
+  assert.deepEqual(calls,[['act',400],['confirm',6500],['confirm',6500]])
 })
 
 test('十二秒表盘每步向前，六秒约四成，最后三秒不跳帧，旧时钟仍匀速',()=>{

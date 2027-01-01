@@ -2,6 +2,111 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 
+// The isolated accounts only open new v3 tables. Rebuild the pot from the
+// action log, including dead money, and settle each seat in whole points.
+const point=50
+function whole(n) {
+  assert.ok(Number.isSafeInteger(n)&&n%point===0,'金额未对齐整积分 '+n)
+}
+
+function ledger(room) {
+  if(!room)return
+  assert.equal(room.edition,3)
+  assert.equal(room.wholePoints,true)
+  const {hand:h,players,options}=room
+  for(const n of [room.price,room.topUpMax,options?.toCall,options?.minRaiseTo,options?.maxRaiseTo])
+    if(n!=null)whole(n)
+  for(const p of players) {
+    whole(p.total)
+    whole(p.pending)
+    whole(p.added)
+    if(p.balance!=null)whole(p.balance)
+  }
+  if(!h)return
+  const paid=players.map(()=>0),bets=players.map(()=>0),awards=players.map(()=>0)
+  let pot=0,street=0
+  for(const a of h.history) {
+    if(street!==a.street)bets.fill(0)
+    street=a.street
+    whole(a.paid)
+    assert.equal(a.potBefore,pot)
+    pot+=a.paid
+    paid[a.seat]+=a.paid
+    if(a.action!=='ante')bets[a.seat]+=a.paid
+    assert.equal(a.to,bets[a.seat])
+  }
+  assert.equal(h.pot,pot)
+  assert.deepEqual(h.committed,paid)
+  if(street!==h.street)bets.fill(0)
+  assert.deepEqual(h.streetBets,bets)
+  if(h.result) {
+    for(const {amount,winners} of h.result.pots) {
+      whole(amount)
+      const units=amount/point
+      winners.forEach((seat,i)=>{
+        awards[seat]+=point*(Math.floor(units/winners.length)+Number(i<units%winners.length))
+      })
+    }
+    assert.equal(awards.reduce((a,b)=>a+b,0),pot)
+    assert.deepEqual(h.result.payouts,awards)
+    assert.deepEqual(h.result.net,awards.map((n,i)=>n-paid[i]))
+  }
+  players.forEach((p,i)=>{
+    whole(h.stacks[i])
+    if(p.departed||p.awayUntil||p.balance!=null)return
+    // Practice refreshes stacks every hand. Friends carry their winnings
+    // and credited rebuys forward, never a pending top-up.
+    const start=room.mode==='solo'?10000:10000+p.added+p.total-(h.result?.net[i]||0)
+    assert.equal(h.stacks[i],start-paid[i]+awards[i],'第 '+room.number+' 手座位 '+i+' 余量')
+  })
+}
+
+export function checkDisplay({room,v,bb,sheet,menu,invalid,amount}) {
+  if(!room)return
+  ledger(room)
+  const units=n=>String(n/(bb?100:point))
+  const value=n=>units(n)+(bb?' BB':' 积分')
+  for(const q of v.quick||[]) {
+    whole(q.n)
+    assert.equal(q.text,units(q.n))
+  }
+  if(room.hand) {
+    assert.equal(v.pot,value(room.hand.pot))
+    const live=room.hand.result?0:room.hand.streetBets.reduce((a,b)=>a+b,0)
+    assert.equal(v.banked,value(room.hand.pot-live))
+    assert.equal(v.callText,units(room.options?.toCall||0))
+    for(const p of v.seats) {
+      assert.equal(p.stack,units(room.players[p.seat].balance??room.hand.stacks[p.seat]))
+      assert.equal(p.wager,units(room.hand.streetBets[p.seat]))
+    }
+  }
+  if(sheet==='topup'||sheet==='raise') {
+    whole(menu.lo)
+    whole(menu.hi)
+    assert.equal(menu.step,point)
+    assert.equal(menu.railMax,menu.hi)
+    for(const q of menu.choices)whole(q.n)
+    if(!invalid)whole(amount)
+  }
+}
+
+export async function invalidEntry(page,see,sheet,text,version) {
+  const field=await page.$('.amount-input')
+  // A number keyboard can reject the dot before the page sees it. Exercise
+  // the input handler as well, including malformed paste/IME events.
+  if((await page.data()).bb)await field.input(text)
+  else {
+    assert.equal(await field.property('type'),'number')
+    await field.trigger('input',{value:text})
+  }
+  const d=await see(s=>s.sheet===sheet&&s.invalid&&s.edit===text,'拒绝无效金额 '+text,2000)
+  assert.equal(d.room.version,version)
+  assert.equal(d.summary,'')
+  assert.equal(sheet==='raise'?d.raiseLeft:d.topupTotal,'')
+  const disabled=await (await page.$('.confirm-'+sheet)).property('disabled')
+  assert.ok(disabled===true || disabled==='true','无效金额必须禁用确认')
+}
+
 export async function friend(local,name) {
   const device=local.device()
   await device.boot()
@@ -10,7 +115,11 @@ export async function friend(local,name) {
     op,...(['state','stats','peek'].includes(op)?{}:{key:randomUUID()}),
     ...(['create','join'].includes(op)?{edition:3}:{}),...params
   })
-  return {call,room:async(op,params)=>(await call(op,params)).room}
+  return {call,room:async(op,params)=>{
+    const {room}=await call(op,params)
+    ledger(room)
+    return room
+  }}
 }
 
 export async function box(page,selector) {
@@ -44,17 +153,18 @@ export async function slide(page,see,asGuest,sheet,first,last) {
   const {menu:{lo,hi}}=await see(s=>s.sheet===sheet&&s.slideId>0,'滑杆热区准备')
   const selector=sheet==='raise'?'.wager-slider':'.topup-slider'
   const slider=await page.$(selector)
+  assert.equal(Number(await slider.property('step')),point)
   const hit=await page.$('.'+sheet+'-hit')
   const [left,,width,nativeHeight]=await box(page,selector)
   const [,top,,height]=await box(page,'.'+sheet+'-hit')
   assert.ok(height>=30 && height>nativeHeight,'触摸区需大于轨道高度')
   const moved=[]
-  for(const [event,fraction] of [['touchstart',.23],['touchmove',.75],['touchmove',.53],['touchend',.41]]) {
+  for(const [event,fraction] of [['touchstart',.15],['touchmove',.77],['touchmove',.53],['touchend',.41]]) {
     const x=left+width*fraction, y=top+3
     const changedTouches=[{identifier:7,clientX:x,clientY:y,pageX:x,pageY:y}]
     await hit[event]({touches:event==='touchend'?[]:changedTouches,changedTouches})
-    const wanted=lo+Math.round((hi-lo)*fraction)
-    const draft=await see(s=>s.sheet===sheet&&!s.invalid&&Math.abs(s.amount-wanted)<=1,'滑杆触摸 '+event+' → '+wanted,2400)
+    const wanted=lo+point*Math.round((hi-lo)*fraction/point)
+    const draft=await see(s=>s.sheet===sheet&&!s.invalid&&s.amount===wanted,'滑杆触摸 '+event+' → '+wanted,2400)
     moved.push(draft.amount)
     assert.equal(draft.room.version,before.version)
   }

@@ -5,7 +5,7 @@ function touch(list,id) {
 }
 function update(page,x) {
   const {left,width}=page.rail
-  const {lo,hi}=page.data.menu
+  const {lo,hi,railMax,step}=page.data.menu
   const {offset,anchor}=page.drag
   if(!Number.isFinite(x))return
   if(x===anchor) {
@@ -13,7 +13,7 @@ function update(page,x) {
     return
   }
   const progress=x<=left?0:x>=left+width?1:Math.min(1,Math.max(0,(x-left-offset)/width))
-  const amount=lo+Math.round(progress*(hi-lo))
+  const amount=Math.min(hi,lo+Math.round(progress*(railMax-lo)/step)*step)
   if(page.data.invalid||amount!==page.data.amount)page.changeSize(amount)
 }
 function current(page,e) {
@@ -48,9 +48,10 @@ function sliderActions(wx) {
       if(!current(this,e)||this.drag||e.touches?.length!==1)return
       const {identifier,clientX:x}=e.touches[0]
       if(!Number.isFinite(x))return
-      const {amount,edit,invalid,menu:{lo,hi}}=this.data
+      const {amount,edit,invalid,menu:{lo,hi,railMax}}=this.data
       const {left,width}=this.rail
-      const dx=x-(left+width*((invalid?lo:amount)-lo)/(hi-lo))
+      const thumb=invalid?lo:amount===hi?railMax:amount
+      const dx=x-(left+width*(thumb-lo)/(railMax-lo))
       // Grab anywhere on the thumb without changing a precise typed value.
       const grab=!invalid&&Math.abs(dx)<=12
       this.drag={identifier,amount,edit,invalid,offset:grab?dx:0,anchor:grab?x:null}

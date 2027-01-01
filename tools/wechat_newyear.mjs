@@ -8,7 +8,7 @@ export default async function newYear({m,device,until,wait,shot,current}) {
     const app=getApp(), f=app.trialFixture
     if(!f?.pending || app.pokerAudio || wx.getStorageSync('practice-sound')!==false ||
        wx.getSystemInfoSync().platform!=='devtools'||app.account.profile.token||app.account.call===f.call)return false
-    wx.setStorageSync('985-poker-view-v1',{sound:false,unit:'desk',green:true,autoNext:true})
+    wx.setStorageSync('985-poker-view-v1',{sound:false,unit:'points',green:true,autoNext:true})
     const key='985-poker-ny2027:'+app.account.profile.id
     f.keys.push(key)
     f.storage.push(wx.getStorageSync(key))
@@ -85,6 +85,7 @@ export default async function newYear({m,device,until,wait,shot,current}) {
   assert.equal(first.room.hand.runout,undefined)
   assert.equal(first.year.rows.length,0)
   assert.equal(first.seconds,0)
+  assert.equal(first.room.wholePoints,true)
   assert.equal(first.sound,false)
   console.log('首手实际控件就绪含演出 ms',Date.now()-before)
   await capture('04-first')

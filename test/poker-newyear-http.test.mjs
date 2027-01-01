@@ -88,7 +88,7 @@ test('禁止伪造成绩、篡改玩法、提前揭榜、跳过决策和普通�
   for(const extra of [{key:'no'},{resolve:true},{version:0},{resolve:false}])await call({...read,...extra},400)
   const r=await call(begin())
   for(const step of ['next','reveal'])await call(turn(r,step),409)
-  for(const p of [{},{action:'check'},{action:'call',raiseTo:1},{action:'raise',raiseTo:1},{action:'raise',raiseTo:null},{action:'raise',raiseTo:2.5},{action:'fold',seat:1}])
+  for(const p of [{},{action:'check'},{action:'call',raiseTo:1},{action:'raise',raiseTo:1},{action:'raise',raiseTo:201},{action:'raise',raiseTo:null},{action:'raise',raiseTo:2.5},{action:'fold',seat:1}])
     await call(turn(r,'act',p),400)
   await call({op:'act',id:r.id,version:r.version,action:'fold',key:randomUUID()},409)
   assert.deepEqual((await call()).room,r.room)

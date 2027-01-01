@@ -38,7 +38,7 @@ function tableActions(api,wx) {
     },
     armNext() {
       const {room,v,autoNext,sheet,busy,loading,uncertain,peek,peeking}=this.data
-      if(!current(this,room)||this.data.controlsPending||v.resting||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
+      if(this.data.isYear||!current(this,room)||this.data.controlsPending||v.resting||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
         clearTimeout(this.nextTimer)
         this.autoAt=0
         if(this.data.nextSeconds)this.setData({nextSeconds:0})
@@ -137,6 +137,7 @@ function tableActions(api,wx) {
       }
     },
     async stats(e) {
+      if(this.data.isYear)return this.open({currentTarget:{dataset:{sheet:'help'}}})
       const {room,v,busy,loading,uncertain}=this.data
       const {id,hand,seat}=e.currentTarget.dataset
       const player=v.seats?.[Number(seat)]

@@ -5,6 +5,7 @@ const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
 const {clockActions,turnSeconds}=require('./clock')
 const {stageActions,clearStage}=require('./stage')
+const {yearView,yearActions,yearRead,yearWrite,verifyYear}=require('./newyear')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
@@ -21,7 +22,8 @@ Page({
   ...sliderActions(wx),
   ...clockActions(),
   ...stageActions(),
-  data:{room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
+  ...yearActions(wx),
+  data:{isYear:false,year:null,room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
     response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
     quiet:false,bb:false,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
@@ -34,7 +36,9 @@ Page({
     this.cues=createTableSound(getApp().pokerAudio || wx)
     this.cues.setEnabled(this.data.sound)
     wx.hideShareMenu?.()
-    if(/^\d{6}$/.test(query.code||'')) {
+    if(query.event==='ny2027') {
+      this.setData({isYear:true})
+    } else if(/^\d{6}$/.test(query.code||'')) {
       this.invite={code:query.code,id:query.invite || ''}
       this.setData({code:query.code})
     }
@@ -85,6 +89,7 @@ Page({
     return this.refresh()
   },
   onHide() {
+    if(this.data.isYear)this.dismissYearNotice()
     this.cues?.pause()
     this.active=false
     this.serial++
@@ -102,7 +107,9 @@ Page({
     return {title:'985Poker · 无限注德州扑克',path:'/poker/index',imageUrl:'/assets/mahjong-felt.jpg'}
   },
   back() {
+    if(this.data.isYear && this.data.room && !this.data.uncertain)return this.pauseYear()
     if(getCurrentPages().length>1)wx.navigateBack()
+    else if(this.data.isYear)wx.redirectTo({url:'/poker/index'})
     else wx.reLaunch({url:lobby})
   },
   explainClock() {
@@ -119,17 +126,19 @@ Page({
     const id=api().profile?.id
     if(this.owner===id)return
     if(this.owner) {
+      if(this.data.isYear)this.dismissYearNotice()
       this.cues?.pause()
       this.pending=null
+      this.yearAtTable=false
       this.invite=null
       wx.hideShareMenu?.()
       this.stopClock()
       this.stopMotion()
-      this.setData({...this.resetActions(),room:null,...clearStage(),v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
+      this.setData({...this.resetActions(),room:null,year:null,...clearStage(),v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
     }
     this.owner=id
   },
-  pendingRef() {return '985-poker-pending:'+this.owner},
+  pendingRef() {return (this.data.isYear?'985-poker-ny2027:':'985-poker-pending:')+this.owner},
   remember(value) {
     const ref=this.pendingRef()
     this.pending=value
@@ -138,13 +147,16 @@ Page({
       else wx.removeStorageSync(ref)
     } catch(_) {}
   },
-  display({room,serverTime},message='') {
+  display(status,message='') {
+    const {serverTime}=status
+    const room=this.data.isYear&&!this.yearAtTable ? null : status.room
     const prev=this.data.room
     const roleChanged=!!room&&!!prev&&(prev.watching!==room.watching||!!room.waitingSeat!==!!prev.waitingSeat||
       !!room.players[room.me]?.awayUntil!==!!prev.players[prev.me]?.awayUntil||room.phase==='queued'&&prev.phase!=='queued')
     const changed=roleChanged||!room || !prev || room.id!==prev.id || room.version!==prev.version || room.me!==prev.me ||
       room.social?.reactionSet!==prev.social?.reactionSet
     const patch={loading:false,busy:false,error:message,uncertain:false}
+    if(this.data.isYear)patch.year=yearView(status)
     if(changed) {
       patch.room=room
       patch.v=describe(room,this.data.bb)
@@ -219,23 +231,30 @@ Page({
       const pending=this.pending
       // Do not read a negative acknowledgement while this same page is still sending.
       if(pending && this.writing===pending.key)return
-      const status=await api().call('poker',{op:'state',...(pending?{key:pending.key,resolve:true}:{})})
+      const query=this.data.isYear?yearRead(pending):{op:'state',...(pending?{key:pending.key,resolve:true}:{})}
+      const status=await api().call('poker',query)
+      if(this.data.isYear)verifyYear(status,query)
       if(token!==this.serial)return
       const {room:prior}=this.data
       if(this.owner!==api().profile?.id)return this.refresh()
+      if(this.data.isYear && pending && status.room)this.yearAtTable=true
       this.display(status)
       if(pending) {
         this.remember(null)
-        const title=status.accepted?pending.title+'已生效':'这次'+pending.title+'未生效，请按当前牌桌操作'
+        const title=status.accepted?pending.title+'已生效':
+          !this.data.isYear?'这次'+pending.title+'未生效，请按当前牌桌操作':
+          status.phase==='ready'?'开赛未生效，可重新点「开始挑战」':'这次'+pending.title+'未生效，请按当前进度继续'
+        if(this.data.isYear)this.yearNoticeUntil=Date.now()+2600
         wx.showToast({title,icon:'none',duration:2600})
-      } else if(prior && !status.room)wx.showToast({title:'当前已不在桌上',icon:'none'})
+      } else if(prior && !status.room && !this.data.isYear)wx.showToast({title:'当前已不在桌上',icon:'none'})
       if(!pending)return this.followAction()
     } catch(e) {
       if(token!==this.serial)return
       this.syncOwner()
       this.pauseNext()
       this.cancelSlide()
-      this.setData({prefold:false,loading:false,uncertain:true,error:this.pending?'未确认刚才的操作，请核对牌桌':e.message||'暂时连不上牌桌'})
+      const retry=this.data.isYear?'操作结果待确认，请核对赛程':'未确认刚才的操作，请核对牌桌'
+      this.setData({prefold:false,loading:false,uncertain:true,error:this.pending?retry:e.message||'暂时连不上牌桌'})
       if(e.status!==409 || api().profile)this.schedule()
     }
   },
@@ -244,16 +263,22 @@ Page({
     if(this.owner!==api().profile?.id)return this.refresh()
     if(op==='act' && this.expired())return
     const r=this.data.room
-    const body={op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
+    const {isYear,year}=this.data
+    if(isYear && (!year || !['start','next','act','reveal'].includes(op)))return
+    if(isYear)this.dismissYearNotice()
+    const body=isYear?yearWrite(year,op,newKey(),params):{op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
     const token=++this.serial
     clearTimeout(this.timer)
-    this.remember({key:body.key,title:titles[op]})
+    this.remember({key:body.key,title:op==='reveal'?'揭榜':titles[op],...(isYear?{version:body.version}:{})})
     if(this.data.v.done)this.pauseNext()
     this.inspecting=null
     this.setData({busy:true,error:'',prefold:false,peeking:false})
     this.writing=body.key
     let state,error
-    try {state=await api().call('poker',body)} catch(e) {error=e}
+    try {
+      state=await api().call('poker',body)
+      if(isYear)verifyYear(state,body)
+    } catch(e) {error=e}
     if(this.writing===body.key)this.writing=null
     if(token!==this.serial) {
       if(this.active && this.pending?.key===body.key)return this.refresh()
@@ -271,6 +296,7 @@ Page({
     if(!error) {
       this.remember(null)
       this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,historyStats:false})
+      if(isYear)this.yearAtTable=!!state.room
       this.display(state)
       if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb)+'，下一手到账',icon:'none'})
       if(op==='straddle'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手启用第三盲':'下一手仅收大小盲',icon:'none'})
@@ -315,6 +341,7 @@ Page({
     if(this.data.sheet||this.data.controlsPending||!this.matches(e))return
     const {op}=e.currentTarget.dataset
     const phase=this.data.room.phase
+    if(this.data.isYear && this.data.year?.phase==='complete')return this.send('reveal')
     if(op==='next' && phase==='settled' || op==='restart' && phase==='finished')return this.send(op)
   },
   join(){

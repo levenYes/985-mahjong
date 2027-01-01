@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { createPoker } from './rooms.mjs'
 import { createBots } from './bots.mjs'
+import { createNewYear } from './newyear.mjs'
 
 function reject(status, message) {
   throw Object.assign(new Error(message), {status})
@@ -18,6 +19,7 @@ export function pokerHandler({identity, filename, now=Date.now, directory}) {
   db.exec('PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL;')
   const bots=createBots({directory})
   const poker=createPoker({db,now,bots})
+  const newYear=createNewYear({db,now})
 
   async function serve(req,res) {
     const reply=(status,value)=>{
@@ -41,7 +43,7 @@ export function pokerHandler({identity, filename, now=Date.now, directory}) {
       const token=req.headers['x-demo-session']
       const me=token && who.get(createHash('sha256').update(token).digest('hex'),now())
       if(!me) reject(401,'请先登录')
-      reply(200,await poker.request(me,body))
+      reply(200,body.op==='newYear' ? newYear(me,body) : await poker.request(me,body))
     } catch(error) {
       if(res.destroyed || res.headersSent) return
       if(error.status>=400 && error.status<500) return reply(error.status,{error:error.message})

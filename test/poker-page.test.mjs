@@ -53,8 +53,8 @@ function mounted(t,d) {
   let page
   const file=new URL(path+'.js',mini)
   const account={ensureProfile:()=>d.page.ensureProfile(),call:(...args)=>d.page.call(...args),get profile(){return d.page.profile}}
-  const wx={createInnerAudioContext:()=>d.makeClip?.(),getStorageSync:k=>d.storage.get(k),setStorageSync:(k,v)=>d.storage.set(k,v),
-    removeStorageSync:k=>d.storage.delete(k),showToast(o){d.toast=o.title;d.toasts=(d.toasts||0)+1},
+  const wx={navigateTo:({url})=>{d.destination=url},createInnerAudioContext:()=>d.makeClip?.(),getStorageSync:k=>d.storage.get(k),setStorageSync:(k,v)=>d.storage.set(k,v),
+    removeStorageSync:k=>d.storage.delete(k),showToast(o){d.toast=o.title;d.toasts=(d.toasts||0)+1},hideToast(){d.toast=''},
     hideShareMenu(){d.sharing=false},showShareMenu(){d.sharing=true}}
   vm.runInNewContext(read(path+'.js'),{Page:p=>{page=p},getApp:()=>({account}),wx,require:createRequire(file),
     setTimeout,clearTimeout,setInterval,clearInterval,console})
@@ -1556,4 +1556,202 @@ test('预约下手暂离的赢家也先看全下跑牌，好友端不提前显�
   assert.ok(winner.data.awaySeconds[0]>0 && winner.data.awaySeconds[0]<55)
   assert.equal(ui(other,'shown-away').length,1)
   assert.equal(winner.data.nextSeconds,0)
+})
+
+test('元旦入口先看规则，休息不弃牌，回来仍是同一手，手动发下一手',{skip:!compile},async t=>{
+  const table=await localTable(t), d=table.device()
+  await d.boot()
+  const home=mounted(t,d)
+  await home.show()
+  await home.tap('year-entry')
+  assert.equal(d.destination,'/poker/index?event=ny2027')
+  home.page.onHide()
+  const s=mounted(t,d)
+  await s.show({event:'ny2027'})
+  const has=name=>s.nodes().some(n=>n.attr?.class?.split(' ').includes(name))
+  assert.equal(s.data.year.phase,'ready')
+  assert.equal(s.data.room,null)
+  await s.tap('show-help')
+  assert.ok(has('year-rules'))
+  await s.tap('close-sheet')
+  await s.tap('year-play')
+  await s.controls()
+  assert.equal(s.data.room.number,1)
+  assert.equal(s.data.room.players.length,8)
+  assert.equal(s.data.room.options.toCall,100)
+  assert.equal(s.data.seconds,0)
+  assert.ok(!has('alarm')&&!has('stats-link'))
+  await s.tap('show-menu')
+  assert.ok(!has('toggle-third')&&!has('toggle-ante')&&!has('toggle-auto')&&!has('show-leave'))
+  const cards=s.data.room.hand.holes[0]
+  await s.tap('year-pause')
+  assert.equal(s.data.room,null)
+  assert.equal(s.data.year.phase,'playing')
+  assert.equal(s.data.year.completed,0)
+  await s.tap('year-play')
+  await s.controls()
+  assert.deepEqual(s.data.room.hand.holes[0],cards)
+  await s.tap('show-raise')
+  assert.equal(s.data.sheet,'raise')
+  s.page.close()
+  await s.tap('fold-action')
+  await s.controls()
+  assert.equal(s.data.year.completed,1)
+  assert.equal(s.data.nextSeconds,0)
+  assert.equal(s.page.autoAt,0)
+  assert.equal(s.data.year.phase,'settled')
+  assert.ok(has('next-hand'))
+  await s.tap('next-hand')
+  assert.equal(s.data.room.number,2)
+  assert.equal((await d.page.call('poker',{op:'state'})).room,null)
+})
+
+test('元旦未送达、回包丢失和核对失败可恢复，不会覆盖常规待核对动作',{skip:!compile},async t=>{
+  const table=await localTable(t),d=table.device()
+  await d.boot()
+  const ordinary='985-poker-pending:'+d.page.profile.id
+  d.storage.set(ordinary,{key:'keep',title:'开桌'})
+  const s=mounted(t,d)
+  await s.show({event:'ny2027'})
+  d.faults.push({action:'poker',phase:'before'})
+  await s.tap('year-play')
+  assert.equal(s.data.year.phase,'ready')
+  assert.match(d.toast,/未生效/)
+  await s.tap('year-play')
+  assert.equal(s.data.room.number,1)
+  assert.equal(d.toast,'','重新开始成功后不应在首手上留下未生效提示')
+  d.faults.push({action:'poker',phase:'after'},{action:'poker',phase:'before'})
+  await s.tap('fold-action')
+  assert.equal(s.data.uncertain,true)
+  await s.tap('verify')
+  assert.equal(s.data.year.completed,1)
+  assert.equal(s.data.uncertain,false)
+  assert.match(d.toast,/已生效/)
+  await s.tap('year-stop')
+  assert.equal(d.toast,'','回到赛程时清除上一手操作提示')
+  assert.equal(d.storage.get(ordinary).key,'keep')
+  assert.equal(d.storage.has(s.page.pendingRef()),false)
+  assert.equal(s.page.autoAt,0)
+})
+
+test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模拟选手',{skip:!compile},async t=>{
+  const table=await localTable(t),d=table.device()
+  await d.boot()
+  let n=0
+  const send=(step,ref,extra={})=>d.page.call('poker',{op:'newYear',step,key:'trial-'+(++n),
+    ...(ref?{id:ref.id,version:ref.version}:{version:0}),...extra})
+  let r=await send('start')
+  while(r.completed<63)r=r.phase==='playing'?await send('act',r,{action:'fold'}):await send('next',r)
+  const s=mounted(t,d)
+  await s.show({event:'ny2027'})
+  assert.equal(s.data.year.phase,'settled')
+  await s.tap('year-play')
+  if(s.data.room.number===63)await s.tap('next-hand')
+  await s.controls()
+  if(s.data.room.options)await s.tap('fold-action')
+  if(s.data.sheet==='freeFold')await s.tap('confirm-fold')
+  await s.controls()
+  assert.equal(s.data.year.completed,64)
+  assert.equal(s.data.year.mine,null)
+  assert.equal(s.page.autoAt,0)
+  assert.ok(!s.nodes().some(n=>n.attr?.class?.includes('next-hand')))
+  await s.tap('year-reveal')
+  assert.equal(s.data.room,null)
+  assert.equal(s.data.year.phase,'revealed')
+  const again=mounted(t,d)
+  await again.show({event:'ny2027'})
+  assert.equal(again.data.year.mine.rank,s.data.year.mine.rank)
+  assert.equal(again.nodes().filter(n=>n.attr?.class?.split(' ').includes('year-row')).length,20)
+})
+
+test('不完整的成功回复不会抹掉待核对编号，也不会提示未生效或继续第 65 手',{skip:!compile},async t=>{
+  const table=await localTable(t),d=table.device()
+  await d.boot()
+  const s=mounted(t,d)
+  await s.show({event:'ny2027'})
+  const call=d.page.call.bind(d.page)
+  const altered=[]
+  d.page.call=async(...args)=>{
+    const r=await call(...args)
+    if(args[1]?.op!=='newYear'||!altered.length)return r
+    return altered.shift()(r)
+  }
+  altered.push(()=>null, r=>{delete r.accepted;return r})
+  await s.tap('year-play')
+  assert.equal(s.data.uncertain,true)
+  assert.ok(d.storage.get(s.page.pendingRef()).key)
+  assert.doesNotMatch(d.toast||'',/未生效/)
+  await s.tap('verify')
+  assert.equal(s.data.uncertain,false)
+  assert.equal(s.data.room.number,1)
+  assert.match(d.toast,/已生效/)
+  assert.equal(d.storage.has(s.page.pendingRef()),false)
+  await s.tap('year-stop')
+  altered.push(r=>({...r,phase:'revealed',completed:64,room:null,standings:[]}))
+  await s.page.refresh()
+  assert.equal(s.data.uncertain,true)
+  assert.doesNotMatch(s.data.year.action,/65/)
+  await s.tap('verify')
+  assert.equal(s.data.year.phase,'playing')
+  assert.equal(s.data.uncertain,false)
+})
+
+test('前往元旦赛前按原桌说明影响，不给无时限的旧练习桌误报自动弃牌',()=>{
+  const {yearActions}=createRequire(import.meta.url)('../miniprogram/poker/newyear.js')
+  let prompt
+  const ui={...yearActions({showModal:info=>{prompt=info.content}}),pauseNext(){},data:{room:{mode:'solo'}}}
+  ui.openYear()
+  assert.doesNotMatch(prompt,/超时|自动弃牌/)
+  ui.data.room.turnSeconds=12
+  ui.openYear()
+  assert.match(prompt,/超时/)
+})
+
+test('回包挂起时换微信身份，原局只在切回原号后且只结算一次',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device(), b=table.device()
+  await a.boot()
+  await b.boot()
+  const s=mounted(t,a), original=a.page
+  await s.show({event:'ny2027'})
+  await s.tap('year-play')
+  await s.controls()
+  const game=s.data.room.id, ref=s.page.pendingRef()
+  let release,received
+  const receivedNow=new Promise(ok=>{received=ok}), hold=new Promise(ok=>{release=ok})
+  const call=original.call.bind(original)
+  original.call=async (...args)=>{
+    const result=await call(...args)
+    if(args[1]?.step==='act') {
+      received()
+      await hold
+    }
+    return result
+  }
+  const writing=s.tap('fold-action')
+  await receivedNow
+  assert.ok(a.storage.has(ref))
+  s.page.onHide()
+  a.page=b.page
+  await s.page.onShow()
+  assert.equal(s.data.year.phase,'ready')
+  assert.equal(s.data.room,null)
+  await s.tap('year-play')
+  const other=s.data.room.id
+  assert.notEqual(other,game)
+  release()
+  await writing
+  assert.equal(s.data.room.id,other)
+  assert.equal(s.data.year.completed,0)
+  assert.ok(a.storage.has(ref))
+  s.page.onHide()
+  a.page=original
+  await s.page.onShow()
+  assert.equal(s.data.room.id,game)
+  assert.equal(s.data.year.completed,1)
+  assert.equal(a.storage.has(ref),false)
+  assert.match(a.toast,/已生效/)
+  await s.tap('next-hand')
+  assert.equal(s.data.room.number,2)
+  assert.equal((await b.page.call('poker',{op:'newYear',step:'state'})).completed,0)
 })

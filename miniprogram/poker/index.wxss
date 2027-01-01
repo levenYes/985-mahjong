@@ -2,6 +2,7 @@
 @import "./deck.wxss";
 @import "./seats.wxss";
 @import "./replies.wxss";
+@import "./newyear.wxss";
 
 page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",sans-serif; }
 .poker {

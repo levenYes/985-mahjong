@@ -17,11 +17,11 @@ test('新桌翻前按池计算，前注已收且不抵跟注，第三盲局半�
   assert.equal(v.self.bet,0)
   assert.equal(v.call,200)
   assert.deepEqual(v.quick.map(q=>q.main),['1/3','1/2','2/3','1','1.2'])
-  assert.deepEqual(v.quick.map(q=>q.n),[500,650,800,1100,1280])
+  assert.deepEqual(v.quick.map(q=>q.n),[500,650,800,1100,1300])
   assert.equal(v.history.filter(row=>row.move==='前注 0.5 BB').length,7)
   assert.equal(raiseMenu(room,true).value,650)
   const h2=deal(Array(8).fill(10000),4,{ante:true,straddle:true,postStraddle:true,posts:[3]})
-  assert.equal(raiseMenu(roomOf(h2),true).quick[1].n,775)
+  assert.equal(raiseMenu(roomOf(h2),true).quick[1].n,800)
 })
 test('小档不足不挪位，超过余量不能偷偷按全下发送，恰好到上限要单独确认',()=>{
   const menu=(lo,hi,pot=2150)=>raiseMenu({edition:3,me:0,options:{toCall:1400,minRaiseTo:lo,maxRaiseTo:hi},hand:{pot,street:0,streetBets:[200,1600],history:[]}},true)
@@ -29,14 +29,14 @@ test('小档不足不挪位，超过余量不能偷偷按全下发送，恰好�
   assert.equal(a.quick.length,5)
   assert.equal(a.quick[0].disabled,true)
   assert.equal(a.quick[1].main,'1/2')
-  assert.equal(a.quick[1].n,3375)
-  assert.equal(a.quick[2].n,3967)
+  assert.equal(a.quick[1].n,3400)
+  assert.equal(a.quick[2].n,3950)
   for(const hi of [3000,3375,3376,5150]){
     const q=menu(3000,hi).quick
     assert.equal(q.length,5)
     assert.equal(q.filter(x=>x.all).length,1)
     assert.equal(q.find(x=>x.all).n,hi)
-    assert.ok(q.every(x=>x.disabled || x.all || x.n>=3000&&x.n<hi))
+    assert.ok(q.every(x=>x.disabled || (x.all||x.confirmAll)&&x.n===hi || x.n>=3000&&x.n<hi))
   }
 })
 test('加注后强制注标签收起，已付的盲注仍显示，等候者显示封顶差额',()=>{

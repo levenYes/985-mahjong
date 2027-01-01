@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-const kinds = ['like','heart','clap','nice','gg','again']
+// Keep the precise kind for signing, throttling and deduplication. Older
+// clients only know the six original event kinds. A prop never adds a like.
+const fallback = {
+  fox:'clap', actor:'clap', oracle:'gg', magnet:'nice', ice:'gg', pepper:'clap',
+  popcorn:'clap', turtle:'heart', tea:'heart', clover:'nice', rocket:'gg', rose:'heart'
+}
+const kinds = ['like','heart','clap','nice','gg','again',...Object.keys(fallback)]
 const fields = ['op','key','id','version','edition','number','seat']
 const eventMs = 4000
 const cooldownMs = 1000
@@ -105,7 +111,7 @@ export function createSocial(db) {
     const hidden = new Set(muted.all(person,...Array.from({length:8},(_,i) => seats[i] ?? null)).map(r => r.target))
     const reports = new Set(reported.all(room.id,room.number,person).map(r => r.target))
     const indexes = set => seats.flatMap((id,i) => set.has(id) ? [i] : [])
-    const result = {muted:indexes(hidden), reported:indexes(reports), liked:[], likes:seats.map(() => 0), events:[]}
+    const result = {reactionSet:2, muted:indexes(hidden), reported:indexes(reports), liked:[], likes:seats.map(() => 0), events:[]}
     if (!settled(room)) return result
     for (const e of room.hand.reactions || []) {
       if (hidden.has(e.sender) || hidden.has(e.target)) continue
@@ -116,7 +122,8 @@ export function createSocial(db) {
         if (e.sender === person) result.liked.push(target)
       }
       if (stamp >= e.at && stamp - e.at < eventMs) {
-        result.events.push({id:e.id,seat,target,kind:e.kind,at:e.at})
+        const kind = fallback[e.kind]
+        result.events.push({id:e.id,seat,target,kind:kind || e.kind,at:e.at,...(kind ? {prop:e.kind} : {})})
       }
     }
     return result

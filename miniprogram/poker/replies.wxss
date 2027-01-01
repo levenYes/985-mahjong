@@ -1,0 +1,13 @@
+.reaction-picks {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px;
+  border-radius:12px; padding:2px; background:#03192640;
+}
+.poker .reaction-picks button {
+  flex-direction:column; min-width:0; min-height:clamp(36px,5.2vh,46px);
+  font-size:clamp(10px,min(3.1vw,1.45vh),13px); line-height:1.14;
+  gap:1px; color:#e7f7f4; border-radius:8px; background:#ffffff0a;
+}
+.reaction-picks .reaction-icon { font-size:clamp(18px,2.7vh,25px); line-height:1.1; }
+.reaction-picks .react-heart .reaction-icon { color:#ff8590; }
+.reaction-picks button.react-like { color:#ffda91; }
+.reaction-picks button.reply-pressed { background:#ffe8b433; }

@@ -107,7 +107,7 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   assert.deepEqual(drain(),[])
   const next=table(1,[50,100]).room({version:21,number:2})
   sound.update(next)
-  assert.deepEqual(drain(),['deal','sweep','showdown','board','win'],'盲注直接结算，不补播两次全下')
+  assert.deepEqual(drain(),['deal','sweep','board','win'],'盲注直接结算，不补播两次全下或主动亮牌声')
 })
 
 test('开局第三盲和补盲不当作普通动作点播，只有真实发牌和玩家提示',t=>{
@@ -132,7 +132,7 @@ test('加注全下和跟注全下都只响一次，自动跑完公共牌只发�
   assert.deepEqual(drain(),['allin','turn'])
   sound.update(move('call'))
   sound.update(room())
-  assert.deepEqual(drain(),['allin','sweep','showdown','board','win'])
+  assert.deepEqual(drain(),['allin','sweep','board','win'])
 })
 
 test('快速多步只保留近期动作，跨街的牌声在新街首个动作之前',t=>{
@@ -313,7 +313,7 @@ test('大厅同步到另一台设备已开打或收池的牌局，不把历史�
   assert.deepEqual(drain(),[])
 })
 
-test('亮牌声和两张牌背同时开始，重复版本不重播，切后台取消剩余补牌和派奖',t=>{
+test('自动摊牌仅翻牌不出声，重复版本不重播，切后台取消剩余补牌和派奖',t=>{
   const s=speaker(t)
   const {room,move}=table(1)
   s.sound.update(room())
@@ -322,16 +322,39 @@ test('亮牌声和两张牌背同时开始，重复版本不重播，切后台�
   const last=move('call')
   const m=s.sound.update(last)
   const open=Math.min(...m.reveals.filter(Boolean))
+  assert.ok(open>m.poolAt && open+286<m.board[0].at)
   s.advance(open-1)
   assert.deepEqual(s.names(),['allin','sweep'])
   s.advance(1)
-  assert.deepEqual(s.names(),['allin','sweep','showdown'])
+  assert.deepEqual(s.names(),['allin','sweep'])
   s.sound.update(last)
   s.sound.update({...last,version:10})
+  s.advance(m.board[0].at-open-1)
+  assert.deepEqual(s.names(),['allin','sweep'])
   s.sound.pause()
   assert.equal(s.timers.size,0)
   assert.equal(s.sound.update(last),null)
-  assert.deepEqual(s.drain(),['allin','sweep','showdown'])
+  assert.deepEqual(s.drain(),['allin','sweep'])
+})
+
+test('河牌两家过牌，静默摊牌后，派奖声与第一枚派筹同刻且仅一次',t=>{
+  const s=speaker(t)
+  const {room,move}=table()
+  move('call')
+  for(let i=0;i<6;i++)move('check')
+  s.sound.update(room())
+  s.drain()
+  const last=move('check')
+  const m=s.sound.update(last)
+  const pay=m.transfers.find(c=>c.kind==='payout')
+  assert.ok(m.reveals.every(x=>x>0 && x+286<pay.at))
+  s.advance(pay.at-1)
+  assert.deepEqual(s.names(),['check'])
+  s.advance(1)
+  assert.deepEqual(s.names(),['check','win'])
+  s.sound.update(last)
+  s.sound.update({...last,version:last.version+1})
+  assert.deepEqual(s.drain(),['check','win'])
 })
 
 test('对手结算后亮牌只响一次翻牌，静音只翻牌，冷回桌和轮询均不追播',t=>{

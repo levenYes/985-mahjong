@@ -96,22 +96,29 @@ async function reactions({page,tap,menu,see,capture,wait,asGuest}) {
     assert.equal((await page.$$('.stats-row')).length,7)
     return s
   }
-  const start=await stats()
+  await tap('friends-link')
+  await see(d=>d.sheet==='people'&&d.v.contacts.includes(0),'从右下角选牌友')
+  await capture('table-friends')
+  await tap('person-link')
+  const start=await see(d=>d.sheet==='stats'&&d.focusPlayer.seat===0&&d.profile?.table,'牌友入口进入同一位的资料')
+  assert.equal(start.profile.history,null)
+  assert.equal(start.contact.picks.length,18)
+  assert.equal((await page.$$('.reaction-picks button')).length,18)
   assert.equal(start.profile.table.rows[6].n,2)
   assert.equal(start.profile.table.rows[6].total,0)
   await capture('react-options')
-  for(const kind of ['like','heart','nice']) {
+  for(const kind of ['like','heart','nice','fox']) {
     if(kind!=='like') {
       await wait(1100) // Room cooldown is one second per sender.
       await stats()
     }
     await tap('react-'+kind)
-    const sent=await see(s=>!s.sheet&&s.room.social?.events.some(e=>e.kind===kind&&e.target===0&&e.seat===1),'回应 '+kind)
+    const sent=await see(s=>!s.sheet&&s.room.social?.events.some(e=>(e.prop||e.kind)===kind&&e.target===0&&e.seat===1),'回应 '+kind)
     assert.deepEqual(sent.room.social.liked,[0])
     assert.equal(sent.room.social.likes[0],1)
     const remote=await asGuest('state')
     assert.equal(remote.social.likes[0],1)
-    assert.ok(remote.social.events.some(e=>e.kind===kind&&e.target===0&&e.seat===1))
+    assert.ok(remote.social.events.some(e=>(e.prop||e.kind)===kind&&e.target===0&&e.seat===1))
     assert.ok(await page.$('.reactions'))
     await capture('respond-'+kind)
   }

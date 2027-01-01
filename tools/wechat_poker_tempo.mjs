@@ -218,20 +218,24 @@ export async function lockedRunout({page,local,see,tap,wait,shot,capture,exit,st
     ['turn',4,b[3].flip+155,b[4].at],
     ['river',5,b[4].at+245,announce]
   ]) {
-    await wait(Math.max(0,origin+start+Math.floor((end-start)/5)-Date.now()))
+    // The simulator captures a frame before it finishes encoding and
+    // returning the PNG. Validate the displayed street and issue the
+    // screenshot within that street. Keep the return time separately.
+    await wait(Math.max(0,origin+start+50-Date.now()))
     const at=Date.now()-origin
-    assert.ok(at<end-100,'错过全下截图时段 '+name+' '+at+' ms')
-    const [d,label]=await Promise.all([
-      page.data(),page.$('.made-hand').then(e=>e.text()),shot('poker-runout-'+name)
+    const [d,label,detail]=await Promise.all([
+      page.data(),page.$('.made-hand').then(e=>e.text()),page.$('.result-detail')
     ])
-    const done=Date.now()-origin
-    assert.ok(done<end+100,'全下截图跨街 '+name+' '+done+' ms')
     const made=count?rankName(score([...room.hand.holes[0],...room.hand.board.slice(0,count)])):opening.v.made
     assert.equal(label.trim(),made,name+' 只能使用当前已翻开的公共牌')
     assert.equal(d.room.version,room.version)
+    assert.equal(d.runout?.count,count)
     assert.ok(d.motion?.runout&&d.controlsPending&&!d.nextSeconds)
-    assert.equal(await page.$('.result-detail'),null)
-    frames.push([name,at,done,made])
+    assert.equal(detail,null)
+    const requested=Date.now()-origin
+    assert.ok(at>=start&&requested<end-100,'错过全下截图时段 '+name+' '+requested+' ms')
+    await shot('poker-runout-'+name)
+    frames.push([name,at,requested,Date.now()-origin,made])
   }
   const paid=await still(12000)
   assert.equal(paid.room.version,settled.version)

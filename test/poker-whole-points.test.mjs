@@ -105,8 +105,8 @@ function table(t, decide) {
   return {db,send,state,write,read,reopen,friends,advance:ms => { clock+=ms }}
 }
 
-test('PK-W4 三版好友桌和练习桌由服务端锁定整分，与计时独立，不允许创建者或加入者关闭', async t => {
-  for (const mode of ['friends','solo']) for (const rules of [{edition:3},timed]) {
+test('PK-W4 各版新建好友桌和练习桌由服务端锁定整分，与计时独立，不允许创建者或加入者关闭', async t => {
+  for (const mode of ['friends','solo']) for (const rules of [{},{edition:2},{edition:3},timed]) {
     const x = table(t)
     const lobby = await x.write(0,'create',{mode,...rules,wholePoints:false,key:'create'})
     assert.equal(lobby.wholePoints,true)
@@ -120,6 +120,19 @@ test('PK-W4 三版好友桌和练习桌由服务端锁定整分，与计时独�
     x.reopen()
     assert.deepEqual(await x.write(0,'create',{mode,...rules,key:'create'}),game)
   }
+})
+
+for (const rules of [{},{edition:2}]) test('PK-W11 旧版入口新开桌也只能下整分，版本 '+(rules.edition||1), async t => {
+  const x = table(t)
+  const game = await x.friends(rules)
+  const before = x.read()
+  await assert.rejects(x.write(0,'act',{action:'raise',raiseTo:251,wholePoints:false},game), {status:400})
+  if (rules.edition === 2) await assert.rejects(x.write(0,'topup',{amount:5},game), {status:400})
+  assert.deepEqual(x.read(),before)
+  const raised = await x.write(0,'act',{action:'raise',raiseTo:250},game)
+  assert.equal(raised.hand.streetBets[0],250)
+  const end = await x.write(1,'act',{action:'fold'},raised)
+  assert.ok(end.hand.stacks.every(n => n%50 === 0))
 })
 
 for (const op of ['act','topup']) test('PK-W5 新桌拒绝非整分 '+op+'，无扣款、换人、推进、回执或自动凑整', async t => {
@@ -179,7 +192,7 @@ test('PK-W7 未标记的旧桌保留小额、计时和历史回执，重连和�
   for (const rules of [{},{edition:2},timed]) {
     const x = table(t)
     const game = await x.friends(rules)
-    if (rules.edition === 3) x.reopen(true)
+    x.reopen(true)
     const old = await x.state()
     assert.equal('wholePoints' in old,false)
     const ante = rules.edition === 3 ? 50 : 0

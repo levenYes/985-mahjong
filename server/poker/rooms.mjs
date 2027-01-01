@@ -518,14 +518,15 @@ export function createPoker({ db, now = Date.now, bots }) {
 
   function create(me, body, stamp) {
     const { mode, edition } = body
+    // 新桌统一按整分，不依赖客户端声明的版本。已存桌仍沿用建桌规则。
     const room = {
+      wholePoints: true,
       id: randomUUID(), code: '', mode, version: 1, phase: 'waiting', host: 0, number: 0,
       players: [human(me)], hand: null, deadline: null, botAt: null, voteVersion: null
     }
     if (edition >= 2) Object.assign(room, {edition, straddle:mode === 'friends', queue:[]})
     if (edition === 3) {
-      // 仅在创建时锁定规则。已存三版桌仍按建桌时的精度完成本手和后续牌局。
-      Object.assign(room,{ante:mode === 'friends', postStraddle:true, watchers:[], wholePoints:true})
+      Object.assign(room,{ante:mode === 'friends', postStraddle:true, watchers:[]})
       if (body.turnSeconds === turnSeconds) room.turnSeconds = turnSeconds
       room.players[0].place = 0
     }

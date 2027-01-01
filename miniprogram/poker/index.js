@@ -89,6 +89,7 @@ Page({
     return this.refresh()
   },
   onHide() {
+    if(this.data.isYear)this.dismissYearNotice()
     this.cues?.pause()
     this.active=false
     this.serial++
@@ -125,6 +126,7 @@ Page({
     const id=api().profile?.id
     if(this.owner===id)return
     if(this.owner) {
+      if(this.data.isYear)this.dismissYearNotice()
       this.cues?.pause()
       this.pending=null
       this.yearAtTable=false
@@ -239,7 +241,10 @@ Page({
       this.display(status)
       if(pending) {
         this.remember(null)
-        const title=status.accepted?pending.title+'已生效':'这次'+pending.title+'未生效，请按当前牌桌操作'
+        const title=status.accepted?pending.title+'已生效':
+          !this.data.isYear?'这次'+pending.title+'未生效，请按当前牌桌操作':
+          status.phase==='ready'?'开赛未生效，可重新点「开始挑战」':'这次'+pending.title+'未生效，请按当前进度继续'
+        if(this.data.isYear)this.yearNoticeUntil=Date.now()+2600
         wx.showToast({title,icon:'none',duration:2600})
       } else if(prior && !status.room && !this.data.isYear)wx.showToast({title:'当前已不在桌上',icon:'none'})
       if(!pending)return this.followAction()
@@ -260,6 +265,7 @@ Page({
     const r=this.data.room
     const {isYear,year}=this.data
     if(isYear && (!year || !['start','next','act','reveal'].includes(op)))return
+    if(isYear)this.dismissYearNotice()
     const body=isYear?yearWrite(year,op,newKey(),params):{op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
     const token=++this.serial
     clearTimeout(this.timer)

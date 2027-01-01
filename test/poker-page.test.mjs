@@ -54,7 +54,7 @@ function mounted(t,d) {
   const file=new URL(path+'.js',mini)
   const account={ensureProfile:()=>d.page.ensureProfile(),call:(...args)=>d.page.call(...args),get profile(){return d.page.profile}}
   const wx={navigateTo:({url})=>{d.destination=url},createInnerAudioContext:()=>d.makeClip?.(),getStorageSync:k=>d.storage.get(k),setStorageSync:(k,v)=>d.storage.set(k,v),
-    removeStorageSync:k=>d.storage.delete(k),showToast(o){d.toast=o.title;d.toasts=(d.toasts||0)+1},
+    removeStorageSync:k=>d.storage.delete(k),showToast(o){d.toast=o.title;d.toasts=(d.toasts||0)+1},hideToast(){d.toast=''},
     hideShareMenu(){d.sharing=false},showShareMenu(){d.sharing=true}}
   vm.runInNewContext(read(path+'.js'),{Page:p=>{page=p},getApp:()=>({account}),wx,require:createRequire(file),
     setTimeout,clearTimeout,setInterval,clearInterval,console})
@@ -1587,6 +1587,8 @@ test('元旦未送达、回包丢失和核对失败可恢复，不会覆盖常�
   assert.equal(s.data.year.phase,'ready')
   assert.match(d.toast,/未生效/)
   await s.tap('year-play')
+  assert.equal(s.data.room.number,1)
+  assert.equal(d.toast,'','重新开始成功后不应在首手上留下未生效提示')
   d.faults.push({action:'poker',phase:'after'},{action:'poker',phase:'before'})
   await s.tap('fold-action')
   assert.equal(s.data.uncertain,true)
@@ -1594,6 +1596,8 @@ test('元旦未送达、回包丢失和核对失败可恢复，不会覆盖常�
   assert.equal(s.data.year.completed,1)
   assert.equal(s.data.uncertain,false)
   assert.match(d.toast,/已生效/)
+  await s.tap('year-stop')
+  assert.equal(d.toast,'','回到赛程时清除上一手操作提示')
   assert.equal(d.storage.get(ordinary).key,'keep')
   assert.equal(d.storage.has(s.page.pendingRef()),false)
   assert.equal(s.page.autoAt,0)

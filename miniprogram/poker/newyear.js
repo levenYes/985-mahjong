@@ -62,6 +62,10 @@ function yearWrite(year,step,key,params) {
 
 function yearActions(wx) {
   return {
+    dismissYearNotice() {
+      if(this.yearNoticeUntil>Date.now())wx.hideToast?.({noConflict:true})
+      this.yearNoticeUntil=0
+    },
     openYear() {
       const {isYear,busy,loading,uncertain,room}=this.data
       if(isYear||busy||loading||uncertain)return
@@ -91,6 +95,7 @@ function yearActions(wx) {
     },
     pauseYear() {
       if(!this.data.isYear||!this.data.room||this.data.busy||this.data.loading||this.data.uncertain)return
+      this.dismissYearNotice()
       this.yearAtTable=false
       this.cues?.pause()
       this.stopMotion()

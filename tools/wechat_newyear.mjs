@@ -35,20 +35,28 @@ export default async function newYear({m,device,until,wait,shot,current}) {
     if(data.error)throw Error(label+' '+data.error)
     if(!data.loading&&!data.busy&&!data.controlsPending&&!data.motion&&predicate(data))return data
   },label,13500)
+  // Both pages use poker/index. A page ID from just before a push or pop
+  // can already be off the stack when the IDE resolves its data request.
+  // Poll only the active page identity. Never repeat the navigation tap.
+  const pokerPage=(year,label)=>until(async()=>{
+    const ready=await m.evaluate(expected=>{
+      const p=getCurrentPages().slice(-1)[0]
+      return !!p?.active && p.route==='poker/index' && p.data.isYear===expected
+    },year)
+    if(!ready)return
+    const p=await m.currentPage()
+    if(p?.path!=='poker/index')return
+    try{return (await p.data()).isYear===year && p}
+    catch(e){if(!/page is not on top of page stack/i.test(e.message))throw e}
+  },label,9500)
   const chooseYear=async()=>{
     await tap('year-entry')
-    page=await until(async()=>{
-      const p=await m.currentPage()
-      return p?.path==='poker/index' && (await p.data()).isYear && p
-    },'未转到元旦挑战赛')
+    page=await pokerPage(true,'未转到元旦挑战赛')
     return see(s=>s.year&&s.room===null,'赛程首页')
   }
   const goBack=async()=>{
     await tap('back')
-    page=await until(async()=>{
-      const p=await m.currentPage()
-      return p?.path==='poker/index'&&!(await p.data()).isYear && p
-    },'未返回 985Poker')
+    page=await pokerPage(false,'未返回 985Poker')
     await see(s=>!s.room,'保留比赛，返回扑克首页')
   }
   await tap('poker-link')
@@ -76,6 +84,7 @@ export default async function newYear({m,device,until,wait,shot,current}) {
   const notStarted=await see(s=>s.year.phase==='ready'&&s.year.version>0,'未送达不消耗次数')
   assert.equal(notStarted.room,null)
   console.log('未送达开赛已确认，仍可开始 PASS')
+  await capture('03b-retry')
   const before=Date.now()
   await tap('year-play')
   const first=await see(s=>s.room?.number===1&&s.room.options,'开始第一手')

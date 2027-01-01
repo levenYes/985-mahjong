@@ -2336,6 +2336,7 @@ Page({
     const bills = phase === 'ended' ? roundBills(g,billNames,conflict) : []
     const shares=summary && winBillSides(g,bills,conflict)
     const maCount = g.dealerMa?.cards.length || 0
+    const maTotal = g.dealerMa?.delta?.[g.dealer]
     // Up to eight tiles fit one row. Split medium hands evenly across two.
     const maColumns = maCount <= 8 ? Math.max(1, maCount)
       : maCount <= 16 ? Math.ceil(maCount / 2) : Math.ceil(Math.sqrt(maCount * 3))
@@ -2377,6 +2378,8 @@ Page({
       dealerMa: phase === 'ended' && g.dealerMa?.delta ? {
         fresh: g.dealerMa.fresh,
         count: maCount,
+        total: Number.isSafeInteger(maTotal) ? signedScore(maTotal) : null,
+        totalTone: scoreTone(maTotal),
         layout: `--ma-cols:${maColumns};--ma-rows:${Math.max(1,Math.ceil(maCount / maColumns))}`,
         dealerName: g.names[g.dealer],
         cards: g.dealerMa.cards.map(({tile,seat},key) => {
@@ -2388,13 +2391,16 @@ Page({
         groups: winds.map((wind, offset) => {
           const seat = (g.dealer + offset) % 4
           const cards = tiles(g.dealerMa.cards.filter(c => c.seat === seat).map(c => c.tile))
+          const {dealerNetPerMa, dealerKongPerMa} = bills[seat]
+          const net = dealerNetPerMa === null ? null : cards.length * dealerNetPerMa
+          const kong = dealerKongPerMa === null ? null : cards.length * dealerKongPerMa
           return {
             seat, wind, name: g.names[seat],
             cards, count: cards.length,
-            net: signedScore(g.dealerMa.delta[seat]),
-            netTone: scoreTone(g.dealerMa.delta[seat]),
-            kongTone: scoreTone(g.dealerMa.kongDelta?.[seat]),
-            kongNet: signedScore(g.dealerMa.kongDelta ? g.dealerMa.kongDelta[seat] : 0),
+            net: net === null ? '待核实' : signedScore(net),
+            netTone: scoreTone(net),
+            kongTone: scoreTone(kong),
+            kongNet: kong === null ? null : signedScore(kong),
           }
         }),
       } : null,

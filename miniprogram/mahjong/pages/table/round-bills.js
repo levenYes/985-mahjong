@@ -69,7 +69,7 @@ function roundBills(game, names=game.names, conflict=false) {
   const seats = game.players.map((_, seat) => seat)
   const hits = seats.map(() => 0)
   for (const card of game.dealerMa?.cards || []) hits[card.seat]++
-  const bills = seats.map(() => ({win:0, paid:{}, kong:0, ma:0, dealerNetPerMa:0, peers:seats.map(() => 0)}))
+  const bills = seats.map(() => ({win:0, paid:{}, kong:0, ma:0, dealerNetPerMa:0, dealerKongPerMa:0, peers:seats.map(() => 0)}))
   function transfer(kind, from, to, amount, reason) {
     if (from === to || !amount) return
     // In blood battle one player can pay another winner and then win too.
@@ -87,8 +87,10 @@ function roundBills(game, names=game.names, conflict=false) {
     }
     for (const hit of seats) {
       forEachMaTransfer(hit, game.dealer, bill, (from, to, amount) => {
-        if (from === game.dealer) bills[hit].dealerNetPerMa -= amount
-        if (to === game.dealer) bills[hit].dealerNetPerMa += amount
+        // A hit is grouped by seat, but its result belongs to the dealer.
+        const net = (to === game.dealer ? amount : 0) - (from === game.dealer ? amount : 0)
+        bills[hit].dealerNetPerMa += net
+        if (kind === 'kong') bills[hit].dealerKongPerMa += net
         transfer('ma', from, to, hits[hit] * amount)
       })
     }
@@ -110,6 +112,7 @@ function roundBills(game, names=game.names, conflict=false) {
   for(const b of bills) for(const label of labels) b[label]=0
   for(const a of game.adjustments || []) for(const from of a.payers) transfer(a.label,from,a.to,a.amount)
   const signed = value => value > 0 ? '+' + value : String(value)
+  const maKnown = !incomplete && (!game.dealerMa || bills.every((b,i) => b.ma === game.dealerMa.delta[i]))
   return bills.map((bill, seat) => {
     const total = totals[seat]
     const ma = game.dealerMa?.delta?.[seat] || 0
@@ -130,7 +133,9 @@ function roundBills(game, names=game.names, conflict=false) {
     // 原生列表内的动态下标和 length 组合在切换账单时可能失效。保留完整数值供明细使用。
     if (amounts.length === 2) amounts[0].reasonOnly = true
     const winDelta = settled ? bill.win + Object.values(bill.paid).reduce((a,b)=>a+b,0) : null
-    return {owner:names[seat], dealerNetPerMa:incomplete?null:bill.dealerNetPerMa, amounts, winDelta,
+    return {owner:names[seat], amounts, winDelta,
+      dealerNetPerMa:maKnown ? bill.dealerNetPerMa : null,
+      dealerKongPerMa:maKnown ? bill.dealerKongPerMa : null,
       summary:amounts.map(part => part.label+' '+part.amount).join('　'), peerLines:peers, peers:peers.join(' · ')}
   })
 }

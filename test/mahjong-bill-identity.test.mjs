@@ -78,6 +78,72 @@ function settlementPage(change) {
   return page
 }
 
+function dealerMaExample(g,w) {
+  // Viewed from the west. The dealer is seat 2, regardless of whose bill is selected.
+  const groups=['1s 5p 9s 9m 1p 5s red 5s 9s red 1m east 5s 5m','green 6p 6m green 2m 2s green 2s',
+    'white 7p 3s west 7p','4s 8m 8s north 8s 8s 8p 4p 8m']
+  const cards=groups.flatMap((tiles,i)=>tiles.split(' ').map(tile=>({tile,seat:(g.dealer+i)%4})))
+  g.dealerMa={cards,delta:[-48,0,18,30],fresh:true}
+  g.players.forEach((p,i)=>{p.score=[-54,0,18,36][i];p.river=i===0?['7m']:[]})
+  w.source=0
+  Object.assign(w.result,{totalFan:3,pointsPerPayer:6,totalIncome:6})
+}
+
+test('庄买36张按命中座位显示庄家输赢，切换个人账单不改变分组',{skip:!existsSync(compiler)},async()=>{
+  const {page,draw,find,use}=mounted('table',{},{}),room=fixture()
+  dealerMaExample(room.game,room.game.results[0])
+  page.onLoad({id:room.id})
+  page.accept(room)
+  page.setData({sheet:'result'})
+  const ma=page.data.dealerMa
+  assert.deepEqual(Array.from(ma.groups,x=>[x.wind,x.count,x.net,x.netTone]),[
+    ['东',14,'0','even'],['南',8,'+48','gain'],['西',5,'-30','loss'],['北',9,'0','even']])
+  assert.equal(ma.total,'+18')
+  for (const seat of [2,3,0,1]) {
+    await use('inspectWinner',{match:{'data-seat':seat}})
+    const view=draw(),detail=text(find(view,'class','winner ma-result'))
+    assert.match(detail,/庄家买码.*36张.*另开新牌.*合计 \+18 分/)
+    assert.match(detail,/中14码 · 庄家 0.*中8码 · 庄家 \+48.*中5码 · 庄家 -30.*中9码 · 庄家 0/)
+    assert.doesNotMatch(detail,/本家码分|含跟杠/)
+    assert.equal(page.data.bills[seat].summary,[
+      '点炮 -6　买码 -48　合计 -54 分','合计 0 分','买码 +18　合计 +18 分','胡牌 +6　买码 +30　合计 +36 分'][seat])
+    assert.equal(page.data.billSeat,seat)
+  }
+})
+
+test('庄码分组含跟杠按庄家视角，每组可与逐张开码、庄家合计核对',()=>{
+  const d=settlementPage((g,w)=>{
+    dealerMaExample(g,w)
+    g.kongPayments=[{kind:'openKan',to:1,payers:[0],amount:3}]
+    g.dealerMa.kongDelta=[-27,15,12,0]
+    g.dealerMa.delta=[-75,15,30,30]
+    g.players.forEach((p,i)=>{p.score=[-84,18,30,36][i]})
+  }).data
+  const ma=d.dealerMa
+  assert.deepEqual(Array.from(ma.groups,x=>[x.net,x.kongNet,x.kongTone]),[
+    ['0','0','even'],['+48','0','even'],['-45','-15','loss'],['+27','+27','gain']])
+  assert.equal(ma.total,'+30')
+  for(const group of ma.groups){
+    const labels=ma.cards.filter(c=>c.wind===group.wind).map(c=>Number(c.scoreLabel.split(' ')[1]))
+    assert.equal(labels.reduce((a,b)=>a+b,0),Number(group.net))
+  }
+})
+
+test('旧局缺失收付或码分不符时不伪造分组，零张仍可与有分的玩家账单区分',()=>{
+  for(const change of [(g,w)=>{delete w.result},g=>{g.dealerMa.delta=[-42,0,12,30]}]){
+    const {dealerMa:ma}=settlementPage((g,w)=>{dealerMaExample(g,w);change(g,w)}).data
+    assert.ok(ma.groups.every(x=>x.net==='待核实' && x.netTone==='even'))
+    assert.ok(ma.cards.every(c=>c.scoreLabel==='待核实'))
+  }
+  const {dealerMa:ma}=settlementPage((g,w)=>{
+    dealerMaExample(g,w)
+    g.dealerMa.cards=[{seat:3,tile:'2s'}]
+    g.dealerMa.delta=[-6,0,6,0]
+    g.players.forEach((p,i)=>{p.score=[-12,0,6,6][i]})
+  }).data
+  assert.deepEqual(Array.from(ma.groups,x=>[x.count,x.net]),[[0,'0'],[1,'+6'],[0,'0'],[0,'0']])
+})
+
 test('期初或期末缺分时，只保留有依据的分差和座位，不用零补账',()=>{
   for(const change of [
     g=>{delete g.openingScores}, g=>{g.openingScores=[0]},

@@ -95,3 +95,14 @@ test('QS06 相邻档重复、最小加注和非整格上限下，所有可执行
       }
     }
 })
+
+test('QS07 5.02 BB 池按 2.5 BB 报半池，精确输入不受快捷档取整影响',()=>{
+  const {raiseMenu,parseAmount}=require('../miniprogram/poker/view')
+  const room={edition:3,me:0,options:{toCall:0,minRaiseTo:100,maxRaiseTo:9749},
+    hand:{pot:502,street:1,streetBets:[0,0]}}
+  for(const [mode,label,input] of [['desk','5','5.02'],[true,'2.5','2.51'],[false,'250','251']]){
+    const {quick,value}=raiseMenu(room,mode)
+    assert.deepEqual([quick[1].main,quick[1].text,quick[1].n,value],['1/2',label,250,250])
+    assert.equal(parseAmount(input,mode),251)
+  }
+})

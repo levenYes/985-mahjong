@@ -1,4 +1,4 @@
-const {quickSizes}=require('./presets')
+const {quickSizes,point,floorPoints,ceilPoints,minimum}=require('./presets')
 const {avatarUrl,sparrows}=require('../profile-avatar')
 // A poker seat has the same animal on every phone, even after a button
 // rotation or a model substitution. User-uploaded portraits take priority.
@@ -21,20 +21,16 @@ function card(c) {
   const rank=c[0]==='T'?'10':c[0]
   return {key:c,rank,symbol:suits[c[1]],suit:c[1],label:suitNames[c[1]]+rank}
 }
-// The protocol always uses individual points. Keep boolean modes for old
-// tables and callers. The compact scale is one small blind per table unit.
-const bigBlind=100
-function scaleOf({bb,compact}) {return bb?true:compact?'desk':false}
-function units(n,bb) {return String(bb==='desk'?n/50:bb?n/bigBlind:n)}
-function format(n,bb) {return units(n,bb)+(bb==='desk'?' 桌分':bb?' BB':'')}
+const bigBlind=2*point
+function units(n,bb) {return String(n/(bb?bigBlind:point))}
+function format(n,bb) {return units(n,bb)+(bb?' BB':' 积分')}
 function signed(n,bb) {return (n>0?'+':'')+format(n,bb)}
 function parseAmount(raw,bb) {
   const value=String(raw)
-  if(!bb)return /^\d{1,8}$/.test(value)?Number(value):null
-  if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(value))return null
-  const [whole,fraction='']=value.split('.')
-  const cents=Number(whole)*100+Number((fraction+'00').slice(0,2))
-  return bb==='desk'?(cents%2?null:cents/2):cents
+  // Validate the entire draft. Never turn a mistyped price into another bet.
+  if(!bb)return /^\d{1,8}$/.test(value)?Number(value)*point:null
+  if(!/^\d{1,6}(?:\.[05]0?)?$/.test(value))return null
+  return Number(value)*bigBlind
 }
 
 // Display the current made hand, even before showdown. Only the player's own
@@ -131,7 +127,7 @@ function describe(room,bb=false) {
   if(!h)return {modern,revised,seats,others,self,empty:Array.from({length:8-players.length},(_,i)=>players.length+i+1)}
   const raising=!!opt?.legal.includes('raise')
   const opening=h.street>0 && h.streetBets.every(n=>!n)
-  const onlyAllIn=raising && opt.minRaiseTo===opt.maxRaiseTo
+  const onlyAllIn=raising && minimum(opt)===opt.maxRaiseTo
   const guide=onlyAllIn?(opening?'下注只能全下':'加注只能全下'):
     raising?'可自定金额':opt?.toCall?'只能跟注或弃牌':'可以过牌'
   const imprint=!done
@@ -179,7 +175,7 @@ function describe(room,bb=false) {
   return {solo,done,ready,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
     modern,revised,resting,watching,price,priceText:units(price,bb),priceAll:!!price&&price===self.chips,
     social:!!room.social&&!resting,contacts:others.filter(p=>!p.departed&&!p.awayUntil&&!p.waiting&&!p.out).map(p=>p.seat),stakes,banked,bankedValue,poolValue,reserved,extra,canPre,myLast,timeout,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
-    maxText:format(room.topUpMax||0,bb),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
+    topUpMax:floorPoints(room.topUpMax||0),maxText:format(floorPoints(room.topUpMax||0),bb),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
     pot:format(h.pot,bb),made:resting?'':madeHand([...(h.holes[me]||[]),...h.board]),
     quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb),
     call:opt?.toCall,callAll:opt?.toCall===self.chips,
@@ -187,7 +183,11 @@ function describe(room,bb=false) {
     fallback:seats.some(p=>p.sub)||players.filter(p=>p.model==='honest').length>1,eligible:used.length,waitNote}
 }
 function raiseMenu(room,bb=false) {
-  const {minRaiseTo:lo,maxRaiseTo:hi,toCall}=room.options
+  const {maxRaiseTo:hi,toCall}=room.options
+  // A legacy all-in can lie between two whole points. Give the last stop
+  // its own full tick so no smaller choice disappears into the endpoint.
+  const lo=minimum(room.options)
+  const bounds={lo,hi,step:point,railMax:ceilPoints(hi),low:units(lo,bb),high:units(hi,bb)}
   const {streetBets,street,pot}=room.hand
   const at=streetBets[room.me]+toCall
   if(room.edition===3) {
@@ -195,14 +195,14 @@ function raiseMenu(room,bb=false) {
     const half=quick[1]
     const value=!half||half.disabled||half.all||half.confirmAll?lo:half.n
     const choices=[...(lo<hi?[{n:lo,label:'最小'}]:[]),{n:hi,label:'全下'}]
-    return {lo,hi,choices,quick,value,low:units(lo,bb),high:units(hi,bb)}
+    return {...bounds,choices,quick,value}
   }
   const blind=room.hand.history?.some(m=>m.action==='straddle')?2*bigBlind:bigBlind
   const unopened=street===0 && at===blind
   const presets=unopened?
     [2,2.5,3,4,5].map(x=>({n:x*blind,label:format(x*blind,bb)})):
     [[1,3,'1/3'],[1,2,'1/2'],[2,3,'2/3'],[1,1,'1'],[6,5,'1.2']].map(([a,b,label])=>
-      ({n:at+Math.ceil((pot+toCall)*a/b),label}))
+      ({n:floorPoints(at+(pot+toCall)*a/b),label}))
   // Don't promote a pot fraction which would silently become an all-in.
   const quick=presets.filter(({n},i)=>n>=lo && n<hi && (!i || n!==presets[i-1].n))
     .map(({n,label})=>({n,label,text:unopened?'':units(n,bb),main:unopened?units(n,bb):label}))
@@ -211,7 +211,7 @@ function raiseMenu(room,bb=false) {
   if(room.edition===2 && lo<hi && hi<=presets[presets.length-1].n){
     quick.push({n:hi,all:true,main:'All-in',text:units(hi,bb)})
   }
-  return {lo,hi,choices,quick,value,low:units(lo,bb),high:units(hi,bb)}
+  return {...bounds,choices,quick,value}
 }
 function rates(counts) {
   if(!counts)return null
@@ -225,4 +225,4 @@ function rates(counts) {
     {label:'激进度 · AF',n,total,rate:total?String(Math.round(100*n/total)/100):'—'})
   return {hands,rows,ties:showdownTies}
 }
-module.exports={scaleOf,describe,raiseMenu,madeHand,format,units,parseAmount,rates,card}
+module.exports={describe,raiseMenu,madeHand,format,units,parseAmount,rates,card}

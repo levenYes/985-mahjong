@@ -107,7 +107,7 @@ test('好友桌盲注不播，过牌后仍轮到同一人也能听到翻牌、�
   assert.deepEqual(drain(),[])
   const next=table(1,[50,100]).room({version:21,number:2})
   sound.update(next)
-  assert.deepEqual(drain(),['deal','sweep','board','win'],'盲注直接结算，不补播两次全下或主动亮牌声')
+  assert.deepEqual(drain(),['deal','sweep','board','board','board','win'],'盲注直接结算，不补播两次全下或主动亮牌声')
 })
 
 test('开局第三盲和补盲不当作普通动作点播，只有真实发牌和玩家提示',t=>{
@@ -124,7 +124,7 @@ test('开局第三盲和补盲不当作普通动作点播，只有真实发牌�
   assert.deepEqual(drain(),[])
 })
 
-test('加注全下和跟注全下都只响一次，自动跑完公共牌只发一次牌、收一次池',t=>{
+test('加注全下和跟注全下都只响一次，自动补牌每街响一次、只收一次池',t=>{
   const {sound,drain}=speaker(t)
   const {room,move}=table(1)
   sound.update(room())
@@ -132,7 +132,7 @@ test('加注全下和跟注全下都只响一次，自动跑完公共牌只发�
   assert.deepEqual(drain(),['allin','turn'])
   sound.update(move('call'))
   sound.update(room())
-  assert.deepEqual(drain(),['allin','sweep','board','win'])
+  assert.deepEqual(drain(),['allin','sweep','board','board','board','win'])
 })
 
 test('快速多步只保留近期动作，跨街的牌声在新街首个动作之前',t=>{
@@ -406,4 +406,42 @@ test('轻提示和筹码不盖过敲桌，第二下敲击与座位动效同步',
     const chips=peak(decode(name))
     assert.ok(chips>.025 && chips<tap,name+' 筹码声不得盖过敲桌')
   }
+})
+
+test('转牌亮出后切到后台，未到的河牌和派彩音取消，同手恢复静默',t=>{
+  const s=speaker(t)
+  const {room,move}=table(1)
+  s.sound.update(room())
+  s.sound.update(move('raise',10000))
+  s.drain()
+  const last=move('call')
+  const m=s.sound.update(last)
+  s.advance(m.board[0].at)
+  s.advance(m.board[3].flip+126-m.board[0].at)
+  assert.deepEqual(s.names(),['allin','sweep','board','board'])
+  s.sound.pause()
+  assert.equal(s.timers.size,0)
+  assert.equal(s.sound.update(last),null)
+  assert.deepEqual(s.drain(),['allin','sweep','board','board'])
+})
+
+test('全下途中静音立即停，恢复后只听未来街，静音期间不补播',t=>{
+  const s=speaker(t)
+  const {room,move}=table(1)
+  s.sound.update(room())
+  s.sound.update(move('raise',10000))
+  s.drain()
+  const last=move('call')
+  const m=s.sound.update(last)
+  s.advance(m.board[0].at+100)
+  s.sound.setEnabled(false)
+  assert.ok(!s.current)
+  s.advance(m.board[3].flip-m.board[0].at)
+  assert.deepEqual(s.names(),['allin','sweep','board'])
+  s.sound.setEnabled(true)
+  s.sound.update(last)
+  assert.deepEqual(s.names(),['allin','sweep','board'])
+  s.advance(m.board[4].at-m.board[3].flip)
+  assert.deepEqual(s.names(),['allin','sweep','board','board'])
+  assert.deepEqual(s.drain(),['allin','sweep','board','board','win'])
 })

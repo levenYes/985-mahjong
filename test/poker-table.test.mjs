@@ -51,7 +51,7 @@ test('P05 新桌默认第三盲，房主可关，双人保留原先位置，旧�
   const playing=await x.change(3,'start')
   assert.deepEqual(playing.hand.history.map(m=>m.action),['sb','bb'])
   await assert.rejects(x.join(6,old),no)
-  await assert.rejects(x.change(3,'topup',{amount:1}),no)
+  await assert.rejects(x.change(3,'topup',{amount:50}),{status:409})
 })
 
 test('P08 免费可主动弃，超时仍过牌；第三盲与机器人合法输入兼容',async t=>{
@@ -162,6 +162,7 @@ test('P19 补入未达封键、回包丢失、重复改额、超额、断线、�
   assert.equal((await x.send(0,{op:'state',key:'gone',resolve:true})).accepted,false)
   await assert.rejects(x.send(0,{...op,key:'gone'}),no)
   for(const amount of [0,-10,1.5,'100',10051,Number.MAX_SAFE_INTEGER])await assert.rejects(x.change(0,'topup',{amount}),no)
+  await assert.rejects(x.change(0,'topup',{amount:10100}),/最多补到 200 BB/)
   await x.send(0,op);x.reopen()
   const check=await x.send(0,{op:'state',key:op.key,resolve:true})
   assert.equal(check.accepted,true)
@@ -169,8 +170,8 @@ test('P19 补入未达封键、回包丢失、重复改额、超额、断线、�
   assert.deepEqual(check.room.hand,r.hand)
   assert.equal(check.room.deadline,r.deadline)
   assert.deepEqual((await x.send(0,op)).room,check.room)
-  await assert.rejects(x.send(0,{...op,amount:99}),no)
-  await assert.rejects(x.change(0,'topup',{amount:1}),no)
+  await assert.rejects(x.send(0,{...op,amount:100}),/操作编号已使用/)
+  await assert.rejects(x.change(0,'topup',{amount:50}),/当前不能再补入/)
   await x.play(0,'fold')
   await x.change(0,'next')
   const next=await x.change(1,'next')

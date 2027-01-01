@@ -25,7 +25,7 @@ function render(room,bb=false,elapsed=90) {
     vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),context)
     draw=context.$gwx('poker/index.wxml')
   }
-  return draw({room,v:describe(room,bb),bb:bb===true,compact:bb==='desk',elapsed,seconds:12-elapsed/30,green:true,safeTop:20,safeBottom:0})
+  return draw({room,v:describe(room,bb),bb,elapsed,seconds:12-elapsed/30,green:true,safeTop:20,safeBottom:0})
 }
 function all(node,cls) {
   const own=node?.attr?.class?.split(' ').includes(cls)?[node]:[]
@@ -58,7 +58,7 @@ test('候座、叠在已离桌座位的候补和围观者不获得底牌或统�
   assert.equal(all(page,'shown').length,0)
   const [old]=all(page,'slot-4')
   assert.equal(words(all(old,'name')[0]),'牌友4')
-  assert.equal(words(all(old,'wager')[0]),'50')
+  assert.equal(words(all(old,'wager')[0]),'1')
   const [incoming]=all(old,'pending-seat')
   const [waiting]=all(page,'waiting-seat')
   assert.match(words(waiting),/等待中/)
@@ -170,7 +170,7 @@ for(const engine of ['chromium','webkit'])test(engine+' 八席计时、庄标、
       act(hand,hand.actor,{action:'raise',raiseTo:123457})
       for(let i=0;i<6;i++)act(hand,hand.actor,{action:'call'})
       const room=roomOf(hand,-1)
-      for(const bb of ['desk',true,false]){
+      for(const bb of [true,false]){
         await show(render(room,bb))
         assert.equal(await page.locator('.seat').count(),8)
         assert.equal(await page.locator('.slot-4 .wager').count(),1)

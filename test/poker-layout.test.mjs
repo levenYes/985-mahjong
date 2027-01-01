@@ -63,13 +63,13 @@ function tableScreens(){
     const room={id:'layout',version:1,edition:3,number:99,code:'123456',mode:'friends',me,players:players.slice(0,state.stacks.length),deadline:state.result?null:1,
       phase:state.result?'settled':'playing',hand:perspective(state,me),options:state.actor===me?options(state):null,
       canShow:!!state.result&&!state.result.showdown&&!state.folded[me],canPeek:!!state.result&&!state.result.showdown&&state.board.length<5}
-    const bb=extra.bb??true,scale=extra.compact?'desk':bb
-    const menu=sheet?raiseMenu(room,scale):null
-    return html(draw({room,v:describe(room,scale),bb,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
+    const bb=extra.bb??true
+    const menu=sheet?raiseMenu(room,bb):null
+    return html(draw({room,v:describe(room,bb),bb,green:false,seconds:45,sheet,menu,amount:menu?.value,nextSeconds:state.result?4:0,...extra}))
   }
   const points={bb:false,seconds:12,elapsed:0}
-  const compact={...points,compact:true,green:true}
-  const pre=screen(), first=screen('',hand,0,points),desk=screen('',hand,0,compact)
+  const greenPoints={...points,green:true}
+  const pre=screen(), first=screen('',hand,0,points),desk=screen('',hand,0,greenPoints)
   act(hand,0,{action:'raise',raiseTo:301})
   while(hand.street===0)act(hand,hand.actor,{action:'call'})
   while(hand.actor!==0)act(hand,hand.actor,{action:'check'})
@@ -91,7 +91,7 @@ function tableScreens(){
   act(folded,0,{action:'fold'})
   const tight=deal([8500,13000,8500],0,{freeFold:true})
   for(const move of [{action:'raise',raiseTo:2600},...['call','fold','check','check','check'].map(action=>({action}))])act(tight,tight.actor,move)
-  return {first,desk,live,deskSettle:screen('',hand,0,compact),deskHold:screen('',crowded,6,compact),widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
+  return {first,desk,live,deskSettle:screen('',hand,0,greenPoints),deskHold:screen('',crowded,6,greenPoints),widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
     full:screen('',crowded,6,points),pre,flop,bet,crowded:screen('',crowded,6),waiting:screen('',crowded),third:screen('',third),tight:screen('',tight),
     peek:screen('',folded,1,{peek:folded.runout.slice(0,3).map(createRequire(import.meta.url)('../miniprogram/poker/view.js').card)}),
     settled:screen(),large:screen('',wide),heads:screen('',short),
@@ -205,7 +205,8 @@ function movingTable(locked=false){
       phase:hand.result?'settled':'playing',hand:perspective(hand,0),options:hand.actor===0?options(hand):null}
     const {motion}=timeline.advance(room)
     const data={v:describe(room,true),bb:true,green:true,sound:true,room,motion,seconds:45}
-    return {motion,screen:html(draw({...data,controlsPending:!!motion?.controlsAt})),ready:html(draw(data))}
+    const runout=motion?.runout?{count:motion.board.findIndex(Boolean)}:null
+    return {motion,screen:html(draw({...data,runout,controlsPending:!!motion?.controlsAt})),ready:html(draw(data))}
   }
   const opening=render()
   if(locked) {
@@ -241,7 +242,7 @@ function movingTable(locked=false){
 }
 
 for(const engine of ['chromium','webkit']){
-  test(engine+' 发牌到实际座位，收筹和翻牌可见，静态偏好显示最终结果，动作层不拦点击',{skip:!engines||!existsSync(compiler)},async t=>{
+  test(engine+' 发牌到实际座位，收筹和翻牌可见，减少动态时保留分街停顿，动作层不拦点击',{skip:!engines||!existsSync(compiler)},async t=>{
     const browser=await engines[engine].launch({headless:true})
     t.after(()=>browser.close())
     const page=await browser.newPage({reducedMotion:'no-preference'})
@@ -310,6 +311,12 @@ for(const engine of ['chromium','webkit']){
       assert.ok((await at(reveal+100,'.show-card .front')).every(c=>c.alpha===0))
       assert.ok((await at(reveal+224,'.show-card .front')).every(c=>c.alpha>.9 && c.width>10))
       assert.ok((await at(reveal+324,'.show-card .card-back,.board-card .face')).every(c=>c.alpha===0))
+      const cards=runout.motion.board
+      for(const [time,count] of [[cards[0].at-1,0],[cards[3].at-1,3],[cards[4].at-1,4],[cards[4].at+246,5]]) {
+        const faces=await at(time,'.board-card .face')
+        assert.deepEqual(faces.map(c=>c.alpha>.9),Array.from({length:5},(_,i)=>i<count))
+        assert.ok((await at(time,'.you-win text,.last.win,.before-award+text')).every(c=>c.alpha===0))
+      }
       assert.ok((await at(runout.motion.awardAt-10,'.settle-note,.decision,.last.win')).every(c=>c.alpha===0))
       assert.equal((await at(runout.motion.awardAt-10,'.settle-note,.decision,.result button')).length,0)
       await draw({screen:runout.ready},top,bottom)
@@ -330,6 +337,15 @@ for(const engine of ['chromium','webkit']){
     assert.ok((await at(0,'.board-card .face')).every(c=>c.alpha===1 && c.width>15))
     await draw(runout,47,34)
     assert.equal(await page.locator('.revealing .portrait,.show-card .card-back').first().isVisible(),false)
-    assert.ok((await at(0,'.show-card .front,.board-card .face,.settle-note')).every(c=>c.alpha===1 && c.width>15))
+    const cards=runout.motion.board
+    assert.ok((await at(0,'.show-card .front')).every(c=>c.alpha===0))
+    assert.ok((await at(cards[0].at-1,'.show-card .front')).every(c=>c.alpha===1))
+    for(const [time,count] of [[cards[0].at-1,0],[cards[3].at-1,3],[cards[4].at-1,4],[cards[4].at+246,5]]) {
+      const faces=await at(time,'.board-card .face')
+      assert.equal(faces.filter(c=>c.alpha===1 && c.width>15).length,count)
+    }
+    assert.equal(await page.locator('.before-award+text').first().isVisible(),false)
+    await draw({screen:runout.ready},47,34)
+    assert.equal(await page.locator('.settle-note').isVisible(),true)
   })
 }

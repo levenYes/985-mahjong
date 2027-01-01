@@ -20,13 +20,13 @@ test('BB 显示精确到 0.01，快捷档不会小于最小额或越过全下',(
   assert.equal(format(250,true),'2.5 BB')
   assert.equal(format(99,true),'0.99 BB')
   assert.equal(format(0,true),'0 BB')
-  assert.equal(format(0,false),'0')
+  assert.equal(format(0,false),'0 积分')
   assert.equal(format(-705,true),'-7.05 BB')
   const turn=(minRaiseTo,maxRaiseTo,toCall=0,bet=0)=>({me:0,options:{minRaiseTo,maxRaiseTo,toCall},hand:{street:1,pot:501,streetBets:[bet,bet+toCall]}})
-  assert.deepEqual(raiseMenu(turn(100,1200)).quick.map(v=>v.n),[167,251,334,501,602])
+  assert.deepEqual(raiseMenu(turn(100,1200)).quick.map(v=>v.n),[150,250,300,500,600])
   const facing=raiseMenu(turn(250,2000,100,50))
-  assert.equal(facing.value,451)
-  assert.deepEqual(facing.quick.map(v=>v.n),[351,451,551,751,872])
+  assert.equal(facing.value,450)
+  assert.deepEqual(facing.quick.map(v=>v.n),[350,450,550,750,850])
   assert.deepEqual(raiseMenu(turn(100,100)).quick,[])
   assert.deepEqual(raiseMenu(turn(100,100)).choices.map(c=>c.n),[100])
   for(const [min,max] of [[100,301],[300,306],[100,501],[452,999],[330,330]]){
@@ -47,7 +47,7 @@ test('P01、03、10 逐街还原已收底池，弃牌仍有投入，53 BB 只剩
       holes:[['8s','4s'],[],[]],board:['5s','9c','Th','Tc'],folded:[false,false,true],
       stacks:[5900,5400,1600],committed:[2000,2000,1300]}}
   const menu=raiseMenu(turn,true)
-  assert.deepEqual(menu.quick.map(x=>x.n),[1767,2650,3534,5300,5900])
+  assert.deepEqual(menu.quick.map(x=>x.n),[1750,2650,3500,5300,5900])
   assert.equal(menu.quick.at(-1).all,true)
   assert.equal(menu.choices.filter(x=>x.n===5900).length,1)
   assert.equal(describe(turn,true).banked,'53 BB')
@@ -58,7 +58,7 @@ test('P01、03、10 逐街还原已收底池，弃牌仍有投入，53 BB 只剩
   assert.equal(v.seats[2].holding,false)
   assert.equal(v.seats[1].holding,true)
   assert.equal(v.pot,'92 BB')
-  assert.equal(describe(turn,false).banked,'5300')
+  assert.equal(describe(turn,false).banked,'106 积分')
 })
 
 test('P18 满桌退出的人保留本手投入，候补可见，没拿到本手牌的旧座为空',async()=>{

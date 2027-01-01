@@ -8,11 +8,11 @@ test('QS01 近全下按本街目标取整，比例与全下同额均需确认，
   const {raiseMenu}=require('../miniprogram/poker/view')
   const room={edition:3,me:0,options:{toCall:1950,minRaiseTo:3900,maxRaiseTo:6500},
     hand:{pot:4600,street:1,streetBets:[0,1950]}}
-  for(const bb of ['desk',true,false]) {
+  for(const bb of [true,false]) {
     const {quick,value}=raiseMenu(room,bb)
     assert.deepEqual(quick.map(x=>x.n),[4150,5000,6500,6500,10000])
     assert.deepEqual(quick.map(x=>x.main),['1/3','1/2','2/3','All-in','1.2'])
-    if(bb==='desk')assert.deepEqual(quick.map(x=>x.text),['83','100','130','130','200'])
+    if(!bb)assert.deepEqual(quick.map(x=>x.text),['83','100','130','130','200'])
     assert.equal(quick[2].confirmAll,true)
     assert.equal(quick[3].all,true)
     assert.equal(quick[4].disabled,true)
@@ -48,7 +48,7 @@ test('QS03 无法加注的比例档不挪位，短码全下用精确上限，不
   const only=sizes({at:100,afterCall:200,lo:187,hi:187})
   assert.deepEqual(only.filter(q=>!q.disabled).map(q=>[q.main,q.n]),[['All-in',187]])
   const tiny=sizes({at:0,afterCall:4,lo:1,hi:10})
-  assert.deepEqual(tiny.filter(q=>!q.disabled).map(q=>q.n),[2,3,4,5])
+  assert.deepEqual(tiny.filter(q=>!q.disabled).map(q=>[q.n,q.all]),[[10,true]])
 })
 
 test('QS04 原始值、舍入值分别碰上限时都不会直接全下，也不把未达上限的报价钳到全下',()=>{
@@ -96,13 +96,14 @@ test('QS06 相邻档重复、最小加注和非整格上限下，所有可执行
     }
 })
 
-test('QS07 5.02 BB 池按 2.5 BB 报半池，精确输入不受快捷档取整影响',()=>{
+test('QS07 旧池 5.02 BB 报半池 2.5 BB，手输只接受等价的整分',()=>{
   const {raiseMenu,parseAmount}=require('../miniprogram/poker/view')
   const room={edition:3,me:0,options:{toCall:0,minRaiseTo:100,maxRaiseTo:9749},
     hand:{pot:502,street:1,streetBets:[0,0]}}
-  for(const [mode,label,input] of [['desk','5','5.02'],[true,'2.5','2.51'],[false,'250','251']]){
+  for(const [mode,label,input] of [[false,'5','5.02'],[true,'2.5','2.51']]){
     const {quick,value}=raiseMenu(room,mode)
     assert.deepEqual([quick[1].main,quick[1].text,quick[1].n,value],['1/2',label,250,250])
-    assert.equal(parseAmount(input,mode),251)
+    assert.equal(parseAmount(input,mode),null)
+    assert.equal(parseAmount(label,mode),250)
   }
 })

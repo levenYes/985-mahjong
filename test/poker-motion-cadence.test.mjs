@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {act,deal,perspective} from '../server/poker/engine.mjs'
+import {stageActions} from '../miniprogram/poker/stage.js'
 import {createTableTimeline} from '../miniprogram/poker/motion.js'
 
 // Operate on the public snapshots used by the page, including batched polls.
@@ -157,4 +158,74 @@ test('只有退款时不播胜利音、不亮胜字、不派第二笔',()=>{
   assert.equal(m.victoryAt,undefined)
   assert.ok(!m.rewards.some(Boolean))
   assert.equal(sounds.some(s=>s.name==='win'),false)
+})
+
+test('翻前、翻牌后和转牌后锁定，逐街看完才发下一张，亮完河牌才结算',()=>{
+  for(const [passed,first] of [[[],0],[['call','check'],3],[['call','check','check','check'],4]]){
+    const {poll,hand}=table([10000,10000],0,['As','Ac'],['2d','4h','7c','9s','Jd'])
+    hand.holes[1]=['Qs','Qh']
+    poll(...passed)
+    poll(hand.stacks[hand.actor]+hand.streetBets[hand.actor])
+    const {motion:m,sounds}=poll('call')
+    const cards=m.board
+    assert.ok(cards.slice(0,first).every(c=>c===null))
+    const hole=Math.max(...m.reveals)
+    assert.ok(cards[first].at>=hole+1200,'底牌翻完后要留出辨认双方手牌的时间')
+    if(first===0) {
+      assert.deepEqual([cards[1].flip-cards[0].flip,cards[2].flip-cards[1].flip],[125,125])
+      assert.ok(cards[3].at>=cards[2].flip+1200,'看完三张翻牌再发转牌背面')
+    }
+    if(first<4)assert.ok(cards[4].at>=cards[3].flip+1500,'转牌看清后河牌才起飞')
+    assert.equal(m.runout,true)
+    assert.deepEqual(sounds.filter(s=>s.name==='board').map(s=>s.at),
+      [0,3,4].filter(i=>i>=first).map(i=>cards[i].at))
+    assert.ok(m.victoryAt>=cards[4].at+245+700,'河牌落定后再报喜')
+    assert.equal(m.controlsAt,m.awardAt)
+    assert.ok(m.controlsAt>m.victoryAt && m.until<9300)
+  }
+})
+
+test('一人全下仍有两人能行动，或河牌后才全下，不能触发自动跑牌的等待',()=>{
+  const live=table([300,10000,10000],0,['Ah','Kh'])
+  live.poll(300,'call')
+  const flop=live.poll('call')
+  assert.equal(live.hand.actor,1)
+  assert.ok(!flop.motion.runout && flop.motion.board.length===3)
+  assert.equal(flop.sounds.filter(s=>s.name==='board').length,1)
+  assert.ok(flop.motion.until<1500)
+  const river=table([10000,10000],0,['Ah','Kh'])
+  river.poll('call','check','check','check','check','check')
+  river.poll(9900)
+  const end=river.poll('call')
+  assert.ok(!end.motion.runout && !end.motion.board.length && end.motion.until<3000)
+  assert.ok(!end.sounds.some(s=>s.name==='board'))
+})
+
+test('全下时当前牌型逐街更新。同手刷新不跳到河牌，派彩后才允许自动准备',t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const {poll,hand,snapshot}=table([10000,10000],0,['As','Kc'],['Ah','3s','2c','Kh','Ad'])
+  hand.holes[1]=['Qh','Qs']
+  poll(10000)
+  const before=snapshot(), {motion:m}=poll('call')
+  const page={...stageActions(),active:true,armed:0,data:{room:before,v:{made:'高牌'}},
+    setData(p,cb){Object.assign(this.data,p);cb?.()},armNext(){this.armed++}}
+  page.paint({room:snapshot(),v:{done:true,made:'葫芦'}},m,()=>{})
+  let at=0
+  for(const [ms,n,made] of [[m.board[0].at,0,'高牌'],[m.board[2].flip+130,3,'一对'],
+      [m.board[3].flip+130,4,'两对'],[m.board[4].at+255,5,'葫芦']]){
+    t.mock.timers.tick(ms-at)
+    at=ms
+    page.paint({room:snapshot()})
+    assert.equal(page.data.runout.count,n)
+    assert.equal(page.data.previousMade||page.data.v.made,made)
+    assert.equal(page.data.controlsPending,true)
+    assert.equal(page.armed,0)
+  }
+  t.mock.timers.tick(m.awardAt-at)
+  assert.equal(page.data.runout,null)
+  assert.equal(page.data.controlsPending,false)
+  assert.equal(page.armed,1)
+  t.mock.timers.tick(m.until)
+  assert.equal(page.data.motion,null)
+  assert.equal(page.armed,1)
 })

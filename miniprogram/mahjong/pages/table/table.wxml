@@ -1162,11 +1162,11 @@
         <view class="fan-line" wx:if="{{win.extra}}"><text>额外指示</text><view>{{win.extra}}</view></view>
       </view>
       <view wx:if="{{dealerMa}}" class="winner ma-result">
-        <text class="win-title">庄家买码 · {{dealerMaCount}}张{{dealerMa.fresh?'（另开新牌）':''}}</text>
+        <text class="win-title">庄家买码 · {{dealerMa.count}}张{{dealerMa.fresh?'（另开新牌）':''}} · 合计 <text class="score-{{dealerMa.totalTone}}">{{dealerMa.total==null?'待核实':dealerMa.total+' 分'}}</text></text>
         <view class="ma-line" wx:for="{{dealerMa.groups}}" wx:key="seat" wx:for-item="group">
           <text>{{group.wind}}家{{group.wind==='东'?'（庄）':''}}{{group.seat===0 && billSelf?'（我）':''}} · {{group.name}}</text>
           <view class="ma-cards"><view class="face result-face" wx:for="{{group.cards}}" wx:key="key"><template is="tile-face" data="{{tile:item.tile, label:item.label}}"/></view></view>
-          <text>中{{group.count}}码 · 本家码分 <text class="score-{{group.netTone}}">{{group.net}}</text><block wx:if="{{hasKongs}}">（含跟杠 <text class="score-{{group.kongTone}}">{{group.kongNet}}</text>）</block></text>
+          <text>中{{group.count}}码 · 庄家 <text class="score-{{group.netTone}}">{{group.net}}</text><block wx:if="{{hasKongs && group.kongNet!=null}}">（含跟杠 <text class="score-{{group.kongTone}}">{{group.kongNet}}</text>）</block></text>
         </view>
       </view>
       <view wx:if="{{hasKongs}}" class="winner kong-result">

@@ -4,7 +4,15 @@ import { chooseStyle, STYLES } from './styles.mjs'
 const hands = 64
 const seats = 8
 const entrants = 20
-const awards = [5, 3, 2] // 奖励份额，单位为十分之一
+const awards = [5, 3, 2]
+const pool = awards.reduce((a,b) => a+b, 0)
+
+function verifyScores({ score, references }) {
+  if (!Array.isArray(references) || references.length !== entrants - 1 ||
+      ![score, ...references].every(Number.isSafeInteger)) {
+    throw new Error('比赛成绩不完整')
+  }
+}
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -33,6 +41,7 @@ function play(hand, style) {
 export function advance(state, body) {
   if (!state) fail('请先开始挑战', 409)
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail('请求格式无效')
+  verifyScores(state)
   const { step, action, raiseTo } = body
   if (step !== 'act' && (action !== undefined || raiseTo !== undefined)) fail('此操作不能指定下注')
   switch (step) {
@@ -86,7 +95,7 @@ function standings({ score, references }) {
     const total = awards.slice(i, end).reduce((a, b) => a + b, 0)
     for (let j = i; j < end; j++) {
       rows[j].rank = i + 1
-      rows[j].prize = fraction(total, 10 * (end - i))
+      rows[j].prize = fraction(total, pool * (end - i))
     }
     i = end
   }
@@ -113,6 +122,7 @@ export function snapshot(state) {
   if (!state) return { id:'', version:0, completed:0, score:0, hands, phase:'ready', room:null, standings:null }
   const { id, version, completed, score, phase } = state
   const revealed = phase === 'revealed'
+  verifyScores(state)
   return { id, version, completed, score, hands, phase,
     room:revealed ? null : roomView(state), standings:revealed ? standings(state) : null }
 }

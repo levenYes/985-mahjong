@@ -31,7 +31,7 @@
 .year-cup { width:min(45vw,210px); height:min(17vh,37vw,188px); }
 .year-description { font-size:1.11em; line-height:1.65; color:#ffdbcc; }
 .year-description view { font-size:1.17em; color:#fff6e4; font-weight:630; }
-.year-description text { font-size:.94em; }
+.year-description text { display:block; font-size:.94em; }
 .year-progress { width:94%; }
 .year-progress > view:first-child { display:flex; justify-content:space-between; font-weight:600; color:#ffebb6; }
 .year-track { background:#fcdaae36; height:6px; margin-top:.6em; border-radius:6px; overflow:hidden; }
@@ -74,7 +74,11 @@
 .table-nav .year-desk { gap:.46em; font-size:.98em; }
 .year-counter { display:flex; flex-direction:column; line-height:1.37; }
 .year-counter text+text { font-size:.85em; color:#ffebbc; }
-@media(max-width:355px) {
+@media(max-width:374px) {
+  .year-counter .year-prefix { display:none; }
+  .table-nav .year-desk .desk-unit { padding:0 .28em; }
+  .ny2027 .table-nav button.show-menu { margin-right:2px; }
+  .table-nav .year-desk .year-counter { font-size:11px; }
   .topbar .year-wait { font-size:.9em; }
   .ny2027 .table-nav .nav { min-width:38px; }
   .table-nav .year-desk { font-size:11px; gap:.27em; }

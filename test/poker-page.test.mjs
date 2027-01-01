@@ -1471,3 +1471,46 @@ test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模
   assert.equal(again.data.year.mine.rank,s.data.year.mine.rank)
   assert.equal(again.nodes().filter(n=>n.attr?.class?.split(' ').includes('year-row')).length,20)
 })
+
+test('不完整的成功回复不会抹掉待核对编号，也不会提示未生效或继续第 65 手',{skip:!compile},async t=>{
+  const table=await localTable(t),d=table.device()
+  await d.boot()
+  const s=mounted(t,d)
+  await s.show({event:'ny2027'})
+  const call=d.page.call.bind(d.page)
+  const altered=[]
+  d.page.call=async(...args)=>{
+    const r=await call(...args)
+    if(args[1]?.op!=='newYear'||!altered.length)return r
+    return altered.shift()(r)
+  }
+  altered.push(()=>null, r=>{delete r.accepted;return r})
+  await s.tap('year-play')
+  assert.equal(s.data.uncertain,true)
+  assert.ok(d.storage.get(s.page.pendingRef()).key)
+  assert.doesNotMatch(d.toast||'',/未生效/)
+  await s.tap('verify')
+  assert.equal(s.data.uncertain,false)
+  assert.equal(s.data.room.number,1)
+  assert.match(d.toast,/已生效/)
+  assert.equal(d.storage.has(s.page.pendingRef()),false)
+  await s.tap('year-stop')
+  altered.push(r=>({...r,phase:'revealed',completed:64,room:null,standings:[]}))
+  await s.page.refresh()
+  assert.equal(s.data.uncertain,true)
+  assert.doesNotMatch(s.data.year.action,/65/)
+  await s.tap('verify')
+  assert.equal(s.data.year.phase,'playing')
+  assert.equal(s.data.uncertain,false)
+})
+
+test('前往元旦赛前按原桌说明影响，不给无时限的旧练习桌误报自动弃牌',()=>{
+  const {yearActions}=createRequire(import.meta.url)('../miniprogram/poker/newyear.js')
+  let prompt
+  const ui={...yearActions({showModal:info=>{prompt=info.content}}),pauseNext(){},data:{room:{mode:'solo'}}}
+  ui.openYear()
+  assert.doesNotMatch(prompt,/超时|自动弃牌/)
+  ui.data.room.turnSeconds=12
+  ui.openYear()
+  assert.match(prompt,/超时/)
+})

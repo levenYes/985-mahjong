@@ -657,6 +657,8 @@ node tools/check_mahjong_selfplay.mjs 98500 128
 
 本地运行房间服务即可联调。另行运行 `node server/poker/start.mjs` 时，指定只读登录库 `POKER_IDENTITY_DB`、独立牌桌库 `POKER_DB`，只将扑克接口 `POST /api/poker` 转到此服务，默认监听回环地址端口 18464。两种入口请勿共用同一牌桌库。服务端可指定私有推理目录 `POKER_MODELS`。公开项目不含自训模型与参数，默认由开源陪练填满七席。Honest 移植自 [PyPokerEngine](https://github.com/ishikota/PyPokerEngine/blob/a52a048a15da276005eca4acae96fb6eeb4dc034/examples/players/honest_player.py) 的蒙特卡洛策略，牌型比较用本桌七选五规则，保留 [MIT 许可](server/poker/PyPokerEngine.LICENSE.md)。
 
+元旦赛模拟器验收使用 [wechat_newyear.mjs](tools/wechat_newyear.mjs) 作为 `wechat_trial.mjs exercise` 的专项脚本。它在隔离账号上检查开赛未送达、暂停、断线后核对和揭榜。中间手数通过同一个测试服务打完，正式账号不会消耗次数。
+
 模拟器专项脚本 [wechat_poker.mjs](tools/wechat_poker.mjs) 沿用下方体验版验收流程，使用隔离账号验证开桌、原位加注、摊牌、邀请加入、八人补位、暂离、围观、补入和互动。有本机推理包时，专项检查设置 `POKER_MODELS`，单元测试另用 `POKER_TEST_MODELS`，均只传目录。
 
 ## 本地运行与测试

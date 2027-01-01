@@ -123,3 +123,25 @@ test('完赛即揭榜，重复或重启后仍是同一份 20 人结果',async t=
   await call(begin(result.version),409)
   await call(turn(result,'reveal'),409)
 })
+
+test('两台设备同一决策并发选择不同动作，只有一个结果写入，另一份失效',async t=>{
+  const {table,call}=await fixture(t)
+  const identity=randomUUID(), first=table.device(new Map(),identity), second=table.device(new Map(),identity)
+  await first.boot()
+  await second.boot()
+  assert.equal(first.page.profile.id,second.page.profile.id)
+  const r=await call(begin(),200,first)
+  assert.deepEqual((await call(read,200,second)).room,r.room)
+  const attempts=[turn(r,'act',{action:'fold'}),turn(r,'act',{action:'raise',raiseTo:10000})]
+  const results=await Promise.all([first,second].map((d,i)=>table.post('poker',attempts[i],d.page.profile.token)))
+  assert.deepEqual(results.map(x=>x.status).sort(),[200,409])
+  for(let i=0;i<2;i++) {
+    const confirmed=await call(check(attempts[i]),200,second)
+    assert.equal(confirmed.accepted,results[i].status===200)
+    assert.equal(confirmed.version,r.version+1)
+    assert.equal(confirmed.completed,1)
+    assert.equal(confirmed.room.hand.history.filter(x=>x.seat===0).length,1)
+    assert.equal(confirmed.room.hand.history[2].action,attempts[results.findIndex(x=>x.status===200)].action)
+  }
+  assert.deepEqual((await call(read,200,first)).room,(await call(read,200,second)).room)
+})

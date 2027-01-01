@@ -12,7 +12,7 @@
     <button class="nav show-menu" bindtap="open" data-sheet="menu" aria-label="打开牌桌菜单"><view class="menu-lines"></view></button>
     <view wx:if="{{isYear}}" class="desk-title year-desk">
       <view class="year-counter" bindtap="open" data-sheet="help" aria-role="button" aria-label="挑战规则和进度">
-        <text>元旦赛 {{room.number}}/64</text><text>净赢 {{year.net}} BB</text>
+        <text>元旦赛 {{room.number}}/64</text><text><text class="year-prefix">净赢 </text>{{year.net}} BB</text>
       </view>
       <text class="desk-unit" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="切换显示单位">{{bb?'BB':compact?'桌分':'积分'}}</text>
     </view>
@@ -24,7 +24,7 @@
     <button wx:else class="nav back" bindtap="back" aria-label="回麻将馆，保留牌桌"><view class="arrow"></view></button>
   </view>
   <view wx:else class="topbar">
-    <button class="nav back" bindtap="back" aria-label="回麻将馆，保留牌桌"><view class="arrow"></view>{{isYear?'985Poker':'麻将馆'}}</button>
+    <button class="nav back" bindtap="back" aria-label="{{isYear?'返回 985Poker':'回麻将馆，保留牌桌'}}"><view class="arrow"></view>{{isYear?'985Poker':'麻将馆'}}</button>
     <button class="nav show-help" bindtap="open" data-sheet="help">{{isYear?'比赛规则':'玩法'}}</button>
     <button wx:if="{{room&&!isYear}}" class="nav year-wait" bindtap="openYear">元旦赛</button>
     <button wx:if="{{room}}" class="nav show-leave" bindtap="open" data-sheet="leave">离桌</button>
@@ -61,6 +61,7 @@
       </view>
       <view class="year-description">
         <view>和 7 位陪练打 64 手</view>
+        <text>每手重置 100 BB，不限时</text>
         <text>按累计净赢，和 19 名模拟选手比排名</text>
       </view>
       <view class="year-progress" wx:if="{{year.phase!=='ready'}}">

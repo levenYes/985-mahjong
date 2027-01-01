@@ -4,7 +4,7 @@ const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
 const {clockActions,turnSeconds}=require('./clock')
 const {stageActions,clearStage}=require('./stage')
-const {yearView,yearActions,yearRead,yearWrite}=require('./newyear')
+const {yearView,yearActions,yearRead,yearWrite,verifyYear}=require('./newyear')
 const prefs='985-poker-view-v1'
 const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
@@ -228,7 +228,9 @@ Page({
       const pending=this.pending
       // Do not read a negative acknowledgement while this same page is still sending.
       if(pending && this.writing===pending.key)return
-      const status=await api().call('poker',this.data.isYear?yearRead(pending):{op:'state',...(pending?{key:pending.key,resolve:true}:{})})
+      const query=this.data.isYear?yearRead(pending):{op:'state',...(pending?{key:pending.key,resolve:true}:{})}
+      const status=await api().call('poker',query)
+      if(this.data.isYear)verifyYear(status,query)
       if(token!==this.serial)return
       const {room:prior}=this.data
       if(this.owner!==api().profile?.id)return this.refresh()
@@ -245,7 +247,8 @@ Page({
       this.syncOwner()
       this.pauseNext()
       this.cancelSlide()
-      this.setData({prefold:false,loading:false,uncertain:true,error:this.pending?'未确认刚才的操作，请核对牌桌':e.message||'暂时连不上牌桌'})
+      const retry=this.data.isYear?'操作结果待确认，请核对赛程':'未确认刚才的操作，请核对牌桌'
+      this.setData({prefold:false,loading:false,uncertain:true,error:this.pending?retry:e.message||'暂时连不上牌桌'})
       if(e.status!==409 || api().profile)this.schedule()
     }
   },
@@ -265,7 +268,10 @@ Page({
     this.setData({busy:true,error:'',prefold:false,peeking:false})
     this.writing=body.key
     let state,error
-    try {state=await api().call('poker',body)} catch(e) {error=e}
+    try {
+      state=await api().call('poker',body)
+      if(isYear)verifyYear(state,body)
+    } catch(e) {error=e}
     if(this.writing===body.key)this.writing=null
     if(token!==this.serial) {
       if(this.active && this.pending?.key===body.key)return this.refresh()

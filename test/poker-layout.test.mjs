@@ -333,3 +333,65 @@ for(const engine of ['chromium','webkit']){
     assert.ok((await at(0,'.show-card .front,.board-card .face,.settle-note')).every(c=>c.alpha===1 && c.width>15))
   })
 }
+
+for(const engine of ['chromium','webkit']){
+  test(engine+' 元旦入口、比赛进度、暂停和揭榜在短屏和安全区内均可操作',{skip:!engines||!existsSync(compiler)},async t=>{
+    const {start,snapshot}=await import('../server/poker/challenge.mjs')
+    const {yearView}=createRequire(import.meta.url)('../miniprogram/poker/newyear.js')
+    const {describe}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
+    const opening={...start(),id:'trial',version:126,completed:63,score:4409950}
+    const live=snapshot(opening)
+    const results=snapshot({...opening,phase:'revealed',completed:64})
+    const ctx={window:{},console}
+    vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
+    const draw=ctx.$gwx('poker/index.wxml')
+    const screens={
+      home:{},
+      waiting:{room:{phase:'waiting',players:[],code:'123456'},v:{self:{},seats:[]}},
+      ready:{isYear:true,year:yearView(snapshot(null))},
+      paused:{isYear:true,year:yearView(live)},
+      playing:{isYear:true,year:yearView(live),room:live.room,v:describe(live.room,false)},
+      results:{isYear:true,year:yearView(results)}
+    }
+    const css=pokerStyles()
+    const browser=await engines[engine].launch({headless:true})
+    t.after(()=>browser.close())
+    const page=await browser.newPage()
+    const problems=[]
+    for(const [width,height,safeTop,safeBottom] of [[320,568,20,0],[360,640,24,0],[375,667,20,0],[390,844,47,34],[430,932,59,34],[768,1024,24,20]]){
+      await page.setViewportSize({width,height})
+      for(const [name,scene] of Object.entries(screens)){
+        const screen=html(draw({green:true,safeTop,safeBottom,safeRight:100,...scene}))
+        await page.setContent('<!doctype html><style>body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}view,image,slider,scroll-view{display:block}*{animation:none!important}'+css+'</style>'+screen)
+        const issues=await page.evaluate(bottom=>{
+          const bad=[]
+          const all=s=>Array.from(document.querySelectorAll(s))
+          for(const el of all('.home button,.topbar button,.year-play,.year-go,.year-counter,.desk-unit,.year-foot,.year-rewards,.caption')){
+            const r=el.getBoundingClientRect()
+            const underCap=el.closest('.topbar')&&r.right>innerWidth-99
+            const underToe=r.bottom>innerHeight-bottom+1
+            if(underCap||underToe||r.top<0||r.left<0||r.right>innerWidth+1||r.height<1)
+              bad.push(el.className+' outside safe area')
+            if(el.tagName==='BUTTON' && !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+              bad.push(el.className+' covered')
+          }
+          const items=all('.topbar button,.topbar .desk-unit,.year-counter,.year-description,.year-progress,.year-go,.year-rewards,.year-intro,.hero,.home-actions')
+          for(let i=0;i<items.length;i++)for(const b of items.slice(i+1)){
+            const a=items[i],r=a.getBoundingClientRect(),s=b.getBoundingClientRect()
+            if(Math.min(r.right,s.right)-Math.max(r.left,s.left)>1&&Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)>1)
+              bad.push(a.className+' overlaps '+b.className)
+          }
+          const list=document.querySelector('.year-list')
+          if(list) {
+            list.scrollTop=list.scrollHeight
+            const last=list.lastElementChild.getBoundingClientRect()
+            if(list.clientHeight<100||last.bottom>list.getBoundingClientRect().bottom+1)bad.push('last place hidden')
+          }
+          return bad
+        },safeBottom)
+        if(issues.length)problems.push({width,name,issues})
+      }
+    }
+    assert.deepEqual(problems,[])
+  })
+}

@@ -221,3 +221,12 @@ test('负分也排名，并列跳名，共分占据的名额，跨第三名也�
   assert.deepEqual(podium(0,0,0,-1), [...Array(3).fill([1,{n:1,d:3}]), [4,null]])
   assert.deepEqual(podium(...Array(20).fill(-1)), Array(20).fill([1,{n:1,d:20}]))
 })
+
+test('缺少模拟成绩或分数损坏时，保留原存档，禁止揭榜及错误回读',()=>{
+  for(const refs of [[],Array(19).fill(null),Array(19).fill(0.5),Array(20).fill(1)]) {
+    const game={phase:'complete',completed:64,score:0,references:refs}
+    assert.throws(()=>advance(game,{step:'reveal'}))
+    assert.equal(game.phase,'complete')
+    assert.throws(()=>snapshot({...game,phase:'revealed'}))
+  }
+})

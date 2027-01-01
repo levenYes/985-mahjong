@@ -27,7 +27,7 @@ function clockActions() {
     schedule() {
       clearTimeout(this.timer)
       const {room,v,error}=this.data
-      if(!this.active || !room && !error)return
+      if(!this.active || !room && !error || this.data.isYear && !error)return
       const now=Date.now()
       let delay=error?2700:room?.phase==='playing'?900:1500
       if(!error && v.botTurn)delay=Math.max(250,this.botUntil-now)

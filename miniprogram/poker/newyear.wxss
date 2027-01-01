@@ -1,0 +1,92 @@
+/* Warm red and gold mark the personal event. Keep the existing felt in play. */
+.home .hero { gap:.72vh; }
+.home .illustration { height:min(18vh,44vw,204px); margin-top:.4vh; }
+.home .home-actions { gap:clamp(8px,1.32vh,16px); }
+.poker .home button.year-entry {
+  background:radial-gradient(ellipse at 8% 0%,#ef7041,transparent 59%),linear-gradient(132deg,#cd3933 13%,#991b36 88%);
+  color:#fff6da; border:1px solid #ffb471; box-shadow:0 2px #71182c,inset 0 1px #ffebad63,0 5px 14px #01173473;
+}
+.year-entry .explain { color:#ffebc2; }
+.year-entry .choice-art { width:1.99em; height:1.99em; margin:0 -.13em; }
+.poker button.year-link,.topbar .year-wait,.poker button.year-stop { color:var(--gold); }
+.poker.ny2027.foyer {
+  background:radial-gradient(ellipse 90% 53% at 49% 19%,#a73432,#5b1729 55%,transparent 100%),
+    linear-gradient(178deg,#442035,#2a1528 71%,#1b1428);
+}
+.ny2027.foyer .veil { background:linear-gradient(#27071554,transparent 18%,transparent 85%,#150d1e73); }
+.ny2027.foyer .water { opacity:.1; }
+.year-home {
+  position:relative; flex:1; min-height:0; width:min(87vw,485px); margin:0 auto; display:flex;
+  flex-direction:column; align-items:center; justify-content:space-evenly; text-align:center;
+  color:#fff4dd; padding:0 0 min(2vh,20px); line-height:1.4;
+}
+.year-intro { display:flex; flex-direction:column; align-items:center; }
+.year-kicker { display:flex; justify-content:center; align-items:center; gap:1em; color:#ffe2a4; font-size:1.02em; letter-spacing:.14em; }
+.year-kicker view { width:3em; height:1px; background:linear-gradient(90deg,transparent,#ffd88e); }
+.year-kicker view+view { transform:rotate(180deg); }
+.year-title {
+  color:#ffebbd; font:800 clamp(32px,min(10.5vw,5.8vh),58px)/1.23 "Songti SC",serif; margin:.17em 0 .19em;
+  text-shadow:0 2px #843227,0 3px 13px #37041585; letter-spacing:.08em; padding-left:.08em;
+}
+.year-cup { width:min(45vw,210px); height:min(17vh,37vw,188px); }
+.year-description { font-size:1.11em; line-height:1.65; color:#ffdbcc; }
+.year-description view { font-size:1.17em; color:#fff6e4; font-weight:630; }
+.year-description text { font-size:.94em; }
+.year-progress { width:94%; }
+.year-progress > view:first-child { display:flex; justify-content:space-between; font-weight:600; color:#ffebb6; }
+.year-track { background:#fcdaae36; height:6px; margin-top:.6em; border-radius:6px; overflow:hidden; }
+.year-track view { height:100%; background:linear-gradient(90deg,#e68941,#ffe5a2); border-radius:6px; }
+.year-rewards {
+  width:100%; padding:1.75vh 0; border:1px solid #ffcf8554; border-radius:1.18em;
+  background:linear-gradient(135deg,#ffe3b115,#f99c7612 64%,#fbbb9714);
+}
+.year-prize-label { color:#ffe9bd; font-weight:600; font-size:1.06em; }
+.year-prizes { display:flex; margin:1.38vh 0; }
+.year-prizes view { flex:1; display:flex; flex-direction:column; line-height:1.24; gap:.32em; }
+.year-prizes view+view { border-left:1px solid #ffa98049; }
+.year-prizes text+text { font-size:1.7em; color:#ffda7f; font-weight:760; }
+.year-prizes view:nth-child(2) text+text { color:#e0e9ff; }
+.year-prizes view:nth-child(3) text+text { color:#ffab84; }
+.year-prize-note,.year-go>text,.year-foot { font-size:.92em; color:#eccdd0; }
+.year-go { width:100%; }
+.year-go .year-play { width:100%; height:clamp(46px,7.4vh,76px); border-radius:14px; font-size:1.35em; font-weight:700; gap:.9em; margin-bottom:1.4vh; }
+.year-play .arrow { height:.46em; width:.46em; }
+.year-home.ranked { justify-content:flex-start; width:min(91vw,510px); }
+.year-finals { flex:none; line-height:1.5; margin:1.7vh 0 2.4vh; }
+.year-place { font-size:1.5em; color:#ffecad; font-weight:680; line-height:1.35; }
+.year-place text { font-size:2.4em; font-weight:780; vertical-align:-.06em; }
+.year-net,.year-cut { display:block; font-weight:560; font-size:1.08em; }
+.year-cut { font-size:.96em; color:#ffdfb2; }
+.year-grid { display:flex; align-items:center; width:100%; padding:0 3.4%; box-sizing:border-box; text-align:left; }
+.year-grid text:first-child { flex:0 0 17%; }
+.year-grid text:nth-child(2) { flex:1; }
+.year-grid text:nth-child(3) { width:28%; text-align:right; }
+.year-grid text:nth-child(4) { width:25%; text-align:right; }
+.year-head { flex:none; height:3.05em; border-radius:13px 13px 0 0; color:#ffd99a; background:#ffce9e23; font-size:.96em; }
+.year-list { height:0; flex:1; width:100%; background:#ffffff0b; border-radius:0 0 13px 13px; overflow-y:auto; }
+.year-row { min-height:3.45em; font-size:1.07em; border-top:1px solid #fef4dd16; }
+.year-rank { padding-left:.46em; box-sizing:border-box; font-weight:600; }
+.year-rank.r1 { color:#ffdc80; }
+.year-rank.r2 { color:#e0e9ff; }
+.year-rank.r3 { color:#ffac88; }
+.year-row.year-me { color:#ffe79b; background:#e99e3640; font-weight:650; }
+.year-foot { flex:none; padding:1.8vh 0 0; }
+.table-nav .year-desk { gap:.46em; font-size:.98em; }
+.year-counter { display:flex; flex-direction:column; line-height:1.37; }
+.year-counter text+text { font-size:.85em; color:#ffebbc; }
+@media(max-width:355px) {
+  .topbar .year-wait { font-size:.9em; }
+  .ny2027 .table-nav .nav { min-width:38px; }
+  .table-nav .year-desk { font-size:11px; gap:.27em; }
+  .year-foot { font-size:11px; }
+}
+@media(max-height:640px) {
+  .home .illustration { height:13vh; }
+  .home .hero-logo { font-size:39px; }
+  .home .hero { gap:.5vh; }
+  .home .choice { min-height:55px; padding-block:.9vh; }
+  .year-cup { height:13.8vh; }
+  .year-rewards { padding:1.3vh 0; }
+  .year-prizes { margin:1vh 0; }
+  .year-prizes view { gap:.2em; }
+}

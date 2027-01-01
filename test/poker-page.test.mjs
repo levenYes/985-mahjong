@@ -1514,3 +1514,52 @@ test('前往元旦赛前按原桌说明影响，不给无时限的旧练习桌�
   ui.openYear()
   assert.match(prompt,/超时/)
 })
+
+test('回包挂起时换微信身份，原局只在切回原号后且只结算一次',{skip:!compile},async t=>{
+  const table=await localTable(t)
+  const a=table.device(), b=table.device()
+  await a.boot()
+  await b.boot()
+  const s=mounted(t,a), original=a.page
+  await s.show({event:'ny2027'})
+  await s.tap('year-play')
+  await s.controls()
+  const game=s.data.room.id, ref=s.page.pendingRef()
+  let release,received
+  const receivedNow=new Promise(ok=>{received=ok}), hold=new Promise(ok=>{release=ok})
+  const call=original.call.bind(original)
+  original.call=async (...args)=>{
+    const result=await call(...args)
+    if(args[1]?.step==='act') {
+      received()
+      await hold
+    }
+    return result
+  }
+  const writing=s.tap('fold-action')
+  await receivedNow
+  assert.ok(a.storage.has(ref))
+  s.page.onHide()
+  a.page=b.page
+  await s.page.onShow()
+  assert.equal(s.data.year.phase,'ready')
+  assert.equal(s.data.room,null)
+  await s.tap('year-play')
+  const other=s.data.room.id
+  assert.notEqual(other,game)
+  release()
+  await writing
+  assert.equal(s.data.room.id,other)
+  assert.equal(s.data.year.completed,0)
+  assert.ok(a.storage.has(ref))
+  s.page.onHide()
+  a.page=original
+  await s.page.onShow()
+  assert.equal(s.data.room.id,game)
+  assert.equal(s.data.year.completed,1)
+  assert.equal(a.storage.has(ref),false)
+  assert.match(a.toast,/已生效/)
+  await s.tap('next-hand')
+  assert.equal(s.data.room.number,2)
+  assert.equal((await b.page.call('poker',{op:'newYear',step:'state'})).completed,0)
+})

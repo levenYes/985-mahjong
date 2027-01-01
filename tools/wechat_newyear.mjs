@@ -114,7 +114,14 @@ export default async function newYear({m,device,until,wait,shot,current}) {
   const verify=await until(()=>page.$('.verify'),'核对操作入口',5000)
   await until(()=>device.faults.length===0,'核对请求未触发')
   await capture('07b-recover')
+  const pending=await page.data()
+  assert.equal(pending.uncertain,true)
+  assert.match(pending.error,/核对赛程/)
   await verify.tap()
+  await until(async()=>{
+    const {error,uncertain,year}=await page.data()
+    return !error&&!uncertain&&year.completed===1
+  },'同一笔操作尚未核对成功',5000)
   const settled=await see(s=>s.year.completed===1&&s.room?.phase==='settled','确认第一手')
   assert.equal(settled.year.mine,null)
   assert.equal(settled.year.net,'0')

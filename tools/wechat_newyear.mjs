@@ -182,7 +182,13 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
     assert.ok(beats.slice(1).every(x=>x.ms>=1200),'相邻两位陪练不应瞬间行动')
     return state
   }
-  const settled=await see(s=>!s.uncertain&&s.year.completed===1&&s.room?.phase==='settled','确认第一手')
+  // Tapping Verify starts a request. Until the reply arrives the prior
+  // error and its retry button are still present in the current frame.
+  const settled=await until(async()=>{
+    const s=await page.data()
+    return !s.uncertain&&!s.error&&!s.busy&&!s.loading&&!s.controlsPending&&!s.motion&&
+      s.year?.completed===1&&s.room?.phase==='settled'&&s
+  },'确认第一手',6500)
   assert.ok(settled.room.hand.history.length>3)
   assert.equal(settled.room.hand.history[2].action,'fold')
   assert.equal(settled.room.hand.folded[0],true)
@@ -258,7 +264,7 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   assert.equal(timed.year.phase,'settled')
   const settled5=await see(s=>s.year.completed===5&&s.nextSeconds>0,'场内自动发牌倒数')
   assert.equal(settled5.autoNext,false)
-  await capture('09d-timeout')
+  await shot('year-09d-timeout')
   console.log('第 5 手从 4 手进度续打，陪练先行动，本人 12 秒、最后 3 秒和超时弃牌 PASS',ms)
   await tap('result-detail')
   await see(s=>s.sheet==='record'&&!s.nextSeconds,'查看明细时暂停自动发牌')

@@ -18,5 +18,6 @@ export function setTrial(table,id) {
   } finally {db.close()}
 }
 
-export const read={op:'newYear',protocol:2,step:'state'}
+export const hands=200, setSize=8
+export const read={op:'newYear',protocol:3,step:'state'}
 export const poll=({id,version})=>({...read,step:'poll',id,version})

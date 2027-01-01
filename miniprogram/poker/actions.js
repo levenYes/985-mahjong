@@ -19,6 +19,12 @@ function tableActions(api,wx) {
     return page.active && page.owner===api().profile?.id && room && r &&
       room.id===r.id && room.me===r.me && room.number===r.number
   }
+  function automatic(page,room) {
+    const {year,isYear,autoNext,controlsPending,v,sheet,busy,loading,uncertain,peek,peeking}=page.data
+    if(!current(page,room)||controlsPending||v.resting||!v.modern||!v.mayNext||page.nextPaused||
+       sheet||busy||loading||uncertain||page.pending||peek.length||peeking)return false
+    return isYear?year?.phase==='settled'&&!year.setEnd&&year.id===room.id&&year.version===room.version:autoNext
+  }
   const clean={prefold:false,contact:null,response:null,awaySeconds:[],nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:''}
   return {
     resetActions() {
@@ -30,26 +36,24 @@ function tableActions(api,wx) {
       this.inspecting=null
       return {...clean}
     },
-    pauseNext() {
+    stopNextTimer() {
       clearTimeout(this.nextTimer)
       this.autoAt=0
-      this.nextPaused=true
       if(this.data.nextSeconds)this.setData({nextSeconds:0})
     },
+    pauseNext() {
+      this.stopNextTimer()
+      this.nextPaused=true
+    },
     armNext() {
-      const {room,v,autoNext,sheet,busy,loading,uncertain,peek,peeking}=this.data
-      if(this.data.isYear||!current(this,room)||this.data.controlsPending||v.resting||!v.modern||!v.mayNext||!autoNext||this.nextPaused||sheet||busy||loading||uncertain||peek.length||peeking){
-        clearTimeout(this.nextTimer)
-        this.autoAt=0
-        if(this.data.nextSeconds)this.setData({nextSeconds:0})
-        return
-      }
+      const {room,isYear}=this.data
+      if(!automatic(this,room))return this.stopNextTimer()
       if(this.autoAt)return
-      const at=this.autoAt=Date.now()+4000
+      const at=this.autoAt=Date.now()+(isYear?2000:4000)
       const tick=()=>{
-        if(this.autoAt!==at||!current(this,room))return
+        if(this.autoAt!==at)return
+        if(!automatic(this,room))return this.pauseNext()
         const d=this.data
-        if(d.sheet||d.busy||d.uncertain||d.loading||!d.v.mayNext||!d.autoNext||this.pending||this.nextPaused)return this.pauseNext()
         const left=at-Date.now()
         if(left<=0) {
           this.pauseNext()

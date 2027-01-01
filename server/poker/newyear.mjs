@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {start,advance,snapshot,tick} from './challenge.mjs'
+import {start,advance,snapshot,tick,restore} from './challenge.mjs'
 
 function fail(message,status=400) {
   throw Object.assign(new Error(message),{status})
@@ -7,7 +7,7 @@ function fail(message,status=400) {
 
 // Clients without turn-by-turn playback cannot safely operate a timed hand.
 function command(body) {
-  if(body.protocol!==2)fail('请更新体验版后继续元旦挑战赛',409)
+  if(body.protocol!==2 && body.protocol!==3)fail('请更新体验版后继续元旦挑战赛',409)
   const {step,key,version,id,action,raiseTo,resolve}=body
   const fields=['op','protocol','step']
   if(step!=='state' || resolve===true) {
@@ -20,7 +20,7 @@ function command(body) {
   }
   if(step==='state') {
     if(resolve===true)fields.push('resolve')
-  } else if(['act','next','reveal','pause','resume','poll'].includes(step)) {
+  } else if(['act','next','reveal','pause','resume','poll'].includes(step) || (step==='nextSet' && body.protocol===3)) {
     if(typeof id!=='string'||!id||id.length>64)fail('赛程编号无效')
     fields.push('id')
     if(step==='act') {
@@ -62,7 +62,7 @@ export function createNewYear({db,now=Date.now}) {
   function apply(person,body,signature) {
     const row=read.get(person)
     let version=row?.version??0
-    let game=row?.game?JSON.parse(row.game):null
+    let game=row?.game?restore(JSON.parse(row.game),body.protocol):null
     const {step,key}=body
     const prior=key && receipt.get(person,key)
     const stamp=now()
@@ -84,7 +84,7 @@ export function createNewYear({db,now=Date.now}) {
       if(body.version!==version)fail('进度已更新，请核对赛程',409)
       if(step==='start') {
         if(game)fail('每人只能挑战一次，请继续原赛程',409)
-        game={...start(stamp),id:randomUUID()}
+        game={...start(stamp,body.protocol),id:randomUUID()}
       } else {
         if(!game||body.id!==game.id)fail('场次不匹配，请核对赛程',409)
         if((step==='act'||step==='pause') && game.deadline!=null && game.deadline<=stamp && tick(game,stamp)) {
@@ -96,7 +96,7 @@ export function createNewYear({db,now=Date.now}) {
       persist()
       record.run(person,key,signature)
     }
-    const result=snapshot(game&&{...game,version})
+    const result=snapshot(game&&{...game,version},body.protocol)
     return {...result,version,event:'ny2027',serverTime:now(),...(body.resolve?{accepted:!!prior}:{})}
   }
 

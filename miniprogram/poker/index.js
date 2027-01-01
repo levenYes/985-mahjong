@@ -11,7 +11,7 @@ const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
 const digits=['1','2','3','4','5','6','7','8','9','清空','0','退格']
 const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)
-const titles={pause:'暂停',resume:'继续',create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',restart:'重新开局',leave:'离桌',
+const titles={pause:'暂停',resume:'继续',create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',nextSet:'开下一场',restart:'重新开局',leave:'离桌',
   watch:'站起围观',sit:'重新入座',away:'保座设置',awayNext:'下手暂离设置',ante:'前注设置',postStraddle:'补盲设置',
   react:'桌内回应',mute:'屏蔽设置',report:'举报',topup:'补入申请',show:'亮牌',straddle:'第三盲设置',shareStats:'统计设置'}
 const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
@@ -117,6 +117,9 @@ Page({
   },
   back() {
     if(this.data.isYear && this.data.room && !this.data.uncertain)return this.pauseYear()
+    this.leavePokerPage()
+  },
+  leavePokerPage() {
     if(getCurrentPages().length>1)wx.navigateBack()
     else if(this.data.isYear)wx.redirectTo({url:'/poker/index'})
     else wx.reLaunch({url:lobby})
@@ -219,11 +222,12 @@ Page({
       }
     }
     const v=patch.v||this.data.v
-    if(v.done && room.turnSeconds && (v.timeout || this.data.loading))this.nextPaused=true
+    if(v.done && room.turnSeconds && (v.timeout&&!this.data.isYear || this.data.loading))this.nextPaused=true
     this.pace(room,prev,v)
     this.countdown(room,serverTime,patch)
     if(patch.sheet!=null)this.clearSlider()
-    if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start),this.data.isYear?dealt:undefined)
+    if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start),
+      this.data.isYear?dealt:undefined,this.data.isYear&&v.done&&v.self.folded)
     else this.setData(patch)
     this.updateResponse(room,this.data.v,serverTime)
     this.armNext()
@@ -259,7 +263,7 @@ Page({
         // Bring it straight back into view, never behind a Continue button.
         else if(pending||status.room.options)this.yearAtTable=true
       }
-      this.display(status,'',!!(status.accepted&&['next','start'].includes(pending?.step)))
+      this.display(status,'',!!(status.accepted&&['next','nextSet','start'].includes(pending?.step)))
       if(pending) {
         this.remember(null)
         const title=this.data.isYear?yearReceipt(pending,status):
@@ -285,7 +289,7 @@ Page({
     if(op==='act' && this.expired())return
     const r=this.data.room
     const {isYear,year}=this.data
-    if(isYear && (!year || !['start','next','act','reveal','pause','resume'].includes(op)))return
+    if(isYear && (!year || !['start','next','nextSet','act','reveal','pause','resume'].includes(op)))return
     if(isYear)this.dismissYearNotice()
     const body=isYear?yearWrite(year,op,newKey(),params):{op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
     const token=++this.serial
@@ -318,7 +322,7 @@ Page({
       this.remember(null)
       this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,historyStats:false})
       if(isYear)this.yearAtTable=!!state.room&&!state.paused
-      this.display(state,'',op==='next'||op==='start')
+      this.display(state,'',op==='next'||op==='nextSet'||op==='start')
       if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb)+'，下一手到账',icon:'none'})
       if(op==='straddle'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手启用第三盲':'下一手仅收大小盲',icon:'none'})
       if(op==='awayNext')wx.showToast({title:params.enabled?'本手照常打，结算后暂离':'已取消下手暂离',icon:'none'})
@@ -363,7 +367,13 @@ Page({
     if(this.data.sheet||this.data.controlsPending||!this.matches(e))return
     const {op}=e.currentTarget.dataset
     const phase=this.data.room.phase
-    if(this.data.isYear && this.data.year?.phase==='complete')return this.send('reveal')
+    if(this.data.isYear) {
+      const {year}=this.data
+      if(!year||this.data.busy||this.data.uncertain||this.data.loading||phase!=='settled')return
+      const expected=year.phase==='complete'?'reveal':year.setEnd?'nextSet':'next'
+      if(op===expected)return this.send(op)
+      return
+    }
     if(op==='next' && phase==='settled' || op==='restart' && phase==='finished')return this.send(op)
   },
   join(){
@@ -383,7 +393,10 @@ Page({
     if(sheet==='people'&&!this.data.v.social)return
     if(this.data.controlsPending && ['raise','show'].includes(sheet))return
     if(this.data.busy)return
-    if(this.data.v.done)this.pauseNext()
+    if(this.data.v.done) {
+      if(this.data.isYear)this.stopNextTimer()
+      else this.pauseNext()
+    }
     if(this.data.prefold)this.setData({prefold:false})
     if(sheet==='awayNext'&&(!this.data.room?.canAwayNext||this.data.room.awayNext))return
     if(sheet==='away'&&!this.data.room?.canAway || sheet==='watch'&&!this.data.room?.canWatch)return

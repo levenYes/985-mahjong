@@ -55,10 +55,10 @@ function createTableSound(wx) {
       beat()
     }
   }
-  function update(room,render,dealt) {
+  function update(room,render,dealt,fastFold) {
     if(destroyed)return
     paused=false
-    const plan=timeline.advance(room,dealt)
+    const plan=timeline.advance(room,dealt,fastFold)
     if(!plan) {
       render?.()
       return

@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process'
 import vm from 'node:vm'
 import {compiler,mini} from './wechat-page.mjs'
 import {localTable} from './local-room.mjs'
-import {grantTrial,setTrial,read as yearRead,poll as yearPoll} from './newyear-fixture.mjs'
+import {grantTrial,setTrial,hands as yearHands,read as yearRead,poll as yearPoll} from './newyear-fixture.mjs'
 import {act,deal,options,perspective} from '../server/poker/engine.mjs'
 
 const read=path=>readFileSync(new URL(path,mini),'utf8')
@@ -55,9 +55,10 @@ function mounted(t,d) {
   const file=new URL(path+'.js',mini)
   const account={ensureProfile:()=>d.page.ensureProfile(),call:(...args)=>d.page.call(...args),get profile(){return d.page.profile}}
   const wx={navigateTo:({url})=>{d.destination=url},createInnerAudioContext:()=>d.makeClip?.(),getStorageSync:k=>d.storage.get(k),setStorageSync:(k,v)=>d.storage.set(k,v),
+    navigateBack:()=>{d.backs=(d.backs||0)+1},redirectTo:({url})=>{d.destination=url},showModal:dialog=>{d.modal=dialog},
     removeStorageSync:k=>d.storage.delete(k),showToast(o){d.toast=o.title;d.toasts=(d.toasts||0)+1},hideToast(){d.toast=''},
     hideShareMenu(){d.sharing=false},showShareMenu(){d.sharing=true}}
-  vm.runInNewContext(read(path+'.js'),{Page:p=>{page=p},getApp:()=>({account}),wx,require:createRequire(file),
+  vm.runInNewContext(read(path+'.js'),{Page:p=>{page=p},getApp:()=>({account}),getCurrentPages:()=>[{},page],wx,require:createRequire(file),
     setTimeout,clearTimeout,setInterval,clearInterval,console})
   page.setData=(patch,cb)=>{Object.assign(page.data,patch); cb?.()}
   t.after(()=>page.onUnload())
@@ -1575,7 +1576,90 @@ async function seeBots(table,p) {
   }
 }
 
-test('元旦入口先看规则，休息不弃牌，回来仍是同一手，手动发下一手',{skip:!compile},async t=>{
+// A real settled eight-seat hand, with the clock controlled by this test.
+// Inspect writes at the boundary rather than assuming that a timer will fire.
+function betweenHands(t,n=1) {
+  const device={storage:new Map(),page:{profile:{id:'one'}}}
+  const p=mounted(t,device),{page}=p
+  page.onLoad({event:'ny2027'})
+  page.active=page.yearAtTable=true
+  page.syncOwner()
+  page.data.loading=page.data.autoNext=false
+  const hand=deal(Array(8).fill(10000),(4+n)%8,{wholePoints:true,freeFold:true})
+  while(!hand.result)act(hand,hand.actor,{action:options(hand).toCall?'fold':'check'})
+  const phase=n===yearHands?'complete':'settled'
+  const status={event:'ny2027',serverTime:Date.now(),hands:yearHands,setSize:8,completed:n,setScore:0,
+    phase,score:0,id:'one-set',version:24,standings:null,
+    room:{mode:'solo',id:'one-set',version:24,edition:3,me:0,number:n,phase:'settled',turnSeconds:12,wholePoints:true,
+      players:hand.stacks.map((_,place)=>({place,name:'座位'+place,total:0})),hand:perspective(hand,0),options:null,deadline:null}}
+  const sent=[]
+  page.send=op=>sent.push(op)
+  page.display(status)
+  return {...p,device,status,sent}
+}
+
+test('元旦场内在结算展示后自动发牌，不继承普通练习的关闭偏好，明细、暂停和离屏不会暗发',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const p=betweenHands(t)
+  assert.equal(p.data.nextSeconds,2)
+  assert.equal(ui(p,'pause-next').length,1)
+  t.mock.timers.tick(1000)
+  assert.equal(p.data.nextSeconds,1)
+  await p.tap('result-detail')
+  t.mock.timers.tick(8000)
+  assert.deepEqual(p.sent,[])
+  await p.tap('close-sheet')
+  assert.equal(p.data.nextSeconds,2)
+  t.mock.timers.tick(1999)
+  assert.deepEqual(p.sent,[])
+  t.mock.timers.tick(1)
+  assert.deepEqual(p.sent,['next'])
+  t.mock.timers.tick(3000)
+  assert.deepEqual(p.sent,['next'])
+  for(const stop of ['pause','hide','account','return','error','pending']) {
+    const q=betweenHands(t,7)
+    assert.equal(q.data.nextSeconds,2)
+    if(stop==='pause')await q.tap('pause-next')
+    if(stop==='hide')q.page.onHide()
+    if(stop==='account')q.device.page.profile.id='other'
+    if(stop==='return')await q.tap('year-stop')
+    if(stop==='error')q.data.uncertain=true
+    if(stop==='pending')q.page.pending={key:'not-yet-verified'}
+    t.mock.timers.tick(5000)
+    assert.deepEqual(q.sent,[],stop)
+    if(stop==='pause'){
+      await q.tap('next-hand')
+      assert.deepEqual(q.sent,['next'])
+    }
+  }
+})
+
+test('元旦第八手起整圈结算，允许直接退回或开下一场，最后一圈只揭榜',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  for(const n of [8,16,64,yearHands-8,yearHands]){
+    const p=betweenHands(t,n)
+    assert.equal(ui(p,'year-break').length,1)
+    assert.equal(p.data.year.set,n/8)
+    assert.equal(p.data.nextSeconds,0)
+    assert.equal(ui(p,'next-hand').length,0)
+    assert.equal(ui(p,'pause-next').length,0)
+    assert.equal(ui(p,'next-set').length,n===yearHands?0:1)
+    assert.equal(ui(p,'year-reveal').length,n===yearHands?1:0)
+    await p.tap('result-detail')
+    await p.tap('close-sheet')
+    t.mock.timers.tick(20000)
+    assert.deepEqual(p.sent,[])
+    await p.tap(n===yearHands?'year-reveal':'next-set')
+    assert.deepEqual(p.sent,[n===yearHands?'reveal':'nextSet'])
+    p.page.onHide()
+  }
+  const q=betweenHands(t,8)
+  await q.tap('year-exit')
+  assert.equal(q.device.backs,1)
+  assert.deepEqual(q.sent,[])
+})
+
+test('元旦入口先看规则，休息不弃牌，回来仍是同一手，场内可提前发牌',{skip:!compile},async t=>{
   const table=await localTable(t), d=table.device()
   await d.boot()
   await grantTrial(table,d)
@@ -1619,18 +1703,24 @@ test('元旦入口先看规则，休息不弃牌，回来仍是同一手，手�
   assert.ok(has('context-time'))
   s.page.close()
   await s.tap('fold-action')
-  assert.equal(s.data.year.completed,0)
-  assert.equal(s.data.room.hand.actor,1)
-  assert.ok(s.page.botUntil>Date.now())
-  await seeBots(table,s)
-  await s.controls()
   assert.equal(s.data.year.completed,1)
+  assert.equal(s.data.year.index,1)
+  assert.ok(s.data.room.hand.history.length>3)
+  assert.deepEqual(s.data.motion.actions.map(a=>[a.kind,a.seat]),[['fold',0]])
+  assert.equal(s.data.motion.board.length,0)
   assert.equal(s.data.nextSeconds,0)
-  assert.equal(s.page.autoAt,0)
+  await s.controls()
+  assert.equal(s.data.nextSeconds,2)
+  assert.ok(s.page.autoAt>Date.now())
   assert.equal(s.data.year.phase,'settled')
   assert.ok(has('next-hand'))
+  const balances=s.data.room.hand.stacks
   await s.tap('next-hand')
   assert.equal(s.data.room.number,2)
+  const {stacks,committed}=s.data.room.hand
+  assert.deepEqual(stacks.map((n,i)=>n+committed[i]),balances.map(n=>n||10000))
+  assert.equal(s.data.nextSeconds,0)
+  assert.ok(s.page.botUntil>Date.now())
   assert.equal(s.data.room.hand.actor,1)
   assert.equal(s.data.v.price,0)
   assert.equal(s.data.room.deadline,null)
@@ -1657,10 +1747,10 @@ test('元旦未送达、回包丢失和核对失败可恢复，不会覆盖常�
   await s.tap('fold-action')
   assert.equal(s.data.uncertain,true)
   await s.tap('verify')
-  assert.equal(s.data.year.completed,0)
-  assert.equal(s.data.room.hand.actor,1)
-  await seeBots(table,s)
   assert.equal(s.data.year.completed,1)
+  assert.equal(s.data.year.phase,'settled')
+  await s.controls()
+  assert.equal(s.data.nextSeconds,0)
   assert.equal(s.data.uncertain,false)
   assert.match(d.toast,/已生效/)
   await s.tap('year-stop')
@@ -1670,7 +1760,85 @@ test('元旦未送达、回包丢失和核对失败可恢复，不会覆盖常�
   assert.equal(s.page.autoAt,0)
 })
 
-test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模拟选手',{skip:!compile},async t=>{
+for(const phase of ['before','after'])test('元旦自动发牌'+(phase==='before'?'未送达':'回包丢失')+'，核对后最多只开一手',{skip:!compile},async t=>{
+  const table=await localTable(t),d=table.device()
+  await d.boot()
+  await grantTrial(table,d)
+  const p=mounted(t,d)
+  await p.show({event:'ny2027'})
+  await p.tap('year-play')
+  await p.tap('fold-action')
+  await p.controls()
+  const last=p.data.room
+  assert.equal(p.data.nextSeconds,2)
+  const original=p.page.send.bind(p.page)
+  const ops=[]
+  let finish
+  const automatic=new Promise(ok=>{finish=ok})
+  p.page.send=async(...args)=>{
+    ops.push(args[0])
+    await original(...args)
+    finish()
+  }
+  d.fail('poker',phase)
+  d.fail('poker','before')
+  const limit=setTimeout(finish,5000)
+  await automatic
+  clearTimeout(limit)
+  assert.deepEqual(ops,['next'])
+  assert.equal(p.data.uncertain,true)
+  assert.equal(p.data.room.number,1)
+  assert.equal(p.data.nextSeconds,0)
+  await p.tap('verify')
+  assert.equal(p.data.uncertain,false)
+  assert.equal(p.data.year.completed,1)
+  assert.equal(p.data.year.net,(last.hand.result.net[0]/100).toString())
+  assert.equal(d.storage.has(p.page.pendingRef()),false)
+  assert.equal(p.data.nextSeconds,0)
+  if(phase==='before'){
+    assert.match(d.toast,/未生效/)
+    assert.equal(p.data.room.number,1)
+    await p.tap('next-hand')
+  }else{
+    assert.match(d.toast,/已生效/)
+    assert.equal(p.data.room.number,2)
+    await p.page.next({currentTarget:{dataset:{id:last.id,version:last.version,op:'next'}}})
+    assert.deepEqual(ops,['next'])
+  }
+  const saved=await d.page.call('poker',yearRead)
+  assert.equal(saved.room.number,2)
+  assert.equal(saved.room.version,p.data.room.version)
+  assert.equal(saved.room.hand.actor,1)
+  assert.deepEqual(saved.room.hand.stacks.map((n,i)=>n+saved.room.hand.committed[i]),last.hand.stacks.map(n=>n||10000))
+})
+
+test('元旦旧榜保留到本人确认续打为止，取消和更换账号不能开场',{skip:!compile},async t=>{
+  const {snapshot}=await import('../server/poker/challenge.mjs')
+  const result={...snapshot({phase:'revealed',hands:64,score:150,completed:64,references:Array(19).fill(0),
+    id:'existing',version:180}),event:'ny2027',serverTime:Date.now()}
+  const device={storage:new Map(),page:{profile:{id:'one'},call:async()=>result}}
+  const p=mounted(t,device)
+  await p.show({event:'ny2027'})
+  const sent=[]
+  p.page.send=op=>sent.push(op)
+  assert.equal(p.data.year.legacy,true)
+  assert.equal(p.data.year.net,'+1.5')
+  assert.equal(ui(p,'year-row').length,20)
+  await p.tap('year-extend')
+  assert.match(device.modal.content,/保留前 64 手成绩/)
+  device.modal.success({confirm:false})
+  assert.deepEqual(sent,[])
+  await p.tap('year-extend')
+  device.page.profile.id='two'
+  device.modal.success({confirm:true})
+  assert.deepEqual(sent,[])
+  device.page.profile.id='one'
+  await p.tap('year-extend')
+  device.modal.success({confirm:true})
+  assert.deepEqual(sent,['nextSet'])
+})
+
+test('元旦第 200 手只允许揭榜，重新进入直接看本人和 19 名模拟选手',{skip:!compile},async t=>{
   const table=await localTable(t),d=table.device()
   await d.boot()
   await grantTrial(table,d)
@@ -1678,8 +1846,8 @@ test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模
   const send=(step,ref,extra={})=>d.page.call('poker',{...yearRead,step,key:'trial-'+(++n),
     ...(ref?{id:ref.id,version:ref.version}:{version:0}),...extra})
   let r=await send('start')
-  while(r.completed<63) {
-    if(r.phase!=='playing')r=await send('next',r)
+  while(r.completed<yearHands-1) {
+    if(r.phase!=='playing')r=await send(r.completed%8?'next':'nextSet',r)
     else if(r.room.options)r=await send('act',r,{action:'fold'})
     else {
       table.advance(2500)
@@ -1690,7 +1858,7 @@ test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模
   await s.show({event:'ny2027'})
   assert.equal(s.data.year.phase,'settled')
   await s.tap('year-play')
-  assert.equal(s.data.room.number,64)
+  assert.equal(s.data.room.number,yearHands)
   assert.ok(s.data.motion?.holes.length,'从入口继续新一手也要有发牌动作')
   await seeBots(table,s)
   await s.controls()
@@ -1698,7 +1866,7 @@ test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模
   if(s.data.sheet==='freeFold')await s.tap('confirm-fold')
   await seeBots(table,s)
   await s.controls()
-  assert.equal(s.data.year.completed,64)
+  assert.equal(s.data.year.completed,yearHands)
   assert.equal(s.data.year.mine,null)
   assert.equal(s.page.autoAt,0)
   assert.ok(!s.nodes().some(n=>n.attr?.class?.includes('next-hand')))
@@ -1711,7 +1879,7 @@ test('元旦第 64 手只允许揭榜，重新进入直接看本人和 19 名模
   assert.equal(again.nodes().filter(n=>n.attr?.class?.split(' ').includes('year-row')).length,20)
 })
 
-test('不完整的成功回复不会抹掉待核对编号，也不会提示未生效或继续第 65 手',{skip:!compile},async t=>{
+test('不完整的成功回复不会抹掉待核对编号，也不会提示未生效或继续第 201 手',{skip:!compile},async t=>{
   const table=await localTable(t),d=table.device()
   await d.boot()
   await grantTrial(table,d)
@@ -1735,10 +1903,10 @@ test('不完整的成功回复不会抹掉待核对编号，也不会提示未�
   assert.match(d.toast,/已生效/)
   assert.equal(d.storage.has(s.page.pendingRef()),false)
   await s.tap('year-stop')
-  altered.push(r=>({...r,phase:'revealed',completed:64,room:null,standings:[]}))
+  altered.push(r=>({...r,phase:'revealed',completed:yearHands,room:null,standings:[]}))
   await s.page.refresh()
   assert.equal(s.data.uncertain,true)
-  assert.doesNotMatch(s.data.year.action,/65/)
+  assert.doesNotMatch(s.data.year.action,/201/)
   await s.tap('verify')
   assert.equal(s.data.year.phase,'playing')
   assert.equal(s.data.uncertain,false)
@@ -1797,10 +1965,9 @@ test('回包挂起时换微信身份，原局只在切回原号后且只结算�
   a.page=original
   await s.page.onShow()
   assert.equal(s.data.room.id,game)
-  assert.equal(s.data.year.completed,0)
-  await seeBots(table,s)
   assert.equal(s.data.year.completed,1)
   await s.controls()
+  assert.equal(s.data.nextSeconds,0)
   assert.equal(a.storage.has(ref),false)
   assert.match(a.toast,/已生效/)
   await s.tap('next-hand')
@@ -1860,7 +2027,7 @@ test('未获准的账号不展示大厅、候桌和桌内入口，直达被拒�
   assert.equal(ui(allowed,'show-leave').length,1)
 })
 
-test('元旦切后台继续倒计时，超时弃牌后仍能看到每家，机器人丢回包重试不连走',{skip:!compile},async t=>{
+test('元旦切后台仍计时，超时弃牌直接结清并停住，下一手机器人丢回包重试不连走',{skip:!compile},async t=>{
   const table=await localTable(t),d=table.device()
   await d.boot()
   await grantTrial(table,d)
@@ -1882,15 +2049,20 @@ test('元旦切后台继续倒计时，超时弃牌后仍能看到每家，机�
   assert.equal(data.room,null)
   table.advance(30000)
   await page.onShow()
-  assert.equal(data.room.hand.history.length,3)
+  assert.ok(data.room.hand.history.length>3)
   assert.equal(data.room.version,version+1)
-  assert.equal(data.room.hand.actor,1)
-  assert.equal(data.v.myLast,'超时弃牌')
+  assert.equal(data.year.completed,1)
+  assert.equal(data.v.timeout,'超时弃牌')
+  assert.equal(data.nextSeconds,0)
   assert.equal(data.sheet,'')
   assert.equal(data.seconds,0)
+  assert.equal(ui(p,'acting').length,0)
+  await page.play({currentTarget:{dataset:{id,version,action:'raise'}}})
+  assert.equal(data.room.version,version+1)
+  await tap('next-hand')
+  assert.equal(data.room.hand.actor,1)
   assert.equal(ui(p,'acting').length,1)
   assert.ok(page.timer._idleTimeout>=1450)
-  await page.play({currentTarget:{dataset:{id,version,action:'raise'}}})
   table.advance(2500)
   d.fail('poker','after')
   await page.refresh()
@@ -1898,8 +2070,8 @@ test('元旦切后台继续倒计时，超时弃牌后仍能看到每家，机�
   table.advance(9000)
   await tap('verify')
   assert.equal(data.room.hand.actor,2)
-  assert.equal(data.room.hand.history.length,4)
-  assert.equal(data.room.version,version+2)
+  assert.equal(data.room.hand.history.length,3)
+  assert.equal(data.room.version,version+3)
   assert.equal(data.uncertain,false)
   assert.ok(page.timer._idleTimeout>=1450)
   page.onHide()

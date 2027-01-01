@@ -74,6 +74,35 @@
 .table-nav .year-desk { gap:.46em; font-size:.98em; }
 .year-counter { display:flex; flex-direction:column; line-height:1.37; }
 .year-counter text+text { font-size:.85em; color:#ffebbc; }
+.poker .year-home .year-extend {
+  flex:none; width:100%; min-height:44px; border-radius:12px; font-weight:650; margin-top:1.3vh;
+}
+/* The board and the eight-hand progress stay visible during a break. */
+.year-intermission { display:flex; align-items:center; justify-content:center; }
+.year-break {
+  width:93%; height:91%; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between;
+  border-radius:1.32em; padding:0 4% min(1.8vh,16px); border:1px solid #ffda8d8f;
+  background:radial-gradient(ellipse at 15% 0%,#b04235,transparent 66%),linear-gradient(142deg,#77253b,#38192e 87%);
+  box-shadow:0 6px 20px #00172752,inset 0 1px #ffe3a522; color:#fff3ce; text-shadow:none;
+}
+.year-finished,.year-last,.year-totals,.year-decide { display:flex; align-items:center; }
+.year-finished { flex:1; justify-content:space-between; border-bottom:1px solid #f3c58242; }
+.year-finished text,.year-totals text { display:block; line-height:1.44; }
+.year-finished>view:first-child text:first-child { font-size:1.22em; color:#fff0bf; font-weight:690; }
+.year-finished>view:first-child text+text { color:#f5d4cf; font-size:.88em; }
+.year-last .face { font-size:min(6vw,3.5vh,36px); margin-right:3px; }
+.poker .year-last .result-detail { min-height:42px; gap:.36em; padding:0 .26em 0 .45em; color:#ffebbf; font-size:.97em; }
+.year-last .arrow { width:.36em; height:.36em; }
+.year-totals { flex:1.2; text-align:center; }
+.year-totals view { flex:1; }
+.year-totals view+view { border-left:1px solid #f3c58242; }
+.year-totals text:first-child { color:#f8d7d4; font-size:.94em; }
+.year-totals text+text { font-weight:720; font-size:1.39em; color:#ffdf8e; }
+.year-decide { gap:3%; }
+.poker .year-decide button {
+  flex:1; height:clamp(42px,min(6.35vh,14vw),66px); border-radius:.83em; font-size:1.1em; font-weight:650;
+}
+.poker .year-decide button.year-exit { border-color:#facab482; color:#ffe7cf; background:#ffd5a50f; }
 @media(max-width:374px) {
   .year-counter .year-prefix { display:none; }
   .table-nav .year-desk .desk-unit { padding:0 .28em; }

@@ -355,9 +355,16 @@ for(const engine of ['chromium','webkit']){
     const {start,snapshot}=await import('../server/poker/challenge.mjs')
     const {yearView}=createRequire(import.meta.url)('../miniprogram/poker/newyear.js')
     const {describe}=createRequire(import.meta.url)('../miniprogram/poker/view.js')
-    const opening={...start(),id:'trial',version:126,completed:63,score:4409950}
+    const opening={...start(),id:'trial',version:126,completed:199,score:4409950}
     const live=snapshot(opening)
-    const results=snapshot({...opening,phase:'revealed',completed:64})
+    const results=snapshot({...opening,phase:'revealed',completed:200})
+    const legacy=snapshot({...opening,hands:64,phase:'revealed',completed:64})
+    const hand=structuredClone(opening.hand)
+    while(!hand.result)act(hand,hand.actor,{action:options(hand).toCall?'fold':'check'})
+    const rest=(completed)=>{
+      const done=snapshot({...opening,completed,phase:completed===200?'complete':'settled',hand,setScore:-79950})
+      return {isYear:true,year:yearView(done),room:done.room,v:describe(done.room,false),nextSeconds:completed===7?2:0}
+    }
     const ctx={window:{},console}
     vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
     const draw=ctx.$gwx('poker/index.wxml')
@@ -368,7 +375,8 @@ for(const engine of ['chromium','webkit']){
       ready:{isYear:true,year:yearView(snapshot(null))},
       paused:{isYear:true,year:yearView({...live,paused:true})},
       playing:{isYear:true,seconds:12,year:yearView(live),room:live.room,v:describe(live.room,false)},
-      results:{isYear:true,year:yearView(results)}
+      automatic:rest(7),break:rest(8),finished:rest(200),
+      results:{isYear:true,year:yearView(results)},legacy:{isYear:true,year:yearView(legacy)}
     }
     const css=pokerStyles()
     const browser=await engines[engine].launch({headless:true})
@@ -383,7 +391,7 @@ for(const engine of ['chromium','webkit']){
         const issues=await page.evaluate(bottom=>{
           const bad=[]
           const all=s=>Array.from(document.querySelectorAll(s))
-          for(const el of all('.home button,.topbar button,.year-play,.year-go,.year-counter,.desk-unit,.year-foot,.year-rewards,.caption')){
+          for(const el of all('.home button,.topbar button,.year-play,.year-go,.year-counter,.desk-unit,.year-foot,.year-rewards,.caption,.year-extend,.year-break,.year-break button,.result button')){
             const r=el.getBoundingClientRect()
             const underCap=el.closest('.topbar')&&r.right>innerWidth-99
             const underToe=r.bottom>innerHeight-bottom+1
@@ -392,7 +400,7 @@ for(const engine of ['chromium','webkit']){
             if(el.tagName==='BUTTON' && !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
               bad.push(el.className+' covered')
           }
-          const items=all('.topbar button,.topbar .desk-unit,.year-counter,.year-description,.year-progress,.year-go,.year-rewards,.year-intro,.hero,.home-actions')
+          const items=all('.topbar button,.topbar .desk-unit,.year-counter,.year-description,.year-progress,.year-go,.year-rewards,.year-intro,.hero,.home-actions,.year-totals,.year-finished,.year-decide,.year-extend,.year-foot,.result button,.settle-note')
           for(let i=0;i<items.length;i++)for(const b of items.slice(i+1)){
             const a=items[i],r=a.getBoundingClientRect(),s=b.getBoundingClientRect()
             if(Math.min(r.right,s.right)-Math.max(r.left,s.left)>1&&Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)>1)

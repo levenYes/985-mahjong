@@ -28,7 +28,7 @@ function createTableTimeline() {
   let previous
   return {
     reset(){previous=undefined},
-    advance(room) {
+    advance(room,dealt) {
       const prev=previous, now=cursor(room)
       const sameRoom=now && prev && now.id===prev.id
       const sameView=sameRoom && now.role===prev.role && now.me===prev.me && now.place===prev.place
@@ -44,7 +44,9 @@ function createTableTimeline() {
       const next=sameRoom && now.number===prev.number+1 && (sameView ||
         (now.place!==undefined && now.place===prev.place) ||
         (now.role==='player' && prev.place===undefined && (prev.role==='queued' || prev.role==='watching')))
-      const first=prev===null && now.number===1 && now.role==='player' && !now.done
+      // From the challenge lobby even hand 5 can be a fresh deal, while
+      // resuming a paused first hand must not replay the opening animation.
+      const first=prev===null && (dealt??now.number===1) && now.role==='player' && !now.done
       const opening=(first || next) && now.count===now.posts
       // A scheduled break takes effect in the settlement snapshot. Finish
       // this same seat's public all-in before switching to the away panel.

@@ -1,28 +1,50 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {DatabaseSync} from 'node:sqlite'
 import {localTable} from './local-room.mjs'
-
-const read={op:'newYear',step:'state'}
+import {grantTrial,setTrial,read,poll} from './newyear-fixture.mjs'
 const begin=(version=0)=>({...read,step:'start',key:randomUUID(),version})
 const turn=(r,step,params={})=>({...read,step,id:r.id,version:r.version,key:randomUUID(),...params})
 const check=({key,version})=>({...read,key,version,resolve:true})
 
 async function fixture(t) {
   const table=await localTable(t)
-  const a=table.device(), b=table.device()
+  const identity=randomUUID(), a=table.device(new Map(),identity), b=table.device()
   await Promise.all([a.boot(),b.boot()])
+  await grantTrial(table,a)
   const call=async(body=read,expected=200,d=a)=>{
     const {data,status}=await table.post('poker',body,d?.page.profile.token)
     assert.equal(status,expected,JSON.stringify({status,step:body.step,error:data.error}))
     assert.doesNotMatch(JSON.stringify(data),/"(?:references|runout|command|person|digest|token|seed|botAt|actedAt|private)":/)
     return data
   }
-  return {table,call,b}
+  return {table,call,a,b,identity}
 }
 
-test('元旦赛沿用登录，另存进度，与其他账号、常规桌和麻将隔开',async t=>{
-  const {table,call,b}=await fixture(t)
+async function finish(table,call,r) {
+  while(r.phase==='playing') {
+    if(r.room.options)r=await call(turn(r,'act',{action:'fold'}))
+    else {
+      table.advance(2500)
+      const {version,room}=r
+      r=await call(poll(r))
+      assert.equal(r.version,version+1)
+      assert.equal(r.room.hand.history.length,room.hand.history.length+1)
+    }
+  }
+  return r
+}
+
+test('仅服务器指定的账号可参赛，同名、旧链接、伪造字段、撤销和回执不能越权',async t=>{
+  const {table,call,a,b}=await fixture(t)
+  const auth=new DatabaseSync(table.file)
+  auth.prepare("UPDATE people SET name='同名牌友' WHERE id IN (?,?)").run(a.page.profile.id,b.page.profile.id)
+  auth.close()
+  assert.equal((await call({op:'state'})).newYearAvailable,true)
+  assert.equal((await call({op:'state'},200,b)).newYearAvailable,undefined)
+  await call({op:'newYear',step:'state'},409)
+  await call({...begin(),protocol:undefined},409)
   await call(read,401,null)
   const desk=(await call({op:'create',mode:'friends',key:randomUUID()})).room
   const empty=await call()
@@ -32,14 +54,31 @@ test('元旦赛沿用登录，另存进度，与其他账号、常规桌和麻�
   assert.equal(first.phase,'playing')
   assert.equal(first.version,1)
   assert.equal(first.room.hand.actor,0)
-  assert.equal(first.room.deadline,null)
+  assert.equal(first.room.deadline,first.serverTime+12000)
+  assert.equal(first.room.turnSeconds,12)
+  assert.equal(first.paused,false)
   assert.deepEqual(first.room.hand.holes.map(a=>a.length),[2,0,0,0,0,0,0,0])
   assert.equal(first.standings,null)
   assert.equal((await call({op:'state'})).room.id,desk.id)
-  assert.equal((await call(read,200,b)).phase,'ready')
-  const other=await call(start,200,b)
-  assert.notEqual(other.id,first.id)
-  await call(turn(first,'act',{action:'fold'}),409,b)
+  for(const body of [read,{op:'newYear',step:'state'},start,check(start),check(begin()),poll(first),
+      {...read,person:a.page.profile.id,newYearAvailable:true},turn(first,'act',{action:'fold'}),
+      ...['pause','resume','next','reveal'].map(step=>turn(first,step))]) {
+    const result=await call(body,403,b)
+    assert.deepEqual(Object.keys(result),['error'])
+    assert.match(result.error,/暂未向此账号开放/)
+  }
+  const db=new DatabaseSync(table.file+'.poker')
+  for(const name of ['poker_ny2027','poker_ny2027_actions']) {
+    assert.equal(db.prepare('SELECT count(*) AS n FROM '+name).get().n,1)
+  }
+  assert.throws(()=>db.prepare('INSERT INTO poker_ny2027_access VALUES (?,?)').run(2,b.page.profile.id))
+  db.close()
+  setTrial(table,null)
+  await call(read,403)
+  await call(check(start),403)
+  await call(turn(first,'act',{action:'fold'}),403)
+  assert.equal((await call({op:'state'})).newYearAvailable,undefined)
+  setTrial(table,a.page.profile.id)
   await call(begin(),409)
   await call(begin(first.version),409)
   table.advance(7200_000)
@@ -47,11 +86,12 @@ test('元旦赛沿用登录，另存进度，与其他账号、常规桌和麻�
   const resumed=await call()
   assert.equal(resumed.id,first.id)
   assert.deepEqual(resumed.room,first.room)
-  assert.deepEqual((await call(read,200,b)).room,other.room)
+  await call(read,403,b)
+  assert.equal((await call(poll(resumed))).room.hand.history.at(-1).timeout,true)
 })
 
 test('未送达的开赛或行动在核对后失效，丢回包和并发写都只计一次',async t=>{
-  const {call}=await fixture(t)
+  const {call,table}=await fixture(t)
   const lost=begin()
   const untouched=await call(check(lost))
   assert.equal(untouched.accepted,false)
@@ -69,14 +109,25 @@ test('未送达的开赛或行动在核对后失效，丢回包和并发写都�
   const fold=turn(same,'act',{action:'fold'})
   const [a,b]=await Promise.all([call(fold),call(fold)])
   assert.deepEqual(a.room,b.room)
-  assert.equal(a.completed,1)
+  assert.equal(a.completed,0)
+  assert.equal(a.room.hand.actor,1)
+  assert.equal(a.room.hand.history.length,3)
   const status=await call(check(fold))
   assert.equal(status.accepted,true)
   assert.equal(status.score,0)
-  assert.equal(status.completed,1)
+  assert.equal(status.completed,0)
   await call({...fold,action:'call'},409)
   await call({...fold,key:randomUUID()},409)
-  const n=await call(turn(a,'next'))
+  const end=await finish(table,call,a)
+  assert.equal(end.completed,1)
+  const n=await call(turn(end,'next'))
+  assert.equal(n.room.options,null)
+  assert.equal(n.room.hand.actor,1)
+  assert.equal(n.room.price,0)
+  table.advance(2399)
+  assert.equal((await call(poll(n))).version,n.version)
+  table.advance(1)
+  assert.equal((await call(poll(n))).version,n.version+1)
   assert.equal(n.room.number,2)
   assert.equal((await call(fold)).room.number,2)
 })
@@ -100,7 +151,7 @@ test('完赛即揭榜，重复或重启后仍是同一份 20 人结果',async t=
   let r=await call(begin()), total=0
   for(let n=1;n<=64;n++) {
     assert.equal(r.room.number,n)
-    if(r.phase==='playing')r=await call(turn(r,'act',{action:'fold'}))
+    r=await finish(table,call,r)
     assert.equal(r.completed,n)
     total+=r.room.hand.result.net[0]
     assert.equal(r.score,total)
@@ -125,9 +176,8 @@ test('完赛即揭榜，重复或重启后仍是同一份 20 人结果',async t=
 })
 
 test('两台设备同一决策并发选择不同动作，只有一个结果写入，另一份失效',async t=>{
-  const {table,call}=await fixture(t)
-  const identity=randomUUID(), first=table.device(new Map(),identity), second=table.device(new Map(),identity)
-  await first.boot()
+  const {table,call,a:first,identity}=await fixture(t)
+  const second=table.device(new Map(),identity)
   await second.boot()
   assert.equal(first.page.profile.id,second.page.profile.id)
   const r=await call(begin(),200,first)
@@ -139,9 +189,104 @@ test('两台设备同一决策并发选择不同动作，只有一个结果写�
     const confirmed=await call(check(attempts[i]),200,second)
     assert.equal(confirmed.accepted,results[i].status===200)
     assert.equal(confirmed.version,r.version+1)
-    assert.equal(confirmed.completed,1)
+    assert.equal(confirmed.completed,0)
     assert.equal(confirmed.room.hand.history.filter(x=>x.seat===0).length,1)
     assert.equal(confirmed.room.hand.history[2].action,attempts[results.findIndex(x=>x.status===200)].action)
   }
   assert.deepEqual((await call(read,200,first)).room,(await call(read,200,second)).room)
+})
+
+test('一席一动，未到点、双端并发、丢回包和长时间后台都不会跳过下一位',async t=>{
+  const {table,call}=await fixture(t)
+  const first=await call(begin())
+  const r=await call(turn(first,'act',{action:'call'}))
+  assert.equal(r.room.hand.actor,1)
+  assert.equal(r.room.options,null)
+  assert.equal(r.room.deadline,null)
+  assert.equal(r.room.hand.history.length,3)
+  await call(turn(r,'act',{action:'fold'}),409)
+  await call({...poll(r),seat:1},400)
+  await call({...poll(r),key:'k'},400)
+  table.advance(1499)
+  assert.deepEqual((await call(poll(r))).room,r.room)
+  table.advance(1)
+  const [a,b]=await Promise.all([call(poll(r)),call(poll(r))])
+  assert.deepEqual(a,b)
+  assert.equal(a.version,r.version+1)
+  assert.equal(a.room.hand.history.at(-1).seat,1)
+  assert.equal(a.room.hand.actor,2)
+  table.advance(8*3600_000)
+  assert.deepEqual((await call()).room,a.room)
+  assert.deepEqual((await call(poll(r))).room,a.room)
+  assert.equal((await call(poll(a))).room.hand.history.length,5)
+})
+
+test('人类与陪练均可明确暂停，恢复同手且不返还已用时间，暂停回包可核对',async t=>{
+  const {table,call}=await fixture(t)
+  const first=await call(begin())
+  table.advance(4197)
+  const stop=turn(first,'pause'), paused=await call(stop)
+  assert.equal(paused.paused,true)
+  assert.equal(paused.room.deadline,null)
+  assert.equal(paused.room.options,null)
+  assert.equal((await call(check(stop))).accepted,true)
+  await call(turn(paused,'act',{action:'fold'}),409)
+  table.advance(86400_000)
+  await table.restart()
+  assert.deepEqual((await call(poll(paused))).room,paused.room)
+  const play=turn(paused,'resume'), r=await call(play)
+  assert.deepEqual(r.room.hand,first.room.hand)
+  assert.equal(r.room.deadline-r.serverTime,7803)
+  table.advance(500)
+  assert.equal((await call(play)).room.deadline,r.room.deadline)
+  const folding=await call(turn(r,'act',{action:'fold'}))
+  table.advance(700)
+  const stopped=await call(turn(folding,'pause'))
+  table.advance(99999)
+  assert.equal((await call(poll(stopped))).version,stopped.version)
+  const bots=await call(turn(stopped,'resume'))
+  table.advance(799)
+  assert.equal((await call(poll(bots))).version,bots.version)
+  table.advance(1)
+  assert.equal((await call(poll(bots))).version,bots.version+1)
+})
+
+test('截止瞬间迟到的操作或暂停都不能覆盖超时决定，丢失核对不重置时钟',async t=>{
+  for(const step of ['act','pause','poll']) {
+    const {table,call}=await fixture(t)
+    const first=await call(begin())
+    table.advance(11999)
+    assert.equal((await call(poll(first))).version,first.version)
+    const absent=await call(check(turn(first,'act',{action:'call'})))
+    assert.equal(absent.accepted,false)
+    assert.equal(absent.room.deadline,first.room.deadline)
+    table.advance(1)
+    const late=step==='poll'?poll(absent):turn(absent,step,step==='act'?{action:'call'}:{})
+    await call(late,step==='poll'?200:409)
+    const current=await call()
+    assert.equal(current.version,absent.version+1)
+    assert.equal(current.room.hand.history.length,3)
+    const move=current.room.hand.history.at(-1)
+    assert.equal(move.timeout,true)
+    assert.equal(move.action,'fold')
+    assert.equal(move.seat,0)
+    if(late.key)assert.equal((await call(check(late))).accepted,false)
+    assert.equal((await call(poll(absent))).version,current.version)
+  }
+})
+
+test('旧版进行中的存档先冻结，打开入口不动牌，继续时才开始计秒',async t=>{
+  const {table,call}=await fixture(t)
+  const first=await call(begin())
+  const db=new DatabaseSync(table.file+'.poker')
+  db.exec("UPDATE poker_ny2027 SET game=json_remove(game,'$.deadline','$.botAt','$.remainingMs')")
+  db.close()
+  table.advance(86400_000)
+  const old=await call()
+  assert.equal(old.paused,true)
+  assert.equal(old.room.options,null)
+  assert.equal((await call(poll(old))).version,old.version)
+  const resumed=await call(turn(old,'resume'))
+  assert.deepEqual(resumed.room.hand,first.room.hand)
+  assert.equal(resumed.room.deadline,resumed.serverTime+12000)
 })

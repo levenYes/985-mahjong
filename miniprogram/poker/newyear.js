@@ -13,10 +13,12 @@ function share(value) {
 function verifyYear(status,request) {
   const fail=()=>{throw new Error('赛程信息不完整，请重新核对')}
   if(status?.event!=='ny2027'||status.hands!==64||!Number.isSafeInteger(status.score)||
+     !Number.isSafeInteger(status.serverTime)||
      !Number.isSafeInteger(status.version)||status.version<0||!Number.isInteger(status.completed)||
      status.completed<0||status.completed>64)fail()
   const {phase,completed,id,room,standings}=status
   if(request.key && status.version<=request.version)fail()
+  if(request.step==='poll' && status.version<request.version)fail()
   if(request.resolve && typeof status.accepted!=='boolean')fail()
   if(request.id && request.id!==id)fail()
   if(phase==='ready') {
@@ -38,7 +40,14 @@ function verifyYear(status,request) {
      (completed===64)!==(phase==='complete')||room?.id!==id||room.version!==status.version||
      room.number!==(live?completed+1:completed)||!room.hand||!Array.isArray(room.players)||
      room.players.length!==8||room.phase!==(live?'playing':'settled')||!!room.hand.result===live||
-     !!room.options!==live)fail()
+     room.turnSeconds!==12 || room.me!==0)fail()
+  if(live && (typeof status.paused!=='boolean'||!Number.isInteger(room.hand.actor)||
+     room.hand.actor<0||room.hand.actor>=room.players.length))fail()
+  const mine=live&&!status.paused&&room.hand.actor===room.me
+  if(mine) {
+    if(!Array.isArray(room.options?.legal)||!room.options.legal.length||
+       !Number.isSafeInteger(room.deadline)||room.deadline<=0)fail()
+  } else if(room.options!==null||room.deadline!==null)fail()
 }
 
 function yearView(status) {
@@ -49,18 +58,24 @@ function yearView(status) {
   }))
   const mine=rows.find(row=>row.me)||null
   const action=phase==='ready'?'开始挑战':completed===hands?'揭晓排名':'继续第 '+(completed+1)+' 手'
-  return {id,version,phase,hands,completed,progress:completed*100/hands,net:score(status.score),action,mine,rows}
+  return {id,version,phase,paused:!!status.paused,hands,completed,progress:completed*100/hands,net:score(status.score),action,mine,rows}
 }
 
-function yearRead(pending) {
-  return {op:'newYear',step:'state',...(pending?{resolve:true,key:pending.key,version:pending.version}:{})}
+const event={op:'newYear',protocol:2}
+
+function yearRead(pending,atTable) {
+  if(pending)return {...event,step:'state',resolve:true,key:pending.key,version:pending.version}
+  if(atTable?.phase==='playing'&&!atTable.paused) {
+    return {...event,step:'poll',id:atTable.id,version:atTable.version}
+  }
+  return {...event,step:'state'}
 }
 
 function yearWrite(year,step,key,params) {
-  return {op:'newYear',step,key,version:year.version,...(year.id?{id:year.id}:{}),...params}
+  return {...event,step,key,version:year.version,...(year.id?{id:year.id}:{}),...params}
 }
 
-function yearActions(wx) {
+function yearActions(wx,api) {
   return {
     dismissYearNotice() {
       if(this.yearNoticeUntil>Date.now())wx.hideToast?.({noConflict:true})
@@ -68,9 +83,9 @@ function yearActions(wx) {
     },
     openYear() {
       const {isYear,busy,loading,uncertain,room}=this.data
-      if(isYear||busy||loading||uncertain)return
+      if(isYear||!this.data.yearAllowed||busy||loading||uncertain)return
       const enter=()=>{
-        if(!this.active)return
+        if(!this.active||!this.data.yearAllowed||this.owner!==api().profile?.id)return
         this.setData({sheet:''})
         wx.navigateTo({url:'/poker/index?event=ny2027'})
       }
@@ -88,6 +103,7 @@ function yearActions(wx) {
       if(year.phase==='ready')return this.send('start')
       if(year.phase==='complete')return this.send('reveal')
       if(year.phase==='settled')return this.send('next')
+      if(year.paused)return this.send('resume')
       // Re-read before showing a decision. It may have changed on another phone.
       this.yearAtTable=true
       this.setData({loading:true})
@@ -95,11 +111,25 @@ function yearActions(wx) {
     },
     pauseYear() {
       if(!this.data.isYear||!this.data.room||this.data.busy||this.data.loading||this.data.uncertain)return
+      if(this.data.room.phase==='playing')return this.send('pause')
       this.dismissYearNotice()
+      this.clearYearTable()
+    },
+    clearYearTable(extra={}) {
       this.yearAtTable=false
+      this.backgroundTurn=null
+      this.serial++
+      clearTimeout(this.timer)
       this.cues?.pause()
+      this.stopClock()
       this.stopMotion()
-      this.setData({...this.resetActions(),...clearStage(),room:null,v:{},sheet:''})
+      this.setData({...this.resetActions(),...clearStage(),room:null,v:{},sheet:'',seconds:0,timeUp:false,...extra})
+    },
+    denyYear() {
+      // A direct link, revoked access or a changed account must not leave
+      // cards or results on screen. Keep unresolved keys with their owner.
+      this.dismissYearNotice()
+      this.clearYearTable({year:null,yearAllowed:false,yearDenied:true,loading:false,busy:false,uncertain:false,error:''})
     }
   }
 }

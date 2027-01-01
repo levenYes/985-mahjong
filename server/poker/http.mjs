@@ -43,7 +43,10 @@ export function pokerHandler({identity, filename, now=Date.now, directory}) {
       const token=req.headers['x-demo-session']
       const me=token && who.get(createHash('sha256').update(token).digest('hex'),now())
       if(!me) reject(401,'请先登录')
-      reply(200,body.op==='newYear' ? newYear(me,body) : await poker.request(me,body))
+      if(body.op==='newYear')return reply(200,newYear.request(me,body))
+      const result=await poker.request(me,body)
+      if('room' in result && newYear.allowed(me))result.newYearAvailable=true
+      reply(200,result)
     } catch(error) {
       if(res.destroyed || res.headersSent) return
       if(error.status>=400 && error.status<500) return reply(error.status,{error:error.message})

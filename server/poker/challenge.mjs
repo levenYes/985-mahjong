@@ -1,5 +1,6 @@
-import { act, deal, options, perspective } from './engine.mjs'
+import { act, callPrice, deal, options, perspective } from './engine.mjs'
 import { chooseStyle, STYLES } from './styles.mjs'
+import { botDelay, timeout, turnSeconds } from './turn.mjs'
 
 const hands = 64
 const seats = 8
@@ -22,23 +23,47 @@ function newHand(button) {
   return deal(Array(seats).fill(10000), button, { freeFold:true, wholePoints:true })
 }
 
-export function start() {
+// 旧存档在本人轮次停下，没有时钟。和主动暂停一样，等本人恢复才开始计时。
+function turnAt({ hand, deadline, botAt }) {
+  const at = hand.actor === 0 ? deadline : botAt
+  return Number.isFinite(at) ? at : null
+}
+
+function schedule(state, stamp, dealing = false) {
+  const human = state.hand.actor === 0
+  const delay = state.remainingMs ?? (human ? turnSeconds * 1000 : botDelay(state.hand, dealing))
+  state.deadline = human ? stamp + delay : null
+  state.botAt = human ? null : stamp + delay
+  delete state.remainingMs
+}
+
+export function start(stamp = Date.now()) {
   // 首手按钮在 5，盲注在 6、7，本人首先行动。
-  return { completed:0, score:0, totals:Array(seats).fill(0), references:Array(entrants - 1).fill(0),
+  const state = { completed:0, score:0, totals:Array(seats).fill(0), references:Array(entrants - 1).fill(0),
     hand:newHand(5), phase:'playing' }
+  schedule(state, stamp, true)
+  return state
 }
 
-// 只有模拟桌给 0 号席指定打法。主桌每次停在本人行动或本手结算。
-function play(hand, style) {
-  while (!hand.result) {
-    const seat = hand.actor
-    if (seat === 0 && style === undefined) return
-    const index = seat === 0 ? style : seat - 1
-    act(hand, seat, chooseStyle(index, perspective(hand, seat), options(hand)), { bot:true })
-  }
+function botMove(hand, style) {
+  const seat = hand.actor
+  const index = seat === 0 ? style : seat - 1
+  act(hand, seat, chooseStyle(index, perspective(hand, seat), options(hand)), { bot:true })
 }
 
-export function advance(state, body) {
+// 主桌一次只展示一个动作。迟到也从本次落子起算下一轮，不追赶后续轮次。
+export function tick(state, stamp = Date.now()) {
+  if (state?.phase !== 'playing') return false
+  const at = turnAt(state)
+  if (at === null || stamp < at) return false
+  verifyScores(state)
+  if (state.hand.actor === 0) timeout(state.hand)
+  else botMove(state.hand)
+  afterAction(state, stamp)
+  return true
+}
+
+export function advance(state, body, stamp = Date.now()) {
   if (!state) fail('请先开始挑战', 409)
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail('请求格式无效')
   verifyScores(state)
@@ -53,22 +78,39 @@ export function advance(state, body) {
       if (state.phase !== 'settled' || state.completed >= hands) fail('当前不能发下一手', 409)
       state.hand = newHand((5 + state.completed) % seats)
       state.phase = 'playing'
-      break
+      return schedule(state, stamp, true)
+    case 'pause': {
+      if (state.phase !== 'playing') fail('当前不能暂停', 409)
+      const at = turnAt(state)
+      if (at === null) fail('已暂停', 409)
+      if (state.hand.actor === 0 && stamp >= at) fail('行动已超时，请核对赛程', 409)
+      // botAt 是最早展示时间。尚未展示的机器人即使到点，仍可暂停。
+      state.remainingMs = Math.max(0, at - stamp)
+      state.deadline = state.botAt = null
+      return
+    }
+    case 'resume':
+      if (state.phase !== 'playing' || turnAt(state) !== null) fail('当前不能恢复', 409)
+      return schedule(state, stamp)
     case 'act':
-      if (state.phase !== 'playing' || state.completed >= hands) fail('当前不能行动', 409)
+      if (state.phase !== 'playing' || state.completed >= hands ||
+          state.hand.actor !== 0 || turnAt(state) === null) fail('当前不能行动', 409)
+      if (stamp >= state.deadline) fail('行动已超时，请核对赛程', 409)
       act(state.hand, 0, { action, raiseTo })
-      break
+      return afterAction(state, stamp)
     default:
       fail('没有这个操作')
   }
+}
 
+function afterAction(state, stamp) {
   const { hand } = state
-  play(hand)
-  if (!hand.result) return
+  if (!hand.result) return schedule(state, stamp)
+  state.deadline = state.botAt = null
   // 包括全桌弃到本人大盲的情形。每张模拟桌独立洗牌，只保留参赛席的累计净赢。
   state.references = state.references.map((total, i) => {
     const other = newHand(hand.button)
-    play(other, i % STYLES.length)
+    while (!other.result) botMove(other, i % STYLES.length)
     return total + other.result.net[0]
   })
   state.totals = state.totals.map((total, i) => total + hand.result.net[i])
@@ -102,17 +144,18 @@ function standings({ score, references }) {
   return rows
 }
 
-function roomView({ id, version, completed, hand, totals }) {
-  const moves = hand.result ? null : options(hand)
+function roomView(state) {
+  const { id, version, completed, hand, totals } = state
+  const deadline = hand.actor === 0 ? turnAt(state) : null
   return {
     id, version, actionVersion:version, edition:3, code:'', mode:'solo', me:0, host:0,
     number:hand.result ? completed : completed + 1, phase:hand.result ? 'settled' : 'playing',
-    deadline:null, wholePoints:true, ante:false, straddle:false, postStraddle:false,
+    deadline, turnSeconds, wholePoints:true, ante:false, straddle:false, postStraddle:false,
     players:['我', ...STYLES].map((name, place) => ({
       name, place, bot:place !== 0, avatar:'', model:'', total:totals[place],
       departed:false, ready:false, added:0, pending:0, shareStats:false, awayUntil:0, waiting:false,
     })),
-    hand:perspective(hand, 0), options:moves, price:moves?.toCall ?? 0,
+    hand:perspective(hand, 0), options:deadline === null ? null : options(hand), price:callPrice(hand, 0),
     queue:[], canLeave:true, canShow:false, canPeek:false, watching:false, canSit:false,
     waitingSeat:false, canAway:false, canAwayNext:false, awayNext:false, canWatch:false, canRestart:false,
   }
@@ -124,5 +167,6 @@ export function snapshot(state) {
   const revealed = phase === 'revealed'
   verifyScores(state)
   return { id, version, completed, score, hands, phase,
+    ...(phase === 'playing' ? { paused:turnAt(state) === null } : {}),
     room:revealed ? null : roomView(state), standings:revealed ? standings(state) : null }
 }

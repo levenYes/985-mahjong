@@ -362,11 +362,12 @@ for(const engine of ['chromium','webkit']){
     vm.runInNewContext(execFileSync(compiler,['poker/index.wxml'],{cwd:mini,encoding:'utf8'}),ctx)
     const draw=ctx.$gwx('poker/index.wxml')
     const screens={
-      home:{},
-      waiting:{room:{phase:'waiting',players:[],code:'123456'},v:{self:{},seats:[]}},
+      home:{yearAllowed:true},
+      other:{yearAllowed:false},
+      waiting:{yearAllowed:true,room:{phase:'waiting',players:[],code:'123456'},v:{self:{},seats:[]}},
       ready:{isYear:true,year:yearView(snapshot(null))},
-      paused:{isYear:true,year:yearView(live)},
-      playing:{isYear:true,year:yearView(live),room:live.room,v:describe(live.room,false)},
+      paused:{isYear:true,year:yearView({...live,paused:true})},
+      playing:{isYear:true,seconds:12,year:yearView(live),room:live.room,v:describe(live.room,false)},
       results:{isYear:true,year:yearView(results)}
     }
     const css=pokerStyles()

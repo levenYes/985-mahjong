@@ -11,7 +11,7 @@ const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
 const digits=['1','2','3','4','5','6','7','8','9','清空','0','退格']
 const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)
-const titles={create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',restart:'重新开局',leave:'离桌',
+const titles={pause:'暂停',resume:'继续',create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',restart:'重新开局',leave:'离桌',
   watch:'站起围观',sit:'重新入座',away:'保座设置',awayNext:'下手暂离设置',ante:'前注设置',postStraddle:'补盲设置',
   react:'桌内回应',mute:'屏蔽设置',report:'举报',topup:'补入申请',show:'亮牌',straddle:'第三盲设置',shareStats:'统计设置'}
 const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
@@ -22,8 +22,8 @@ Page({
   ...sliderActions(wx),
   ...clockActions(),
   ...stageActions(),
-  ...yearActions(wx),
-  data:{isYear:false,year:null,room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
+  ...yearActions(wx,api),
+  data:{isYear:false,yearAllowed:false,yearDenied:false,year:null,room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
     response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
     quiet:false,bb:false,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
@@ -89,7 +89,16 @@ Page({
     return this.refresh()
   },
   onHide() {
-    if(this.data.isYear)this.dismissYearNotice()
+    if(this.data.isYear) {
+      this.dismissYearNotice()
+      // Only explicit Pause stops time. Revalidate before painting again,
+      // even when WeChat resumes with the same cached display name.
+      if(this.data.room?.options) {
+        const {id,version,phase}=this.data.year
+        this.backgroundTurn={id,version,phase}
+      }
+      this.setData({year:null,room:null,v:{},loading:true})
+    } else if(this.data.yearAllowed)this.setData({yearAllowed:false})
     this.cues?.pause()
     this.active=false
     this.serial++
@@ -130,11 +139,12 @@ Page({
       this.cues?.pause()
       this.pending=null
       this.yearAtTable=false
+      this.backgroundTurn=null
       this.invite=null
       wx.hideShareMenu?.()
       this.stopClock()
       this.stopMotion()
-      this.setData({...this.resetActions(),room:null,year:null,...clearStage(),v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
+      this.setData({...this.resetActions(),room:null,year:null,yearDenied:false,yearAllowed:false,...clearStage(),v:{},code:'',sheet:'',error:'',loading:true,uncertain:false})
     }
     this.owner=id
   },
@@ -147,7 +157,7 @@ Page({
       else wx.removeStorageSync(ref)
     } catch(_) {}
   },
-  display(status,message='') {
+  display(status,message='',dealt=false) {
     const {serverTime}=status
     const room=this.data.isYear&&!this.yearAtTable ? null : status.room
     const prev=this.data.room
@@ -156,7 +166,10 @@ Page({
     const changed=roleChanged||!room || !prev || room.id!==prev.id || room.version!==prev.version || room.me!==prev.me ||
       room.social?.reactionSet!==prev.social?.reactionSet
     const patch={loading:false,busy:false,error:message,uncertain:false}
-    if(this.data.isYear)patch.year=yearView(status)
+    if(this.data.isYear) {
+      patch.year=yearView(status)
+      patch.yearDenied=false
+    } else if(this.data.yearAllowed!==(status.newYearAvailable===true))patch.yearAllowed=status.newYearAvailable===true
     if(changed) {
       patch.room=room
       patch.v=describe(room,this.data.bb)
@@ -210,7 +223,7 @@ Page({
     this.pace(room,prev,v)
     this.countdown(room,serverTime,patch)
     if(patch.sheet!=null)this.clearSlider()
-    if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start))
+    if(this.active && this.cues)this.cues.update(room,(motion,start)=>this.paint(patch,motion,start),this.data.isYear?dealt:undefined)
     else this.setData(patch)
     this.updateResponse(room,this.data.v,serverTime)
     this.armNext()
@@ -231,14 +244,20 @@ Page({
       const pending=this.pending
       // Do not read a negative acknowledgement while this same page is still sending.
       if(pending && this.writing===pending.key)return
-      const query=this.data.isYear?yearRead(pending):{op:'state',...(pending?{key:pending.key,resolve:true}:{})}
+      // Don't consume an unseen bot's turn just by opening the table.
+      const visible=this.data.room?this.data.year:this.backgroundTurn
+      const query=this.data.isYear?yearRead(pending,this.yearAtTable&&visible):{op:'state',...(pending?{key:pending.key,resolve:true}:{})}
       const status=await api().call('poker',query)
       if(this.data.isYear)verifyYear(status,query)
       if(token!==this.serial)return
       const {room:prior}=this.data
       if(this.owner!==api().profile?.id)return this.refresh()
-      if(this.data.isYear && pending && status.room)this.yearAtTable=true
-      this.display(status)
+      if(this.data.isYear) {
+        this.backgroundTurn=null
+        if(!status.room||status.paused)this.yearAtTable=false
+        else if(pending)this.yearAtTable=true
+      }
+      this.display(status,'',!!(pending?.deal&&status.accepted))
       if(pending) {
         this.remember(null)
         const title=status.accepted?pending.title+'已生效':
@@ -250,6 +269,7 @@ Page({
       if(!pending)return this.followAction()
     } catch(e) {
       if(token!==this.serial)return
+      if(this.data.isYear&&e.status===403&&this.owner===api().profile?.id)return this.denyYear()
       this.syncOwner()
       this.pauseNext()
       this.cancelSlide()
@@ -264,12 +284,12 @@ Page({
     if(op==='act' && this.expired())return
     const r=this.data.room
     const {isYear,year}=this.data
-    if(isYear && (!year || !['start','next','act','reveal'].includes(op)))return
+    if(isYear && (!year || !['start','next','act','reveal','pause','resume'].includes(op)))return
     if(isYear)this.dismissYearNotice()
     const body=isYear?yearWrite(year,op,newKey(),params):{op,key:newKey(),...(r?{id:r.id,version:r.version}:{}),...params}
     const token=++this.serial
     clearTimeout(this.timer)
-    this.remember({key:body.key,title:op==='reveal'?'揭榜':titles[op],...(isYear?{version:body.version}:{})})
+    this.remember({key:body.key,title:op==='reveal'?'揭榜':titles[op],...(isYear?{version:body.version,deal:op==='next'||op==='start'}:{})})
     if(this.data.v.done)this.pauseNext()
     this.inspecting=null
     this.setData({busy:true,error:'',prefold:false,peeking:false})
@@ -296,8 +316,8 @@ Page({
     if(!error) {
       this.remember(null)
       this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,historyStats:false})
-      if(isYear)this.yearAtTable=!!state.room
-      this.display(state)
+      if(isYear)this.yearAtTable=!!state.room&&!state.paused
+      this.display(state,'',op==='next'||op==='start')
       if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb)+'，下一手到账',icon:'none'})
       if(op==='straddle'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手启用第三盲':'下一手仅收大小盲',icon:'none'})
       if(op==='awayNext')wx.showToast({title:params.enabled?'本手照常打，结算后暂离':'已取消下手暂离',icon:'none'})
@@ -307,6 +327,7 @@ Page({
       if(op==='shareStats')wx.showToast({title:params.enabled?'已向本桌展示好友桌历史':'已停止展示好友桌历史',icon:'none'})
       return
     }
+    if(isYear&&error.status===403)return this.denyYear()
     if(error.status>=400 && error.status<500 && error.status!==408) {
       this.remember(null)
       wx.showToast({title:error.message,icon:'none',duration:2500})

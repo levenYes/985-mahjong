@@ -55,9 +55,14 @@ export default async function newYear({m,device,until,wait,shot,current}) {
     return see(s=>s.year&&s.room===null,'赛程首页')
   }
   const goBack=async()=>{
+    // The simulator accepts taps before the incoming webview is visible.
+    // Let each slide finish so a fast re-entry cannot hit the departing page.
+    await wait(325)
     await tap('back')
     page=await pokerPage(false,'未返回 985Poker')
     await see(s=>!s.room,'保留比赛，返回扑克首页')
+    await wait(510)
+    await until(()=>page.$('.year-entry'),'返回后未显示挑战赛入口')
   }
   await tap('poker-link')
   page=await current('poker/index')
@@ -192,6 +197,13 @@ export default async function newYear({m,device,until,wait,shot,current}) {
   assert.deepEqual(repeat.year.rows,ranked.year.rows)
   await capture('15-repeat')
   await goBack()
+  for(let i=0;i<3;i++) {
+    const latest=await chooseYear()
+    assert.deepEqual(latest.year.rows,ranked.year.rows)
+    assert.equal(latest.year.version,ranked.year.version)
+    await goBack()
+  }
+  console.log('重进四次，名次、分数、份额和存档版本一致 PASS')
   console.log('NY2027 native: play, pause, resume, second, 64th, hidden scores, reveal, 20 rows, re-entry PASS')
   await tap('start-solo')
   const normal=await see(x=>x.room?.mode==='solo'&&x.room?.options,'原练习桌仍能开局')

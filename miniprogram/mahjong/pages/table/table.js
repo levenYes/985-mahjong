@@ -2373,7 +2373,8 @@ Page({
       hasKongs: !!(g.kongPayments && g.kongPayments.length),
       kongBills: (g.kongPayments || []).filter(b=>players[b.to] && b.payers?.every(i=>players[i])).map(({kind,to,payers,amount},key) => ({
         key, label: labels[kind], who: billNames[to],
-        paid: !payers.length ? '国士听牌免付，实收 0 分' : payers.map(seat => billNames[seat]).join('、') + (payers.length > 1 ? ' 各付 ' : ' 付 ') + amount + ' 分',
+        paid: !Number.isSafeInteger(amount) || amount<=0 ? '杠分待核实'
+          : !payers.length ? '国士听牌免付，实收 0 分' : payers.map(seat => billNames[seat]).join('、') + (payers.length > 1 ? ' 各付 ' : ' 付 ') + amount + ' 分',
       })),
       dealerMa: phase === 'ended' && g.dealerMa?.delta ? {
         fresh: g.dealerMa.fresh,

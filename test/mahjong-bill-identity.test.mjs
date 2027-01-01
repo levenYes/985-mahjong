@@ -144,6 +144,17 @@ test('旧局缺失收付或码分不符时不伪造分组，零张仍可与有�
   assert.deepEqual(Array.from(ma.groups,x=>[x.count,x.net]),[[0,'0'],[1,'+6'],[0,'0'],[0,'0']])
 })
 
+test('杠记录缺少分值时，庄码组和逐张开码均不显示伪造的跟杠金额',()=>{
+  const {dealerMa:ma,kongBills}=settlementPage((g,w)=>{
+    dealerMaExample(g,w)
+    g.kongPayments=[{kind:'openKan',to:1,payers:[0]}]
+  }).data
+  assert.equal(kongBills[0].paid,'杠分待核实')
+  assert.doesNotMatch(JSON.stringify(ma),/NaN|undefined/)
+  assert.ok(ma.groups.every(x=>x.net==='待核实' && x.kongNet===null))
+  assert.ok(ma.cards.every(c=>c.scoreLabel==='待核实'))
+})
+
 test('期初或期末缺分时，只保留有依据的分差和座位，不用零补账',()=>{
   for(const change of [
     g=>{delete g.openingScores}, g=>{g.openingScores=[0]},

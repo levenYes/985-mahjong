@@ -105,7 +105,7 @@ function roundBills(game, names=game.names, conflict=false) {
     if (win.riichiPayment) payment('win', {to:win.seat, ...win.riichiPayment}, reason)
   }
   for (const kong of game.kongPayments || []) {
-    if (!bills[kong.to] || !kong.payers?.every(i=>bills[i])) incomplete=true
+    if (!bills[kong.to] || !kong.payers?.every(i=>bills[i]) || !Number.isSafeInteger(kong.amount) || kong.amount<=0) incomplete=true
     else payment('kong', kong)
   }
   const labels=['查花猪','查大叫','退税']

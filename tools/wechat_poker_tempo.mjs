@@ -79,6 +79,9 @@ export async function practiceTurn({page,tap,see,capture,exit,still,checkPref}) 
   const gaps=times.slice(1).map((n,i)=>n-times[i])
   console.log('[985Poker] 练习首手超时毫秒',waited,'弃牌后三次陪练席位/动作/金额',JSON.stringify(seats),'画面间隔毫秒',gaps)
   assert.ok(gaps.every(ms=>ms>=1270),'机器人动作不能挤在一起')
+  // Encoding the third screenshot can use nearly the entire next bot turn.
+  // Confirm on a fresh version without retrying or bypassing a stale click.
+  await see(s=>s.v.done||s.room?.version>closed.room.version+3,'离桌前确认新的陪练动作或结算',6500)
   await exit()
 }
 

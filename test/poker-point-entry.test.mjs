@@ -56,3 +56,22 @@ test('滑动逐积分报价，拇指拖动和放手都不产生碎分，末端�
     assert.equal(p.data.amount,hi)
   }
 })
+
+test('Z4-T 桌 1 BB 是 10 积分，逐分往返，前注、盲注和历史跟随单位',()=>{
+  const h=deal(Array(4).fill(50000),0,{cash:true,ante:true})
+  const room={cash:true,edition:3,players:h.stacks.map((_,place)=>({name:'玩家'+place,place,total:0})),
+    me:0,mode:'solo',phase:'playing',hand:perspective(h,0)}
+  assert.equal(describe(room).stakes,'5/10/20(5)')
+  const v=describe(room,true)
+  assert.equal(v.stakes,'0.5/1/2(0.5)')
+  assert.equal(v.pot,'5.5 BB')
+  assert.equal(v.banked,'2 BB')
+  assert.deepEqual(v.history.slice(-3).map(m=>m.move),['小盲 0.5 BB','大盲 1 BB','第三盲 2 BB'])
+  assert.equal(format(50000,true,room),'100 BB')
+  for(const bb of [true,false]){
+    for(let n=50;n<=500000;n+=50)assert.equal(parseAmount(units(n,bb,room),bb,room),n)
+  }
+  assert.equal(parseAmount('2.30',true,room),1150)
+  assert.equal(parseAmount('2.31',true,room),null)
+  assert.equal(parseAmount('2.30',true),null)
+})

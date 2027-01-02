@@ -1,6 +1,7 @@
-// One integral point (the small blind) is the smallest wager. Preserve the
+// One integral point is the smallest wager. Preserve the
 // wire scale so a current client can still finish an older hand exactly.
 const point=50
+const buyInStep=1000*point, buyInCap=10*buyInStep
 const floorPoints=n=>Math.floor(n/point)*point
 const ceilPoints=n=>Math.ceil(n/point)*point
 const minimum=({minRaiseTo,maxRaiseTo})=>Math.min(ceilPoints(minRaiseTo),maxRaiseTo)
@@ -41,4 +42,4 @@ function quickSizes(input) {
   })
 }
 
-module.exports={quickSizes,point,floorPoints,ceilPoints,minimum,validRaise}
+module.exports={buyInStep,buyInCap,quickSizes,point,floorPoints,ceilPoints,minimum,validRaise}

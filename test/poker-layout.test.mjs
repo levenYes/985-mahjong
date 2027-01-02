@@ -97,7 +97,17 @@ function tableScreens(){
   act(folded,0,{action:'fold'})
   const tight=deal([8500,13000,8500],0,{freeFold:true})
   for(const move of [{action:'raise',raiseTo:2600},...['call','fold','check','check','check'].map(action=>({action}))])act(tight,tight.actor,move)
-  return {first,desk,live,deskSettle:screen('',hand,0,greenPoints),deskHold:screen('',crowded,6,greenPoints),widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
+  const cash=deal([50000,...Array(7).fill(500000)],4,{cash:true,freeFold:true})
+  const room={edition:3,cash:true,mode:'solo',me:0,phase:'playing',players:players.map((p,i)=>
+    i?{...p,bot:true,model:'z4t',name:'Z4-T·'+i}:p),hand:perspective(cash,0),options:options(cash)}
+  const cashOpen=html(draw({room,v:describe(room),...greenPoints}))
+  while(!cash.result)act(cash,cash.actor,{action:'fold'})
+  Object.assign(room,{phase:'settled',topUpMax:450000,options:null,canPeek:true,hand:perspective(cash,0)})
+  const cashResult=html(draw({room,v:describe(room),...greenPoints,nextSeconds:8}))
+  const buyin={menu:{choices:Array.from({length:10},(_,i)=>({hands:i+1,n:50000*(i+1)}))},amount:500000,summary:'10000 积分'}
+  const cashBuyin=html(draw({...buyin,sheet:'buyin'}))
+  const cashTopup=html(draw({...buyin,room,v:describe(room),sheet:'topup',topupTotal:'10000 积分'}))
+  return {cashOpen,cashResult,cashBuyin,cashTopup,first,desk,live,deskSettle:screen('',hand,0,greenPoints),deskHold:screen('',crowded,6,greenPoints),widePoints:screen('',wide,0,points),settledPoints:screen('',hand,0,points),
     full:screen('',crowded,6,points),pre,flop,bet,crowded:screen('',crowded,6),waiting:screen('',crowded),third:screen('',third),tight:screen('',tight),
     peek:screen('',folded,1,{peek:folded.runout.slice(0,3).map(createRequire(import.meta.url)('../miniprogram/poker/view.js').card)}),
     settled:screen(),large:screen('',wide),heads:screen('',short),
@@ -113,6 +123,19 @@ function inspectTable({bottom,sheet}) {
     if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1 &&
       Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)
       issues.push(name(a)+' overlaps '+name(b))
+  }
+  if(document.querySelector('.buyin-grid')){
+    const controls=all('.sheet button')
+    const confirm=document.querySelector('.confirm-buyin,.confirm-topup')
+    if(!confirm||controls.length!==12)issues.push('incomplete buy-in choices')
+    for(const [i,el] of controls.entries()){
+      const r=box(el)
+      if(r.top<0||r.bottom>innerHeight-bottom+1||r.left<0||r.right>innerWidth+1||r.height<40||r.width<40||
+        el.scrollWidth>el.clientWidth+2||document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==el)
+        issues.push('unreachable '+name(el))
+      for(const other of controls.slice(i+1))separate(el,other)
+    }
+    return issues
   }
   const selectors='.raise-dock,.badge,.seat .name,.stack,.last,.wager,.board-card,.pot,.banked,.imprint,.peek-note,.aside-btn,.empty-seat,.waiting-seat,.turn-clock text,.my-cards,.hand-value>text:first-child,.quick-size,.moves button,.me-portrait,.activity,.result button,.settle-note,.decision,.my-position,.my-button,.desk-title,.topbar button,.corner-tools button,.wait-price,.center .stakes,.felt-mark'
   if(sheet) {

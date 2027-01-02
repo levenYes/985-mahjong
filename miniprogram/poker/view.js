@@ -21,16 +21,18 @@ function card(c) {
   const rank=c[0]==='T'?'10':c[0]
   return {key:c,rank,symbol:suits[c[1]],suit:c[1],label:suitNames[c[1]]+rank}
 }
-const bigBlind=2*point
-function units(n,bb) {return String(n/(bb?bigBlind:point))}
-function format(n,bb) {return units(n,bb)+(bb?' BB':' 积分')}
-function signed(n,bb) {return (n>0?'+':'')+format(n,bb)}
-function parseAmount(raw,bb) {
+const bigBlind=room=>(room?.cash?10:2)*point
+function units(n,bb,room) {return String(n/(bb?bigBlind(room):point))}
+function format(n,bb,room) {return units(n,bb,room)+(bb?' BB':' 积分')}
+function signed(n,bb,room) {return (n>0?'+':'')+format(n,bb,room)}
+function parseAmount(raw,bb,room) {
   const value=String(raw)
   // Validate the entire draft. Never turn a mistyped price into another bet.
   if(!bb)return /^\d{1,8}$/.test(value)?Number(value)*point:null
-  if(!/^\d{1,6}(?:\.[05]0?)?$/.test(value))return null
-  return Number(value)*bigBlind
+  const pattern=room?.cash?/^\d{1,6}(?:\.\d0?)?$/:/^\d{1,6}(?:\.[05]0?)?$/
+  if(!pattern.test(value))return null
+  // A tenth of a BB is exactly one point at 5/10. Keep the wire value integral.
+  return Math.round(Number(value)*bigBlind(room))
 }
 
 // Display the current made hand, even before showdown. Only the player's own
@@ -63,13 +65,13 @@ function madeHand(cards) {
   if(counts.includes(3))return '三条'
   return pairs>1?'两对':pairs?'一对':'高牌'
 }
-function actionText(a,history,bb) {
+function actionText(a,history,bb,room) {
   if(!a)return ''
   const open=a.action==='raise' && a.street>0 && history.find(b=>b.street===a.street && b.paid)===a
   const forced=['ante','sb','bb','straddle','post'].includes(a.action)
   const action=forced?actionNames[a.action]+(a.allIn?'全下':''):a.allIn?(a.action==='call'?'全下跟注':'全下至'):open?'下注':actionNames[a.action]
   const amount=a.action==='raise'?a.to:a.paid
-  return (a.timeout?'超时':'')+action+(amount?' '+format(amount,bb):'')
+  return (a.timeout?'超时':'')+action+(amount?' '+format(amount,bb,room):'')
 }
 function describe(room,bb=false) {
   if(!room)return {}
@@ -106,19 +108,19 @@ function describe(room,bb=false) {
     const show=exposed || (!resting&&i===me) ? h?.holes[i] || [] : []
     const net=h?.result?.net[i] || 0
     const bet=h?.streetBets[i] || 0
-    const label=p.departed?'已离桌':out?'已出局':done?signed(net,bb):folded?(last?.timeout?'超时弃牌':'弃牌'):
+    const label=p.departed?'已离桌':out?'已出局':done?signed(net,bb,room):folded?(last?.timeout?'超时弃牌':'弃牌'):
       !chips?'全下':last?.action==='raise'?(h.street && last===firstPaid?'下注':'加注'):
       last?actionNames[last.action]:''
     const tone=done?(net>0?'win':''):!chips?'all':last?.action || ''
-    const shortName=p.bot?name.replace(/(?: [VZ]\d+)?·/,' '):name
+    const shortName=p.bot&&!room.cash?name.replace(/(?: [VZ]\d+)?·/,' '):name
     const holding=!!h && !resting && !done && !folded && !p.departed && !out && !show.length
     return {seat:i,name,shortName,...photos[i],active,chips,sub,folded,out,net,departed:p.departed,holding,
       awayUntil,waiting:!!p.waiting,shareStats:!!p.shareStats,pending:p.pending||0,added:p.added||0,
-      pendingText:format(p.pending||0,bb),addedText:format(p.added||0,bb),
-      ready:p.ready,label,tone,total:signed(p.total,bb),change:signed(net,bb),rank:h?.result?.ranks[i] || '',
-      beforeAward:done?units(chips-h.result.payouts[i],bb):'',
-      stack:units(chips,bb),wager:units(bet,bb),gain:(net>0?'+':'')+units(net,bb),
-      balance:format(chips,bb),betText:format(bet,bb),investment:format(h?.committed[i]||0,bb),
+      pendingText:format(p.pending||0,bb,room),addedText:format(p.added||0,bb,room),
+      ready:p.ready,label,tone,total:signed(p.total,bb,room),change:signed(net,bb,room),rank:h?.result?.ranks[i] || '',
+      beforeAward:done?units(chips-h.result.payouts[i],bb,room):'',
+      stack:units(chips,bb,room),wager:units(bet,bb,room),gain:(net>0?'+':'')+units(net,bb,room),
+      balance:format(chips,bb,room),betText:format(bet,bb,room),investment:format(h?.committed[i]||0,bb,room),
       cards:show.map(card),dealer:h?.button===i,blind:blindBySeat[i]||'',
       bet,slot:fixed?slotOf(p.place):i===me?0:positions[players.length][(i-me+players.length)%players.length-1]}
   })
@@ -133,17 +135,18 @@ function describe(room,bb=false) {
   const imprint=!done
   const straddle=h.history.some(m=>m.action==='straddle')
   const ante=h.history.some(m=>m.action==='ante')
-  const stakes=(straddle?[50,100,200]:[50,100]).map(n=>units(n,bb)).join('/')+(ante?'('+units(50,bb)+')':'')
+  const blind=bigBlind(room)
+  const stakes=(straddle?[blind/2,blind,blind*2]:[blind/2,blind]).map(n=>units(n,bb,room)).join('/')+(ante?'('+units(blind/2,bb,room)+')':'')
   // In v3 only money that has left the seats (including antes) is banked.
   const openingMoney=!revised&&h.street===0?h.history.reduce((n,m)=>n+(['sb','bb','post','straddle'].includes(m.action)?m.paid:0),0):0
   const collected=done?h.pot:h.pot-h.streetBets.reduce((sum,n)=>sum+n,0)+openingMoney
-  const banked=format(collected,bb),bankedValue=units(collected,bb),poolValue=units(h.pot,bb)
+  const banked=format(collected,bb,room),bankedValue=units(collected,bb,room),poolValue=units(h.pot,bb,room)
   // Leave the current player's name against their bet. The queue uses the
   // same order as the next deal: departed indices first, then new seats.
   const vacant=others.filter(p=>p.departed)
   const slots=fixed?[1,2,3,4,5,6,7,...(watching?[8]:[])]:
     vacant.map(p=>p.slot).concat([3,5,1,7,2,6,4].filter(slot=>!others.some(p=>p.slot===slot)))
-  const reserved=(room.queue||[]).map((p,i)=>({slot:fixed?slotOf(p.place):slots[i],name:p.name,...portrait(p,i),stack:units(p.balance,bb)}))
+  const reserved=(room.queue||[]).map((p,i)=>({slot:fixed?slotOf(p.place):slots[i],name:p.name,...portrait(p,i),stack:units(p.balance,bb,room)}))
   const visible=modern?others.filter(p=>!p.departed||!p.out):others
   const extra=[]
   if(modern&&!solo)slots.forEach(slot=>{
@@ -156,7 +159,7 @@ function describe(room,bb=false) {
   const canPre=modern&&!resting&&!done&&!opt&&!self.folded&&!self.out&&self.chips>0
   const price=canPre&&revised?Math.min(room.price||0,self.chips):0
   const myLast=!done&&(timeout || !opt&&!self.folded&&self.blind!==self.label&&self.chips>0&&self.label)
-  const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo||self.chips||self.pending))
+  const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo&&!room.cash||self.chips||self.pending))
   const result=h.result
   const board=h.board.map(card)
   const used=seats.filter(p=>!p.departed && !p.awayUntil && (phase==='finished'||p.chips>0||p.pending>0))
@@ -164,20 +167,20 @@ function describe(room,bb=false) {
   const waitNote=ready?(waiting.length===1?'等 '+waiting[0].name+' 准备，可离桌另开':'还有 '+waiting.length+' 人未准备'):'准备后等大家一起开局'
   const pots=(result?.pots||[]).map((pot,i)=>({
     index:i,label:pot.refund?'退回':i?'边池 '+i:'主池',
-    amount:format(pot.amount,bb),winners:pot.winners.map(n=>seats[n].name).join('、')
+    amount:format(pot.amount,bb,room),winners:pot.winners.map(n=>seats[n].name).join('、')
   }))
   const winners=done?[...new Set(result.pots.filter(p=>!p.refund).flatMap(p=>p.winners))]:[]
   const win=winners.length===1?seats[winners[0]]:null
   const verdict=done?(win?win.shortName+' 赢下底池'+(win.rank?' · '+win.rank:''):winners.length+' 人分池'):''
   const history=h.history.map((a,i)=>({index:i,street:a.street!==h.history[i-1]?.street?streets[a.street]:'',
     name:a.model==='honest'?'Honest·'+a.seat:a.model?players[a.seat].name:seats[a.seat].name,
-    seat:a.seat+1,move:actionText(a,h.history,bb)}))
-  return {solo,done,ready,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
-    modern,revised,resting,watching,price,priceText:units(price,bb),priceAll:!!price&&price===self.chips,
+    seat:a.seat+1,move:actionText(a,h.history,bb,room)}))
+  return {solo,done,ready,unit:bb?blind:point,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
+    modern,revised,resting,watching,price,priceText:units(price,bb,room),priceAll:!!price&&price===self.chips,
     social:!!room.social&&!resting,contacts:others.filter(p=>!p.departed&&!p.awayUntil&&!p.waiting&&!p.out).map(p=>p.seat),stakes,banked,bankedValue,poolValue,reserved,extra,canPre,myLast,timeout,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
-    topUpMax:floorPoints(room.topUpMax||0),maxText:format(floorPoints(room.topUpMax||0),bb),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
-    pot:format(h.pot,bb),made:resting?'':madeHand([...(h.holes[me]||[]),...h.board]),
-    quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb),
+    topUpMax:floorPoints(room.topUpMax||0),maxText:format(floorPoints(room.topUpMax||0),bb,room),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
+    pot:format(h.pot,bb,room),made:resting?'':madeHand([...(h.holes[me]||[]),...h.board]),
+    quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb,room),
     call:opt?.toCall,callAll:opt?.toCall===self.chips,
     botTurn:!!players[h.actor]?.bot,verdict,history,pots,
     fallback:seats.some(p=>p.sub)||players.filter(p=>p.model==='honest').length>1,eligible:used.length,waitNote}
@@ -187,29 +190,29 @@ function raiseMenu(room,bb=false) {
   // A legacy all-in can lie between two whole points. Give the last stop
   // its own full tick so no smaller choice disappears into the endpoint.
   const lo=minimum(room.options)
-  const bounds={lo,hi,step:point,railMax:ceilPoints(hi),low:units(lo,bb),high:units(hi,bb)}
+  const bounds={lo,hi,step:point,railMax:ceilPoints(hi),low:units(lo,bb,room),high:units(hi,bb,room)}
   const {streetBets,street,pot}=room.hand
   const at=streetBets[room.me]+toCall
   if(room.edition===3) {
-    const quick=quickSizes({at,lo,hi,afterCall:pot+toCall}).map(q=>({...q,text:units(q.n,bb)}))
+    const quick=quickSizes({at,lo,hi,afterCall:pot+toCall}).map(q=>({...q,text:units(q.n,bb,room)}))
     const half=quick[1]
     const value=!half||half.disabled||half.all||half.confirmAll?lo:half.n
     const choices=[...(lo<hi?[{n:lo,label:'最小'}]:[]),{n:hi,label:'全下'}]
     return {...bounds,choices,quick,value}
   }
-  const blind=room.hand.history?.some(m=>m.action==='straddle')?2*bigBlind:bigBlind
+  const blind=room.hand.history?.some(m=>m.action==='straddle')?2*bigBlind(room):bigBlind(room)
   const unopened=street===0 && at===blind
   const presets=unopened?
-    [2,2.5,3,4,5].map(x=>({n:x*blind,label:format(x*blind,bb)})):
+    [2,2.5,3,4,5].map(x=>({n:x*blind,label:format(x*blind,bb,room)})):
     [[1,3,'1/3'],[1,2,'1/2'],[2,3,'2/3'],[1,1,'1'],[6,5,'1.2']].map(([a,b,label])=>
       ({n:floorPoints(at+(pot+toCall)*a/b),label}))
   // Don't promote a pot fraction which would silently become an all-in.
   const quick=presets.filter(({n},i)=>n>=lo && n<hi && (!i || n!==presets[i-1].n))
-    .map(({n,label})=>({n,label,text:unopened?'':units(n,bb),main:unopened?units(n,bb):label}))
+    .map(({n,label})=>({n,label,text:unopened?'':units(n,bb,room),main:unopened?units(n,bb,room):label}))
   const value=quick.some(q=>q.n===presets[1].n)?presets[1].n:lo
   const choices=[...(lo<hi?[{n:lo,label:'最小'}]:[]),...quick.filter(q=>q.n!==lo),{n:hi,label:'全下'}]
   if(room.edition===2 && lo<hi && hi<=presets[presets.length-1].n){
-    quick.push({n:hi,all:true,main:'All-in',text:units(hi,bb)})
+    quick.push({n:hi,all:true,main:'All-in',text:units(hi,bb,room)})
   }
   return {...bounds,choices,quick,value}
 }
@@ -225,4 +228,4 @@ function rates(counts) {
     {label:'激进度 · AF',n,total,rate:total?String(Math.round(100*n/total)/100):'—'})
   return {hands,rows,ties:showdownTies}
 }
-module.exports={describe,raiseMenu,madeHand,format,units,parseAmount,rates,card}
+module.exports={bigBlind,describe,raiseMenu,madeHand,format,units,parseAmount,rates,card}

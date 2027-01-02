@@ -64,7 +64,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 }
 .table-nav .back .arrow { width:10px; height:10px; }
 .table-nav .desk-title { flex:1; display:flex; gap:.65em; align-items:center; min-width:0; white-space:nowrap; font-weight:560; color:#f4fcffe8; }
-.table-nav .cash-title { padding-left:1.5vw; }
+.table-nav .cash-title { padding-left:1.5vw; gap:.3em; }
 .table-nav .mid-buyin { min-width:44px; font-size:.93em; }
 .mid-buyin text { padding:.38em .55em; border-radius:18px; background:#ffdf96; color:#42300f; font-weight:650; }
 .mid-buyin[disabled] text { background:#123934; color:#fff; }
@@ -464,6 +464,8 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .code-entry { color:#fff; font-size:clamp(18px,3vh,31px); font-weight:600; min-height:1.6em; padding:.26em; display:flex; align-items:center; justify-content:center; letter-spacing:.12em; margin:1.8vh 0; background:#0010205c; border-radius:9px; }
 .digits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25vh 8px; }
 .digits button,.sizes button { min-height:clamp(40px,6vh,60px); font-size:1.3em; font-weight:600; border-radius:8px; background:#ffffff14; border:1px solid #e2efe41a; }
+.digits .selected { border-color:#ffdf96; color:#ffdf96; background:#ffdf961a; }
+.poker .switch-code { margin:6px auto 0; font-size:.94em; min-height:40px; color:var(--soft); }
 .digits .erase { font-weight:500; font-size:1em; color:var(--soft); }
 .amount-row { display:flex; align-items:center; justify-content:space-between; margin:1.7vh 0; color:var(--soft); }
 .limits { display:flex; flex-direction:column; line-height:1.55; }

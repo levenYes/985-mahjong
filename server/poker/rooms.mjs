@@ -23,7 +23,7 @@ function cashInvested(room, seat) {
 }
 
 function cashRoomLeft(room, seat) {
-  if (room.phase === 'finished' || room.players[seat].pending) return 0
+  if ((!room.funded && room.phase === 'finished') || room.players[seat].pending) return 0
   return Math.max(0, Math.floor((cashLimit - cashInvested(room,seat)) / lot) * lot)
 }
 
@@ -42,9 +42,20 @@ function validKey(value) {
 
 // Only the actual command fields belong to a receipt. Identity, seat, deck and
 // other client-supplied metadata never participate in table decisions.
+function friendAmount(amount) {
+  if (!Number.isSafeInteger(amount) || amount < lot || amount > cashLimit || amount % lot)
+    fail('好友桌每手 1000 积分，可买入 1 至 10 手')
+  return amount
+}
+
 function command(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail('请求格式无效')
   const { op, key, mode, code, invite, id, version, action, raiseTo, edition } = body
+  if (op === 'join' || op === 'entry') {
+    if (typeof code !== 'string' || !/^(?:[1-9]|\d{6})$/.test(code)) fail('请选择 1 至 9 的房号或输入旧版六位房号')
+    if (invite !== undefined && !validKey(invite)) fail('邀请无效')
+    if (op === 'entry') return null
+  }
   if (op === 'peek' || op === 'stats') {
     if (!validKey(id) || !Number.isSafeInteger(body.number) || body.number < 1 ||
         op === 'stats' && (!Number.isInteger(body.seat) || body.seat < 0 || body.seat > 7)) fail('牌桌信息无效')
@@ -58,6 +69,11 @@ function command(body) {
       return null
     case 'create':
       if (mode !== 'friends' && mode !== 'solo') fail('请选择好友桌或单人练习')
+      if (body.friendBuyIn !== undefined) {
+        if (mode !== 'friends' || edition !== 3 || body.turnSeconds !== turnSeconds || body.buyIn !== undefined)
+          fail('请更新后重新进入好友桌')
+        return JSON.stringify([op,mode,edition,turnSeconds,friendAmount(body.friendBuyIn)])
+      }
       if (body.buyIn !== undefined) {
         if (mode !== 'solo' || edition !== 3 || body.turnSeconds !== turnSeconds ||
             !Number.isSafeInteger(body.buyIn) || body.buyIn < lot || body.buyIn > cashLimit || body.buyIn % lot)
@@ -71,8 +87,9 @@ function command(body) {
       }
       return JSON.stringify(edition ? [op, mode, edition] : [op, mode])
     case 'join':
-      if (typeof code !== 'string' || !/^\d{6}$/.test(code)) fail('请输入六位数字房号')
-      if (invite !== undefined && !validKey(invite)) fail('邀请无效')
+      if (code.length === 1 && (!invite || edition !== 3)) fail('请重新选择好友桌',409)
+      if (body.friendBuyIn !== undefined)
+        return JSON.stringify([op,code,invite,edition,friendAmount(body.friendBuyIn)])
       return JSON.stringify(edition ? [op, code, invite, edition] : [op, code, invite])
     case 'ante': case 'postStraddle': case 'away': case 'awayNext': case 'watch': case 'sit':
     case 'react': case 'report': case 'mute':
@@ -96,6 +113,8 @@ function command(body) {
         if (!Number.isSafeInteger(body.amount) || body.amount <= 0 || body.amount > cashLimit) fail('补入金额无效')
         return JSON.stringify([op, id, version, body.amount])
       }
+      if (op === 'sit' && body.friendBuyIn !== undefined)
+        return JSON.stringify([op,id,version,friendAmount(body.friendBuyIn)])
       if (op !== 'act') return JSON.stringify([op, id, version])
       if (!['fold', 'check', 'call', 'raise'].includes(action)) fail('请选择合法的行动')
       if (action === 'raise' ? !Number.isSafeInteger(raiseTo) || raiseTo < 1 : raiseTo !== undefined) {
@@ -140,6 +159,7 @@ function publicSeat(p, edition) {
   const base = { name, avatar, bot, model, departed, ready, total }
   if (edition >= 2) Object.assign(base, { added:p.added || 0, pending:p.pending || 0,
     shareStats:p.shareStats === true, ...(p.balance != null ? { balance:p.balance } : {}) })
+  if (p.invested != null) base.invested = p.invested
   if (edition === 3) Object.assign(base, {place:p.place, awayUntil:p.awayUntil || 0})
   return base
 }
@@ -150,6 +170,7 @@ function view(room, person, stamp, social, seatBlock) {
   const base = { id, code, mode, version, number }
   const v3 = edition === 3
   if (room.cash) base.cash = true
+  if (room.funded) base.funded = true
   if (room.wholePoints === true) base.wholePoints = true
   if (room.turnSeconds === turnSeconds) base.turnSeconds = turnSeconds
   if (v3) Object.assign(base,{ante:room.ante, postStraddle:room.postStraddle, canAwayNext:false, awayNext:false})
@@ -185,8 +206,9 @@ function view(room, person, stamp, social, seatBlock) {
       result.awayNext = result.canAwayNext && room.players[me].pauseHand === number
     }
     if (room.cash) result.topUpMax = cashRoomLeft(room,me)
+    if (room.funded) result.topUpMax = 0
     if (hand && mode === 'friends' && mine && !mine.awayUntil && !mine.pending && !mine.ready && !result.awayNext) {
-      result.topUpMax = Math.max(0,topUpLimit-chips(room,me))
+      result.topUpMax = room.funded ? cashRoomLeft(room,me) : Math.max(0,topUpLimit-chips(room,me))
     }
     if (hand?.result && room.shown != null) {
       result.hand.shown = room.shown
@@ -197,7 +219,7 @@ function view(room, person, stamp, social, seatBlock) {
       Object.assign(result, {
         watching, canSit:watching && !result.sitBlocked, waitingSeat:waitingForCards(room,me),
         canAway:!watching && canPause(room,me), canWatch:!watching && canWatch(room,me),
-        canRestart:!room.cash && phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
+        canRestart:!room.funded && !room.cash && phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
         price:dealt ? callPrice(hand,me) : 0
       })
       if (dealt && mode === 'friends') result.social = social.view(room,person,stamp)
@@ -293,7 +315,7 @@ function begin(room, stamp) {
     const extra = available ? botBuyIn(available) : p.pending || 0
     if (p.balance != null) delete p.balance
     if (extra) {
-      if (room.cash) p.invested += extra
+      if (room.cash || room.funded) p.invested += extra
       p.added = (p.added || 0) + extra
       p.pending = 0
     }
@@ -329,7 +351,7 @@ function advanceVotes(room, stamp) {
     // Swapping between a normal continuation and a reset changes what the
     // vote means. Revoke those votes, but keep votes across unrelated updates.
     if ((activeCount(room) < 2) !== (room.phase === 'finished')) waitForVotes(room)
-    if (room.phase === 'finished' && eligible(room,true).length < 2) return
+    if (room.phase === 'finished' && (room.funded || eligible(room,true).length < 2)) return
   }
   const voters = eligible(room, room.phase === 'finished')
   if (voters.length + (room.queue?.length || 0) < 2) waitForVotes(room)
@@ -433,11 +455,15 @@ function change(room, person, body, stamp, social) {
     if (seat !== room.host || room.mode === 'friends' && room.phase !== 'waiting') fail('只有房主能在开局前设置盲注或前注',403)
     if (room.cash && op !== 'ante') fail('单人练习固定为 5/10/20 三盲')
     room[op] = body.enabled
-  } else if (op === 'topup' && room.cash) {
+  } else if (op === 'topup' && (room.cash || room.funded)) {
+    if (room.funded && (!room.hand || player.ready || player.pauseHand === room.number)) fail('当前不能再补入',409)
     if (body.amount % lot) fail('按每手 1000 积分补入')
     if (body.amount > cashRoomLeft(room,seat)) fail('本手只能申请一次，本桌含首次买入累计最多 10000 积分',409)
     player.pending = body.amount
-    room.voteVersion = room.version
+    if (room.funded) {
+      player.voteSince = room.version
+      if (room.phase === 'finished' && activeCount(room) >= 2) waitForVotes(room)
+    } else room.voteVersion = room.version
   } else if (op === 'topup') {
     if (!room.hand || room.mode !== 'friends' || player.ready || player.pending || player.pauseHand === room.number) fail('当前不能再补入',409)
     if (chips(room,seat)+body.amount > topUpLimit) fail('按当前余量最多补到 200 BB')
@@ -461,6 +487,7 @@ function change(room, person, body, stamp, social) {
   } else {
     const restart = op === 'restart'
     if (room.phase !== (restart ? 'finished' : 'settled')) fail('本桌暂时不能这样开局', 409)
+    if (room.funded && restart) fail('请补入筹码或邀请朋友加入',409)
     if (room.cash && restart) fail('本桌已结束，请离桌后重新买入',409)
     if (room.cash && !chips(room,seat) && !player.pending && cashRoomLeft(room,seat)) fail('筹码已用完，请先买入',409)
     if (room.mode === 'solo') begin(room, stamp)
@@ -572,6 +599,14 @@ export function createPoker({ db, now = Date.now, bots }) {
       room.players[0].place = 0
     }
     if (mode === 'friends') {
+      if (body.friendBuyIn !== undefined) {
+        const free = [...'123456789'].filter(code => !invitation.get(code))
+        if (!free.length) fail('1 到 9 房号已满，请稍后再试',409)
+        room.code = free[randomInt(free.length)]
+        room.funded = true
+        Object.assign(room.players[0], {balance:body.friendBuyIn,invested:body.friendBuyIn})
+        return room
+      }
       for (let i = 0; i < 32; i++) {
         room.code = String(randomInt(100000, 1000000))
         if (!invitation.get(room.code)) return room
@@ -617,13 +652,20 @@ export function createPoker({ db, now = Date.now, bots }) {
   function seatBlock(room,person,saved = balance.get(room.id,person)) {
     if (room.phase === 'playing' && room.players.some((p,i) =>
       p.statPerson === person && room.hand.holes[i].length)) return '请等本手结算后再回桌'
-    if (saved && !saved.chips) return '本桌筹码已用完，请另开一桌'
+    if (saved && !saved.chips && (!room.funded || -saved.net >= cashLimit)) return '本桌筹码已用完，请另开一桌'
     const occupied = room.players.filter(p => !p.departed).length + (room.queue?.length || 0)
     if (occupied >= 8) return '这桌已经坐满'
     return null
   }
 
-  function admit(room,me,stamp) {
+  // Settled chips minus net is the total actually brought to this table.
+  // Reserve the first buy-in before a first hand, too, so cancelling a
+  // reservation and returning cannot give the same account a second budget.
+  function reserve(room,p) {
+    remember.run(room.id,p.person,p.balance,p.total,p.added || 0,JSON.stringify(p.stats ?? null))
+  }
+
+  function admit(room,me,stamp,amount) {
     const saved = balance.get(room.id,me.id) ?? null
     const reason = seatBlock(room,me.id,saved)
     if (reason) fail(reason,409)
@@ -632,9 +674,22 @@ export function createPoker({ db, now = Date.now, bots }) {
       guest.place = vacantPlace(room)
       if (room.number > 0) guest.post = true
     }
-    if (room.edition >= 2 && room.number > 0) {
+    if (amount !== undefined && !room.funded) fail('此桌沿用原规则，请重新加入',409)
+    if (room.edition >= 2 && (room.number > 0 || room.funded)) {
       Object.assign(guest,{balance:saved?.chips ?? buyIn, total:saved?.net ?? 0,
         added:saved?.added ?? 0, stats:saved ? JSON.parse(saved.counts) : undefined})
+    }
+    if (room.funded) {
+      const invested = saved ? saved.chips - saved.net : 0
+      if (saved?.chips) {
+        if (amount !== undefined) fail('请按原余额回桌',409)
+      } else {
+        if (invested + friendAmount(amount) > cashLimit) fail('本桌含首次买入累计最多 10000 积分',409)
+        guest.balance = amount
+        if (saved) guest.added += amount
+        reserve(room,guest)
+      }
+      guest.invested = guest.balance - guest.total
     }
     room.version++
     if (room.phase === 'waiting') room.players.push(guest)
@@ -669,15 +724,16 @@ export function createPoker({ db, now = Date.now, bots }) {
         if (!room.edition && room.phase !== 'waiting') fail('已经开局，不能再加入',409)
         room = refresh(room,stamp)
         if (!room) fail('房间不存在或已过期',404)
-        admit(room,me,stamp)
+        admit(room,me,stamp,body.friendBuyIn)
       }
       persist(room, stamp)
+      if (op === 'create' && room.funded) reserve(room,room.players[0])
       sit.run(me.id, room.id)
     } else if (room?.watchers?.includes(me.id)) {
       if (body.id !== room.id || body.version !== room.version) fail('牌桌已更新，请核对牌桌',409)
       if (op !== 'sit' && op !== 'leave') fail('围观时不能操作牌局',403)
       room.watchers.splice(room.watchers.indexOf(me.id),1)
-      if (op === 'sit') admit(room,me,stamp)
+      if (op === 'sit') admit(room,me,stamp,body.friendBuyIn)
       else {
         remove.run(me.id,room.id)
         room.version++
@@ -736,6 +792,17 @@ export function createPoker({ db, now = Date.now, bots }) {
     const read = allowStep => transact(() => {
       const stamp = now()
       expire.run(stamp - idleMs)
+      if (op === 'entry') {
+        const found = invitation.get(body.code)
+        if (!found) fail('房间不存在或已过期',404)
+        const target = JSON.parse(found.data)
+        if (!target.funded || body.invite && body.invite !== target.id) fail('原邀请已失效，请找房主重新邀请',409)
+        const saved = balance.get(target.id,me.id)
+        const reason = seatBlock(target,me.id,saved)
+        if (reason) fail(reason,409)
+        return {reply:{entry:{id:target.id,code:target.code,balance:saved?.chips ?? 0,
+          invested:saved ? saved.chips-saved.net : 0}}}
+      }
       const row = current.get(me.id)
       let room = row ? JSON.parse(row.data) : null
       if (room?.cash && op === 'state' && body.cashVersion !== 1) fail('请更新小程序后继续三盲练习',409)

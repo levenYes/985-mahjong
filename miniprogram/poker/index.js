@@ -210,7 +210,7 @@ Page({
         if(roleChanged || !prev || room.id!==prev.id || prev.number!==room.number || room.me!==prev.me ||
             !sameTurn && ['raise','freeFold','allCall'].includes(this.data.sheet) ||
             this.data.sheet==='show' && (!room.canShow || patch.v.ready) ||
-            this.data.sheet==='topup' && room.topUpMax!==prev.topUpMax ||
+            this.data.sheet==='topup' && (room.topUpMax!==prev.topUpMax || room.cash && room.phase!==prev.phase) ||
             this.data.sheet==='awayNext'&&(!room.canAwayNext||room.awayNext) ||
             this.data.sheet==='watch'&&!room.canWatch || this.data.sheet==='away'&&!room.canAway)patch.sheet=''
       } else if(invite && !invite.dismissed && this.data.sheet!=='join') {

@@ -147,9 +147,9 @@ function describe(room,bb=false) {
   const slots=fixed?[1,2,3,4,5,6,7,...(watching?[8]:[])]:
     vacant.map(p=>p.slot).concat([3,5,1,7,2,6,4].filter(slot=>!others.some(p=>p.slot===slot)))
   const reserved=(room.queue||[]).map((p,i)=>({slot:fixed?slotOf(p.place):slots[i],name:p.name,...portrait(p,i),stack:units(p.balance,bb,room)}))
-  const visible=modern?others.filter(p=>!p.departed||!p.out):others
+  const visible=room.cash?others.filter(p=>!p.out):modern?others.filter(p=>!p.departed||!p.out):others
   const extra=[]
-  if(modern&&!solo)slots.forEach(slot=>{
+  if(modern&&(!solo||room.cash))slots.forEach(slot=>{
     const previous=visible.find(p=>p.slot===slot)
     const incoming=reserved.find(p=>p.slot===slot)
     if(!previous)extra.push(incoming||{slot})
@@ -159,7 +159,8 @@ function describe(room,bb=false) {
   const canPre=modern&&!resting&&!done&&!opt&&!self.folded&&!self.out&&self.chips>0
   const price=canPre&&revised?Math.min(room.price||0,self.chips):0
   const myLast=!done&&(timeout || !opt&&!self.folded&&self.blind!==self.label&&self.chips>0&&self.label)
-  const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo&&!room.cash||self.chips||self.pending))
+  const knockedOut=!!(room.cash && (done||self.out) && !self.chips && !self.pending && room.topUpMax===0)
+  const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo&&!room.cash||self.chips||self.pending||knockedOut))
   const result=h.result
   const board=h.board.map(card)
   const used=seats.filter(p=>!p.departed && !p.awayUntil && (phase==='finished'||p.chips>0||p.pending>0))
@@ -171,15 +172,16 @@ function describe(room,bb=false) {
   }))
   const winners=done?[...new Set(result.pots.filter(p=>!p.refund).flatMap(p=>p.winners))]:[]
   const win=winners.length===1?seats[winners[0]]:null
+  const cashWinner=room.cash&&phase==='finished'?seats.find(p=>p.chips>0):null
   const verdict=done?(win?win.shortName+' 赢下底池'+(win.rank?' · '+win.rank:''):winners.length+' 人分池'):''
   const history=h.history.map((a,i)=>({index:i,street:a.street!==h.history[i-1]?.street?streets[a.street]:'',
     name:a.model==='honest'?'Honest·'+a.seat:a.model?players[a.seat].name:seats[a.seat].name,
     seat:a.seat+1,move:actionText(a,h.history,bb,room)}))
-  return {solo,done,ready,unit:bb?blind:point,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
+  return {solo,done,ready,knockedOut,cashWinner:cashWinner?.shortName||'',unit:bb?blind:point,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
     modern,revised,resting,watching,price,priceText:units(price,bb,room),priceAll:!!price&&price===self.chips,
     social:!!room.social&&!resting,contacts:others.filter(p=>!p.departed&&!p.awayUntil&&!p.waiting&&!p.out).map(p=>p.seat),stakes,banked,bankedValue,poolValue,reserved,extra,canPre,myLast,timeout,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
     topUpMax:floorPoints(room.topUpMax||0),maxText:format(floorPoints(room.topUpMax||0),bb,room),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,
-    pot:format(h.pot,bb,room),made:resting?'':madeHand([...(h.holes[me]||[]),...h.board]),
+    pot:format(h.pot,bb,room),made:resting||self.out?'':madeHand([...(h.holes[me]||[]),...h.board]),
     quick:raising?raiseMenu(room,bb).quick:[],callText:units(opt?.toCall||0,bb,room),
     call:opt?.toCall,callAll:opt?.toCall===self.chips,
     botTurn:!!players[h.actor]?.bot,verdict,history,pots,

@@ -13,11 +13,22 @@ const buyIn = 200 * point
 const topUpLimit = 400 * point
 const lot = 1000 * point
 const cashLimit = 10 * lot
-const botBuyIn = () => randomInt(1, 11) * lot
+const botBuyIn = (limit = cashLimit) => randomInt(1, limit / lot + 1) * lot
+
+// Earlier cash tables stored net and top-ups but not the first buy-in.
+// In a live hand the committed chips still belong in the starting stack.
+function cashInvested(room, seat) {
+  const p = room.players[seat], h = room.hand
+  return p.invested ?? (h ? h.stacks[seat] + (h.result ? 0 : h.committed[seat]) - p.total : p.balance)
+}
 
 function cashRoomLeft(room, seat) {
-  if (room.phase !== 'settled' || room.players[seat].pending) return 0
-  return Math.max(0, Math.floor((cashLimit - chips(room,seat)) / lot) * lot)
+  if (room.phase === 'finished' || room.players[seat].pending) return 0
+  return Math.max(0, Math.floor((cashLimit - cashInvested(room,seat)) / lot) * lot)
+}
+
+function cashContender(room, seat) {
+  return chips(room,seat) > 0 || room.players[seat].pending > 0 || cashRoomLeft(room,seat) > 0
 }
 
 function fail(message, status = 400) {
@@ -151,6 +162,7 @@ function view(room, person, stamp, social, seatBlock) {
   const me = watching ? -1 : seatOf(room, person)
   const players = room.players.map((p,i) => {
     const seat = publicSeat(p,edition)
+    if (room.cash) seat.invested = cashInvested(room,i)
     if (v3) seat.waiting = waitingForCards(room,i)
     return seat
   })
@@ -181,7 +193,7 @@ function view(room, person, stamp, social, seatBlock) {
       Object.assign(result, {
         watching, canSit:watching && !result.sitBlocked, waitingSeat:waitingForCards(room,me),
         canAway:!watching && canPause(room,me), canWatch:!watching && canWatch(room,me),
-        canRestart:phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
+        canRestart:!room.cash && phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
         price:dealt ? callPrice(hand,me) : 0
       })
       if (dealt && mode === 'friends') result.social = social.view(room,person,stamp)
@@ -236,6 +248,9 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
       delete p.pauseHand
     })
     waitForVotes(room)
+    if (room.cash && players.filter((_,i) => cashContender(room,i)).length < 2) {
+      room.phase = 'finished'
+    }
   } else if (room.turnSeconds === turnSeconds) {
     if (players[hand.actor].bot) {
       room.botAt = visibleAt + botDelay(hand, dealing)
@@ -250,6 +265,7 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
 function begin(room, stamp) {
   const reset = (room.mode === 'solo' && !room.cash) || !room.hand || room.phase === 'finished'
   const v3 = room.edition === 3
+  if (room.cash) room.players.forEach((p,i) => { p.invested = cashInvested(room,i) })
   const {previousBig, previousButton, posts} = v3 ? arrangeSeats(room,reset) : {
     previousBig:room.hand?.bb, previousButton:room.hand?.button ?? (room.mode === 'solo' ? 4 : -1), posts:[]
   }
@@ -269,9 +285,11 @@ function begin(room, stamp) {
   const stacks = room.players.map((p,i) => {
     if (p.departed || p.awayUntil) return 0
     const base = p.balance ?? (reset ? buyIn : room.hand.stacks[i])
-    const extra = room.cash && p.bot && !base ? botBuyIn() : p.pending || 0
+    const available = room.cash && p.bot && !base ? cashRoomLeft(room,i) : 0
+    const extra = available ? botBuyIn(available) : p.pending || 0
     if (p.balance != null) delete p.balance
     if (extra) {
+      if (room.cash) p.invested += extra
       p.added = (p.added || 0) + extra
       p.pending = 0
     }
@@ -413,7 +431,7 @@ function change(room, person, body, stamp, social) {
     room[op] = body.enabled
   } else if (op === 'topup' && room.cash) {
     if (body.amount % lot) fail('按每手 1000 积分补入')
-    if (body.amount > cashRoomLeft(room,seat)) fail('仅可在结算后补入，补入后最多 10000 积分',409)
+    if (body.amount > cashRoomLeft(room,seat)) fail('本手只能申请一次，本桌含首次买入累计最多 10000 积分',409)
     player.pending = body.amount
     room.voteVersion = room.version
   } else if (op === 'topup') {
@@ -439,7 +457,8 @@ function change(room, person, body, stamp, social) {
   } else {
     const restart = op === 'restart'
     if (room.phase !== (restart ? 'finished' : 'settled')) fail('本桌暂时不能这样开局', 409)
-    if (room.cash && !chips(room,seat) && !player.pending) fail('筹码已用完，请先买入',409)
+    if (room.cash && restart) fail('本桌已结束，请离桌后重新买入',409)
+    if (room.cash && !chips(room,seat) && !player.pending && cashRoomLeft(room,seat)) fail('筹码已用完，请先买入',409)
     if (room.mode === 'solo') begin(room, stamp)
     else {
       if (restart && eligible(room, true).length < 2) fail('等待至少一位朋友入座', 409)

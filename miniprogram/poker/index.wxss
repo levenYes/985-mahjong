@@ -64,6 +64,10 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 }
 .table-nav .back .arrow { width:10px; height:10px; }
 .table-nav .desk-title { flex:1; display:flex; gap:.65em; align-items:center; min-width:0; white-space:nowrap; font-weight:560; color:#f4fcffe8; }
+.table-nav .cash-title { padding-left:1.5vw; }
+.table-nav .mid-buyin { min-width:44px; font-size:.93em; }
+.mid-buyin text { padding:.38em .55em; border-radius:18px; background:#ffdf96; color:#42300f; font-weight:650; }
+.mid-buyin[disabled] text { background:#123934; color:#fff; }
 .desk-unit { font-size:.77em; line-height:1.5; padding:0 .45em; background:#001b283d; border-radius:4px; color:#f0fff6d9; }
 .speaker { width:21px; height:21px; }
 .menu-lines { width:18px; height:2px; background:#f1f7ff; box-shadow:0 -6px #f1f7ff,0 6px #f1f7ff; border-radius:2px; }

@@ -16,12 +16,17 @@ test('真实 Z4-T 连续跨手，逐席行动、补入、轮庄与净额守恒',
   await assert.rejects(send({op:'create',key:'old',mode:'solo',edition:3,turnSeconds:12}),{status:409})
   let r=await send({op:'create',key:'start',mode:'solo',edition:3,turnSeconds:12,buyIn:50000})
   const move=async (op,params={})=>{r=await send({op,id:r.id,version:r.version,key:String(++seq),...params})}
-  const buy=r.hand.stacks.map((n,i)=>n+r.hand.committed[i])
+  let buy=r.hand.stacks.map((n,i)=>n+r.hand.committed[i])
   const seen=new Set()
+  let big=6
   for(let n=1;n<=24;n++){
-    assert.equal(r.number,n)
-    assert.equal(r.hand.button,(n+3)%8)
-    assert.equal(r.hand.pot,1750+(n%2?0:2000))
+    const live=r.players.flatMap((p,i)=>r.hand.stacks[i]+r.hand.committed[i]?[i]:[])
+    assert.ok(live.length>=2)
+    if(r.number>1)assert.equal(r.hand.bb,live.find(i=>i>big)??live[0])
+    big=r.hand.bb
+    assert.equal(r.hand.history.some(a=>a.action==='straddle'),live.length>=3)
+    for(const a of r.hand.history)assert.ok(live.includes(a.seat))
+    if(r.topUpMax&&n===2)await move('topup',{amount:50000})
     for(let step=0;r.phase==='playing';step++){
       assert.ok(step<400)
       if(r.options){
@@ -39,8 +44,18 @@ test('真实 Z4-T 连续跨手，逐席行动、补入、轮庄与净额守恒',
     }
     assert.equal(r.players.reduce((s,p)=>s+p.total,0),0)
     r.players.forEach((p,i)=>assert.equal(r.hand.stacks[i],buy[i]+p.added+p.total))
+    r.players.forEach((p,i)=>{
+      assert.equal(p.invested,buy[i]+p.added)
+      assert.ok(p.invested+(p.pending||0)<=500000)
+    })
+    if(r.phase==='finished'){
+      await move('leave')
+      r=await send({op:'create',key:'start'+n,mode:'solo',edition:3,turnSeconds:12,buyIn:50000})
+      buy=r.hand.stacks.map((v,i)=>v+r.hand.committed[i])
+      continue
+    }
     await move('ante',{enabled:!!(n%2)})
-    if(!r.hand.stacks[0])await move('topup',{amount:50000})
+    if(!r.hand.stacks[0] && r.topUpMax)await move('topup',{amount:50000})
     await move('next')
   }
   assert.equal(seen.size,7)

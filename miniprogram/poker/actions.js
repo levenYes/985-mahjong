@@ -143,7 +143,7 @@ function tableActions(api,wx) {
       const {bb,room,v:{topUpMax:hi}}=this.data
       if(!hi)return
       if(room.cash) {
-        if(room.phase!=='settled'||this.data.controlsPending||this.data.v.self.pending)return
+        if(!['playing','settled'].includes(room.phase)||this.data.controlsPending||this.data.v.self.pending)return
         return this.openBuyin(hi)
       }
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
@@ -154,7 +154,7 @@ function tableActions(api,wx) {
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data
-      if(room?.cash&&(room.phase!=='settled'||this.data.v.self.pending||amount%buyInStep||amount>buyInCap))return
+      if(room?.cash&&(!['playing','settled'].includes(room.phase)||this.data.v.self.pending||amount%buyInStep||amount>buyInCap))return
       if(this.matches(e)&&sheet==='topup'&&this.matchesDraft(e)&&!invalid&&Number.isSafeInteger(amount)&&amount>0&&amount%point===0&&amount<=room.topUpMax)
         return this.send('topup',{amount})
     },

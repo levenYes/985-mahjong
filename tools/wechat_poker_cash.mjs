@@ -54,7 +54,7 @@ export default async function cash({m,device,local,until,wait,current,shot}) {
     return !!f && f.audioAttempts===0 && a.pokerAudio===f.pokerAudio && a.account.call!==f.call &&
       wx.getStorageSync('practice-sound')===false && wx.getStorageSync('985-poker-view-v1').sound===false
   }),true,'静音和隔离状态须保持到结束')
-  console.log('[985Poker] 1–10 手、取消重选、5/10/20 三盲、七席 Z4-T、跟注与手动补入 PASS',
+  console.log('[985Poker] 1–10 手、取消重选、5/10/20 三盲、七席 Z4-T、局中买入、跟注与累计额度 PASS',
     stats)
 }
 
@@ -112,8 +112,20 @@ export async function drive({page,until,photo}) {
   await photo('04-bb')
   await tap('.desk-unit')
   await see(d=>!d.bb && d.room.version===r.version && d.room.deadline===r.deadline,'切回积分')
+  await tap('.mid-buyin')
+  const sheet=await see(d=>d.sheet==='topup','牌局中买入')
+  assert.equal(sheet.menu.choices.length,9)
+  assert.equal(await page.$('.buyin-10'),null)
+  await tap('.buyin-2')
+  await see(d=>d.amount===2*BUY,'局中买入 2000')
+  await photo('04-mid')
+  await tap('.confirm-topup')
+  const queued=await see(d=>!d.sheet&&d.v.self.pending===2*BUY,'本手申请成功')
+  assert.deepEqual([queued.room.hand,queued.room.options,queued.room.deadline],[r.hand,r.options,r.deadline])
+  assert.equal(queued.room.topUpMax,0)
+  await photo('04-queued')
   await tap('.call-action')
-  const called=await see(d=>d.room?.version>r.version,'跟注 20 积分')
+  const called=await see(d=>d.room?.version>queued.room.version,'跟注 20 积分')
   assert.equal(called.room.hand.stacks[0],BUY-CALL)
   assert.ok(called.room.hand.history.some(a=>a.seat===0&&a.action==='call'&&a.paid===CALL&&!a.timeout))
   await photo('05-call')
@@ -139,37 +151,37 @@ export async function drive({page,until,photo}) {
     assert.ok(done.hand.history.some(a=>a.seat===0&&a.action==='fold'))
     assert.equal(balance,BUY-CALL)
   }
-  assert.ok(balance>0 && balance!==BUY && done.topUpMax>=BUY)
+  assert.ok(balance>0 && balance!==BUY && done.topUpMax===0)
   assert.equal(end.v.self.chips,balance)
   await photo('06-settled')
-  await tap('.result .show-topup')
-  const sheet=await see(d=>d.sheet==='topup','结算可补入')
-  const limit=Math.floor((10*BUY-balance)/BUY)
-  assert.equal(sheet.menu.choices.length,limit,'补后不可超过 10 手')
-  assert.equal(await page.$('.buyin-'+(limit+1)),null)
-  await tap('.buyin-'+limit)
-  await see(d=>d.amount===limit*BUY,'可补整手上限')
-  await tap('.buyin-1')
-  await see(d=>d.amount===BUY && d.topupTotal===(balance+BUY)/POINT+' 积分','补入预览包含上手余额')
-  await photo('07-topup')
-  await tap('.confirm-topup')
-  const pending=await see(d=>!d.sheet && d.v.self.pending===BUY,'补入等待下一手到账')
-  assert.deepEqual([pending.room.number,pending.room.hand.stacks[0],pending.room.players[0].pending],[1,balance,BUY])
-  await photo('08-pending')
+  assert.equal(await page.$('.result .show-topup'),null)
+  assert.equal(done.players[0].pending,2*BUY)
   await tap('.next-hand')
   const next=await see(d=>d.room?.number===2,'下一手')
   const {hand}=next.room
   assert.equal(next.room.id,r.id)
-  assert.equal(hand.stacks[0]+hand.committed[0],balance+BUY,'结算余额加一次补入再扣本手盲注')
+  assert.equal(hand.stacks[0]+hand.committed[0],balance+2*BUY,'结算余额加一次补入再扣本手盲注')
   assert.deepEqual([next.v.self.chips,next.v.self.pending,next.room.players[0].pending],[hand.stacks[0],0,0])
   assert.equal(next.room.players[0].total,done.players[0].total,'补入不能改变累计输赢')
-  assert.equal(next.room.players[0].added-done.players[0].added,BUY,'只补入一次')
+  assert.equal(next.room.players[0].added-done.players[0].added,2*BUY,'只补入一次')
   for(let i=1;i<8;i++){
     const chips=hand.stacks[i]+hand.committed[i]
     if(done.hand.stacks[i])assert.equal(chips,done.hand.stacks[i],'陪练非空余额原样带入 '+i)
-    else assert.ok(chips>=BUY && chips<=10*BUY && chips%BUY===0,'陪练空栈重新买入 '+i)
+    else if(done.players[i].invested===10*BUY)assert.equal(chips,0)
+    else assert.ok(chips>=BUY && chips+done.players[i].invested<=10*BUY && chips%BUY===0,'陪练空栈重新买入 '+i)
   }
+  assert.equal(next.room.topUpMax,7*BUY)
+  assert.equal(next.room.players[0].invested,3*BUY)
   await photo('09-next')
-  return {actions:bots.length,opening:BUY/POINT,result:balance/POINT,topup:BUY/POINT,
+  await tap('.mid-buyin')
+  const remaining=await see(d=>d.sheet==='topup','下一手买入剩余额度')
+  assert.equal(remaining.menu.choices.length,7)
+  await tap('.buyin-7')
+  await see(d=>d.amount===7*BUY,'选满本桌剩余额度')
+  await photo('10-limit')
+  await tap('.confirm-topup')
+  const full=await see(d=>!d.sheet&&d.v.self.pending===7*BUY,'额度已占用')
+  assert.equal(full.room.topUpMax,0)
+  return {actions:bots.length,opening:BUY/POINT,result:balance/POINT,topup:2*BUY/POINT,
       beforeBlinds:(hand.stacks[0]+hand.committed[0])/POINT,posted:hand.committed[0]/POINT,stack:hand.stacks[0]/POINT}
 }

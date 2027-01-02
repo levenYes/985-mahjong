@@ -147,13 +147,17 @@ test('微信控件能从好友邀请入座、双人加注、断线核对、重�
   assert.equal(host.data.room.number,2)
   assert.equal(host.data.room.hand.button,1)
 })
+// Exercise compatibility with pre-buy-in solo tables, including their original
+// 1/2 pricing, old confirmation drafts and two-blind deal animation.
+const startLegacy=page=>page.send('create',{mode:'solo',edition:3,turnSeconds:12})
+
 test('单人练习从自己翻前首次决定，下一手轮庄，离开前可取消',{skip:!compile},async t=>{
   const table=await localTable(t)
   const a=table.device()
   await a.boot()
   const {show,tap,data,page}=mounted(t,a)
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   assert.equal(data.room.players.length,8)
   assert.equal(data.room.hand.actor,data.room.me)
   await tap('toggle-sound')
@@ -181,7 +185,7 @@ test('切回小程序先核对账号，旧牌和旧回执不带给另一位牌�
   const d={storage:a.storage,page:a.page}
   const {page,data,show,tap,controls}=mounted(t,d)
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   await controls()
   const original=data.room.id
   const oldKey='985-poker-pending:'+a.page.profile.id
@@ -257,7 +261,7 @@ test('邀请中断后仍能确认加入，拒绝切换不连环弹窗，旧桌�
   await tap('close-sheet')
   await page.refresh()
   assert.equal(data.sheet,'')
-  await tap('start-solo')
+  await startLegacy(page)
   assert.equal(d.sharing,false)
   page.onUnload()
   const again=mounted(t,d)
@@ -281,7 +285,7 @@ test('延迟的下一手点击不变成同意重开，相同版本的新桌也�
   await a.boot()
   const {show,tap,data,page}=mounted(t,a)
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   const sent=[]
   page.send=(op)=>sent.push(op)
   const {id,version}=data.room
@@ -298,7 +302,7 @@ test('竖屏玩家可以切换桌布和单位，自定义面板档位只预填�
   const screen=mounted(t,device), {show,tap,page,data,nodes}=screen
   const select=cls=>nodes().filter(n=>n.attr?.class?.split(' ').includes(cls))
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   const {id,version}=data.room
   assert.equal(data.bb,false)
   assert.equal(data.v.self.balance,'200 积分')
@@ -407,7 +411,7 @@ test('牌桌默认有声，关声即停，偏好跨回桌，恢复不重放整�
   const p=mounted(t,d)
   await p.show()
   assert.deepEqual(events,[])
-  await p.tap('start-solo')
+  await startLegacy(p.page)
   assert.deepEqual(events,['/poker/sfx/deal.mp3'])
   await new Promise(resolve=>setTimeout(resolve,480))
   assert.deepEqual(events,['/poker/sfx/deal.mp3','/poker/sfx/turn.mp3'])
@@ -444,7 +448,7 @@ test('上一版已选深海和筹码，升级后沿用原选择且默认开启�
   d.storage.set('985-poker-view-v1',{green:false,bb:false})
   const p=mounted(t,d)
   await p.show()
-  await p.tap('start-solo')
+  await startLegacy(p.page)
   assert.equal(p.data.green,false)
   assert.equal(p.data.v.self.balance,'200 积分')
   assert.equal(p.data.sound,true)
@@ -467,7 +471,7 @@ test('微信实页同步发牌与筹码，不把预填、取消、重复查询�
   const {show,tap,data,page,nodes}=mounted(t,d)
   const select=key=>nodes().filter(n=>n.attr?.class?.split(' ').includes(key))
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   const id=data.room.id
   assert.equal(select('deal-pair').length,8,'每个座位收到一对暗牌')
   assert.equal(select('moving-chip').length,4,'两份盲注')
@@ -503,7 +507,7 @@ test('加注回包未到时不扣筹码或播放，确认后只出现一次，�
   })
   const {show,tap,data,page,nodes}=mounted(t,d)
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   await new Promise(resolve=>setTimeout(resolve,data.motion.until+50))
   assert.equal(data.motion,null)
   await tap('show-raise')
@@ -1050,7 +1054,7 @@ test('积分为初始单位，旧版开过音效也不默认成 BB。点余额�
   await device.boot()
   const p=mounted(t,device), {data:d,tap,page}=p
   await p.show()
-  await tap('start-solo')
+  await startLegacy(page)
   assert.deepEqual([d.bb,d.v.self.stack,d.v.pot,d.v.callText],[false,'200','3 积分','2'])
   assert.deepEqual([d.green,d.sound,d.autoNext,d.quiet],[false,false,false,true])
   const {room,motion}=d, count=device.requests.length
@@ -1095,7 +1099,7 @@ test('旧版两种非 BB 偏好汇合为积分，菜单只有一个单位开关'
   await device.boot()
   const p=mounted(t,device)
   await p.show()
-  await p.tap('start-solo')
+  await startLegacy(p.page)
   assert.equal(p.data.v.self.stack,'200')
   const hand=p.data.room.hand
   await p.tap('show-menu')
@@ -1123,7 +1127,7 @@ test('点桌上的金额时，加注只转换单位。错误输入不能因换�
   await device.boot()
   const p=mounted(t,device), {data:d,tap,page}=p
   await p.show()
-  await tap('start-solo')
+  await startLegacy(page)
   await tap('show-raise')
   const initial=d.room.deadline
   const type=value=>page.size({currentTarget:{dataset:{input:true,unit:d.bb?'bb':'points'}},detail:{value}})
@@ -1161,7 +1165,7 @@ test('单人每次 12 秒，最后三秒提醒，离屏过期先看弃牌再看�
   await device.boot()
   const p=mounted(t,device), {data:d,tap,page}=p
   await p.show()
-  await tap('start-solo')
+  await startLegacy(page)
   await p.controls()
   const {id,version,deadline}=d.room
   assert.equal(d.room.turnSeconds,12)
@@ -1233,7 +1237,7 @@ test('最后一秒加注丢包，离屏再进先核对，未送达只弃一次�
     await device.boot()
     const p=mounted(t,device), {tap,page,data:d}=p
     await p.show()
-    await tap('start-solo')
+    await startLegacy(page)
     await tap('show-raise')
     page.size({currentTarget:{dataset:{input:true}},detail:{value:'5'}})
     assert.equal(d.amount,250)
@@ -1270,7 +1274,7 @@ test('延迟时钟到零就收起加注，按钮禁用。状态请求受阻时�
   await device.boot()
   const p=mounted(t,device), {tap,page,data:d}=p
   await p.show()
-  await tap('start-solo')
+  await startLegacy(page)
   await tap('show-raise')
   const {id,version}=d.room
   table.advance(11800)
@@ -1331,7 +1335,7 @@ test('练习超时弃牌后，陪练先走一步时旧离桌点击须有提示�
   await device.boot()
   const p=mounted(t,device),{show,page,data,tap}=p
   await show()
-  await tap('start-solo')
+  await startLegacy(page)
   table.advance(12200)
   await page.refresh()
   assert.equal(data.room.hand.history.at(-1).action,'fold')
@@ -1989,7 +1993,7 @@ test('未获准的账号不展示大厅、候桌和桌内入口，直达被拒�
   assert.equal(ui(main,'year-wait').length,0)
   await main.tap('show-leave')
   await main.tap('confirm-leave')
-  await main.tap('start-solo')
+  await startLegacy(main.page)
   await main.tap('show-menu')
   assert.equal(ui(main,'year-link').length,0)
   assert.equal(ui(main,'show-leave').length,1)
@@ -2204,4 +2208,152 @@ test('元旦结算后返回赛程再发下一手仍能看到八席发牌',{skip:
   assert.equal(p.data.room.number,2)
   assert.equal(p.data.room.hand.actor,1)
   assert.equal(p.data.motion?.holes.length,8)
+})
+
+test('Z4-T 单人练习先选买入再开桌，取消、过期确认和重复确认均不多开',{skip:!compile},async t=>{
+  const sent=[]
+  const device={storage:new Map(),page:{profile:{id:'player'},call:async(_,body)=>{
+    if(body.op!=='state')sent.push(body)
+    return {room:null,serverTime:Date.now()}
+  }}}
+  const p=mounted(t,device),{page,data,tap}=p
+  await p.show()
+  await tap('start-solo')
+  assert.equal(data.sheet,'buyin')
+  assert.equal(data.amount,50000)
+  assert.equal(ui(p,'buyin-option').length,10)
+  const old={currentTarget:{dataset:{draft:data.draft,amount:50000,unit:'points'}}}
+  await tap('close-sheet')
+  await tap('start-solo')
+  await page.confirmBuyin(old)
+  await tap('buyin-10')
+  assert.equal(data.amount,500000)
+  assert.equal(sent.length,0)
+  const fresh={currentTarget:{dataset:{draft:data.draft,amount:500000,unit:'points'}}}
+  await Promise.all([tap('confirm-buyin'),page.confirmBuyin(fresh)])
+  assert.deepEqual(sent.map(b=>[b.op,b.mode,b.edition,b.turnSeconds,b.buyIn]),[['create','solo',3,12,500000]])
+})
+
+test('Z4-T 三盲换算、结算补入、断线核对和下手到账按同一份桌内账本显示',{skip:!compile},async t=>{
+  const {DatabaseSync}=await import('node:sqlite')
+  const {createPoker}=await import('../server/poker/rooms.mjs')
+  const db=new DatabaseSync(':memory:')
+  let now=10000, fault=''
+  const bots={
+    roster:()=>Array.from({length:7},(_,i)=>({model:'z4t',name:'Z4-T·'+(i+1)})),
+    decide:async model=>({model,action:'fold'})
+  }
+  const game=createPoker({db,now:()=>now,bots})
+  t.after(()=>{game.close();db.close()})
+  const profile={id:'player',name:'我'}, sent=[]
+  const device={storage:new Map(),page:{profile,call:async(_,body)=>{
+    sent.push(body)
+    if(body.op==='topup'&&fault==='before')throw Error('未送达')
+    const state=await game.request(profile,body)
+    if(body.op==='topup'&&fault==='after')throw Error('回包丢失')
+    return state
+  }}}
+  const p=mounted(t,device),{page,data:d,tap}=p
+  await p.show()
+  await tap('start-solo')
+  await tap('confirm-buyin')
+  assert.equal(d.room.cash,true)
+  assert.deepEqual([d.v.stakes,d.v.pot,d.v.self.balance,d.v.callText],['5/10/20','35 积分','1000 积分','20'])
+  assert.deepEqual(d.v.others.map(s=>s.shortName),bots.roster().map(s=>s.name))
+  await tap('desk-unit')
+  assert.deepEqual([d.v.stakes,d.v.pot,d.v.self.balance,d.v.callText],['0.5/1/2','3.5 BB','100 BB','2'])
+  await tap('show-menu')
+  assert.equal(ui(p,'toggle-third').length,0)
+  await tap('toggle-ante')
+  assert.match(device.toast,/前注 0.5 BB/)
+  await tap('show-raise')
+  const type=value=>page.size({currentTarget:{dataset:{input:true,unit:'bb'}},detail:{value}})
+  type('4.31')
+  assert.ok(d.invalid)
+  type('4.3')
+  assert.deepEqual([d.amount,d.raiseLeft],[2150,'95.7 BB'])
+  await tap('my-stack')
+  assert.deepEqual([d.edit,d.summary,d.raiseLeft],['43','43 积分','957 积分'])
+  await tap('confirm-raise')
+  for(let i=0;i<7;++i){now+=2500;await page.refresh()}
+  await p.controls()
+  assert.equal(d.room.phase,'settled')
+  assert.equal(d.v.self.balance,'1035 积分')
+  assert.equal(d.v.self.total,'+35 积分')
+  assert.ok(d.nextSeconds>=7)
+  await tap('show-topup')
+  assert.equal(d.nextSeconds,0)
+  assert.equal(ui(p,'buyin-option').length,8)
+  assert.equal(ui(p,'topup-slider').length,0)
+  const stale=fromButton(p,'confirm-topup')
+  await tap('buyin-8')
+  assert.equal(d.topupTotal,'9035 积分')
+  await page.topup(stale)
+  assert.equal(sent.filter(b=>b.op==='topup').length,0)
+  fault='before'
+  await tap('confirm-topup')
+  assert.match(device.toast,/未生效/)
+  assert.equal(d.v.self.pending,0)
+  await tap('show-topup')
+  await tap('buyin-8')
+  fault='after'
+  await tap('confirm-topup')
+  assert.match(device.toast,/已生效/)
+  assert.equal(ui(p,'show-topup').length,0)
+  assert.equal(d.v.self.pendingText,'8000 积分')
+  assert.equal(d.v.self.balance,'1035 积分')
+  assert.equal(d.v.self.total,'+35 积分')
+  assert.equal(sent.filter(b=>b.op==='topup').length,2)
+  assert.ok(sent.filter(b=>b.op==='state').every(b=>b.cashVersion===1))
+  await tap('next-hand')
+  assert.equal(d.room.number,2)
+  assert.equal(d.v.stakes,'5/10/20(5)')
+  assert.equal(d.v.self.chips+d.room.hand.committed[0],9035*50)
+  assert.equal(d.v.self.addedText,'8000 积分')
+  assert.equal(d.v.self.pending,0)
+  assert.equal(d.v.self.total,'+35 积分')
+  await tap('desk-unit')
+  assert.equal(ui(p,'ante-value')[0].children.join(''),'4')
+  assert.equal(d.v.self.total,'+3.5 BB')
+})
+
+test('Z4-T 输光后不自动发牌，已补入才继续，超过买入上限可带走全部余额',{skip:!compile},async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const h=deal(Array(8).fill(50000),4,{cash:true,wholePoints:true})
+  while(!h.result)act(h,h.actor,{action:'fold'})
+  const initial={id:'test',mode:'solo',edition:3,number:7,cash:true,phase:'settled',me:0,version:4,topUpMax:500000,
+    players:h.stacks.map((_,place)=>({place,name:place?'Z4-T·'+place:'我',bot:!!place,total:0})),hand:perspective(h,0)}
+  initial.hand.stacks[0]=0
+  const sent=[]
+  const device={storage:new Map(),page:{profile:{id:'one'},call:async(_,body)=>{
+    if(body.op!=='state')sent.push(body)
+    return {room:initial,serverTime:Date.now()}
+  }}}
+  const p=mounted(t,device),{tap,data:d,page}=p
+  page.schedule=()=>{}
+  await p.show()
+  t.mock.timers.tick(15000)
+  assert.equal(d.nextSeconds,0)
+  assert.equal(ui(p,'next-hand').length,0)
+  await page.next({currentTarget:{dataset:{id:'test',version:4,op:'next'}}})
+  assert.equal(sent.length,0)
+  await tap('show-topup')
+  await tap('buyin-10')
+  assert.equal(d.topupTotal,'10000 积分')
+  await tap('close-sheet')
+  const update=(version,chips,pending)=>{
+    const room=structuredClone(initial)
+    room.version=version
+    room.topUpMax=0
+    room.hand.stacks[0]=chips
+    room.players[0].pending=pending
+    page.display({room,serverTime:Date.now()})
+  }
+  update(5,0,500000)
+  assert.equal(ui(p,'next-hand').length,1)
+  assert.equal(ui(p,'show-topup').length,0)
+  update(6,501750,0)
+  assert.equal(d.v.self.balance,'10035 积分')
+  assert.equal(ui(p,'next-hand').length,1)
+  assert.equal(ui(p,'show-topup').length,0)
 })

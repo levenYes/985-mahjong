@@ -406,7 +406,9 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .result .next-hand,.result button:last-child { margin-right:4%; }
 .result .result-detail.beside-pause,.result .pause-next { width:17%; margin:0; }
 .result .pause-next { position:absolute; left:18.6%; color:#fff2b2; }
-.result .show-topup:not(:last-child) { position:absolute; right:4%; top:100%; transform:translateY(-18%); }
+.result .cash-topup:not(:last-child) { position:absolute; right:18.6%; width:17%; }
+.result .cash-topup+.next-hand { width:17%; margin-right:0; }
+.result .show-topup:not(.cash-topup):not(:last-child) { position:absolute; right:4%; top:100%; transform:translateY(-18%); }
 
 /* Keep the corners clear of the cards and of all five direct actions. */
 .corner-tools { position:absolute; inset:0; pointer-events:none; }
@@ -467,6 +469,10 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .sizes-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .sizes-5 button:last-child,.sizes-7 button:last-child { grid-column:span 2; }
 .sizes button { font-size:1em; min-height:clamp(38px,5vh,48px); }
+.buyin-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:1.5vh 0; }
+.sizes.buyin-grid button { min-height:clamp(44px,6vh,56px); }
+.buyin-value { display:flex; align-items:baseline; justify-content:center; gap:.65em; margin:1vh 0 2.4vh; color:var(--gold); font-size:1.72em; font-weight:670; }
+.buyin-value text { color:var(--soft); font-size:.58em; font-weight:510; }
 .sizes .chosen { background:#ecd19724; border-color:#f0c276; color:#f8d698; }
 .choices { display:flex; width:100%; gap:10px; }
 .leave-copy { margin:3.5vh 0; font-size:1.06em; line-height:1.65; }
@@ -501,7 +507,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .person-link .arrow { margin-left:auto; margin-right:.4em; }
 
 .sheet-menu .menu-time { color:#ffda8f; font-weight:650; }
-.sheet-stats,.sheet-topup { max-height:100%; overflow-y:auto; }
+.sheet-stats,.sheet-topup,.sheet-buyin { max-height:100%; overflow-y:auto; }
 .topup-estimate { text-align:center; color:var(--gold); font-weight:640; }
 .profile-name { min-height:2.4em; }
 .contact { margin-bottom:1.1vh; }

@@ -11,6 +11,14 @@ const awayMs = 60_000
 const botClaimMs = 10_000
 const buyIn = 200 * point
 const topUpLimit = 400 * point
+const lot = 1000 * point
+const cashLimit = 10 * lot
+const botBuyIn = () => randomInt(1, 11) * lot
+
+function cashRoomLeft(room, seat) {
+  if (room.phase !== 'settled' || room.players[seat].pending) return 0
+  return Math.max(0, Math.floor((cashLimit - chips(room,seat)) / lot) * lot)
+}
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -39,6 +47,12 @@ function command(body) {
       return null
     case 'create':
       if (mode !== 'friends' && mode !== 'solo') fail('请选择好友桌或单人练习')
+      if (body.buyIn !== undefined) {
+        if (mode !== 'solo' || edition !== 3 || body.turnSeconds !== turnSeconds ||
+            !Number.isSafeInteger(body.buyIn) || body.buyIn < lot || body.buyIn > cashLimit || body.buyIn % lot)
+          fail('单人练习每手 1000 积分，可买入 1 至 10 手')
+        return JSON.stringify([op,mode,edition,turnSeconds,body.buyIn])
+      }
       // This is a fixed ruleset marker, not a user-configurable clock.
       if (body.turnSeconds !== undefined) {
         if (edition !== 3 || body.turnSeconds !== turnSeconds) fail('请更新后重新进入牌桌')
@@ -64,7 +78,7 @@ function command(body) {
         return JSON.stringify([op, id, version, body.enabled])
       }
       if (op === 'topup') {
-        if (!Number.isSafeInteger(body.amount) || body.amount <= 0 || body.amount > topUpLimit) fail('补入金额无效')
+        if (!Number.isSafeInteger(body.amount) || body.amount <= 0 || body.amount > cashLimit) fail('补入金额无效')
         return JSON.stringify([op, id, version, body.amount])
       }
       if (op !== 'act') return JSON.stringify([op, id, version])
@@ -120,6 +134,7 @@ function view(room, person, stamp, social, seatBlock) {
   const { id, code, mode, version, phase, host, number, hand, deadline, edition, straddle } = room
   const base = { id, code, mode, version, number }
   const v3 = edition === 3
+  if (room.cash) base.cash = true
   if (room.wholePoints === true) base.wholePoints = true
   if (room.turnSeconds === turnSeconds) base.turnSeconds = turnSeconds
   if (v3) Object.assign(base,{ante:room.ante, postStraddle:room.postStraddle, canAwayNext:false, awayNext:false})
@@ -153,6 +168,7 @@ function view(room, person, stamp, social, seatBlock) {
       result.canAwayNext = canPauseNext(room,me)
       result.awayNext = result.canAwayNext && room.players[me].pauseHand === number
     }
+    if (room.cash) result.topUpMax = cashRoomLeft(room,me)
     if (hand && mode === 'friends' && mine && !mine.awayUntil && !mine.pending && !mine.ready && !result.awayNext) {
       result.topUpMax = Math.max(0,topUpLimit-chips(room,me))
     }
@@ -232,7 +248,7 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
 }
 
 function begin(room, stamp) {
-  const reset = room.mode === 'solo' || !room.hand || room.phase === 'finished'
+  const reset = (room.mode === 'solo' && !room.cash) || !room.hand || room.phase === 'finished'
   const v3 = room.edition === 3
   const {previousBig, previousButton, posts} = v3 ? arrangeSeats(room,reset) : {
     previousBig:room.hand?.bb, previousButton:room.hand?.button ?? (room.mode === 'solo' ? 4 : -1), posts:[]
@@ -253,7 +269,7 @@ function begin(room, stamp) {
   const stacks = room.players.map((p,i) => {
     if (p.departed || p.awayUntil) return 0
     const base = p.balance ?? (reset ? buyIn : room.hand.stacks[i])
-    const extra = p.pending || 0
+    const extra = room.cash && p.bot && !base ? botBuyIn() : p.pending || 0
     if (p.balance != null) delete p.balance
     if (extra) {
       p.added = (p.added || 0) + extra
@@ -270,6 +286,7 @@ function begin(room, stamp) {
   const offset = reset ? 0 : live.length === 2 ? 1 : 2
   const button = live[((next < 0 ? 0 : next) + live.length - offset) % live.length]
   room.hand = deal(stacks, button, {
+    cash:room.cash === true,
     straddle:room.straddle === true, posts, freeFold:room.edition >= 2,
     ante:v3 && room.ante, postStraddle:v3 && room.postStraddle, wholePoints:room.wholePoints === true
   })
@@ -392,7 +409,13 @@ function change(room, person, body, stamp, social) {
     advanceVotes(room,stamp)
   } else if (['straddle','ante','postStraddle'].includes(op)) {
     if (seat !== room.host || room.mode === 'friends' && room.phase !== 'waiting') fail('只有房主能在开局前设置盲注或前注',403)
+    if (room.cash && op !== 'ante') fail('单人练习固定为 5/10/20 三盲')
     room[op] = body.enabled
+  } else if (op === 'topup' && room.cash) {
+    if (body.amount % lot) fail('按每手 1000 积分补入')
+    if (body.amount > cashRoomLeft(room,seat)) fail('仅可在结算后补入，补入后最多 10000 积分',409)
+    player.pending = body.amount
+    room.voteVersion = room.version
   } else if (op === 'topup') {
     if (!room.hand || room.mode !== 'friends' || player.ready || player.pending || player.pauseHand === room.number) fail('当前不能再补入',409)
     if (chips(room,seat)+body.amount > topUpLimit) fail('按当前余量最多补到 200 BB')
@@ -416,6 +439,7 @@ function change(room, person, body, stamp, social) {
   } else {
     const restart = op === 'restart'
     if (room.phase !== (restart ? 'finished' : 'settled')) fail('本桌暂时不能这样开局', 409)
+    if (room.cash && !chips(room,seat) && !player.pending) fail('筹码已用完，请先买入',409)
     if (room.mode === 'solo') begin(room, stamp)
     else {
       if (restart && eligible(room, true).length < 2) fail('等待至少一位朋友入座', 409)
@@ -531,11 +555,17 @@ export function createPoker({ db, now = Date.now, bots }) {
       }
       fail('暂时没有空房号，请稍后再试', 503)
     }
-    const roster = bots.roster()
-    if (roster.length !== 7) fail('陪练暂时不可用', 503)
+    if (body.buyIn !== undefined) {
+      room.cash = true
+      room.straddle = true
+      room.players[0].balance = body.buyIn
+    }
+    if (!room.cash && bots.cashOnly) fail('请更新小程序后选择买入手数',409)
+    const roster = bots.roster(!!room.cash)
+    if (roster.length !== 7 || room.cash && roster.some(p=>p.model !== 'z4t')) fail('陪练暂时不可用', 503)
     for (const { name, model } of roster) {
       room.players.push({ name, avatar: '', bot: true, assigned: model, model, departed: false, ready: false,
-        total: 0, ...(edition === 3 ? {place:room.players.length} : {}) })
+        total: 0, ...(room.cash ? {balance:botBuyIn()} : {}), ...(edition === 3 ? {place:room.players.length} : {}) })
     }
     begin(room, stamp)
     return room
@@ -654,7 +684,7 @@ export function createPoker({ db, now = Date.now, bots }) {
         if (!row) return
         const fresh = JSON.parse(row.data)
         if (fresh.version !== version || fresh.hand.actor !== seat) return
-        if (!move || (move.model !== model && move.model !== 'honest')) fail('陪练暂时不可用', 503)
+        if (!move || (move.model !== model && (fresh.cash || move.model !== 'honest'))) fail('陪练暂时不可用', 503)
         act(fresh.hand, seat, { action: move.action, raiseTo: move.raiseTo }, { bot:true })
         fresh.hand.history.at(-1).model = move.model
         fresh.players[seat].model = move.model
@@ -677,6 +707,7 @@ export function createPoker({ db, now = Date.now, bots }) {
       expire.run(stamp - idleMs)
       const row = current.get(me.id)
       let room = row ? JSON.parse(row.data) : null
+      if (room?.cash && op === 'state' && body.cashVersion !== 1) fail('请更新小程序后继续三盲练习',409)
       // 和非整数编码一样，非法金额不触发刷新或推进。跨桌旧回执仍按原签名核对。
       if (room?.wholePoints === true && room.id === body.id) {
         if (op === 'topup' && body.amount % point) fail('补入积分必须是整数')

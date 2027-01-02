@@ -1,5 +1,6 @@
 const {format,units,card,rates}=require('./view')
-const {point,validRaise}=require('./presets')
+const {buyInStep,buyInCap,point,validRaise}=require('./presets')
+const {turnSeconds}=require('./clock')
 const {reactionPicks,reactionLabel}=require('./reactions')
 function socialTarget(room,v,seat) {
   if(!v.social || !Number.isInteger(seat) || seat===room.me)return null
@@ -49,7 +50,7 @@ function tableActions(api,wx) {
       const {room,isYear}=this.data
       if(!automatic(this,room))return this.stopNextTimer()
       if(this.autoAt)return
-      const at=this.autoAt=Date.now()+(isYear?2000:4000)
+      const at=this.autoAt=Date.now()+(isYear?2000:room.cash?8000:4000)
       const tick=()=>{
         if(this.autoAt!==at)return
         if(!automatic(this,room))return this.pauseNext()
@@ -102,14 +103,49 @@ function tableActions(api,wx) {
       if(!this.matches(e))return
       const {room,v}=this.data
       const key=e.currentTarget.dataset.key
-      if((key==='straddle'||v.revised&&(key==='ante'||key==='postStraddle'&&!v.solo)) &&
+      if((key==='straddle'&&!room.cash||v.revised&&(key==='ante'||key==='postStraddle'&&!v.solo)) &&
           room.host===room.me&&(room.phase==='waiting'||v.solo))return this.send(key,{enabled:!room[key]})
       if(key==='shareStats'&&this.data.sheet==='stats'&&this.data.focusPlayer?.seat===room.me&&!v.solo)
         return this.send(key,{enabled:!v.self.shareStats})
     },
+    solo() {
+      const {room,isYear,sheet,busy,loading,uncertain}=this.data
+      if(!this.active||room||isYear||sheet||busy||loading||uncertain)return
+      this.openBuyin(buyInCap)
+    },
+    openBuyin(hi) {
+      const {room,draft}=this.data
+      const count=Math.floor(Math.min(hi,buyInCap)/buyInStep)
+      if(!count)return
+      const choices=Array.from({length:count},(_,i)=>({hands:i+1,n:(i+1)*buyInStep}))
+      this.clearSlider()
+      this.setData({sheet:room?'topup':'buyin',draft:draft+1,slideId:0,menu:{choices},...this.buyinAmount(buyInStep)})
+    },
+    buyinAmount(amount) {
+      const {bb,room,v}=this.data
+      return {amount,invalid:false,summary:format(amount,bb,{cash:true}),
+        topupTotal:room?format(v.self.chips+amount,bb,room):''}
+    },
+    pickBuyin(e) {
+      const {draft,n}=e.currentTarget.dataset
+      const {busy,uncertain,loading,sheet,room,menu}=this.data
+      if(busy||loading||uncertain||Number(draft)!==this.data.draft||
+         !(sheet==='buyin'||sheet==='topup'&&room?.cash)||!menu.choices.some(c=>c.n===Number(n)))return
+      this.setData(this.buyinAmount(Number(n)))
+    },
+    confirmBuyin(e) {
+      const {room,sheet,amount}=this.data
+      if(room||sheet!=='buyin'||!this.matchesDraft(e)||!Number.isSafeInteger(amount)||
+         amount<buyInStep||amount>buyInCap||amount%buyInStep)return
+      return this.send('create',{mode:'solo',edition:3,turnSeconds,buyIn:amount})
+    },
     openTopup() {
-      const {bb,v:{topUpMax:hi}}=this.data
+      const {bb,room,v:{topUpMax:hi}}=this.data
       if(!hi)return
+      if(room.cash) {
+        if(room.phase!=='settled'||this.data.controlsPending||this.data.v.self.pending)return
+        return this.openBuyin(hi)
+      }
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
       choices.push({n:hi,label:'补满'})
       const amount=Math.min(5000,hi)
@@ -118,6 +154,7 @@ function tableActions(api,wx) {
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data
+      if(room?.cash&&(room.phase!=='settled'||this.data.v.self.pending||amount%buyInStep||amount>buyInCap))return
       if(this.matches(e)&&sheet==='topup'&&this.matchesDraft(e)&&!invalid&&Number.isSafeInteger(amount)&&amount>0&&amount%point===0&&amount<=room.topUpMax)
         return this.send('topup',{amount})
     },

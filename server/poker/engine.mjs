@@ -3,7 +3,7 @@ import { rankName, score } from './hands.mjs'
 
 // 协议沿用既有编码。整分桌的筹码、下注和派彩都以 1 积分为最小单位。
 export const point = 50
-const anteAmount = point, smallBlind = point, bigBlind = 2 * point
+const blind = hand => (hand.cash ? 10 : 2) * point
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -32,12 +32,14 @@ export function deal(stacks, button, rules = {}) {
       !Number.isSafeInteger(stacks.reduce((a, b) => a + b, 0))) fail('座位数量或筹码有误')
   if (!Number.isInteger(button) || !stacks[button]) fail('庄位无效')
   if (!rules || typeof rules !== 'object' || Array.isArray(rules)) fail('牌局规则有误')
-  const { straddle = false, posts = [], freeFold = false, ante = false, postStraddle = false, wholePoints = false } = rules
-  if ([straddle, freeFold, ante, postStraddle, wholePoints].some(value => typeof value !== 'boolean') || !Array.isArray(posts) ||
+  const { cash = false, straddle = false, posts = [], freeFold = false, ante = false, postStraddle = false, wholePoints = false } = rules
+  if ([cash, straddle, freeFold, ante, postStraddle, wholePoints].some(value => typeof value !== 'boolean') || !Array.isArray(posts) ||
       Array.from(posts).some(i => !Number.isInteger(i) || i < 0 || i >= stacks.length)) fail('牌局规则有误')
   if (wholePoints && stacks.some(n => n % point)) fail('开局积分必须是整数')
 
+  const bigBlind = blind({cash}), smallBlind = bigBlind / 2
   const hand = {
+    ...(cash ? {cash:true} : {}),
     button, actor:null, street:0, board:[], pot:0, stacks:stacks.slice(),
     streetBets:stacks.map(() => 0), committed:stacks.map(() => 0), folded:stacks.map(n => !n),
     history:[], result:null, holes:stacks.map(() => []),
@@ -64,16 +66,16 @@ export function deal(stacks, button, rules = {}) {
 
   // 盲位在收前注前确定。前注全下仍有比牌资格，盲位不顺延。
   if (ante) {
-    for (const seat of seats) record(hand, seat, 'ante', Math.min(anteAmount, hand.stacks[seat]))
+    for (const seat of seats) record(hand, seat, 'ante', Math.min(smallBlind, hand.stacks[seat]))
   }
   if (hand.stacks[hand.sb]) record(hand, hand.sb, 'sb', Math.min(smallBlind, hand.stacks[hand.sb]))
   if (hand.stacks[hand.bb]) record(hand, hand.bb, 'bb', Math.min(bigBlind, hand.stacks[hand.bb]))
-  // 第三盲只收大盲后一席的足额活盲。补盲不改变起手位置，也不消耗行动权。
+  // 练习桌第三盲不足时按余量全下，其他桌沿用足额才收的规则。
   let lastBlind = hand.bb
-  if (straddle && seats.length >= 3 && hand.stacks[seats[2]] >= 2 * bigBlind) {
+  if (seats.length >= 3 && (cash || straddle && hand.stacks[seats[2]] >= 2 * bigBlind)) {
     lastBlind = seats[2]
     hand.lastRaise = 2 * bigBlind
-    record(hand, lastBlind, 'straddle', hand.lastRaise)
+    record(hand, lastBlind, 'straddle', Math.min(hand.stacks[lastBlind], hand.lastRaise))
   }
   const postTarget = postStraddle && lastBlind !== hand.bb ? 2 * bigBlind : bigBlind
   for (const seat of seats) {
@@ -102,7 +104,7 @@ function betting(hand, after) {
   const alive = clockwise(hand, after).filter(i => !hand.folded[i])
   const active = alive.filter(i => hand.stacks[i] > 0)
   const canBet = active.length > 1
-  const target = Math.max(...alive.map(i => hand.streetBets[i]), hand.street === 0 && canBet ? bigBlind : 0)
+  const target = Math.max(...alive.map(i => hand.streetBets[i]), hand.street === 0 && canBet ? blind(hand) * (hand.cash ? 2 : 1) : 0)
   return { alive, active, canBet, target }
 }
 
@@ -177,7 +179,7 @@ function advance(hand, after) {
     hand.board.push(...hand.runout.splice(0, hand.street === 1 ? 3 : 1))
     hand.streetBets.fill(0)
     hand.actedAt.fill(null)
-    hand.lastRaise = bigBlind
+    hand.lastRaise = blind(hand)
     after = hand.button
   }
 }
@@ -241,7 +243,7 @@ function visibleHand(hand, seat) {
   const holes = hand.holes.map((cards, i) => i === seat || (result?.showdown && !folded[i]) ? cards.slice() : [])
   const history = hand.history.map(({seat, street, action, paid, to, potBefore, allIn, timeout, model}) => ({
     seat, street, action, paid, to, potBefore, allIn, ...(timeout === true ? {timeout:true} : {}),
-    ...(['evo','zero','honest'].includes(model) ? {model} : {}),
+    ...(['evo','zero','honest','z4t'].includes(model) ? {model} : {}),
   }))
   return {
     button, sb, bb, actor, street, board:board.slice(), pot, stacks:stacks.slice(),

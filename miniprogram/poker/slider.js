@@ -31,7 +31,7 @@ function sliderActions(wx) {
     measureSlider() {
       this.clearSlider()
       const {sheet,menu,slideId}=this.data
-      if(!this.active||!['raise','topup'].includes(sheet)||menu.hi<=menu.lo)return
+      if(!this.active||!['raise','topup'].includes(sheet)||!menu.railMax||menu.hi<=menu.lo)return
       if(slideId)this.setData({slideId:0})
       const query=this.createSelectorQuery?.()||wx.createSelectorQuery?.()
       if(!query)return

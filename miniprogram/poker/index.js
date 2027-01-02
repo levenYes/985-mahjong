@@ -1,5 +1,5 @@
 const {validRaise,point}=require('./presets')
-const {describe,raiseMenu,format,units,parseAmount}=require('./view')
+const {bigBlind,describe,raiseMenu,format,units,parseAmount}=require('./view')
 const {tableActions,socialTarget}=require('./actions')
 const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
@@ -77,8 +77,8 @@ Page({
       const {amount,invalid}=this.data
       const menu=raiseMenu(room,mode)
       // Never reinterpret partial or invalid input in a different unit.
-      Object.assign(next,{menu,edit:invalid?'':units(amount,mode),
-        summary:invalid?'':format(amount,mode),raiseLeft:invalid?'':format(menu.hi-amount,mode)})
+      Object.assign(next,{menu,edit:invalid?'':units(amount,mode,room),
+        summary:invalid?'':format(amount,mode,room),raiseLeft:invalid?'':format(menu.hi-amount,mode,room)})
     }
     this.setData(next)
   },
@@ -200,7 +200,7 @@ Page({
       if(room) {
         const added=patch.v.self.added-(this.data.v.self?.added||0)
         if(prev?.id===room.id&&prev.number+1===room.number&&added>0)
-          wx.showToast({title:'已补入 '+format(added,this.data.bb),icon:'none'})
+          wx.showToast({title:'已补入 '+format(added,this.data.bb,room),icon:'none'})
         if(invite && (invite.id?room.id===invite.id:room.code===invite.code))this.invite=null
         else if(invite && !invite.dismissed && !invite.warned) {
           invite.warned=true
@@ -250,7 +250,7 @@ Page({
       if(pending && this.writing===pending.key)return
       // Don't consume an unseen bot's turn just by opening the table.
       const visible=this.data.room?this.data.year:this.backgroundTurn
-      const query=this.data.isYear?yearRead(pending,this.yearAtTable&&visible):{op:'state',...(pending?{key:pending.key,resolve:true}:{})}
+      const query=this.data.isYear?yearRead(pending,this.yearAtTable&&visible):{op:'state',cashVersion:1,...(pending?{key:pending.key,resolve:true}:{})}
       const status=await api().call('poker',query)
       if(this.data.isYear)verifyYear(status,query)
       if(token!==this.serial)return
@@ -323,12 +323,12 @@ Page({
       this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,historyStats:false})
       if(isYear)this.yearAtTable=!!state.room&&!state.paused
       this.display(state,'',op==='next'||op==='nextSet'||op==='start')
-      if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb)+'，下一手到账',icon:'none'})
+      if(op==='topup')wx.showToast({title:'已申请补入 '+format(params.amount,this.data.bb,r)+'，下一手到账',icon:'none'})
       if(op==='straddle'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手启用第三盲':'下一手仅收大小盲',icon:'none'})
       if(op==='awayNext')wx.showToast({title:params.enabled?'本手照常打，结算后暂离':'已取消下手暂离',icon:'none'})
       if(op==='mute')wx.showToast({title:params.enabled?'已屏蔽这位牌友的回应':'已取消屏蔽',icon:'none'})
       if(op==='report')wx.showToast({title:'举报已记录',icon:'none'})
-      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 '+format(50,this.data.bb):'下一手不收前注',icon:'none'})
+      if(op==='ante'&&r.mode==='solo')wx.showToast({title:params.enabled?'下一手每人前注 '+format(bigBlind(r)/2,this.data.bb,r):'下一手不收前注',icon:'none'})
       if(op==='shareStats')wx.showToast({title:params.enabled?'已向本桌展示好友桌历史':'已停止展示好友桌历史',icon:'none'})
       return
     }
@@ -340,7 +340,6 @@ Page({
     return this.refresh()
   },
   create(){return this.send('create',{mode:'friends',edition:3,turnSeconds})},
-  solo(){return this.send('create',{mode:'solo',edition:3,turnSeconds})},
   matches(e) {
     const {id,version}=e.currentTarget.dataset
     return !!this.data.room && id===this.data.room.id && Number(version)===this.data.room.version
@@ -374,6 +373,7 @@ Page({
       if(op===expected)return this.send(op)
       return
     }
+    if(this.data.room.cash&&!this.data.v.mayNext)return
     if(op==='next' && phase==='settled' || op==='restart' && phase==='finished')return this.send(op)
   },
   join(){
@@ -411,7 +411,7 @@ Page({
       if(pick!=null && !menu.quick.some(item=>!item.disabled&&item.n===Number(pick)))return
       const amount=pick==null?menu.value:Number(pick)
       this.clearSlider()
-      this.setData({sheet,menu,draft:this.data.draft+1,amount,edit:units(amount,bb),summary:format(amount,bb),raiseLeft:format(menu.hi-amount,bb),invalid:false,slideId:0},()=>this.measureSlider())
+      this.setData({sheet,menu,draft:this.data.draft+1,amount,edit:units(amount,bb,r),summary:format(amount,bb,r),raiseLeft:format(menu.hi-amount,bb,r),invalid:false,slideId:0},()=>this.measureSlider())
     } else {
       this.clearSlider()
       this.setData({sheet})
@@ -446,14 +446,15 @@ Page({
   },
   changeSize(raw,input=false) {
     if(!['raise','topup'].includes(this.data.sheet) || this.data.busy)return
-    const {menu:{lo,hi}}=this.data, bb=this.data.bb
-    const amount=input?parseAmount(raw,bb):Number(raw)
-    const edit=input?String(raw):units(amount,bb)
+    const {menu:{lo,hi},room,bb}=this.data
+    if(this.data.sheet==='topup'&&room?.cash)return
+    const amount=input?parseAmount(raw,bb,room):Number(raw)
+    const edit=input?String(raw):units(amount,bb,room)
     const invalid=!Number.isSafeInteger(amount)||amount<lo||amount>hi||
       (this.data.sheet==='raise'?!validRaise(this.data.room,amount):amount%point!==0)
-    const patch={amount,edit,invalid,summary:invalid?'':format(amount,bb)}
-    if(this.data.sheet==='topup')patch.topupTotal=invalid?'':format(this.data.v.self.chips+amount,bb)
-    else patch.raiseLeft=invalid?'':format(hi-amount,bb)
+    const patch={amount,edit,invalid,summary:invalid?'':format(amount,bb,room)}
+    if(this.data.sheet==='topup')patch.topupTotal=invalid?'':format(this.data.v.self.chips+amount,bb,room)
+    else patch.raiseLeft=invalid?'':format(hi-amount,bb,room)
     this.setData(patch)
   },
   play(e) {

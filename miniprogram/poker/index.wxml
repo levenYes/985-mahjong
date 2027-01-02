@@ -104,12 +104,12 @@
         </button>
         <button class="choice jade start-solo" bindtap="solo" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
           <image class="choice-art" src="/poker/solo.svg" mode="aspectFit"/>
-          <view><text>单人练习</text><text class="explain">7 位陪练 · 每次行动 12 秒</text></view><view class="arrow"></view>
+          <view><text>单人练习</text><text class="explain">7 位 Z4-T · 三盲 5/10/20</text></view><view class="arrow"></view>
         </button>
         <button class="join-open" bindtap="open" data-sheet="join" disabled="{{busy||loading||uncertain}}" hover-class="pressed">
           <view class="keypad-icon" aria-hidden="true"><view wx:for="{{9}}" wx:key="*this"></view></view>输入房号加入
         </button>
-        <text class="caption">{{busy?'正在准备牌桌…':'1 BB = 2 积分 · 仅供娱乐，独立于麻将积分'}}</text>
+        <text class="caption">{{busy?'正在准备牌桌…':'仅供娱乐 · 牌桌筹码独立于麻将积分'}}</text>
       </block>
     </view>
   </view>
@@ -167,7 +167,7 @@
         </view>
         <view wx:for="{{motion.collection}}" wx:key="seat" class="resting slot-{{v.seats[item.seat].slot}}">
           <view class="wager{{item.at?' inbound':''}}" style="--at:{{item.at}}ms">
-            <view class="chip"></view>{{item.amount/(bb?100:50)}}
+            <view class="chip"></view>{{item.amount/v.unit}}
           </view>
         </view>
         <block wx:for="{{motion.transfers}}" wx:for-item="flight" wx:key="key">
@@ -181,13 +181,13 @@
         <text wx:if="{{v.modern&&(runout?runout.count<5:!motion.youWin)}}" class="stakes" aria-label="本手盲注与前注 {{v.stakes}}">{{v.stakes}}</text>
         <view catchtap="preference" data-toggle="unit" aria-role="button" aria-label="底池 {{v.pot}}，切换单位" class="pot">
           <view wx:if="{{motion.anteUntil}}" class="pot-count">
-            <text class="ante-value" aria-hidden="true">{{motion.anteTotal/(bb?100:50)}}</text>
+            <text class="ante-value" aria-hidden="true">{{motion.anteTotal/v.unit}}</text>
             <text class="full-value">{{v.poolValue}}</text>
           </view>
           <text wx:else>{{v.poolValue}}</text>
         </view>
-        <view wx:if="{{!v.done||controlsPending}}" class="banked{{motion.poolAt?' gathering':''}}" style="--pool-at:{{motion.poolAt||0}}ms" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已收底池 {{banking?(motion.bankedBefore/(bb?100:50)):v.bankedValue}}，切换单位">
-          <view class="chip"></view>{{banking?(motion.bankedBefore/(bb?100:50)):v.bankedValue}}
+        <view wx:if="{{!v.done||controlsPending}}" class="banked{{motion.poolAt?' gathering':''}}" style="--pool-at:{{motion.poolAt||0}}ms" catchtap="preference" data-toggle="unit" aria-role="button" aria-label="已收底池 {{banking?(motion.bankedBefore/v.unit):v.bankedValue}}，切换单位">
+          <view class="chip"></view>{{banking?(motion.bankedBefore/v.unit):v.bankedValue}}
         </view>
         <view class="community" wx:if="{{v.board.length||peek.length}}" aria-label="{{runout?runout.street:v.street}}">
           <view wx:for="{{v.board}}" wx:key="key" aria-hidden="{{!!runout&&index>=runout.count}}" class="board-card{{motion.board[index]?' opening':''}}{{motion.board[index].faceUp?' river-flight':''}}"
@@ -325,7 +325,7 @@
         <view wx:else class="all-message">投入剩余的 {{v.self.balance}}，本手不再行动</view>
         <view class="dock-actions">
           <button class="secondary close-sheet" bindtap="close" disabled="{{busy||loading||uncertain}}">取消</button>
-          <button class="gold confirm-raise{{amount===menu.hi?' commit-all':''}}" bindtap="play" data-id="{{room.id}}" data-version="{{room.version}}" data-action="raise" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" disabled="{{invalid||busy||loading||uncertain||timeUp}}">{{busy?'正在提交…':invalid?(bb?(amount==null?'请按 0.5 BB 一档输入':'请输入范围内的金额'):'请输入范围内的整数'):'确认'+(amount===menu.hi?'全下至 ':v.opening?'下注 ':'加注到 ')+summary}}</button>
+          <button class="gold confirm-raise{{amount===menu.hi?' commit-all':''}}" bindtap="play" data-id="{{room.id}}" data-version="{{room.version}}" data-action="raise" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" disabled="{{invalid||busy||loading||uncertain||timeUp}}">{{busy?'正在提交…':invalid?(bb?(amount==null?(room.cash?'请按 0.1 BB 一档输入':'请按 0.5 BB 一档输入'):'请输入范围内的金额'):'请输入范围内的整数'):'确认'+(amount===menu.hi?'全下至 ':v.opening?'下注 ':'加注到 ')+summary}}</button>
         </view>
       </view>
       <view wx:elif="{{!controlsPending&&room.options&&v.quick.length}}" class="quick-arc count-{{v.quick.length}}">
@@ -338,6 +338,7 @@
       <view wx:elif="{{v.done&&!controlsPending}}" class="settle-note">
         <text class="verdict">{{isYear&&v.self.folded?(v.timeout?'超时弃牌':'已弃牌')+' · 本手 '+v.self.change:v.verdict}}</text>
         <text wx:if="{{isYear}}" class="hint">{{v.self.chips?'':'补 200 积分，亏损照计 · '}}{{nextSeconds?nextSeconds+' 秒后发下一手':'进度已保存'}}</text>
+        <text wx:elif="{{room.cash}}" class="hint">{{v.self.pending?'下一手补入 '+v.self.pendingText:!v.self.chips?'筹码用完了，补入后继续':nextSeconds?nextSeconds+' 秒后发下一手':'下一手沿用余额 '+v.self.balance}}</text>
         <text wx:else class="hint">{{v.self.pending?'下一手补入 '+v.self.pendingText+(nextSeconds?' · '+nextSeconds+' 秒后准备':''):nextSeconds?nextSeconds+(v.solo?' 秒后发下一手':' 秒后自动准备'):v.solo?(bb?'下一手恢复 100 BB':'下一手恢复 200 积分'):room.canRestart===false&&room.phase==='finished'?'等朋友回桌或邀请朋友加入':room.phase==='finished'?'本场已结束':v.self.chips?v.waitNote:v.modern?'可补充筹码继续':'筹码已用完，可等本场结束或离桌'}}</text>
       </view>
       <view wx:elif="{{room.options&&!controlsPending}}" class="activity">{{v.guide}}</view>
@@ -409,9 +410,10 @@
       <view wx:if="{{v.done&&!controlsPending}}" class="result">
         <button class="secondary result-detail{{nextSeconds?' beside-pause':''}}" aria-label="结算明细" bindtap="open" data-sheet="record">{{nextSeconds?'明细':'结算明细'}}</button>
         <button wx:if="{{nextSeconds}}" class="secondary pause-next" bindtap="pauseNext" aria-label="暂停自动下一手，剩余 {{nextSeconds}} 秒">暂停</button>
+        <button wx:if="{{room.cash&&v.topUpMax&&!v.self.pending}}" class="show-topup {{v.self.chips?'secondary cash-topup':'gold'}}" bindtap="open" data-sheet="topup" disabled="{{busy||loading||uncertain}}">{{v.self.chips?'补入':'补入筹码'}}</button>
         <button wx:if="{{v.modern&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.ready}}" class="gold show-topup" bindtap="open" data-sheet="topup">补入筹码</button>
         <button wx:if="{{room.phase==='finished'&&room.canRestart!==false&&v.eligible<2||room.phase==='settled'&&!v.solo&&!v.self.chips&&!v.self.pending&&!v.modern}}" class="gold" bindtap="open" data-sheet="leave">离开牌桌</button>
-        <button wx:elif="{{room.phase==='finished'?room.canRestart!==false:v.solo||v.self.chips||v.self.pending}}" class="gold next-hand" bindtap="next" data-id="{{room.id}}" data-version="{{room.version}}" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{v.ready||busy||loading||uncertain}}">{{v.ready?'已准备':room.phase==='finished'?'再开一场':'下一手'}}</button>
+        <button wx:elif="{{room.phase==='finished'?room.canRestart!==false:room.cash?v.mayNext:v.solo||v.self.chips||v.self.pending}}" class="gold next-hand" bindtap="next" data-id="{{room.id}}" data-version="{{room.version}}" data-op="{{room.phase==='finished'?'restart':'next'}}" disabled="{{v.ready||busy||loading||uncertain}}">{{v.ready?'已准备':room.phase==='finished'?'再开一场':'下一手'}}</button>
       </view>
     </view>
   </block>
@@ -419,7 +421,7 @@
   <view wx:if="{{sheet&&sheet!=='raise'}}" class="shade {{sheet==='menu'?'menu-shade':''}}" bindtap="close">
     <view class="sheet sheet-{{sheet}}" catchtap="noop" aria-role="dialog">
       <view class="sheet-head">
-        <text>{{sheet==='help'&&isYear?'元旦挑战赛 · 个人试玩':sheet==='menu'?'牌桌菜单':sheet==='join'?'加入好友桌':sheet==='awayNext'?'下手暂离':sheet==='away'?'暂离保座':sheet==='watch'?'站起围观':sheet==='report'?'举报这位牌友':sheet==='leave'?'离开牌桌':sheet==='freeFold'?'可以过牌':sheet==='allCall'?'确认全下跟注':sheet==='show'?'向同桌亮牌':sheet==='stats'?'打法统计':sheet==='people'?'同桌牌友':sheet==='topup'?'下一手补入筹码':sheet==='record'?'第 '+room.number+' 手 · 牌桌记录':'无限注德州扑克'}}</text>
+        <text>{{sheet==='help'&&isYear?'元旦挑战赛 · 个人试玩':sheet==='menu'?'牌桌菜单':sheet==='buyin'?'单人练习 · 选择买入':sheet==='join'?'加入好友桌':sheet==='awayNext'?'下手暂离':sheet==='away'?'暂离保座':sheet==='watch'?'站起围观':sheet==='report'?'举报这位牌友':sheet==='leave'?'离开牌桌':sheet==='freeFold'?'可以过牌':sheet==='allCall'?'确认全下跟注':sheet==='show'?'向同桌亮牌':sheet==='stats'?'打法统计':sheet==='people'?'同桌牌友':sheet==='topup'?'下一手补入筹码':sheet==='record'?'第 '+room.number+' 手 · 牌桌记录':'无限注德州扑克'}}</text>
         <text wx:if="{{room.options&&room.deadline&&sheet!=='menu'}}" class="sheet-clock{{urgent?' hurry':''}}">{{seconds}}s {{v.call?'弃牌':'过牌'}}</text>
         <button class="close-sheet" aria-label="关闭" bindtap="close">×</button>
       </view>
@@ -442,7 +444,7 @@
         <button wx:if="{{!isYear&&v.modern&&!v.resting&&!v.self.out}}" class="menu-item my-stats" bindtap="stats" data-id="{{room.id}}" data-seat="{{room.me}}" data-hand="{{room.number}}">我的统计<view class="arrow"></view></button>
         <button wx:if="{{v.modern&&!v.solo&&!room.watching&&!v.self.awayUntil}}" class="menu-item show-topup" bindtap="open" data-sheet="topup" disabled="{{!v.topUpMax||room.awayNext}}">{{room.awayNext?'已约暂离':v.self.pending?'已申请补筹':v.ready?'已准备':v.topUpMax?'补入筹码':'已达补筹上限'}}<view wx:if="{{v.topUpMax}}" class="arrow"></view></button>
         </block>
-        <button wx:if="{{!isYear&&v.modern&&v.solo}}" class="menu-item toggle-third" bindtap="rule" data-key="straddle" data-id="{{room.id}}" data-version="{{room.version}}">下手第三盲<text class="menu-setting">{{room.straddle?'开':'关'}}</text></button>
+        <button wx:if="{{!isYear&&v.modern&&v.solo&&!room.cash}}" class="menu-item toggle-third" bindtap="rule" data-key="straddle" data-id="{{room.id}}" data-version="{{room.version}}">下手第三盲<text class="menu-setting">{{room.straddle?'开':'关'}}</text></button>
         <button wx:if="{{!isYear&&v.revised&&v.solo}}" class="menu-item toggle-ante" bindtap="rule" data-key="ante" data-id="{{room.id}}" data-version="{{room.version}}">下手前注<text class="menu-setting">{{room.ante?'开':'关'}}</text></button>
         <button wx:if="{{!isYear&&v.modern&&!v.resting}}" class="menu-item toggle-auto" bindtap="preference" data-toggle="auto">自动下手<text class="menu-setting">{{autoNext?'开':'关'}}</text></button>
         <button wx:if="{{v.revised&&!v.solo&&!v.resting}}" class="menu-item toggle-responses" bindtap="preference" data-toggle="quiet">桌内回应<text class="menu-setting">{{quiet?'关':'开'}}</text></button>
@@ -451,7 +453,7 @@
           <button class="toggle-unit" bindtap="preference" data-toggle="unit" aria-label="切换显示单位"><text>单位</text>{{bb?'BB':'积分'}}</button>
           <button class="toggle-felt" bindtap="preference" data-toggle="felt" aria-label="切换桌布"><text>桌布</text>{{green?'绿桌':'深海'}}</button>
         </view>
-        <view class="menu-about"><text>{{v.stakes}} {{bb?'BB':'积分'}}</text><text>1 BB = 2 积分</text></view>
+        <view class="menu-about"><text>{{v.stakes}} {{bb?'BB':'积分'}}</text><text>1 BB = {{room.cash?10:2}} 积分</text></view>
         <button class="menu-item show-help" bindtap="open" data-sheet="help">{{isYear?'比赛规则':'玩法说明'}}<view class="arrow"></view></button>
         <button wx:if="{{!isYear&&yearAllowed}}" class="menu-item year-link" bindtap="openYear">元旦挑战赛<view class="arrow"></view></button>
       </block>
@@ -476,6 +478,18 @@
           <button wx:elif="{{sheet==='allCall'}}" class="gold confirm-all-call" data-confirm="allCall" data-action="call" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="play" disabled="{{busy||loading||uncertain||timeUp}}">全下跟注 {{v.self.balance}}</button>
           <button wx:else class="gold confirm-show" data-id="{{room.id}}" data-version="{{room.version}}" bindtap="reveal" disabled="{{busy||loading||uncertain||!room.canShow}}">亮牌给全桌</button>
         </view>
+      </block>
+      <block wx:elif="{{sheet==='buyin'||sheet==='topup'&&room.cash}}">
+        <view wx:if="{{sheet==='buyin'}}" class="menu-about">三盲 5/10/20 · 7 位 Z4-T · 每次行动 12 秒</view>
+        <view wx:else class="menu-about">当前 {{v.self.balance}} · 最多再补 {{v.maxText}}</view>
+        <view class="buyin-value">{{amount/50}} 积分<text>{{amount/500}} BB</text></view>
+        <view class="sizes buyin-grid">
+          <button wx:for="{{menu.choices}}" wx:key="n" class="buyin-option buyin-{{item.hands}}{{amount===item.n?' chosen':''}}" aria-pressed="{{amount===item.n}}" data-n="{{item.n}}" data-draft="{{draft}}" bindtap="pickBuyin" disabled="{{busy||loading||uncertain}}">{{item.hands}} 手</button>
+        </view>
+        <view wx:if="{{sheet==='topup'}}" class="topup-estimate">下一手共 {{topupTotal}}</view>
+        <view class="guide topup-copy">每手 1000 积分，{{sheet==='buyin'?'买入':'补入后'}}最多 10000 积分。{{sheet==='buyin'?'余额带到下一局，每局结算后都能补入。':'本次补入在下一手发牌前到账。'}}累计只算净输赢。</view>
+        <button wx:if="{{sheet==='buyin'}}" class="gold full confirm-buyin" bindtap="confirmBuyin" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" disabled="{{busy||loading||uncertain}}">{{busy?'正在开桌…':'买入 '+summary+' 开始练习'}}</button>
+        <button wx:else class="gold full confirm-topup" bindtap="topup" data-draft="{{draft}}" data-amount="{{amount}}" data-unit="{{bb?'bb':'points'}}" data-id="{{room.id}}" data-version="{{room.version}}" disabled="{{busy||loading||uncertain}}">{{busy?'正在提交…':'确认补入 '+summary}}</button>
       </block>
       <block wx:elif="{{sheet==='topup'}}">
         <view class="menu-about">当前 {{v.self.balance}} · 最多再补 {{v.maxText}}</view>
@@ -599,15 +613,19 @@
         <view class="guide-head">牌型从大到小</view>
         <view class="guide">同花顺、四条、葫芦、同花、顺子、三条、两对、一对、高牌。A 可以接 2 组成最小顺子。花色不分大小，完全相同平分底池。平分后有余数，从庄家左手边起顺时针给赢家各补 1 分，直到分完。</view>
         <view class="guide-head">行动与筹码</view>
-        <view class="guide">D 是庄家。小盲 1 积分，大盲 2 积分。跟注只补差额，加注显示本轮要投到的总额。全下时，只能赢取自己投入能够覆盖的部分，多出来的另分边池或退回。</view>
-        <view class="guide">点金额可在积分和 BB 之间切换。1 BB 等于 2 积分。下注和补入以 1 积分为一档。盲注后括号内是前注。上排为总底池，下排为已收筹码。按跟齐后的底池算比例，加到的总额按积分取整，以按钮报价为准。蓝档点一下就下注，橙档全下要确认，灰档不可用。点「自由加注」在桌上滑动或输入金额，再点确认。全下也要确认。</view>
+        <view class="guide">D 是庄家。大盲记作 1 BB。跟注只补差额，加注显示本轮要投到的总额。全下时，只能赢取自己投入能够覆盖的部分，多出来的另分边池或退回。</view>
+        <view class="guide">点金额可在积分和 BB 之间切换。下注以 1 积分为一档。盲注后括号内是前注。上排为总底池，下排为已收筹码。按跟齐后的底池算比例，加到的总额按积分取整，以按钮报价为准。蓝档点一下就下注，橙档全下要确认，灰档不可用。点「自由加注」在桌上滑动或输入金额，再点确认。全下也要确认。</view>
         <view class="guide">{{room&&!room.turnSeconds?(room.mode==='solo'?'这张旧练习桌不限时。':'这张旧好友桌每次行动 45 秒。'):'新开的单人练习和好友桌，每次行动 12 秒。'}}{{!room||room.turnSeconds||room.mode==='friends'?'切到后台也计时。超时能过牌就过牌，否则弃牌。可在菜单的「牌桌记录」查看。':''}}</view>
         <view class="guide">等别人时，「还需」表示跟注差额。预选「过牌」遇到下注自动取消，「过或弃」遇到下注会弃牌。「预弃牌」只在需要跟注时生效。再点可撤销，换街或退到后台会取消。</view>
         <view class="guide-head">好友桌 · 2–8 人</view>
-        <view class="guide">每人从 200 积分开始。三人起房主可开第三盲，大盲下一位下 4 积分，筹码不足则本手跳过。房主可开启每人 1 积分的前注，不抵扣跟注。中途加入从下一手发牌，本手收了第三盲且开启跟第三盲时补到 4 积分，其他情况补到 2 积分。已付的大小盲可抵扣。菜单可申请下一手补筹，按申请时的余量最多补到 200 BB。之后赢得的筹码另计。</view>
+        <view class="guide">大小盲 1/2 积分，每人从 200 积分开始。三人起房主可开第三盲，大盲下一位下 4 积分，筹码不足则本手跳过。房主可开启每人 1 积分的前注，不抵扣跟注。中途加入从下一手发牌，本手收了第三盲且开启跟第三盲时补到 4 积分，其他情况补到 2 积分。已付的大小盲可抵扣。菜单可申请下一手补筹，按申请时的余量最多补到 200 BB。之后赢得的筹码另计。</view>
         <view class="guide">有牌时可在菜单选「下手暂离」，本手仍需自己操作。弃牌或结算后可直接保座 60 秒，或站起围观。未到账的补筹会阻止暂离。围观会让出座位。结算后点牌友头像可向全桌回应，每秒最多一次，每手最多六次。屏蔽设置对这位牌友持续有效，可随时取消。</view>
         <view class="guide-head">单人练习 · 8 人</view>
-        <view class="guide">每手恢复到 200 积分，输赢计入本桌累计。弃牌后可以继续看完本手。Evo、Zero 和开源陪练 Honest 各自只看自己的牌和公开信息。模型暂不可用时由 Honest 补位。</view>
+        <view wx:if="{{v.solo&&!room.cash}}" class="guide">本桌沿用旧规则，大小盲 1/2 积分，每手恢复到 200 积分，输赢计入本桌累计。离桌后重新开始练习可选择买入。</view>
+        <block wx:else>
+          <view class="guide">小盲 5、大盲 10、第三盲 20 积分。1 BB 等于 10 积分。菜单里可开启每人 5 积分的前注。7 位 Z4-T 陪练各自选择带入金额。</view>
+          <view class="guide">每手买入 1000 积分，开局可选 1 到 10 手。余额带到下一局。每局结算后都可补入一次，按整手最多补到 10000 积分。赢到更多也能保留。累计只算净输赢。输光后先补入，再点「下一手」。</view>
+        </block>
         <view class="guide-head">结算与隐私</view>
         <view class="guide">未被跟注的赢家可以选择亮牌。提前结束后，发发看只给本人看原牌堆下一轮的公共牌，不计入结果。点头像查看本桌统计，个人长期统计默认仅自己可见。</view>
         <view class="guide">结算后可暂停倒计时，或在菜单关闭自动下一手。好友桌仍需每位有筹码的玩家准备。退到后台不会代你准备。旧版房间沿用开桌规则，跟注、全下和分池时可能保留小数。</view>

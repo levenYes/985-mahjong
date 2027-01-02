@@ -50,7 +50,7 @@ export function chips(room, seat) {
 export function arrangeSeats(room, reset) {
   const host = room.players[room.host]
   const previousBig = room.hand ? room.players[room.hand.bb].place : -1
-  const previousButton = room.hand ? room.players[room.hand.button].place : room.mode === 'solo' ? 4 : -1
+  const previousButton = room.hand ? room.players[room.hand.button].place : room.cash ? 3 : room.mode === 'solo' ? 4 : -1
   if (room.hand) {
     room.players.forEach((p,i) => {
       if (p.departed) return

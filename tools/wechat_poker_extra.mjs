@@ -5,6 +5,19 @@ import {randomUUID} from 'node:crypto'
 // The isolated accounts only open new v3 tables. Rebuild the pot from the
 // action log, including dead money, and settle each seat in whole points.
 const point=50
+const firstStacks=new Map()
+
+// Start the elapsed-time check only once the draft is confirmed.
+export async function startCash(tap,see,hands=1) {
+  await tap('start-solo')
+  await see(s=>!s.room && s.sheet==='buyin' && s.menu.choices.length===10,'显示 1–10 手买入')
+  await tap('buyin-'+hands)
+  await see(s=>!s.room && s.sheet==='buyin' && s.amount===hands*50000,'选择 '+hands+' 手买入')
+  const start=Date.now()
+  await tap('confirm-buyin')
+  return start
+}
+
 function whole(n) {
   assert.ok(Number.isSafeInteger(n)&&n%point===0,'金额未对齐整积分 '+n)
 }
@@ -23,6 +36,21 @@ function ledger(room) {
     if(p.balance!=null)whole(p.balance)
   }
   if(!h)return
+  if(room.cash) {
+    assert.equal(room.mode,'solo')
+    assert.equal(room.straddle,true)
+    assert.equal(players.length,8)
+    assert.ok(players.slice(1).every(p=>p.bot && p.model==='z4t'))
+    for(const a of h.history)if(a.seat!==0 && ['check','call','fold','raise'].includes(a.action))
+      assert.equal(a.model,'z4t')
+    if(!firstStacks.has(room.id)){
+      assert.equal(room.number,1)
+      assert.deepEqual(h.history.map(a=>[a.action,a.paid]),[['sb',250],['bb',500],['straddle',1000]])
+      const initial=h.stacks.map((n,i)=>n+h.committed[i])
+      assert.ok(initial.every(n=>n>=50000 && n<=500000 && n%50000===0))
+      firstStacks.set(room.id,initial)
+    }
+  }
   const paid=players.map(()=>0),bets=players.map(()=>0),awards=players.map(()=>0)
   let pot=0,street=0
   for(const a of h.history) {
@@ -54,9 +82,10 @@ function ledger(room) {
   players.forEach((p,i)=>{
     whole(h.stacks[i])
     if(p.departed||p.awayUntil||p.balance!=null)return
-    // Practice refreshes stacks every hand. Friends carry their winnings
-    // and credited rebuys forward, never a pending top-up.
-    const start=room.mode==='solo'?10000:10000+p.added+p.total-(h.result?.net[i]||0)
+    // Only legacy practice resets. Cash seats can start with different
+    // stacks. Carry winnings and credited rebuys, never a pending top-up.
+    const base=room.cash?firstStacks.get(room.id)[i]:10000
+    const start=room.mode==='solo'&&!room.cash?base:base+p.added+p.total-(h.result?.net[i]||0)
     assert.equal(h.stacks[i],start-paid[i]+awards[i],'第 '+room.number+' 手座位 '+i+' 余量')
   })
 }
@@ -64,7 +93,7 @@ function ledger(room) {
 export function checkDisplay({room,v,bb,sheet,menu,invalid,amount}) {
   if(!room)return
   ledger(room)
-  const units=n=>String(n/(bb?100:point))
+  const units=n=>String(n/(bb?(room.cash?500:100):point))
   const value=n=>units(n)+(bb?' BB':' 积分')
   for(const q of v.quick||[]) {
     whole(q.n)
@@ -80,7 +109,11 @@ export function checkDisplay({room,v,bb,sheet,menu,invalid,amount}) {
       assert.equal(p.wager,units(room.hand.streetBets[p.seat]))
     }
   }
-  if(sheet==='topup'||sheet==='raise') {
+  if(sheet==='topup' && room.cash) {
+    assert.equal(menu.choices.length,room.topUpMax/50000)
+    menu.choices.forEach((q,i)=>assert.equal(q.n,50000*(i+1)))
+    assert.ok(menu.choices.some(q=>q.n===amount))
+  } else if(sheet==='topup'||sheet==='raise') {
     whole(menu.lo)
     whole(menu.hi)
     assert.equal(menu.step,point)

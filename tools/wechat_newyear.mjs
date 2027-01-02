@@ -2,6 +2,7 @@
 // Only the temporary server and synthetic identity created by wechat_smoke.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {startCash} from './wechat_poker_extra.mjs'
 import {grantTrial,read,poll,hands,setSize} from '../test/newyear-fixture.mjs'
 
 export default async function newYear({m,device,local,until,wait,shot,current}) {
@@ -372,9 +373,13 @@ export default async function newYear({m,device,local,until,wait,shot,current}) 
   }
   console.log('重进四次，名次、分数、份额和存档版本一致 PASS')
   console.log('NY2027 native: play, pause, resume, eighth, 200th, hidden scores, reveal, 20 rows, re-entry PASS')
-  await tap('start-solo')
+  await startCash(tap,see)
   const normal=await see(x=>x.room?.mode==='solo'&&x.room?.options,'原练习桌仍能开局')
-  assert.ok(!normal.isYear&&normal.room.turnSeconds===12)
+  assert.ok(!normal.isYear && normal.room.turnSeconds===12 && normal.room.cash)
+  assert.equal(normal.room.players.length,8)
+  assert.ok(normal.room.players.slice(1).every(p=>p.bot && p.model==='z4t'))
+  assert.deepEqual([normal.v.self.chips,normal.room.hand.pot,normal.room.options.toCall],[50000,1750,1000])
+  assert.deepEqual(normal.room.hand.history.map(a=>[a.action,a.paid]),[['sb',250],['bb',500],['straddle',1000]])
   assert.notEqual(normal.room.id,first.room.id)
   await capture('16-solo')
   await tap('show-menu')

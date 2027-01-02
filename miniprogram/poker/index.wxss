@@ -638,6 +638,7 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .my-ledger view { display:flex; justify-content:space-between; width:100%; align-items:center; }
 .my-ledger text:first-child { color:#c9e7e3; font-weight:400; }
 .my-ledger .profit { color:#ffdf96; }
+.scroll .line { padding-right:7px; }
 .ledger-row { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; text-align:right; font-size:.96em; }
 .ledger-row text:first-child { text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .ledger-head,.ledger-total { color:var(--gold); font-weight:600; }
@@ -661,4 +662,4 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
 .end-player>text { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .final-cards { display:flex; font-size:min(10vw,4.7vh); gap:.08em; }
 .end-player .final-cards { margin-top:4px; font-size:min(6.5vw,3.5vh); }
-.end-desk .end-exit { flex:none; width:100%; min-height:46px; border-radius:12px; font-weight:650; }
+.poker .end-desk button.end-exit { flex:none; width:100%; min-height:46px; border-radius:12px; font-weight:650; }

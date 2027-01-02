@@ -265,12 +265,12 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
     await exit()
   }
   // Retain the original 200-point fixtures for legacy top-up and slider checks.
-  const legacyFriends=async()=>{
+  const legacyFriends=async(timed=true)=>{
     assert.match(local.api(),/^http:\/\/127\.0\.0\.1:/)
-    await device.page.call('poker',{op:'create',key:'legacy-'+Date.now(),mode:'friends',edition:3,turnSeconds:12})
+    await device.page.call('poker',{op:'create',key:'legacy-'+Date.now(),mode:'friends',edition:3,...(timed?{turnSeconds:12}:{})})
     await page.callMethod('refresh')
   }
-  await legacyFriends()
+  await legacyFriends(false) // Earlier six-digit rooms retain manual votes.
   const {room:friends}=await see(s=>s.room?.phase==='waiting','等待好友')
   assert.equal(friends.edition,3)
   assert.ok(friends.ante&&friends.postStraddle)
@@ -296,7 +296,8 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   assert.ok(await page.$('.menu-sound'))
   assert.match(await (await page.$('.menu-time')).text(),/秒后弃牌/)
   await tap('close-sheet')
-  assert.equal(first.turnSeconds,12)
+  assert.equal(first.turnSeconds,undefined)
+  assert.equal(first.autoDeal,undefined)
   assert.deepEqual(first.hand.holes.map(x=>x.length),[2,0])
   assert.deepEqual(first.players.map(p=>p.place),[0,4])
   assert.deepEqual((await asGuest('state')).hand.holes.map(x=>x.length),[0,2])

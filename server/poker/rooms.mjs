@@ -8,6 +8,41 @@ import { botDelay, timeout, turnSeconds } from './turn.mjs'
 const idleMs = 60 * 60_000
 const legacyTurnMs = 45_000
 const awayMs = 60_000
+const betweenHandsMs = 4000
+// Both the new one-digit tables and timed, whole-point six-digit tables.
+// Keep the old clock and vote contract for earlier editions.
+function automatic(room) {
+  return room.mode === 'friends' && room.edition === 3 && room.wholePoints && room.turnSeconds === turnSeconds
+}
+
+function noteParticipation(hand,seat,p,stamp) {
+  if (p.departed || p.awayUntil || !hand.holes[seat].length) return
+  const decisions = hand.history.filter(a => a.seat === seat && ['check','call','raise','fold'].includes(a.action))
+  // Forced posts and a walk are not opportunities to act. A whole hand of
+  // timeouts counts once, even if the player checked through several streets.
+  if (!decisions.length) return
+  p.missedHands = decisions.some(a => !a.timeout) ? 0 : (p.missedHands || 0) + 1
+  if (p.missedHands >= 2) {
+    p.awayUntil = stamp + awayMs
+    p.autoAway = true
+  }
+}
+
+function closing(room,stamp) {
+  return !!room.endsAt && (stamp >= room.endsAt || room.nextDealAt >= room.endsAt)
+}
+
+function scheduleDeal(room,stamp) {
+  if (room.phase !== 'settled') {
+    delete room.nextDealAt
+    return
+  }
+  // A locked all-in shows the unrevealed board before paying the pot.
+  if (room.nextDealAt == null) {
+    const runout = room.hand.result.showdown && room.hand.history.at(-1)?.street < 3
+    room.nextDealAt = stamp + betweenHandsMs + (runout ? 5500 : 0)
+  }
+}
 const botClaimMs = 10_000
 const buyIn = 200 * point
 const topUpLimit = 400 * point
@@ -69,10 +104,13 @@ function command(body) {
       return null
     case 'create':
       if (mode !== 'friends' && mode !== 'solo') fail('请选择好友桌或单人练习')
+      if (body.endsAt !== undefined && (!Number.isSafeInteger(body.endsAt) || body.friendBuyIn === undefined))
+        fail('好友桌结束时间无效')
       if (body.friendBuyIn !== undefined) {
         if (mode !== 'friends' || edition !== 3 || body.turnSeconds !== turnSeconds || body.buyIn !== undefined)
           fail('请更新后重新进入好友桌')
-        return JSON.stringify([op,mode,edition,turnSeconds,friendAmount(body.friendBuyIn)])
+        return JSON.stringify([op,mode,edition,turnSeconds,friendAmount(body.friendBuyIn),
+          ...(body.endsAt === undefined ? [] : [body.endsAt])])
       }
       if (body.buyIn !== undefined) {
         if (mode !== 'solo' || edition !== 3 || body.turnSeconds !== turnSeconds ||
@@ -171,10 +209,25 @@ function view(room, person, stamp, social, seatBlock) {
   const v3 = edition === 3
   if (room.cash) base.cash = true
   if (room.funded) base.funded = true
+  if (automatic(room)) Object.assign(base,{autoDeal:true, nextDealAt:room.nextDealAt ?? null})
+  if (room.endsAt) {
+    base.endsAt = room.endsAt
+    base.closing = closing(room,stamp)
+    if (base.closing) base.nextDealAt = null
+  }
   if (room.wholePoints === true) base.wholePoints = true
   if (room.turnSeconds === turnSeconds) base.turnSeconds = turnSeconds
   if (v3) Object.assign(base,{ante:room.ante, postStraddle:room.postStraddle, canAwayNext:false, awayNext:false})
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
+  if (phase === 'ended') {
+    const roster = [...room.players.filter(p=>!p.departed),...room.queue]
+    const players = roster.map(p=>({...publicSeat(p,edition),balance:p.invested+p.total}))
+    const cards=hand?spectator(hand).holes:[]
+    return {...base,edition,phase,players,me:roster.findIndex(p=>p.person===person),
+      hand:null,options:null,deadline:null,canLeave:true,finalBoard:hand?.board ?? [],
+      finalCards:roster.map(p=>p.person===person?hand?.holes[room.players.indexOf(p)] ?? []:cards[room.players.indexOf(p)] ?? []),
+      finalChanges:roster.map(p=>hand?.result?.net[room.players.indexOf(p)] ?? 0)}
+  }
   if (queued >= 0) {
     // Reservations never borrow an occupied seat, even after its owner folds
     // and leaves. No perspective, private cards or current actions go to them.
@@ -187,6 +240,8 @@ function view(room, person, stamp, social, seatBlock) {
   const me = watching ? -1 : seatOf(room, person)
   const players = room.players.map((p,i) => {
     const seat = publicSeat(p,edition)
+    if (base.autoDeal) Object.assign(seat,{missedHands:p.missedHands || 0,autoAway:!!p.autoAway,
+      invested:p.invested ?? buyIn + (p.added || 0)})
     if (room.cash) seat.invested = cashInvested(room,i)
     if (v3) seat.waiting = waitingForCards(room,i)
     return seat
@@ -202,12 +257,12 @@ function view(room, person, stamp, social, seatBlock) {
     if (result.options) result.actionVersion = room.actionVersion ?? version
     const mine = players[me]
     if (v3) {
-      result.canAwayNext = canPauseNext(room,me)
+      result.canAwayNext = !base.closing && canPauseNext(room,me)
       result.awayNext = result.canAwayNext && room.players[me].pauseHand === number
     }
     if (room.cash) result.topUpMax = cashRoomLeft(room,me)
     if (room.funded) result.topUpMax = 0
-    if (hand && mode === 'friends' && mine && !mine.awayUntil && !mine.pending && !mine.ready && !result.awayNext) {
+    if (!base.closing && hand && mode === 'friends' && mine && !mine.awayUntil && !mine.pending && !mine.ready && !result.awayNext) {
       result.topUpMax = room.funded ? cashRoomLeft(room,me) : Math.max(0,topUpLimit-chips(room,me))
     }
     if (hand?.result && room.shown != null) {
@@ -215,11 +270,11 @@ function view(room, person, stamp, social, seatBlock) {
       result.hand.holes[room.shown] = hand.holes[room.shown].slice()
     }
     if (v3) {
-      if (watching) result.sitBlocked = seatBlock(room,person) || ''
+      if (watching) result.sitBlocked = base.closing ? '本桌即将结束' : seatBlock(room,person) || ''
       Object.assign(result, {
-        watching, canSit:watching && !result.sitBlocked, waitingSeat:waitingForCards(room,me),
+        watching, canSit:watching && !base.closing && !result.sitBlocked, waitingSeat:waitingForCards(room,me),
         canAway:!watching && canPause(room,me), canWatch:!watching && canWatch(room,me),
-        canRestart:!room.funded && !room.cash && phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
+        canRestart:!base.autoDeal && !room.funded && !room.cash && phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
         price:dealt ? callPrice(hand,me) : 0
       })
       if (dealt && mode === 'friends') result.social = social.view(room,person,stamp)
@@ -268,6 +323,7 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
   if (hand.result) {
     players.forEach((p, i) => {
       p.total += hand.result.net[i]
+      if (automatic(room)) noteParticipation(hand,i,p,stamp)
       // When catching up, stamp is the actual timeout that settled the hand.
       // Losing the last chip leaves the player present for a top-up or restart.
       if (p.pauseHand === room.number && !p.departed && hand.stacks[i] > 0) p.awayUntil = stamp + awayMs
@@ -289,6 +345,7 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
 }
 
 function begin(room, stamp) {
+  delete room.nextDealAt
   const reset = (room.mode === 'solo' && !room.cash) || !room.hand || room.phase === 'finished'
   const v3 = room.edition === 3
   if (room.cash) room.players.forEach((p,i) => { p.invested = cashInvested(room,i) })
@@ -351,6 +408,7 @@ function advanceVotes(room, stamp) {
     // Swapping between a normal continuation and a reset changes what the
     // vote means. Revoke those votes, but keep votes across unrelated updates.
     if ((activeCount(room) < 2) !== (room.phase === 'finished')) waitForVotes(room)
+    if (automatic(room)) return
     if (room.phase === 'finished' && (room.funded || eligible(room,true).length < 2)) return
   }
   const voters = eligible(room, room.phase === 'finished')
@@ -405,6 +463,7 @@ function leave(room, seat, stamp) {
 function change(room, person, body, stamp, social) {
   if (!room || room.id !== body.id) fail('当前牌桌已改变，请核对牌桌', 409)
   const { op, version } = body
+  if (closing(room,stamp) && ['start','topup','awayNext'].includes(op)) fail('本桌即将结束，不能再申请下一手操作',409)
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
   if (queued >= 0) {
     if (op !== 'leave' || version !== room.version) fail('还在等下一手，请核对牌桌',409)
@@ -423,6 +482,11 @@ function change(room, person, body, stamp, social) {
   const first = vote && room.voteVersion !== null ? Math.max(room.voteVersion,player.voteSince || 0) :
     op === 'act' && room.edition >= 2 ? room.actionVersion ?? room.version : room.version
   if (version < first || version > room.version) fail('牌桌已更新，请核对牌桌', 409)
+  // An older client may still send its ready message. It cannot move the timer.
+  if (automatic(room) && vote) {
+    if (op === 'next' && room.phase === 'settled') return room
+    fail('本桌自动发牌，请等至少两人有筹码在座',409)
+  }
   if (player.awayUntil && !['leave','watch','away'].includes(op)) fail('请先回到牌桌',409)
   if (['react','report','mute'].includes(op)) {
     if (room.edition !== 3 || room.mode !== 'friends' || !participated(room,seat)) fail('只有本手在座玩家可以互动',403)
@@ -448,6 +512,10 @@ function change(room, person, body, stamp, social) {
   } else if (op === 'away') {
     if (body.enabled ? !canPause(room,seat) : !player.awayUntil) fail('当前不能暂离或回桌，请核对牌桌',409)
     player.awayUntil = body.enabled ? stamp + awayMs : 0
+    if (!body.enabled && automatic(room)) {
+      player.missedHands = 0
+      delete player.autoAway
+    }
     player.ready = false
     player.voteSince = room.version
     advanceVotes(room,stamp)
@@ -532,12 +600,20 @@ export function createPoker({ db, now = Date.now, bots }) {
   const current = db.prepare('SELECT data FROM poker_seats JOIN poker_rooms ON room=id WHERE person=?')
   const invitation = db.prepare('SELECT data FROM poker_rooms WHERE code=?')
   const save = db.prepare(`INSERT INTO poker_rooms(id,code,touched,data) VALUES(?,?,?,?)
-    ON CONFLICT(id) DO UPDATE SET touched=excluded.touched,data=excluded.data,bot_key=NULL,bot_until=NULL`)
+    ON CONFLICT(id) DO UPDATE SET code=excluded.code,touched=excluded.touched,data=excluded.data,bot_key=NULL,bot_until=NULL`)
   const touch = db.prepare('UPDATE poker_rooms SET touched=? WHERE id=? AND touched<>?')
   const sit = db.prepare('INSERT INTO poker_seats VALUES(?,?)')
   const remove = db.prepare('DELETE FROM poker_seats WHERE person=? AND room=?')
   const closeTable = db.prepare('DELETE FROM poker_rooms WHERE id=?')
-  const expire = db.prepare('DELETE FROM poker_rooms WHERE touched<=?')
+  const expire = db.prepare(`DELETE FROM poker_rooms WHERE touched<=?
+    AND coalesce(json_extract(data,'$.endsAt'),0)<=?`)
+  const hasMembers = db.prepare('SELECT 1 FROM poker_seats WHERE room=? LIMIT 1')
+  const releaseNumbers = db.prepare(`UPDATE poker_rooms SET code=NULL WHERE code IS NOT NULL
+    AND json_extract(data,'$.endsAt')<=? AND json_extract(data,'$.phase')!='playing'`)
+  // Never send account identifiers. Include departed players in the table total
+  // without double-counting anyone who has returned or reserved a seat.
+  const former = db.prepare(`SELECT coalesce(sum(chips-net),0) AS invested,coalesce(sum(net),0) AS net
+    FROM poker_balances WHERE room=? AND person NOT IN (SELECT value FROM json_each(?))`)
   const receipt = db.prepare('SELECT command FROM poker_receipts WHERE person=? AND key=?')
   const record = db.prepare('INSERT INTO poker_receipts VALUES(?,?,?,?)')
   const prune = db.prepare('DELETE FROM poker_receipts WHERE stamp<=?')
@@ -568,7 +644,16 @@ export function createPoker({ db, now = Date.now, bots }) {
   function persist(room, stamp) {
     const settled = room.edition >= 2 && room.hand?.result && !room.hand.statsSettled
     if (settled) stats.settle(room)
-    save.run(room.id, room.code || null, stamp, JSON.stringify(room))
+    if (room.endsAt && stamp >= room.endsAt && room.phase !== 'playing') {
+      room.phase = 'ended'
+      for (const player of room.players) {
+        player.pending = 0
+        player.awayUntil = 0
+        delete player.pauseHand
+      }
+    }
+    if (automatic(room)) scheduleDeal(room,stamp)
+    save.run(room.id, room.phase === 'ended' ? null : room.code || null, stamp, JSON.stringify(room))
     if (settled && room.mode === 'friends') {
       room.players.forEach((p,i) => {
         if (!room.hand.holes[i].length) return
@@ -577,7 +662,7 @@ export function createPoker({ db, now = Date.now, bots }) {
       // Everyone can opt out of the same hand. Two reservations already
       // suffice for the next deal once the old ledger is recorded in this
       // transaction. begin consumes the entire queue, so this runs at most once.
-      if (room.edition === 3 && room.queue.length >= 2 && !eligible(room,false).length) {
+      if (!automatic(room) && room.edition === 3 && room.queue.length >= 2 && !eligible(room,false).length) {
         begin(room,stamp)
         persist(room,stamp)
       }
@@ -599,7 +684,14 @@ export function createPoker({ db, now = Date.now, bots }) {
       room.players[0].place = 0
     }
     if (mode === 'friends') {
+      if (body.endsAt !== undefined && (!Number.isSafeInteger(body.endsAt) || body.friendBuyIn === undefined))
+        fail('好友桌结束时间无效')
       if (body.friendBuyIn !== undefined) {
+        if (body.endsAt !== undefined) {
+          if (body.endsAt <= stamp) fail('结束时间已过，请重新选择')
+          room.endsAt = body.endsAt
+        }
+        releaseNumbers.run(stamp)
         const free = [...'123456789'].filter(code => !invitation.get(code))
         if (!free.length) fail('1 到 9 房号已满，请稍后再试',409)
         room.code = free[randomInt(free.length)]
@@ -633,6 +725,15 @@ export function createPoker({ db, now = Date.now, bots }) {
   // timeout. Finish the ledger before admitting anyone or discarding a seat.
   function refresh(room, stamp, viewer) {
     catchUp(room,stamp,persist)
+    // No new cards after the deadline. An in-flight decision still gets its
+    // original clock and is settled by the ordinary action/timeout path.
+    if (room.endsAt && stamp >= room.endsAt && room.phase !== 'playing') {
+      if (room.phase !== 'ended') {
+        room.version++
+        persist(room,stamp)
+      }
+      return room
+    }
     const expired = room.players.filter(p => p.awayUntil && p.awayUntil <= stamp).map(p => p.person)
     if (expired.length) {
       for (const person of expired) {
@@ -645,7 +746,22 @@ export function createPoker({ db, now = Date.now, bots }) {
       }
       persist(room,stamp)
       if (expired.includes(viewer)) return null
-    } else if (viewer) touch.run(stamp,room.id,stamp)
+    }
+    if (automatic(room) && room.phase === 'settled') {
+      if (room.nextDealAt == null) {
+        // Resume a previously saved vote-based table with a full intermission.
+        room.version++
+        for (const player of room.players) player.ready = false
+        persist(room,stamp)
+      } else if (stamp >= room.nextDealAt) {
+        // Refresh runs inside BEGIN IMMEDIATE. The first observer deals once,
+        // with a full turn clock, even if nobody polled during the break.
+        room.version++
+        begin(room,stamp)
+        persist(room,stamp)
+      }
+    }
+    if (viewer) touch.run(stamp,room.id,stamp)
     return room
   }
 
@@ -667,6 +783,7 @@ export function createPoker({ db, now = Date.now, bots }) {
 
   function admit(room,me,stamp,amount) {
     const saved = balance.get(room.id,me.id) ?? null
+    if (closing(room,stamp)) fail('本桌即将结束，不能再加入',409)
     const reason = seatBlock(room,me.id,saved)
     if (reason) fail(reason,409)
     const guest = human(me)
@@ -706,6 +823,12 @@ export function createPoker({ db, now = Date.now, bots }) {
 
   function write(me, body, room, stamp) {
     const { op, code, invite } = body
+    if (room?.phase === 'ended') {
+      if (op !== 'leave' || body.id !== room.id || body.version !== room.version) fail('本桌已结束，请查看结算',409)
+      remove.run(me.id,room.id)
+      if (!hasMembers.get(room.id)) closeTable.run(room.id)
+      return null
+    }
     if (op === 'create' || op === 'join') {
       if (room) {
         if (op === 'join' && room.code === code && (!invite || invite === room.id)) {
@@ -758,7 +881,7 @@ export function createPoker({ db, now = Date.now, bots }) {
       if (closed) return
       transact(() => {
         const stamp = now()
-        expire.run(stamp - idleMs)
+        expire.run(stamp - idleMs,stamp - idleMs)
         const row = claimed.get(id, token, stamp)
         if (!row) return
         const fresh = JSON.parse(row.data)
@@ -791,16 +914,17 @@ export function createPoker({ db, now = Date.now, bots }) {
     }
     const read = allowStep => transact(() => {
       const stamp = now()
-      expire.run(stamp - idleMs)
+      expire.run(stamp - idleMs,stamp - idleMs)
       if (op === 'entry') {
         const found = invitation.get(body.code)
         if (!found) fail('房间不存在或已过期',404)
         const target = JSON.parse(found.data)
         if (!target.funded || body.invite && body.invite !== target.id) fail('原邀请已失效，请找房主重新邀请',409)
+        if (closing(target,stamp)) fail('本桌即将结束，不能再加入',409)
         const saved = balance.get(target.id,me.id)
         const reason = seatBlock(target,me.id,saved)
         if (reason) fail(reason,409)
-        return {reply:{entry:{id:target.id,code:target.code,balance:saved?.chips ?? 0,
+        return {reply:{entry:{id:target.id,code:target.code,...(target.endsAt?{endsAt:target.endsAt}:{}),balance:saved?.chips ?? 0,
           invested:saved ? saved.chips-saved.net : 0}}}
       }
       const row = current.get(me.id)
@@ -850,6 +974,12 @@ export function createPoker({ db, now = Date.now, bots }) {
         if (turn) return turn
       }
       const reply = { room: view(room,me.id,stamp,social,seatBlock), serverTime: stamp }
+      if (reply.room?.autoDeal) {
+        const roster = [...room.players.filter(p=>!p.departed),...room.queue]
+        const past = former.get(room.id,JSON.stringify(roster.map(p=>p.person)))
+        reply.room.tableBuyIn = roster.reduce((n,p)=>n+(p.invested ?? buyIn+(p.added || 0)),past.invested)
+        reply.room.formerNet = past.net
+      }
       if (op === 'state' && key !== undefined) reply.accepted = Boolean(prior?.command)
       return { reply }
     })

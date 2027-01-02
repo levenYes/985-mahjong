@@ -54,7 +54,7 @@ export default async function cash({m,device,local,until,wait,current,shot}) {
     return !!f && f.audioAttempts===0 && a.pokerAudio===f.pokerAudio && a.account.call!==f.call &&
       wx.getStorageSync('practice-sound')===false && wx.getStorageSync('985-poker-view-v1').sound===false
   }),true,'静音和隔离状态须保持到结束')
-  console.log('[985Poker] 1–10 手、取消重选、5/10/20 三盲、七席 Z4-T、局中买入、跟注与累计额度 PASS',
+  console.log('[985Poker] 1–10 手、取消重选、5/10/20 三盲、七席 Z4-T、局中买入、弃牌直达下一手与累计额度 PASS',
     stats)
 }
 
@@ -124,51 +124,27 @@ export async function drive({page,until,photo}) {
   assert.deepEqual([queued.room.hand,queued.room.options,queued.room.deadline],[r.hand,r.options,r.deadline])
   assert.equal(queued.room.topUpMax,0)
   await photo('04-queued')
-  await tap('.call-action')
-  const called=await see(d=>d.room?.version>queued.room.version,'跟注 20 积分')
-  assert.equal(called.room.hand.stacks[0],BUY-CALL)
-  assert.ok(called.room.hand.history.some(a=>a.seat===0&&a.action==='call'&&a.paid===CALL&&!a.timeout))
-  await photo('05-call')
-  // Let the real table settle: no injected bot moves, synthetic elapsed time
-  // or server writes. If a free fold requires confirmation, tap that as well.
-  const turn=await see(d=>d.room?.options || d.v.done,'等待首轮陪练和真人下一次决定',125000)
-  if(!turn.v.done){
-    await tap('.fold-action')
-    if(!turn.room.options.toCall){
-      await see(d=>d.sheet==='freeFold','可过牌时需要二次确认弃牌')
-      await tap('.confirm-fold')
-    }
-  }
-  const end=await see(d=>d.v.done && d.room?.hand.result,'首手结算',240000)
-  const {room:done}=end
-  assert.deepEqual([done.id,done.number,end.nextSeconds],[r.id,1,0])
-  const bots=lineup(done)
-  assert.equal(new Set(bots.map(a=>a.seat)).size,7,'7 位陪练均实际行动')
-  assert.ok(!done.hand.history.some(a=>a.timeout),'不能用超时替代操作')
-  const balance=done.hand.stacks[0]
-  assert.equal(balance,BUY+done.hand.result.net[0])
-  if(!turn.v.done){
-    assert.ok(done.hand.history.some(a=>a.seat===0&&a.action==='fold'))
-    assert.equal(balance,BUY-CALL)
-  }
-  assert.ok(balance>0 && balance!==BUY && done.topUpMax===0)
-  assert.equal(end.v.self.chips,balance)
-  await photo('06-settled')
-  assert.equal(await page.$('.result .show-topup'),null)
-  assert.equal(done.players[0].pending,2*BUY)
-  await tap('.next-hand')
-  const next=await see(d=>d.room?.number===2,'下一手')
+  assert.equal(await page.$('.fast-next'),null)
+  await tap('.fold-action')
+  const folded=await see(d=>d.room?.hand.folded[0] && d.v.botTurn,'主动弃牌')
+  assert.ok(folded.room.hand.history.some(a=>a.seat===0&&a.action==='fold'&&!a.timeout))
+  await photo('05-skip')
+  const started=Date.now()
+  await tap('.fast-next')
+  const next=await see(d=>d.room?.number===2,'直接进入下一手')
+  const elapsed=Date.now()-started
   const {hand}=next.room
   assert.equal(next.room.id,r.id)
+  assert.equal(await page.$('.fast-next'),null)
+  const balance=BUY
   assert.equal(hand.stacks[0]+hand.committed[0],balance+2*BUY,'结算余额加一次补入再扣本手盲注')
   assert.deepEqual([next.v.self.chips,next.v.self.pending,next.room.players[0].pending],[hand.stacks[0],0,0])
-  assert.equal(next.room.players[0].total,done.players[0].total,'补入不能改变累计输赢')
-  assert.equal(next.room.players[0].added-done.players[0].added,2*BUY,'只补入一次')
-  for(let i=1;i<8;i++){
-    const chips=hand.stacks[i]+hand.committed[i]
-    if(done.hand.stacks[i])assert.equal(chips,done.hand.stacks[i],'陪练非空余额原样带入 '+i)
-    else if(done.players[i].invested===10*BUY)assert.equal(chips,0)
-    else assert.ok(chips>=BUY && chips+done.players[i].invested<=10*BUY && chips%BUY===0,'陪练空栈重新买入 '+i)
+  assert.equal(next.room.players[0].total,0)
+  assert.equal(next.room.players[0].added,2*BUY)
+  assert.equal(next.room.players.reduce((sum,p)=>sum+p.total,0),0)
+  for(const [i,p] of next.room.players.entries()){
+    assert.ok(p.invested<=10*BUY)
+    assert.equal(hand.stacks[i]+hand.committed[i],p.invested+p.total)
   }
   assert.equal(next.room.topUpMax,7*BUY)
   assert.equal(next.room.players[0].invested,3*BUY)
@@ -182,6 +158,6 @@ export async function drive({page,until,photo}) {
   await tap('.confirm-topup')
   const full=await see(d=>!d.sheet&&d.v.self.pending===7*BUY,'额度已占用')
   assert.equal(full.room.topUpMax,0)
-  return {actions:bots.length,opening:BUY/POINT,result:balance/POINT,topup:2*BUY/POINT,
+  return {elapsed,opening:BUY/POINT,result:balance/POINT,topup:2*BUY/POINT,
       beforeBlinds:(hand.stacks[0]+hand.committed[0])/POINT,posted:hand.committed[0]/POINT,stack:hand.stacks[0]/POINT}
 }

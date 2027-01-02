@@ -239,3 +239,38 @@ test('真人出局后可观战，真实 Z4-T 跳过空座并从三盲切到单�
     }
   }
 })
+
+test('弃牌后直接下一手正常结算 Z4-T、兑现买入，双击、并发和丢回包均只发一手',async t=>{
+  const {write,play,send,poll,reopen}=setup(t)
+  const r=await write(create)
+  const skip={number:1,key:'fast'}
+  await assert.rejects(play(r,'fastNext',skip),{status:409})
+  const paid=await play(r,'topup',{amount:2*hand})
+  const folded=await play(paid,'act',{action:'fold'})
+  assert.equal(folded.hand.history.length,4)
+  const [a,b]=await Promise.all([play(folded,'fastNext',skip),play(folded,'fastNext',skip)])
+  assert.equal(a.number,2)
+  assert.deepEqual(a,b)
+  assert.equal(a.players[0].invested,3*hand)
+  assert.equal(initial(a)[0],3*hand)
+  assert.equal(a.players.reduce((n,p)=>n+p.total,0),0)
+  assert.ok(a.players.some(p=>p.total>0))
+  reopen()
+  assert.equal((await send({op:'state',cashVersion:1,key:'fast',resolve:true})).accepted,true)
+  assert.equal((await play(folded,'fastNext',skip)).number,2)
+  await assert.rejects(play(folded,'fastNext',{...skip,key:'stale'}),{status:409})
+  assert.equal((await poll()).number,2)
+})
+
+test('快进可与普通轮询衔接，未送达的操作不能再推进',async t=>{
+  const {write,play,poll,send}=setup(t)
+  const r=await write(create)
+  const folded=await play(r,'act',{action:'fold'})
+  const once=await poll()
+  assert.equal(once.hand.history.length,5)
+  assert.equal((await send({op:'state',cashVersion:1,key:'missing',resolve:true})).accepted,false)
+  await assert.rejects(play(folded,'fastNext',{number:1,key:'missing'}),{status:409})
+  const next=await play(folded,'fastNext',{number:1})
+  assert.equal(next.number,2)
+  assert.equal(next.hand.history.length,3)
+})

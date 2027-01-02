@@ -413,6 +413,9 @@
           <view class="history-icon"><view></view></view>
         </button>
       </view>
+      <view wx:if="{{room.cash&&!isYear&&!v.done&&v.self.folded&&!v.self.out&&v.botTurn}}" class="result skip-result">
+        <button class="gold fast-next" bindtap="fastNext" data-id="{{room.id}}" data-number="{{room.number}}" disabled="{{busy||loading||uncertain}}">{{busy?'处理中…':'直接下一手'}}</button>
+      </view>
       <view wx:if="{{v.done&&!controlsPending}}" class="result">
         <button class="secondary result-detail{{nextSeconds?' beside-pause':''}}" aria-label="结算明细" bindtap="open" data-sheet="record">{{nextSeconds?'明细':'结算明细'}}</button>
         <button wx:if="{{nextSeconds}}" class="secondary pause-next" bindtap="pauseNext" aria-label="暂停自动下一手，剩余 {{nextSeconds}} 秒">暂停</button>
@@ -631,7 +634,7 @@
         <view wx:if="{{v.solo&&!room.cash}}" class="guide">本桌沿用旧规则，大小盲 1/2 积分，每手恢复到 200 积分，输赢计入本桌累计。离桌后重新开始练习可选择买入。</view>
         <block wx:else>
           <view class="guide">小盲 5、大盲 10、第三盲 20 积分。1 BB 等于 10 积分。菜单里可开启每人 5 积分的前注。7 位 Z4-T 陪练各自选择带入金额。</view>
-          <view class="guide">每手 1000 积分。你和每位机器人在同一桌累计最多买入 10000 积分，含首次买入。牌局中点顶部「买入」或在结算后补入，每局限一次，下一手发牌前到账。计时照常，输赢不改变额度。买满后输光即出局，空位不补人。两人时收 5/10 双盲，剩一人结束。</view>
+          <view class="guide">每手 1000 积分。你和每位机器人在同一桌累计最多买入 10000 积分，含首次买入。牌局中点顶部「买入」或在结算后补入，每局限一次，下一手发牌前到账。弃牌后可点「直接下一手」，本手照常结算。计时照常，输赢不改变额度。买满后输光即出局，空位不补人。两人时收 5/10 双盲，剩一人结束。</view>
         </block>
         <view class="guide-head">结算与隐私</view>
         <view class="guide">未被跟注的赢家可以选择亮牌。提前结束后，发发看只给本人看原牌堆下一轮的公共牌，不计入结果。点头像查看本桌统计，个人长期统计默认仅自己可见。</view>

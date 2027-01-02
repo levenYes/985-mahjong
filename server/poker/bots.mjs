@@ -35,7 +35,7 @@ function singleSeat(model, view, options) {
   const folded = list(view.folded, 8, v => typeof v === 'boolean')
   requireValid(!folded[seat] && stacks[seat] > 0)
   const active = folded.flatMap((out, i) => out ? [] : [i])
-  const live = model === 'zero' ? active.reduce((mask, i) => mask | (1 << i), 0) : active
+  const live = (model === 'zero' || model === 'z4t') ? active.reduce((mask, i) => mask | (1 << i), 0) : active
   const {toCall, minRaiseTo, maxRaiseTo} = options
   requireValid(amount(toCall) && Array.isArray(options.legal))
   // A person may deliberately fold for free. The sealed policies always check
@@ -63,7 +63,12 @@ function singleSeat(model, view, options) {
     }
     history.push(row)
   }
-  return {seat, street, button, hole, board, stacks, streetBets, pot, live, history,
+  const forced = model === 'z4t' ? {
+    committed:list(view.committed,8,amount),
+    straddle:view.history.some(h=>h.action==='straddle'),
+    ante:view.history.some(h=>h.action==='ante')
+  } : {}
+  return {seat, street, button, hole, board, stacks, streetBets, pot, live, history, ...forced,
     legal, toCall, minRaiseTo, maxRaiseTo, seed: randomInt(2 ** 47)}
 }
 
@@ -128,7 +133,7 @@ function jsonLines(directory, executable, args) {
     ask(input) {
       if (closed || queued >= 16) return null
       queued++
-      const deadline = performance.now() + 1500
+      const deadline = performance.now() + (!child && executable === 'z4t' ? 4000 : 1500)
       const line = JSON.stringify(input) + '\n'
       tail = tail.then(() => run(line, deadline)).finally(() => { queued-- })
       return tail
@@ -154,6 +159,8 @@ export function createBots({directory} = {}) {
   const clients = new Map()
   if (directory) {
     const root = resolve(directory)
+    if (available(root,'z4t',constants.X_OK) && available(root,'base.z',constants.R_OK) &&
+        available(root,'z4t.z',constants.R_OK)) clients.set('z4t',jsonLines(root,'z4t',[]))
     for (const [model, program, data, args] of [
       ['evo', 'evo4', 'evo-v4.json', ['decide', 'evo-v4.json']],
       ['zero', 'zero3', 'final.z', ['decide', '--in', 'final.z', '--policy', 'pooled']]
@@ -164,7 +171,9 @@ export function createBots({directory} = {}) {
     }
   }
 
-  function roster() {
+  function roster(cash = false) {
+    if (cash) return clients.has('z4t') ?
+      Array.from({length:7},(_,i)=>({model:'z4t',name:'Z4-T·'+(i+1)})) : []
     return lineup.map((preferred, index) => {
       const model = clients.has(preferred) ? preferred : 'honest'
       return {model, name: labels[model] + '·' + (index + 1)}
@@ -181,6 +190,7 @@ export function createBots({directory} = {}) {
         return {model, action, raiseTo}
       }
     }
+    if (model === 'z4t') throw new Error('Z4-T 陪练暂时不可用')
     return honest(input)
   }
 
@@ -188,5 +198,5 @@ export function createBots({directory} = {}) {
     for (const client of clients.values()) client.close()
     clients.clear()
   }
-  return {roster, decide, close}
+  return {roster, decide, close, cashOnly:clients.has('z4t')}
 }

@@ -192,6 +192,11 @@ function canPeek(room, seat) {
   return !!(h?.result && !h.result.showdown && h.board.length < 5 && h.holes[seat].length === 2)
 }
 
+function friendInvested(p) {
+  // Six-digit tables store credited top-ups separately from the initial 200.
+  return p.invested ?? buyIn + (p.added || 0)
+}
+
 function publicSeat(p, edition) {
   const { name, avatar, bot, model, departed, ready, total } = p
   const base = { name, avatar, bot, model, departed, ready, total }
@@ -221,9 +226,12 @@ function view(room, person, stamp, social, seatBlock) {
   const queued = room.queue?.findIndex(p => p.person === person) ?? -1
   if (phase === 'ended') {
     const roster = [...room.players.filter(p=>!p.departed),...room.queue]
-    const players = roster.map(p=>({...publicSeat(p,edition),balance:p.invested+p.total}))
+    const players = roster.map(p=>{
+      const invested = friendInvested(p)
+      return {...publicSeat(p,edition),invested,balance:invested+p.total}
+    })
     const cards=hand?spectator(hand).holes:[]
-    return {...base,edition,phase,players,me:roster.findIndex(p=>p.person===person),
+    return {...base,edition,phase,players,watching:room.watchers.includes(person),me:roster.findIndex(p=>p.person===person),
       hand:null,options:null,deadline:null,canLeave:true,finalBoard:hand?.board ?? [],
       finalCards:roster.map(p=>p.person===person?hand?.holes[room.players.indexOf(p)] ?? []:cards[room.players.indexOf(p)] ?? []),
       finalChanges:roster.map(p=>hand?.result?.net[room.players.indexOf(p)] ?? 0)}
@@ -241,7 +249,7 @@ function view(room, person, stamp, social, seatBlock) {
   const players = room.players.map((p,i) => {
     const seat = publicSeat(p,edition)
     if (base.autoDeal) Object.assign(seat,{missedHands:p.missedHands || 0,autoAway:!!p.autoAway,
-      invested:p.invested ?? buyIn + (p.added || 0)})
+      invested:friendInvested(p)})
     if (room.cash) seat.invested = cashInvested(room,i)
     if (v3) seat.waiting = waitingForCards(room,i)
     return seat
@@ -977,7 +985,7 @@ export function createPoker({ db, now = Date.now, bots }) {
       if (reply.room?.autoDeal) {
         const roster = [...room.players.filter(p=>!p.departed),...room.queue]
         const past = former.get(room.id,JSON.stringify(roster.map(p=>p.person)))
-        reply.room.tableBuyIn = roster.reduce((n,p)=>n+(p.invested ?? buyIn+(p.added || 0)),past.invested)
+        reply.room.tableBuyIn = roster.reduce((n,p)=>n+friendInvested(p),past.invested)
         reply.room.formerNet = past.net
       }
       if (op === 'state' && key !== undefined) reply.accepted = Boolean(prior?.command)

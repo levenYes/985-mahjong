@@ -412,6 +412,7 @@ Page({
       if(entry.balance) {
         this.setData({sheet:'returnSeat',entry,summary:format(entry.balance,this.data.bb),sit})
       } else this.openBuyin(buyInCap-entry.invested,sit?'sit':'join',entry)
+      this.entryCountdown(entry)
     } catch(e) {
       if(token===this.serial)wx.showToast({title:e.message||'暂时无法查询房号',icon:'none'})
     } finally {

@@ -12,14 +12,11 @@ function sweepAngle(limit,seconds) {
   return Math.round(360*(limit===turnSeconds?t*(2+t)/3:t))
 }
 
-const day=86400000, beijing=8*3600000
-function endTime(stamp) {
-  const d=new Date(stamp+beijing)
-  return [d.getUTCHours(),d.getUTCMinutes()].map(n=>String(n).padStart(2,'0')).join(':')
-}
-function endLabel(stamp,now) {
-  const tomorrow=Math.floor((stamp+beijing)/day)>Math.floor((now+beijing)/day)
-  return (tomorrow?'明天 ':'今天 ')+endTime(stamp)
+const durationRange=[Array.from({length:24},(_,i)=>i+' 小时'),Array.from({length:60},(_,i)=>i+' 分钟')]
+function timeLeft(ms) {
+  const seconds=Math.max(0,Math.ceil(ms/1000))
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,'0')).join(':')
 }
 
 function clockActions() {
@@ -28,21 +25,35 @@ function clockActions() {
     pickEnd(e) {
       const {sheet,buyTarget,draft,busy}=this.data
       if(sheet!=='buyin'||buyTarget!=='friends'||busy)return
-      const now=this.tableTime()
       const value=e.detail?.value
-      let endsAt=null
-      if(typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
-        const [h,m]=value.split(':').map(Number)
-        endsAt=Math.floor((now+beijing)/day)*day-beijing+(h*60+m)*60000
-        if(endsAt<=now)endsAt+=day
+      let minutes
+      if(Array.isArray(value)) {
+        const [h,m]=value.map(Number)
+        if(!Number.isInteger(h)||h<0||h>=24||!Number.isInteger(m)||m<0||m>=60)return
+        minutes=h*60+m
       } else {
-        const minutes=Number(e.currentTarget.dataset.minutes)
+        minutes=Number(e.currentTarget?.dataset.minutes)
         if(![0,30,60].includes(minutes))return
-        if(minutes)endsAt=Math.ceil(now/60000+minutes)*60000
       }
-      this.setData({endsAt,endPick:endTime(endsAt||now+3600000),endChoice:endsAt?endLabel(endsAt,now):'不限时',draft:draft+1})
+      const durationMs=minutes*60000
+      this.setData({durationMs,endPick:minutes?[Math.floor(minutes/60),minutes%60]:[1,0],
+        endChoice:minutes?timeLeft(durationMs):'不限时',draft:draft+1})
+    },
+    // No room polling runs while a guest is choosing a buy-in.
+    entryCountdown(entry) {
+      clearTimeout(this.entryClock)
+      if(!entry.endsAt||this.data.room)return
+      const tick=()=>{
+        const {sheet,room,entry:current}=this.data
+        if(!this.active||room||current?.id!==entry.id||!['buyin','returnSeat'].includes(sheet))return
+        const ms=entry.endsAt-this.tableTime()
+        this.setData({endClock:timeLeft(ms)})
+        if(ms>0)this.entryClock=setTimeout(tick,ms%1000||1000)
+      }
+      tick()
     },
     stopClock() {
+      clearTimeout(this.entryClock)
       clearTimeout(this.clock)
       this.clockKey=''
       this.turnUntil=0
@@ -89,8 +100,7 @@ function clockActions() {
       const offset=serverTime-Date.now()
       if(Number.isFinite(offset))this.serverOffset=offset
       this.finishUntil=room?.endsAt>serverTime?room.endsAt-offset:0
-      patch.endLabel=room?.endsAt?endLabel(room.endsAt,serverTime):''
-      patch.endClock=room?.endsAt?endTime(room.endsAt):''
+      if(room)clearTimeout(this.entryClock)
       const deadline=room?.deadline
       const next=room?.nextDealAt
       this.dealUntil=next?next-offset:0
@@ -104,6 +114,11 @@ function clockActions() {
       const limit=room?.turnSeconds||45
       const tick=initial=>{
         const now=Date.now(), delta={}
+        const remaining=Math.max(0,this.finishUntil-now)
+        if(room?.endsAt) {
+          const endClock=timeLeft(remaining)
+          if(this.data.endClock!==endClock)delta.endClock=endClock
+        }
         const left=Math.max(0,this.turnUntil-now)
         const dealSeconds=Math.max(0,Math.ceil((this.dealUntil-now)/1000))
         if(this.data.dealSeconds!==dealSeconds)delta.dealSeconds=dealSeconds
@@ -124,13 +139,15 @@ function clockActions() {
         }
         if(initial)Object.assign(patch,delta)
         else if(Object.keys(delta).length)this.setData(delta)
-        if(this.active && (away||left>0||dealSeconds>0)) {
+        if(this.active && (away||left>0||dealSeconds>0||remaining>0)) {
           // Align updates to the second boundary even after a delayed frame.
-          this.clock=setTimeout(()=>tick(false),Math.min(away?500:1000,(left||Math.max(0,this.dealUntil-now))%1000||1000))
+          const delay=Math.min(away?500:1000,left%1000||1000,remaining%1000||1000,
+            Math.max(0,this.dealUntil-now)%1000||1000)
+          this.clock=setTimeout(()=>tick(false),delay)
         }
       }
       tick(true)
     }
   }
 }
-module.exports={clockActions,turnSeconds,sweepAngle,endTime,endLabel}
+module.exports={clockActions,turnSeconds,sweepAngle,durationRange,timeLeft}

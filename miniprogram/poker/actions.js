@@ -1,6 +1,6 @@
 const {format,units,card,rates}=require('./view')
 const {buyInStep,buyInCap,point,validRaise}=require('./presets')
-const {turnSeconds,endTime,endLabel}=require('./clock')
+const {turnSeconds,durationRange}=require('./clock')
 const {reactionPicks,reactionLabel}=require('./reactions')
 function socialTarget(room,v,seat) {
   if(!v.social || !Number.isInteger(seat) || seat===room.me)return null
@@ -119,8 +119,7 @@ function tableActions(api,wx) {
       if(!count)return
       const choices=Array.from({length:count},(_,i)=>({hands:i+1,n:(i+1)*buyInStep}))
       this.clearSlider()
-      const now=this.tableTime()
-      const time={endsAt:null,endPick:endTime(now+3600000),endChoice:entry?.endsAt?endLabel(entry.endsAt,now):'不限时'}
+      const time=buyTarget==='friends'?{durationMs:0,endPick:[1,0],endChoice:'不限时',durationRange}:{}
       this.setData({...time,sheet:room&&!entry?'topup':'buyin',buyTarget,entry,draft:draft+1,slideId:0,menu:{choices},...this.buyinAmount(buyInStep,buyTarget)})
     },
     buyinAmount(amount,target=this.data.buyTarget) {
@@ -143,8 +142,8 @@ function tableActions(api,wx) {
       if(room)return
       if(buyTarget==='join')return this.send('join',{code:entry.code,invite:entry.id,edition:3,friendBuyIn:amount})
       if(buyTarget==='friends') {
-        const {endsAt}=this.data
-        if(endsAt&&endsAt<=this.tableTime())return wx.showToast({title:'结束时间已过，请重新选择',icon:'none'})
+        const {durationMs}=this.data
+        const endsAt=durationMs?this.tableTime()+durationMs:null
         return this.send('create',{mode:'friends',edition:3,turnSeconds,friendBuyIn:amount,...(endsAt?{endsAt}:{})})
       }
       if(buyTarget!=='solo')return

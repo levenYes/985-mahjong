@@ -85,14 +85,14 @@ export async function practiceTurn({page,tap,see,capture,exit,still,checkPref}) 
   await exit()
 }
 
-export async function checkOnReturn({local,see,tap,wait,capture,exit,enter,back,still,menu}) {
+export async function checkOnReturn({legacyFriends,local,see,tap,wait,capture,exit,enter,back,still,menu}) {
   const {room:peer}=await friend(local,'计时测试')
   const move=async action=>{
     const r=await peer('state')
     assert.equal(r.hand.actor,r.me)
     return peer('act',{id:r.id,version:r.version,action})
   }
-  await tap('create-friends')
+  await legacyFriends()
   const {room:table}=await see(s=>s.room?.phase==='waiting','回桌测试开桌')
   assert.equal(table.turnSeconds,12)
   await peer('join',{code:table.code,invite:table.id})
@@ -151,9 +151,9 @@ export async function checkOnReturn({local,see,tap,wait,capture,exit,enter,back,
 
 // Practice opponents are free to fold. Use another local account to call a
 // real preflop shove, without changing a clock, a deck or a page field.
-export async function lockedRunout({page,local,see,tap,wait,shot,capture,exit,still,sounds,until,menu}) {
+export async function lockedRunout({legacyFriends,page,local,see,tap,wait,shot,capture,exit,still,sounds,until,menu}) {
   const {room:peer}=await friend(local,'全下测试')
-  await tap('create-friends')
+  await legacyFriends()
   const {room:table}=await see(s=>s.room?.phase==='waiting','全下测试开桌')
   assert.equal(table.turnSeconds,12)
   await tap('ante-option')

@@ -264,7 +264,13 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
     await see(s=>s.nextSeconds===0,'单人暂停自动下一手')
     await exit()
   }
-  await tap('create-friends')
+  // Retain the original 200-point fixtures for legacy top-up and slider checks.
+  const legacyFriends=async()=>{
+    assert.match(local.api(),/^http:\/\/127\.0\.0\.1:/)
+    await device.page.call('poker',{op:'create',key:'legacy-'+Date.now(),mode:'friends',edition:3,turnSeconds:12})
+    await page.callMethod('refresh')
+  }
+  await legacyFriends()
   const {room:friends}=await see(s=>s.room?.phase==='waiting','等待好友')
   assert.equal(friends.edition,3)
   assert.ok(friends.ante&&friends.postStraddle)
@@ -704,6 +710,8 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   const invite=await asGuest('create',{mode:'friends'})
   await tap('join-open')
   await see(s=>s.sheet==='join','输入房号')
+  await tap('switch-code')
+  await see(s=>s.legacyCode,'切到旧房号')
   const numbers=await page.$$('.number')
   for(const digit of invite.code)await numbers[digit==='0'?9:Number(digit)-1].tap()
   await see(s=>s.code===invite.code,'六位房号')
@@ -722,13 +730,13 @@ export default async function poker({m,local,device,until,wait,shot,current}) {
   await invitedTable({page,local,device,asGuest,see,tap,menu,still,capture,wait,until,sounds,shot},invite)
   await exit()
   assert.equal((await device.page.call('poker',{op:'state'})).room,null)
-  await checkOnReturn({local,see,tap,wait,capture,exit,enter,still,menu,back:async()=>{
+  await checkOnReturn({legacyFriends,local,see,tap,wait,capture,exit,enter,still,menu,back:async()=>{
     await tap('back')
     page=await current(root.slice(1))
     await orientation(false)
   }})
   assert.equal((await device.page.call('poker',{op:'state'})).room,null)
-  await lockedRunout({page,local,see,tap,wait,shot,capture,exit,still,sounds,until,menu})
+  await lockedRunout({legacyFriends,page,local,see,tap,wait,shot,capture,exit,still,sounds,until,menu})
   assert.equal((await device.page.call('poker',{op:'state'})).room,null)
   const list=await sounds()
   const started=new Set(list.filter(a=>a[0]==='play').map(a=>a[1]))

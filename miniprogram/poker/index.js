@@ -1,9 +1,9 @@
-const {validRaise,point}=require('./presets')
+const {validRaise,point,buyInCap}=require('./presets')
 const {bigBlind,describe,raiseMenu,format,units,parseAmount}=require('./view')
 const {tableActions,socialTarget}=require('./actions')
 const {createTableSound}=require('./sound')
 const {sliderActions}=require('./slider')
-const {clockActions,turnSeconds}=require('./clock')
+const {clockActions}=require('./clock')
 const {stageActions,clearStage}=require('./stage')
 const {yearView,yearActions,yearRead,yearWrite,verifyYear,yearReceipt}=require('./newyear')
 const prefs='985-poker-view-v1'
@@ -23,7 +23,7 @@ Page({
   ...clockActions(),
   ...stageActions(),
   ...yearActions(wx,api),
-  data:{isYear:false,yearAllowed:false,yearDenied:false,year:null,room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
+  data:{isYear:false,yearAllowed:false,yearDenied:false,year:null,room:null,...clearStage(),v:{},loading:true,busy:false,uncertain:false,error:'',sheet:'',digits,shortDigits:digits.slice(0,9),legacyCode:false,code:'',slideId:0,draft:0,amount:0,seconds:0,elapsed:0,urgent:false,timeUp:false,
     response:null,awaySeconds:[],contact:null,autoNext:true,prefold:false,nextSeconds:0,peek:[],peeking:false,profile:null,focusPlayer:null,historyStats:false,statsError:'',
     quiet:false,bb:false,green:true,sound:true,safeTop:22,safeRight:100,safeBottom:0},
   onLoad(query={}) {
@@ -38,9 +38,9 @@ Page({
     wx.hideShareMenu?.()
     if(query.event==='ny2027') {
       this.setData({isYear:true})
-    } else if(/^\d{6}$/.test(query.code||'')) {
+    } else if(/^(?:[1-9]|\d{6})$/.test(query.code||'')) {
       this.invite={code:query.code,id:query.invite || ''}
-      this.setData({code:query.code})
+      this.setData({code:query.code,legacyCode:query.code.length===6})
     }
   },
   measure() {
@@ -210,12 +210,13 @@ Page({
         if(roleChanged || !prev || room.id!==prev.id || prev.number!==room.number || room.me!==prev.me ||
             !sameTurn && ['raise','freeFold','allCall'].includes(this.data.sheet) ||
             this.data.sheet==='show' && (!room.canShow || patch.v.ready) ||
-            this.data.sheet==='topup' && (room.topUpMax!==prev.topUpMax || room.cash && room.phase!==prev.phase) ||
+            this.data.sheet==='topup' && (room.topUpMax!==prev.topUpMax || (room.cash||room.funded) && room.phase!==prev.phase) ||
             this.data.sheet==='awayNext'&&(!room.canAwayNext||room.awayNext) ||
             this.data.sheet==='watch'&&!room.canWatch || this.data.sheet==='away'&&!room.canAway)patch.sheet=''
-      } else if(invite && !invite.dismissed && this.data.sheet!=='join') {
+      } else if(invite && !invite.dismissed && !['join','buyin','returnSeat'].includes(this.data.sheet)) {
         patch.sheet='join'
         patch.code=invite.code
+        patch.legacyCode=invite.code.length===6
       } else if(prev) {
         patch.sheet=''
         patch.code=''
@@ -339,7 +340,10 @@ Page({
     } else this.setData({uncertain:true,sheet:'',error:'正在核对刚才的操作…'})
     return this.refresh()
   },
-  create(){return this.send('create',{mode:'friends',edition:3,turnSeconds})},
+  create(){
+    const {room,isYear,sheet,busy,loading,uncertain}=this.data
+    if(this.active&&!room&&!isYear&&!sheet&&!busy&&!loading&&!uncertain)this.openBuyin(buyInCap,'friends')
+  },
   matches(e) {
     const {id,version}=e.currentTarget.dataset
     return !!this.data.room && id===this.data.room.id && Number(version)===this.data.room.version
@@ -384,15 +388,48 @@ Page({
     if(op==='next' && phase==='settled' || op==='restart' && phase==='finished')return this.send(op)
   },
   join(){
-    const {code}=this.data
-    if(!/^\d{6}$/.test(code))return
+    const {code,legacyCode,sheet,busy}=this.data
+    if(sheet!=='join'||busy||!(legacyCode?/^\d{6}$/:/^[1-9]$/).test(code))return
     const invite=code===this.invite?.code?this.invite.id:''
-    return this.send('join',{code,edition:3,...(invite?{invite}:{})})
+    const target={code,...(invite?{invite}:{})}
+    if(legacyCode)return this.send('join',{...target,edition:3})
+    return this.friendEntry(target)
+  },
+  async friendEntry(target,sit=false) {
+    const {busy,loading,uncertain,sheet}=this.data
+    if(!this.active||busy||loading||uncertain)return
+    const token=++this.serial
+    clearTimeout(this.timer)
+    this.setData({busy:true})
+    try {
+      const {entry}=await api().call('poker',{op:'entry',...target})
+      if(token!==this.serial||this.owner!==api().profile?.id||sheet!==this.data.sheet)return
+      if(!entry||entry.code!==target.code||!entry.id)throw Error('请更新后重新选择房号')
+      if(entry.balance) {
+        this.setData({sheet:'returnSeat',entry,summary:format(entry.balance,this.data.bb),sit})
+      } else this.openBuyin(buyInCap-entry.invested,sit?'sit':'join',entry)
+    } catch(e) {
+      if(token===this.serial)wx.showToast({title:e.message||'暂时无法查询房号',icon:'none'})
+    } finally {
+      if(token===this.serial) {
+        this.setData({busy:false})
+        this.schedule()
+      }
+    }
+  },
+  returnSeat(e) {
+    const {sheet,entry,sit}=this.data
+    if(sheet!=='returnSeat'||entry.id!==e.currentTarget.dataset.id)return
+    return sit?this.send('sit'):this.send('join',{code:entry.code,invite:entry.id,edition:3})
+  },
+  switchCode(){
+    if(!this.data.busy)this.setData({legacyCode:!this.data.legacyCode,code:''})
   },
   digit(e) {
     const key=e.currentTarget.dataset.key
-    const code=this.data.code
-    this.setData({code:key==='清空'?'':key==='退格'?code.slice(0,-1):(code+key).slice(0,6)})
+    const {code,legacyCode,busy}=this.data
+    if(busy)return
+    this.setData({code:!legacyCode?key:key==='清空'?'':key==='退格'?code.slice(0,-1):(code+key).slice(0,6)})
   },
   open(e) {
     const sheet=e.currentTarget.dataset.sheet
@@ -427,7 +464,7 @@ Page({
   close(){
     if(this.data.busy)return
     this.clearSlider()
-    if(this.data.sheet==='join' && this.invite)this.invite.dismissed=true
+    if(['join','buyin','returnSeat'].includes(this.data.sheet) && this.invite)this.invite.dismissed=true
     if(this.data.sheet==='stats')this.inspecting=null
     this.setData({sheet:'',profile:null,focusPlayer:null,contact:null,statsError:'',historyStats:false})
     this.armNext()
@@ -454,7 +491,7 @@ Page({
   changeSize(raw,input=false) {
     if(!['raise','topup'].includes(this.data.sheet) || this.data.busy)return
     const {menu:{lo,hi},room,bb}=this.data
-    if(this.data.sheet==='topup'&&room?.cash)return
+    if(this.data.sheet==='topup'&&(room?.cash||room?.funded))return
     const amount=input?parseAmount(raw,bb,room):Number(raw)
     const edit=input?String(raw):units(amount,bb,room)
     const invalid=!Number.isSafeInteger(amount)||amount<lo||amount>hi||

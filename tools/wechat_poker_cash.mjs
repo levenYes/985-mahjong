@@ -16,44 +16,10 @@ function lineup(room) {
 
 export default async function cash({m,device,local,until,wait,current,shot}) {
   assert.ok(process.env.POKER_MODELS,'验收须配置本地模型')
-  assert.match(local.api(),/^http:\/\/127\.0\.0\.1:\d+\/api\/$/)
-  assert.equal(await m.evaluate(id=>{
-    const app=getApp(), f=app.trialFixture, a=app.account
-    if(!f?.pending || app.pokerAudio || wx.getStorageSync('practice-sound')!==false ||
-       wx.getSystemInfoSync().platform!=='devtools' || a.signingIn || a.profile?.id!==id ||
-       a.profile.token || a.call===f.call || a.ensureProfile===f.ensure)return false
-    const key='985-poker-view-v1'
-    if(!f.keys.includes(key))return false
-    const pending='985-poker-pending:'+id
-    f.keys.push(pending)
-    f.storage.push(wx.getStorageSync(pending))
-    wx.removeStorageSync(pending)
-    wx.setStorageSync(key,{sound:false,unit:'points',green:true,autoNext:false})
-    // Fail closed even if the page disregards the saved mute setting.
-    f.audioAttempts=0
-    f.pokerAudio=app.pokerAudio={createInnerAudioContext(){
-      f.audioAttempts++
-      throw Error('静音验收禁止播放')
-    }}
-    return wx.getStorageSync(key).sound===false
-  },device.page.profile.id),true,'需要已静音且账号隔离的验收模拟器')
-
-  const lobby=await m.reLaunch('/hall/pages/lobby/lobby')
-  const link=await until(()=>lobby.$('.poker-link'),'未显示 985Poker')
-  await link.tap()
-  const page=await current('poker/index')
-  const size=await until(()=>m.evaluate(()=>{
-    const {windowWidth:w,windowHeight:h}=wx.getWindowInfo()
-    return h>w && {w,h}
-  }),'扑克未切为竖屏',8000)
-  console.log('[985Poker] 模拟器竖屏、练习与扑克静音、隔离账号和本地服务',size)
+  const page=await mutedPoker({m,device,local,until,current})
   const photo=async name=>{await wait(310); await shot('cash-'+name)}
   const stats=await drive({page,until,photo})
-  assert.equal(await m.evaluate(()=>{
-    const a=getApp(),f=a.trialFixture
-    return !!f && f.audioAttempts===0 && a.pokerAudio===f.pokerAudio && a.account.call!==f.call &&
-      wx.getStorageSync('practice-sound')===false && wx.getStorageSync('985-poker-view-v1').sound===false
-  }),true,'静音和隔离状态须保持到结束')
+  await verifyMuted(m)
   console.log('[985Poker] 1–10 手、取消重选、5/10/20 三盲、七席 Z4-T、局中买入、弃牌直达下一手与累计额度 PASS',
     stats)
 }
@@ -160,4 +126,47 @@ export async function drive({page,until,photo}) {
   assert.equal(full.room.topUpMax,0)
   return {elapsed,opening:BUY/POINT,result:balance/POINT,topup:2*BUY/POINT,
       beforeBlinds:(hand.stacks[0]+hand.committed[0])/POINT,posted:hand.committed[0]/POINT,stack:hand.stacks[0]/POINT}
+}
+
+export async function mutedPoker({m,device,local,until,current}) {
+  assert.match(local.api(),/^http:\/\/127\.0\.0\.1:\d+\/api\/$/)
+  assert.equal(await m.evaluate(id=>{
+    const app=getApp(), f=app.trialFixture, a=app.account
+    if(!f?.pending || app.pokerAudio || wx.getStorageSync('practice-sound')!==false ||
+       wx.getSystemInfoSync().platform!=='devtools' || a.signingIn || a.profile?.id!==id ||
+       a.profile.token || a.call===f.call || a.ensureProfile===f.ensure)return false
+    const key='985-poker-view-v1'
+    if(!f.keys.includes(key))return false
+    const pending='985-poker-pending:'+id
+    f.keys.push(pending)
+    f.storage.push(wx.getStorageSync(pending))
+    wx.removeStorageSync(pending)
+    wx.setStorageSync(key,{sound:false,unit:'points',green:true,autoNext:false})
+    // Fail closed even if the page disregards the saved mute setting.
+    f.audioAttempts=0
+    f.pokerAudio=app.pokerAudio={createInnerAudioContext(){
+      f.audioAttempts++
+      throw Error('静音验收禁止播放')
+    }}
+    return wx.getStorageSync(key).sound===false
+  },device.page.profile.id),true,'需要已静音且账号隔离的验收模拟器')
+
+  const lobby=await m.reLaunch('/hall/pages/lobby/lobby')
+  const link=await until(()=>lobby.$('.poker-link'),'未显示 985Poker')
+  await link.tap()
+  const page=await current('poker/index')
+  const size=await until(()=>m.evaluate(()=>{
+    const {windowWidth:w,windowHeight:h}=wx.getWindowInfo()
+    return h>w && {w,h}
+  }),'扑克未切为竖屏',8000)
+  console.log('[985Poker] 模拟器竖屏、练习与扑克静音、隔离账号和本地服务',size)
+  return page
+}
+
+export async function verifyMuted(m) {
+  assert.equal(await m.evaluate(()=>{
+    const a=getApp(),f=a.trialFixture
+    return !!f && f.audioAttempts===0 && a.pokerAudio===f.pokerAudio && a.account.call!==f.call &&
+      wx.getStorageSync('practice-sound')===false && wx.getStorageSync('985-poker-view-v1').sound===false
+  }),true,'静音和隔离状态须保持到结束')
 }

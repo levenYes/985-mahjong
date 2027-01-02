@@ -113,38 +113,43 @@ function tableActions(api,wx) {
       if(!this.active||room||isYear||sheet||busy||loading||uncertain)return
       this.openBuyin(buyInCap)
     },
-    openBuyin(hi) {
+    openBuyin(hi,buyTarget='solo',entry=null) {
       const {room,draft}=this.data
       const count=Math.floor(Math.min(hi,buyInCap)/buyInStep)
       if(!count)return
       const choices=Array.from({length:count},(_,i)=>({hands:i+1,n:(i+1)*buyInStep}))
       this.clearSlider()
-      this.setData({sheet:room?'topup':'buyin',draft:draft+1,slideId:0,menu:{choices},...this.buyinAmount(buyInStep)})
+      this.setData({sheet:room&&!entry?'topup':'buyin',buyTarget,entry,draft:draft+1,slideId:0,menu:{choices},...this.buyinAmount(buyInStep,buyTarget)})
     },
-    buyinAmount(amount) {
+    buyinAmount(amount,target=this.data.buyTarget) {
       const {bb,room,v}=this.data
-      return {amount,invalid:false,summary:format(amount,bb,{cash:true}),
+      return {amount,invalid:false,summary:format(amount,bb,room||{cash:target==='solo'}),
         topupTotal:room?format(v.self.chips+amount,bb,room):''}
     },
     pickBuyin(e) {
       const {draft,n}=e.currentTarget.dataset
       const {busy,uncertain,loading,sheet,room,menu}=this.data
       if(busy||loading||uncertain||Number(draft)!==this.data.draft||
-         !(sheet==='buyin'||sheet==='topup'&&room?.cash)||!menu.choices.some(c=>c.n===Number(n)))return
+         !(sheet==='buyin'||sheet==='topup'&&(room?.cash||room?.funded))||!menu.choices.some(c=>c.n===Number(n)))return
       this.setData(this.buyinAmount(Number(n)))
     },
     confirmBuyin(e) {
-      const {room,sheet,amount}=this.data
-      if(room||sheet!=='buyin'||!this.matchesDraft(e)||!Number.isSafeInteger(amount)||
-         amount<buyInStep||amount>buyInCap||amount%buyInStep)return
+      const {room,sheet,amount,buyTarget,entry}=this.data
+      if(sheet!=='buyin'||!this.matchesDraft(e)||!Number.isSafeInteger(amount)||
+         amount<buyInStep||amount+(entry?.invested||0)>buyInCap||amount%buyInStep)return
+      if(buyTarget==='sit'&&room?.watching&&room.id===entry.id)return this.send('sit',{friendBuyIn:amount})
+      if(room)return
+      if(buyTarget==='join')return this.send('join',{code:entry.code,invite:entry.id,edition:3,friendBuyIn:amount})
+      if(buyTarget==='friends')return this.send('create',{mode:'friends',edition:3,turnSeconds,friendBuyIn:amount})
+      if(buyTarget!=='solo')return
       return this.send('create',{mode:'solo',edition:3,turnSeconds,buyIn:amount})
     },
     openTopup() {
       const {bb,room,v:{topUpMax:hi}}=this.data
       if(!hi)return
-      if(room.cash) {
-        if(!['playing','settled'].includes(room.phase)||this.data.controlsPending||this.data.v.self.pending)return
-        return this.openBuyin(hi)
+      if(room.cash||room.funded) {
+        if(!['playing','settled','finished'].includes(room.phase)||this.data.controlsPending||this.data.v.self.pending)return
+        return this.openBuyin(hi,room.cash?'solo':'friends')
       }
       const choices=[2500,5000,10000].filter(n=>n<hi).map(n=>({n,label:format(n,bb)}))
       choices.push({n:hi,label:'补满'})
@@ -154,7 +159,7 @@ function tableActions(api,wx) {
     },
     topup(e) {
       const {sheet,room,invalid,amount}=this.data
-      if(room?.cash&&(!['playing','settled'].includes(room.phase)||this.data.v.self.pending||amount%buyInStep||amount>buyInCap))return
+      if((room?.cash||room?.funded)&&(!['playing','settled','finished'].includes(room.phase)||this.data.v.self.pending||amount%buyInStep||amount>buyInCap))return
       if(this.matches(e)&&sheet==='topup'&&this.matchesDraft(e)&&!invalid&&Number.isSafeInteger(amount)&&amount>0&&amount%point===0&&amount<=room.topUpMax)
         return this.send('topup',{amount})
     },
@@ -241,7 +246,8 @@ function tableActions(api,wx) {
       if(op==='away' && sheet==='away' && room.canAway)return this.send('away',{enabled:true})
       if(op==='resume' && v.self.awayUntil)return this.send('away',{enabled:false})
       if(op==='watch' && sheet==='watch' && room.canWatch)return this.send('watch')
-      if(op==='sit' && room.watching && room.canSit)return this.send('sit')
+      if(op==='sit' && room.watching && room.canSit)
+        return room.funded?this.friendEntry({code:room.code,invite:room.id},true):this.send('sit')
     },
     statsScope(e) {
       const {sheet,profile}=this.data

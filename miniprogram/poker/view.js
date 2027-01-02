@@ -126,6 +126,10 @@ function describe(room,bb=false) {
   })
   const self=seats[me]||{cards:[],chips:0,added:0,blind:'',pending:0}
   const others=seats.filter(p=>p.seat!==me)
+  if(phase==='ended')return {seats,self,brought:room.tableBuyIn/point,former:room.formerNet/point,
+    board:room.finalBoard.map(card),results:seats.map((s,i)=>({name:s.name,invested:players[i].invested/point,
+      balance:s.chips/point,hand:signed(room.finalChanges[i],false).split(' ')[0],
+      profit:signed(players[i].total,false).split(' ')[0],cards:room.finalCards[i].map(card)}))}
   if(!h)return {modern,revised,seats,others,self,empty:Array.from({length:8-players.length},(_,i)=>players.length+i+1)}
   const raising=!!opt?.legal.includes('raise')
   const opening=h.street>0 && h.streetBets.every(n=>!n)
@@ -146,6 +150,15 @@ function describe(room,bb=false) {
   const vacant=others.filter(p=>p.departed)
   const slots=fixed?[1,2,3,4,5,6,7,...(watching?[8]:[])]:
     vacant.map(p=>p.slot).concat([3,5,1,7,2,6,4].filter(slot=>!others.some(p=>p.slot===slot)))
+  // Table accounting stays in points even when the betting UI is in BB.
+  // Totals are settled net, so neither an open pot nor a pending buy-in is a loss.
+  const accounts=room.autoDeal ? seats.filter(s=>!s.departed).map(s=>{
+    const p=players[s.seat]
+    return {seat:s.seat,name:s.name,invested:p.invested/point,
+      profit:(p.total>0?'+':'')+units(p.total,false),pending:(p.pending||0)/point}
+  }) : []
+  const mine=accounts.find(s=>s.seat===me)
+  const brought=room.tableBuyIn/point||0
   const reserved=(room.queue||[]).map((p,i)=>({slot:fixed?slotOf(p.place):slots[i],name:p.name,...portrait(p,i),stack:units(p.balance,bb,room)}))
   const visible=room.cash?others.filter(p=>!p.out):modern?others.filter(p=>!p.departed||!p.out):others
   const extra=[]
@@ -160,7 +173,7 @@ function describe(room,bb=false) {
   const price=canPre&&revised?Math.min(room.price||0,self.chips):0
   const myLast=!done&&(timeout || !opt&&!self.folded&&self.blind!==self.label&&self.chips>0&&self.label)
   const knockedOut=!!(room.cash && (done||self.out) && !self.chips && !self.pending && room.topUpMax===0)
-  const mayNext=!!(!watching && !self.awayUntil && phase==='settled' && !ready && (solo&&!room.cash||self.chips||self.pending||knockedOut))
+  const mayNext=!!(!room.autoDeal && !watching && !self.awayUntil && phase==='settled' && !ready && (solo&&!room.cash||self.chips||self.pending||knockedOut))
   const result=h.result
   const board=h.board.map(card)
   const used=seats.filter(p=>!p.departed && !p.awayUntil && (phase==='finished'||p.chips>0||p.pending>0))
@@ -177,7 +190,7 @@ function describe(room,bb=false) {
   const history=h.history.map((a,i)=>({index:i,street:a.street!==h.history[i-1]?.street?streets[a.street]:'',
     name:a.model==='honest'?'Honest·'+a.seat:a.model?players[a.seat].name:seats[a.seat].name,
     seat:a.seat+1,move:actionText(a,h.history,bb,room)}))
-  return {solo,done,ready,knockedOut,cashWinner:cashWinner?.shortName||'',unit:bb?blind:point,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
+  return {accounts,mine,brought,solo,done,ready,knockedOut,cashWinner:cashWinner?.shortName||'',unit:bb?blind:point,seats,others:visible,self,imprint,street:streets[h.street],board,raising,opening,onlyAllIn,guide,
     modern,revised,resting,watching,price,priceText:units(price,bb,room),priceAll:!!price&&price===self.chips,
     social:!!room.social&&!resting,contacts:others.filter(p=>!p.departed&&!p.awayUntil&&!p.waiting&&!p.out).map(p=>p.seat),stakes,banked,bankedValue,poolValue,reserved,extra,canPre,myLast,timeout,mayNext,freeFold:!!(opt&&!opt.toCall&&opt.legal.includes('fold')),
     topUpMax:floorPoints(room.topUpMax||0),maxText:format(floorPoints(room.topUpMax||0),bb,room),slotsLeft:8-seats.filter(p=>!p.departed).length-reserved.length,

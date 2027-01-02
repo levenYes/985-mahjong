@@ -180,7 +180,8 @@ test('PK-W6 合法一分补入、加注回包丢失、围观、候补与重新�
   assert.equal(queued.players[queued.me].balance,9850)
   x.reopen()
   assert.deepEqual(await x.state(1),queued)
-  const next = await x.write(0,'next',{},queued)
+  x.advance(4000)
+  const next = await x.state()
   for (const view of [after,done,watcher,queued,next]) assert.equal(view.wholePoints,true)
   assert.deepEqual(next.hand.stacks.map((n,i) => n + next.hand.committed[i]), [10200,9850])
   assert.deepEqual(next.players.map(p => [p.total,p.added,p.pending]),[[150,50,0],[-150,0,0]])
@@ -277,8 +278,9 @@ test('PK-W10 三人桌全下平分 403 积分，庄左所得余分与旧桌小�
     for (const i of [0,1,2]) {
       const own = await x.state(i)
       assert.equal(saved.get(own.id,'p'+i).chips,balances[own.me])
-      await x.write(i,'next',{},end)
+      if (legacy) await x.write(i,'next',{},end)
     }
+    if (!legacy) x.advance(9500)
     const next = await x.state()
     assert.equal(next.number,2)
     assert.deepEqual(next.hand.stacks.map((n,i) => n + next.hand.committed[i]),balances)

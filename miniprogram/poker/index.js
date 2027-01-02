@@ -14,7 +14,7 @@ const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
 const titles={pause:'暂停',resume:'继续',create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',fastNext:'直接下一手',nextSet:'开下一场',restart:'重新开局',leave:'离桌',
   watch:'站起围观',sit:'重新入座',away:'保座设置',awayNext:'下手暂离设置',ante:'前注设置',postStraddle:'补盲设置',
   react:'桌内回应',mute:'屏蔽设置',report:'举报',topup:'补入申请',show:'亮牌',straddle:'第三盲设置',shareStats:'统计设置'}
-const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
+const shareable=r=>r?.mode==='friends' && !r.closing && !r.watching && (r.phase==='waiting' ||
   (r.edition===2||r.edition===3) && r.phase!=='queued' && r.players.filter(p=>!p.departed).length+(r.queue?.length||0)<8)
 
 Page({
@@ -164,9 +164,9 @@ Page({
     const {serverTime}=status
     const room=this.data.isYear&&!this.yearAtTable ? null : status.room
     const prev=this.data.room
-    const roleChanged=!!room&&!!prev&&(prev.watching!==room.watching||!!room.waitingSeat!==!!prev.waitingSeat||
+    const roleChanged=!!room&&!!prev&&(room.phase==='ended'&&prev.phase!=='ended'||prev.watching!==room.watching||!!room.waitingSeat!==!!prev.waitingSeat||
       !!room.players[room.me]?.awayUntil!==!!prev.players[prev.me]?.awayUntil||room.phase==='queued'&&prev.phase!=='queued')
-    const changed=roleChanged||!room || !prev || room.id!==prev.id || room.version!==prev.version || room.me!==prev.me ||
+    const changed=roleChanged||!room || !prev || room.id!==prev.id || room.version!==prev.version || room.me!==prev.me || room.closing!==prev.closing ||
       room.social?.reactionSet!==prev.social?.reactionSet
     const patch={loading:false,busy:false,error:message,uncertain:false}
     if(this.data.isYear) {
@@ -194,6 +194,7 @@ Page({
           }
         }
         if(this.data.sheet==='people'&&!patch.v.social)patch.sheet=''
+        if(room.autoDeal&&patch.v.done&&!this.data.v.done&&this.data.sheet==='record')patch.sheet=''
         if(patch.v.ready)Object.assign(patch,{peek:[],peeking:false})
       }
       const invite=this.invite
@@ -356,6 +357,9 @@ Page({
     return !!r?.options && r.id===id && r.actionVersion!=null &&
       Number.isSafeInteger(Number(version)) && Number(version)>=r.actionVersion && Number(version)<=r.version
   },
+  dismissTable(e) {
+    if(this.matches(e)&&this.data.room.phase==='ended')return this.send('leave')
+  },
   start(e){if(this.matches(e))return this.send('start')},
   leave(e) {
     const {room,sheet}=this.data
@@ -384,7 +388,7 @@ Page({
       if(op===expected)return this.send(op)
       return
     }
-    if(this.data.room.cash&&!this.data.v.mayNext)return
+    if(this.data.room.autoDeal||this.data.room.cash&&!this.data.v.mayNext)return
     if(op==='next' && phase==='settled' || op==='restart' && phase==='finished')return this.send(op)
   },
   join(){
@@ -435,7 +439,7 @@ Page({
     const sheet=e.currentTarget.dataset.sheet
     if(this.data.runout && sheet!=='menu' && sheet!=='help')return
     if(sheet==='people'&&!this.data.v.social)return
-    if(this.data.controlsPending && ['raise','show'].includes(sheet))return
+    if(this.data.controlsPending && (['raise','show'].includes(sheet)||sheet==='record'&&this.data.room?.autoDeal&&this.data.v.done))return
     if(this.data.busy)return
     if(this.data.v.done) {
       if(this.data.isYear)this.stopNextTimer()

@@ -627,3 +627,38 @@ page { background:#031b32; color:#fff; font-family:-apple-system,"PingFang SC",s
   .table-options button.blind-option { min-height:33px; }
 }
 @media (prefers-reduced-motion:reduce) { .reactions { animation:none; } }
+
+/* Keep the points shortcut above the upper-left seat and outside the pot. */
+.poker .my-ledger {
+  position:absolute; top:0; left:2.5%; width:28%; max-width:10em; height:12.6%; max-height:3.8em;
+  display:flex; flex-direction:column; justify-content:center; gap:.14em; padding:0 .65em;
+  background:#00222269; border:1px solid #cbf6e539; border-radius:.8em; color:white;
+  font-size:var(--small); font-weight:600; line-height:1.22; font-variant-numeric:tabular-nums;
+}
+.my-ledger view { display:flex; justify-content:space-between; width:100%; align-items:center; }
+.my-ledger text:first-child { color:#c9e7e3; font-weight:400; }
+.my-ledger .profit { color:#ffdf96; }
+.ledger-row { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; text-align:right; font-size:.96em; }
+.ledger-row text:first-child { text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ledger-head,.ledger-total { color:var(--gold); font-weight:600; }
+.ledger-help { font-size:.87em; color:var(--soft); line-height:1.55; margin:.4em 0 1em; }
+
+.end-setting,.end-picks,.end-picks .end-custom view { display:flex; align-items:center; justify-content:space-between; }
+.end-setting { margin:1.6vh 0 1vh; font-weight:600; }
+.end-setting text:last-child { color:var(--gold); }
+.end-picks { gap:6px; }
+.end-picks button,.end-custom { flex:1; background:#ffffff14; border:1px solid #ffffff30; border-radius:8px; font-size:.93em; }
+.end-picks button,.end-picks .end-custom view { min-height:40px; justify-content:center; }
+.desk-end { position:absolute; top:0; right:3%; color:#d1e6ed; display:flex; flex-direction:column; text-align:right; font-size:var(--small); line-height:1.35; }
+.desk-end text:last-child { font-size:1.16em; color:var(--gold); font-weight:650; }
+.end-desk { position:relative; display:flex; flex-direction:column; align-items:center; gap:1.6vh; min-height:0; flex:1; padding:2vh 5vw; }
+.end-title { color:var(--gold); font-size:1.68em; font-weight:650; }
+.end-caption { color:var(--soft); }
+.end-results { flex:1; min-height:0; width:100%; }
+.end-row { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr 1fr; text-align:right; font-size:.96em; font-variant-numeric:tabular-nums; }
+.end-row>text:first-child,.end-player { text-align:left; }
+.end-player { overflow:hidden; }
+.end-player>text { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.final-cards { display:flex; font-size:min(10vw,4.7vh); gap:.08em; }
+.end-player .final-cards { margin-top:4px; font-size:min(6.5vw,3.5vh); }
+.end-desk .end-exit { flex:none; width:100%; min-height:46px; border-radius:12px; font-weight:650; }

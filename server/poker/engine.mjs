@@ -104,7 +104,7 @@ function betting(hand, after) {
   const alive = clockwise(hand, after).filter(i => !hand.folded[i])
   const active = alive.filter(i => hand.stacks[i] > 0)
   const canBet = active.length > 1
-  const target = Math.max(...alive.map(i => hand.streetBets[i]), hand.street === 0 && canBet ? blind(hand) * (hand.cash ? 2 : 1) : 0)
+  const target = Math.max(...alive.map(i => hand.streetBets[i]), hand.street === 0 && canBet ? blind(hand) * (hand.cash && hand.history.some(a => a.action === 'straddle') ? 2 : 1) : 0)
   return { alive, active, canBet, target }
 }
 

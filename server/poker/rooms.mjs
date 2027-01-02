@@ -13,11 +13,22 @@ const buyIn = 200 * point
 const topUpLimit = 400 * point
 const lot = 1000 * point
 const cashLimit = 10 * lot
-const botBuyIn = () => randomInt(1, 11) * lot
+const botBuyIn = (limit = cashLimit) => randomInt(1, limit / lot + 1) * lot
+
+// Earlier cash tables stored net and top-ups but not the first buy-in.
+// In a live hand the committed chips still belong in the starting stack.
+function cashInvested(room, seat) {
+  const p = room.players[seat], h = room.hand
+  return p.invested ?? (h ? h.stacks[seat] + (h.result ? 0 : h.committed[seat]) - p.total : p.balance)
+}
 
 function cashRoomLeft(room, seat) {
-  if (room.phase !== 'settled' || room.players[seat].pending) return 0
-  return Math.max(0, Math.floor((cashLimit - chips(room,seat)) / lot) * lot)
+  if (room.phase === 'finished' || room.players[seat].pending) return 0
+  return Math.max(0, Math.floor((cashLimit - cashInvested(room,seat)) / lot) * lot)
+}
+
+function cashContender(room, seat) {
+  return chips(room,seat) > 0 || room.players[seat].pending > 0 || cashRoomLeft(room,seat) > 0
 }
 
 function fail(message, status = 400) {
@@ -66,7 +77,7 @@ function command(body) {
     case 'ante': case 'postStraddle': case 'away': case 'awayNext': case 'watch': case 'sit':
     case 'react': case 'report': case 'mute':
     case 'straddle': case 'shareStats': case 'topup': case 'show':
-    case 'start': case 'act': case 'next': case 'restart': case 'leave':
+    case 'fastNext': case 'start': case 'act': case 'next': case 'restart': case 'leave':
       if (!validKey(id) || !Number.isSafeInteger(version) || version < 1) fail('牌桌信息无效，请核对牌桌')
       if (['react','report','mute'].includes(op)) return socialSignature(body)
       if (['straddle','ante','postStraddle','away','awayNext','shareStats'].includes(op)) {
@@ -76,6 +87,10 @@ function command(body) {
           return JSON.stringify([op,id,version,body.enabled,body.number])
         }
         return JSON.stringify([op, id, version, body.enabled])
+      }
+      if (op === 'fastNext') {
+        if (!Number.isSafeInteger(body.number) || body.number < 1) fail('手数无效')
+        return JSON.stringify([op,id,version,body.number])
       }
       if (op === 'topup') {
         if (!Number.isSafeInteger(body.amount) || body.amount <= 0 || body.amount > cashLimit) fail('补入金额无效')
@@ -151,6 +166,7 @@ function view(room, person, stamp, social, seatBlock) {
   const me = watching ? -1 : seatOf(room, person)
   const players = room.players.map((p,i) => {
     const seat = publicSeat(p,edition)
+    if (room.cash) seat.invested = cashInvested(room,i)
     if (v3) seat.waiting = waitingForCards(room,i)
     return seat
   })
@@ -181,7 +197,7 @@ function view(room, person, stamp, social, seatBlock) {
       Object.assign(result, {
         watching, canSit:watching && !result.sitBlocked, waitingSeat:waitingForCards(room,me),
         canAway:!watching && canPause(room,me), canWatch:!watching && canWatch(room,me),
-        canRestart:phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
+        canRestart:!room.cash && phase === 'finished' && !!mine && !mine.awayUntil && eligible(room,true).length >= 2,
         price:dealt ? callPrice(hand,me) : 0
       })
       if (dealt && mode === 'friends') result.social = social.view(room,person,stamp)
@@ -236,6 +252,9 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
       delete p.pauseHand
     })
     waitForVotes(room)
+    if (room.cash && players.filter((_,i) => cashContender(room,i)).length < 2) {
+      room.phase = 'finished'
+    }
   } else if (room.turnSeconds === turnSeconds) {
     if (players[hand.actor].bot) {
       room.botAt = visibleAt + botDelay(hand, dealing)
@@ -250,6 +269,7 @@ function afterMove(room, stamp, { dealing = false, visibleAt = stamp } = {}) {
 function begin(room, stamp) {
   const reset = (room.mode === 'solo' && !room.cash) || !room.hand || room.phase === 'finished'
   const v3 = room.edition === 3
+  if (room.cash) room.players.forEach((p,i) => { p.invested = cashInvested(room,i) })
   const {previousBig, previousButton, posts} = v3 ? arrangeSeats(room,reset) : {
     previousBig:room.hand?.bb, previousButton:room.hand?.button ?? (room.mode === 'solo' ? 4 : -1), posts:[]
   }
@@ -269,9 +289,11 @@ function begin(room, stamp) {
   const stacks = room.players.map((p,i) => {
     if (p.departed || p.awayUntil) return 0
     const base = p.balance ?? (reset ? buyIn : room.hand.stacks[i])
-    const extra = room.cash && p.bot && !base ? botBuyIn() : p.pending || 0
+    const available = room.cash && p.bot && !base ? cashRoomLeft(room,i) : 0
+    const extra = available ? botBuyIn(available) : p.pending || 0
     if (p.balance != null) delete p.balance
     if (extra) {
+      if (room.cash) p.invested += extra
       p.added = (p.added || 0) + extra
       p.pending = 0
     }
@@ -413,7 +435,7 @@ function change(room, person, body, stamp, social) {
     room[op] = body.enabled
   } else if (op === 'topup' && room.cash) {
     if (body.amount % lot) fail('按每手 1000 积分补入')
-    if (body.amount > cashRoomLeft(room,seat)) fail('仅可在结算后补入，补入后最多 10000 积分',409)
+    if (body.amount > cashRoomLeft(room,seat)) fail('本手只能申请一次，本桌含首次买入累计最多 10000 积分',409)
     player.pending = body.amount
     room.voteVersion = room.version
   } else if (op === 'topup') {
@@ -439,7 +461,8 @@ function change(room, person, body, stamp, social) {
   } else {
     const restart = op === 'restart'
     if (room.phase !== (restart ? 'finished' : 'settled')) fail('本桌暂时不能这样开局', 409)
-    if (room.cash && !chips(room,seat) && !player.pending) fail('筹码已用完，请先买入',409)
+    if (room.cash && restart) fail('本桌已结束，请离桌后重新买入',409)
+    if (room.cash && !chips(room,seat) && !player.pending && cashRoomLeft(room,seat)) fail('筹码已用完，请先买入',409)
     if (room.mode === 'solo') begin(room, stamp)
     else {
       if (restart && eligible(room, true).length < 2) fail('等待至少一位朋友入座', 409)
@@ -702,6 +725,14 @@ export function createPoker({ db, now = Date.now, bots }) {
     if (!validKey(me?.id)) fail('请先登录', 401)
     const signature = command(body)
     const { op, key } = body
+    // A normal poll advances at most one seat. Fast-forward uses the same
+    // claim and commits each decision, without holding the DB during inference.
+    function takeTurn(room,stamp) {
+      const active = pending.get(room.id)
+      if (active && active.until > stamp && active.version === room.version) return { active }
+      const token = randomUUID(), until = stamp + botClaimMs
+      if (claim.run(token, until, room.id, stamp).changes) return { job: room, token, until }
+    }
     const read = allowStep => transact(() => {
       const stamp = now()
       expire.run(stamp - idleMs)
@@ -725,7 +756,18 @@ export function createPoker({ db, now = Date.now, bots }) {
         } else if (late) {
           return { conflict:'行动已超时，请核对牌桌' }
         } else {
-          room = write(me, body, room, stamp)
+          if (op === 'fastNext') {
+            // Bot moves may have raced the tap. Never follow them past this
+            // particular folded hand, even when the receipt is retried.
+            if (!room?.cash || room.mode !== 'solo' || room.id !== body.id || room.number !== body.number ||
+                body.version > room.version || !signedIn(room.players[0],me.id) ||
+                !participated(room,0) || !room.hand.folded[0]) return { conflict:'只能在本手弃牌后快进' }
+            if (room.phase === 'playing') {
+              if (!room.players[room.hand.actor]?.bot) return { conflict:'请核对当前行动座位' }
+              return takeTurn(room,stamp) || { conflict:'陪练正在行动，请稍后再试' }
+            }
+            if (room.phase === 'settled') room = write(me,{op:'next',id:room.id,version:room.version},room,stamp)
+          } else room = write(me, body, room, stamp)
           // Keep acknowledgements even after the last player leaves. No cards
           // or response snapshots are cached, including on a retry.
           prune.run(stamp - 24 * idleMs)
@@ -737,28 +779,29 @@ export function createPoker({ db, now = Date.now, bots }) {
         prune.run(stamp - 24 * idleMs)
         record.run(me.id, key, '', stamp)
       } else if (allowStep && room && room.botAt !== null && room.botAt <= stamp) {
-        const active = pending.get(room.id)
-        if (active && active.until > stamp && active.version === room.version) return { active }
-        const token = randomUUID(), until = stamp + botClaimMs
-        if (claim.run(token, until, room.id, stamp).changes) return { job: room, token, until }
+        const turn = takeTurn(room,stamp)
+        if (turn) return turn
       }
       const reply = { room: view(room,me.id,stamp,social,seatBlock), serverTime: stamp }
       if (op === 'state' && key !== undefined) reply.accepted = Boolean(prior?.command)
       return { reply }
     })
 
-    const result = read(true)
-    if (result.conflict) fail(result.conflict, 409)
-    if (result.reply) return result.reply
-    const { job, token, until } = result
-    if (job) {
-      const promise = step(job, token).finally(() => {
-        if (pending.get(job.id)?.token === token) pending.delete(job.id)
-      })
-      pending.set(job.id, { token, until, version: job.version, promise })
-      await promise
-    } else await result.active.promise
-    return read(false).reply
+    for (;;) {
+      const result = read(true)
+      if (result.conflict) fail(result.conflict, 409)
+      if (result.reply) return result.reply
+      const { job, token, until } = result
+      if (job) {
+        const promise = step(job, token).finally(() => {
+          if (pending.get(job.id)?.token === token) pending.delete(job.id)
+        })
+        pending.set(job.id, { token, until, version: job.version, promise })
+        await promise
+      } else await result.active.promise
+      if (op !== 'fastNext') return read(false).reply
+      if (closed) fail('牌桌已关闭',503)
+    }
   }
 
   function close() {

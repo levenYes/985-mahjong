@@ -2258,6 +2258,12 @@ test('Z4-T 三盲换算、结算补入、断线核对和下手到账按同一份
   await tap('start-solo')
   await tap('confirm-buyin')
   assert.equal(d.room.cash,true)
+  await p.controls()
+  await tap('mid-buyin')
+  assert.equal(d.sheet,'topup')
+  assert.equal(ui(p,'buyin-option').length,9)
+  await tap('close-sheet')
+  assert.equal(sent.filter(b=>b.op==='topup').length,0)
   assert.deepEqual([d.v.stakes,d.v.pot,d.v.self.balance,d.v.callText],['5/10/20','35 积分','1000 积分','20'])
   assert.deepEqual(d.v.others.map(s=>s.shortName),bots.roster().map(s=>s.name))
   await tap('desk-unit')
@@ -2283,7 +2289,7 @@ test('Z4-T 三盲换算、结算补入、断线核对和下手到账按同一份
   assert.ok(d.nextSeconds>=7)
   await tap('show-topup')
   assert.equal(d.nextSeconds,0)
-  assert.equal(ui(p,'buyin-option').length,8)
+  assert.equal(ui(p,'buyin-option').length,9)
   assert.equal(ui(p,'topup-slider').length,0)
   const stale=fromButton(p,'confirm-topup')
   await tap('buyin-8')
@@ -2356,4 +2362,57 @@ test('Z4-T 输光后不自动发牌，已补入才继续，超过买入上限可
   assert.equal(d.v.self.balance,'10035 积分')
   assert.equal(ui(p,'next-hand').length,1)
   assert.equal(ui(p,'show-topup').length,0)
+})
+
+test('Z4-T 局中买入生效前可继续出牌，出局看下一手，独赢后仅可离桌',{skip:!compile},async t=>{
+  const h=deal([50000,...Array(7).fill(500000)],4,{cash:true,wholePoints:true})
+  let room={id:'cash',mode:'solo',edition:3,number:1,cash:true,phase:'playing',me:0,version:1,topUpMax:450000,
+    players:h.stacks.map((_,place)=>({place,name:place?'Z4-T·'+place:'我',bot:!!place,total:0,invested:place?500000:50000})),
+    hand:perspective(h,0),options:options(h)}
+  const sent=[]
+  const device={storage:new Map(),page:{profile:{id:'one'},call:async(_,body)=>{
+    if(body.op==='topup'){
+      sent.push(body)
+      room=structuredClone(room)
+      room.version++
+      room.players[0].pending=body.amount
+      room.topUpMax=0
+    }
+    return {room,serverTime:Date.now()}
+  }}}
+  const p=mounted(t,device),{tap,data:d,page}=p
+  page.schedule=()=>{}
+  await p.show()
+  await p.controls()
+  await tap('mid-buyin')
+  await tap('buyin-2')
+  const old=fromButton(p,'confirm-topup')
+  await tap('confirm-topup')
+  await page.topup(old)
+  assert.equal(sent.length,1)
+  assert.equal(d.v.self.pendingText,'2000 积分')
+  assert.equal(d.v.self.chips,50000)
+  assert.equal(ui(p,'call-action').length,1)
+  assert.ok(ui(p,'mid-buyin')[0].attr.disabled)
+  const duel=deal([0,500000,0,0,500000,0,0,0],1,{cash:true,wholePoints:true})
+  act(duel,1,{action:'fold'})
+  const out=structuredClone(room)
+  Object.assign(out,{phase:'settled',hand:perspective(duel,0),version:3,number:9,options:null})
+  Object.assign(out.players[0],{invested:500000,pending:0})
+  page.display({room:out,serverTime:Date.now()})
+  await p.controls()
+  assert.equal(d.v.others.length,2)
+  assert.equal(d.v.extra.length,5)
+  assert.equal(ui(p,'next-hand').length,1)
+  assert.equal(ui(p,'exit-cash').length,1)
+  assert.equal(ui(p,'show-topup').length,0)
+  const finished=structuredClone(out)
+  Object.assign(finished,{phase:'finished',version:4,canRestart:false})
+  finished.hand.stacks[1]=0
+  page.display({room:finished,serverTime:Date.now()})
+  await p.controls()
+  assert.equal(d.v.cashWinner,'Z4-T·4')
+  assert.equal(ui(p,'next-hand').length,0)
+  assert.equal(ui(p,'exit-cash').length,1)
+  assert.equal(d.nextSeconds,0)
 })

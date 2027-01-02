@@ -11,7 +11,7 @@ const api=()=>getApp().account
 const lobby='/hall/pages/lobby/lobby'
 const digits=['1','2','3','4','5','6','7','8','9','清空','0','退格']
 const newKey=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)
-const titles={pause:'暂停',resume:'继续',create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',nextSet:'开下一场',restart:'重新开局',leave:'离桌',
+const titles={pause:'暂停',resume:'继续',create:'开桌',join:'加入',start:'开局',act:'操作',next:'下一手',fastNext:'直接下一手',nextSet:'开下一场',restart:'重新开局',leave:'离桌',
   watch:'站起围观',sit:'重新入座',away:'保座设置',awayNext:'下手暂离设置',ante:'前注设置',postStraddle:'补盲设置',
   react:'桌内回应',mute:'屏蔽设置',report:'举报',topup:'补入申请',show:'亮牌',straddle:'第三盲设置',shareStats:'统计设置'}
 const shareable=r=>r?.mode==='friends' && !r.watching && (r.phase==='waiting' ||
@@ -210,7 +210,7 @@ Page({
         if(roleChanged || !prev || room.id!==prev.id || prev.number!==room.number || room.me!==prev.me ||
             !sameTurn && ['raise','freeFold','allCall'].includes(this.data.sheet) ||
             this.data.sheet==='show' && (!room.canShow || patch.v.ready) ||
-            this.data.sheet==='topup' && room.topUpMax!==prev.topUpMax ||
+            this.data.sheet==='topup' && (room.topUpMax!==prev.topUpMax || room.cash && room.phase!==prev.phase) ||
             this.data.sheet==='awayNext'&&(!room.canAwayNext||room.awayNext) ||
             this.data.sheet==='watch'&&!room.canWatch || this.data.sheet==='away'&&!room.canAway)patch.sheet=''
       } else if(invite && !invite.dismissed && this.data.sheet!=='join') {
@@ -361,6 +361,13 @@ Page({
       return
     }
     return this.send('leave')
+  },
+  fastNext(e) {
+    const {room,v,sheet,isYear}=this.data
+    const {id,number}=e.currentTarget.dataset
+    if(isYear||sheet||!room?.cash||room.id!==id||room.number!==Number(number)||
+       room.phase!=='playing'||!v.self.folded||v.self.out||!v.botTurn)return
+    return this.send('fastNext',{number:room.number})
   },
   next(e){
     if(this.data.sheet||this.data.controlsPending||!this.matches(e))return
